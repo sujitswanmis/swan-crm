@@ -10,6 +10,7 @@ import { TableViewToggle, useTableViewPreference } from '@/components/common/Mob
 import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { savePostDeliveryFeedback } from '@/app/actions/orderFulfillment';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import { buildPartyContactEntries, extractAllPartyPhones } from '../Party/partyContactUtils';
 import StandardTablePagination from '../common/StandardTablePagination';
 
 export default function PostDeliveryFeedbackTable({
@@ -107,8 +108,9 @@ export default function PostDeliveryFeedbackTable({
       const num = (item.order_number || '').toLowerCase();
       const firm = (item.party?.firm_name || '').toLowerCase();
       const lr = (item.lr_number || '').toLowerCase();
+      const phones = extractAllPartyPhones(item.party).join(' ').toLowerCase();
 
-      return num.includes(term) || firm.includes(term) || lr.includes(term);
+      return num.includes(term) || firm.includes(term) || lr.includes(term) || phones.includes(term);
     });
   }, [deliveredOrders, feedbackStatusFilter, searchTerm]);
 
@@ -198,7 +200,7 @@ export default function PostDeliveryFeedbackTable({
               ) : (
                 paginatedOrders.map(order => {
                   const p = order.party;
-                  const phone = p?.primary_mobile;
+                  const contactEntries = buildPartyContactEntries(p);
                   const fb = order.feedback;
 
                   return (
@@ -210,13 +212,28 @@ export default function PostDeliveryFeedbackTable({
                       </td>
 
                       <td className="px-3 py-2">
-                        <div className="font-bold text-ink text-[0.84rem] mb-0.5">
+                        <div className="font-bold text-ink text-[0.84rem] mb-1">
                           {p?.firm_name || 'Customer'}
                         </div>
-                        <div className="text-[0.74rem] text-muted flex items-center gap-1.5 tabular-nums">
-                          <span>{p?.owner_name}</span>
-                          <span>•</span>
-                          <MaskedPhoneDisplay phone={phone} size="sm" />
+                        <div className="flex flex-col gap-1">
+                          {contactEntries.length === 0 ? (
+                            <span className="text-[0.72rem] text-muted">{p?.owner_name || p?.contact_person_name_1 || '-'}</span>
+                          ) : (
+                            contactEntries.map(entry => (
+                              <div key={entry.tag} className="text-[0.72rem] text-muted flex items-center gap-1 flex-wrap leading-snug tabular-nums">
+                                <span
+                                  style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                  className="text-[0.62rem] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                >
+                                  {entry.tag}
+                                </span>
+                                <span className="font-semibold text-ink">{entry.name}</span>
+                                {entry.phones.map(num => (
+                                  <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                ))}
+                              </div>
+                            ))
+                          )}
                         </div>
                       </td>
 

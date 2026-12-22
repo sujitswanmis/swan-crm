@@ -1,5 +1,16 @@
 {
-  "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [],
+  "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [
+    {
+      "user_id": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "company": "New Swan Group",
+      "platform": "web",
+      "fcm_token": "{\"kind\":\"webpush\",\"subscription\":{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/cNbVL_LQL14:APA91bHOKbrWUbugnahaBfyGNLifZW5K25H-JRywXex661MuILJnKfTYn-IzybmL0gPkYS6eeh2p9Q_jK8UeUjzWlGDCFi7tFpo50yABCaNNpgv1C0EWGRF3RbJmtjHWXfBC87xPsL2K\",\"expirationTime\":null,\"keys\":{\"p256dh\":\"BOUUpG5UGYQ-NED9G3XO5V6XIxYmMviQkR5DA1a1djEQnZYNsnyHicXp3LLhzwlS-0pf_1YmC9wGCOoY8ONvFCI\",\"auth\":\"hFMG2cOY_iuJiGbfKeuFqg\"}}}",
+      "app_version_code": 0,
+      "device_model": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "is_active": true,
+      "updated_at": "2026-12-22T07:35:03.752Z"
+    }
+  ],
   "15e6a4bb-ca0c-4743-bf79-494ae64074ee": [
     {
       "user_id": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",

@@ -45,6 +45,7 @@ import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import EndCustomerMasterModule from '../Orders/EndCustomerMasterModule';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import { buildPartyContactEntries, extractAllPartyPhones, getPartyContactGroupPhones } from './partyContactUtils';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
@@ -885,9 +886,7 @@ export default function PartyMasterModule({
         (p.distributor_code && p.distributor_code.toLowerCase().includes(term)) ||
         (p.dealer_code && p.dealer_code.toLowerCase().includes(term)) ||
         (p.sub_dealer_code && p.sub_dealer_code.toLowerCase().includes(term)) ||
-        (p.primary_mobile && p.primary_mobile.includes(term)) ||
-        (p.biz_contact_no_1 && p.biz_contact_no_1.includes(term)) ||
-        (p.contact_mobile_1_1 && p.contact_mobile_1_1.includes(term)) ||
+        extractAllPartyPhones(p).some(ph => ph.toLowerCase().includes(term)) ||
         (p.owner_name && p.owner_name.toLowerCase().includes(term)) ||
         (p.contact_person_name_1 && p.contact_person_name_1.toLowerCase().includes(term)) ||
         (p.gstin && p.gstin.toLowerCase().includes(term)) ||
@@ -1523,7 +1522,7 @@ export default function PartyMasterModule({
       const firm = (p.firm_name || '').toLowerCase();
       const legal = (p.legal_name || '').toLowerCase();
       const person = (p.contact_person_name_1 || p.owner_name || '').toLowerCase();
-      const phone = (p.contact_mobile_1_1 || p.primary_mobile || p.biz_contact_no_1 || '').toLowerCase();
+      const phone = extractAllPartyPhones(p).join(' ').toLowerCase();
       const dist = (p.district_name || '').toLowerCase();
       const state = (p.state_name || '').toLowerCase();
 
@@ -2891,12 +2890,35 @@ export default function PartyMasterModule({
 
                         {/* Firm & Contact */}
                         <td className="py-3.5 px-4">
-                          <div className="font-bold text-ink text-[14.5px] mb-0.5">{p.firm_name}</div>
-                          <div className="text-[12.5px] text-muted flex items-center gap-1.5 flex-wrap tabular-nums">
-                            <span>{p.contact_person_name_1 || p.owner_name || 'Principal'}</span>
-                            <span>•</span>
-                            <MaskedPhoneDisplay phone={p.contact_mobile_1_1 || p.primary_mobile || p.biz_contact_no_1} size="sm" />
-                          </div>
+                          <div className="font-bold text-ink text-[14.5px] mb-1">{p.firm_name}</div>
+                          {(() => {
+                            const contactEntries = buildPartyContactEntries(p);
+                            if (contactEntries.length === 0) {
+                              return (
+                                <div className="text-[12px] text-muted">
+                                  {p.contact_person_name_1 || p.owner_name || 'Principal'}
+                                </div>
+                              );
+                            }
+                            return (
+                              <div className="flex flex-col gap-1">
+                                {contactEntries.map(entry => (
+                                  <div key={entry.tag} className="text-[12px] text-muted flex items-center gap-1.5 flex-wrap leading-snug tabular-nums">
+                                    <span
+                                      style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                      className="text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                    >
+                                      {entry.tag}
+                                    </span>
+                                    <span className="font-semibold text-ink">{entry.name}</span>
+                                    {entry.phones.map(num => (
+                                      <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                    ))}
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Company & Territory */}
@@ -4074,7 +4096,28 @@ export default function PartyMasterModule({
                         {/* 10. Mobile */}
                         {visibleColumns.mobile !== false && (
                           <td className="py-2.5 px-3.5 tabular-nums">
-                            <MaskedPhoneDisplay phone={p.contact_mobile_1_1 || p.primary_mobile || p.biz_contact_no_1} size="sm" />
+                            {(() => {
+                              const contactEntries = buildPartyContactEntries(p);
+                              if (contactEntries.length === 0) return <span className="text-muted text-[12px]">-</span>;
+                              return (
+                                <div className="flex flex-col gap-1">
+                                  {contactEntries.map(entry => (
+                                    <div key={entry.tag} className="flex items-center gap-1 flex-wrap text-[11.5px] tabular-nums">
+                                      <span
+                                        style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                        className="text-[9.5px] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                        title={`${entry.tag}: ${entry.name}`}
+                                      >
+                                        {entry.tag}
+                                      </span>
+                                      {entry.phones.map(num => (
+                                        <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                      ))}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                           </td>
                         )}
 
@@ -4639,16 +4682,17 @@ export default function PartyMasterModule({
                     🏢 Official Business Channels
                   </div>
                   <div className="text-[12.5px] flex flex-col gap-1.5">
-                    <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                    <div className="flex items-start gap-1.5 flex-wrap tabular-nums">
                       <span className="text-muted text-[11.5px]">Biz Contact:</span>
-                      <MaskedPhoneDisplay phone={view360Party.biz_contact_no_1 || view360Party.primary_mobile || view360Party.biz_contact_no_2} size="sm" />
-                    </div>
-                    {(view360Party.biz_alt_no_1 || view360Party.biz_alt_no_2) && (
-                      <div className="tabular-nums">
-                        <span className="text-muted text-[11.5px]">Biz Alt Phone(s):</span>{' '}
-                        <span className="text-ink">{[view360Party.biz_alt_no_1, view360Party.biz_alt_no_2].filter(Boolean).join(', ')}</span>
+                      <div className="flex flex-col gap-1">
+                        {getPartyContactGroupPhones(view360Party, 'BIZ').map(num => (
+                          <MaskedPhoneDisplay key={`biz-${num}`} phone={num} size="sm" />
+                        ))}
+                        {getPartyContactGroupPhones(view360Party, 'BIZ').length === 0 && (
+                          <span className="text-muted text-[11.5px]">-</span>
+                        )}
                       </div>
-                    )}
+                    </div>
                     <div>
                       <span className="text-muted text-[11.5px]">Official Email 1:</span>{' '}
                       <span className="text-accent break-all">{view360Party.biz_email_1 || view360Party.official_email || '-'}</span>
@@ -4678,16 +4722,17 @@ export default function PartyMasterModule({
                       <span className="text-muted text-[11.5px]">Name:</span>{' '}
                       <strong className="text-ink">{view360Party.contact_person_name_1 || view360Party.owner_name || 'Principal'}</strong>
                     </div>
-                    <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                    <div className="flex items-start gap-1.5 flex-wrap tabular-nums">
                       <span className="text-muted text-[11.5px]">Mobile:</span>
-                      <MaskedPhoneDisplay phone={view360Party.contact_mobile_1_1 || view360Party.primary_mobile || view360Party.contact_mobile_1_2} size="sm" />
-                    </div>
-                    {(view360Party.contact_alt_mobile_1_1 || view360Party.contact_alt_mobile_1_2) && (
-                      <div className="tabular-nums">
-                        <span className="text-muted text-[11.5px]">Alt Mobile(s):</span>{' '}
-                        <span className="text-ink">{[view360Party.contact_alt_mobile_1_1, view360Party.contact_alt_mobile_1_2].filter(Boolean).join(', ')}</span>
+                      <div className="flex flex-col gap-1">
+                        {getPartyContactGroupPhones(view360Party, 'CP1').map(num => (
+                          <MaskedPhoneDisplay key={`cp1-${num}`} phone={num} size="sm" />
+                        ))}
+                        {getPartyContactGroupPhones(view360Party, 'CP1').length === 0 && (
+                          <span className="text-muted text-[11.5px]">-</span>
+                        )}
                       </div>
-                    )}
+                    </div>
                     {(view360Party.contact_email_1_2 || view360Party.contact_alt_email_1_1) && (
                       <div>
                         <span className="text-muted text-[11.5px]">Email:</span>{' '}
@@ -4702,15 +4747,22 @@ export default function PartyMasterModule({
                   <div className="text-[12px] font-extrabold text-amber-600 dark:text-amber-400 uppercase mb-2 flex items-center gap-1.5">
                     👤 Contact Person 2 (Partner / Manager)
                   </div>
-                  {view360Party.contact_person_name_2 || view360Party.contact_mobile_2_1 ? (
+                  {view360Party.contact_person_name_2 || getPartyContactGroupPhones(view360Party, 'CP2').length > 0 ? (
                     <div className="text-[12.5px] flex flex-col gap-1.5">
                       <div>
                         <span className="text-muted text-[11.5px]">Name:</span>{' '}
                         <strong className="text-ink">{view360Party.contact_person_name_2 || '-'}</strong>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                      <div className="flex items-start gap-1.5 flex-wrap tabular-nums">
                         <span className="text-muted text-[11.5px]">Mobile:</span>
-                        <MaskedPhoneDisplay phone={view360Party.contact_mobile_2_1 || view360Party.contact_mobile_2_2} size="sm" />
+                        <div className="flex flex-col gap-1">
+                          {getPartyContactGroupPhones(view360Party, 'CP2').map(num => (
+                            <MaskedPhoneDisplay key={`cp2-${num}`} phone={num} size="sm" />
+                          ))}
+                          {getPartyContactGroupPhones(view360Party, 'CP2').length === 0 && (
+                            <span className="text-muted text-[11.5px]">-</span>
+                          )}
+                        </div>
                       </div>
                       {(view360Party.contact_email_2_2 || view360Party.contact_alt_email_2_1) && (
                         <div>
@@ -4731,15 +4783,22 @@ export default function PartyMasterModule({
                   <div className="text-[12px] font-extrabold text-violet-600 dark:text-violet-400 uppercase mb-2 flex items-center gap-1.5">
                     👤 Contact Person 3 (Accounts / Ops)
                   </div>
-                  {view360Party.contact_person_name_3 || view360Party.contact_mobile_3_1 ? (
+                  {view360Party.contact_person_name_3 || getPartyContactGroupPhones(view360Party, 'CP3').length > 0 ? (
                     <div className="text-[12.5px] flex flex-col gap-1.5">
                       <div>
                         <span className="text-muted text-[11.5px]">Name:</span>{' '}
                         <strong className="text-ink">{view360Party.contact_person_name_3 || '-'}</strong>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                      <div className="flex items-start gap-1.5 flex-wrap tabular-nums">
                         <span className="text-muted text-[11.5px]">Mobile:</span>
-                        <MaskedPhoneDisplay phone={view360Party.contact_mobile_3_1 || view360Party.contact_mobile_3_2} size="sm" />
+                        <div className="flex flex-col gap-1">
+                          {getPartyContactGroupPhones(view360Party, 'CP3').map(num => (
+                            <MaskedPhoneDisplay key={`cp3-${num}`} phone={num} size="sm" />
+                          ))}
+                          {getPartyContactGroupPhones(view360Party, 'CP3').length === 0 && (
+                            <span className="text-muted text-[11.5px]">-</span>
+                          )}
+                        </div>
                       </div>
                       {(view360Party.contact_email_3_1 || view360Party.contact_email_3_2) && (
                         <div>

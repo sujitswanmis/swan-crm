@@ -22,6 +22,7 @@ import { formatISTDateTime, formatISTShortDate } from '@/utils/orderFrequency';
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
 import { INDIAN_STATE_DISTRICTS } from '@/config/indianStateDistricts';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import { buildPartyContactEntries, extractAllPartyPhones } from '../Party/partyContactUtils';
 import StandardTablePagination from '../common/StandardTablePagination';
 import { fetchPartyWorkspaceResource } from '@/utils/partyWorkspaceCache';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
@@ -579,14 +580,8 @@ export default function DailyFollowupQueueTable({
         const address = (p.address || '').toLowerCase();
         const gstin = (p.gstin || '').toLowerCase();
 
-        // Phone numbers (primary, contact person, business, etc.)
-        const phones = [
-          p.contact_mobile_1_1,
-          p.contact_mobile_1_2,
-          p.primary_mobile,
-          p.biz_contact_no_1,
-          p.phone
-        ].filter(Boolean).map(String);
+        // Phone numbers (ALL CP1, CP2, CP3, Biz, alt, party_contacts, lead phones)
+        const phones = extractAllPartyPhones(p).map(String);
 
         const phoneMatches = (cleanTermDigits.length >= 3 && phones.some(ph => ph.replace(/\D/g, '').includes(cleanTermDigits))) ||
                              phones.some(ph => ph.toLowerCase().includes(term));
@@ -1066,7 +1061,7 @@ export default function DailyFollowupQueueTable({
                   ) : (
                     paginatedQueue.map(item => {
                       const p = item.party;
-                      const phone = p?.contact_mobile_1_1 || p?.primary_mobile;
+                      const contactEntries = buildPartyContactEntries(p);
                       const isOverdue = item.next_due_date < todayStr;
                       const isDueToday = item.next_due_date === todayStr;
                       const latestCall = item.latestCall;
@@ -1101,13 +1096,28 @@ export default function DailyFollowupQueueTable({
                           </td>
 
                           <td className="px-3 py-2">
-                            <div className="font-bold text-ink text-[0.84rem] leading-tight mb-0.5">
+                            <div className="font-bold text-ink text-[0.84rem] leading-tight mb-1">
                               {p?.firm_name}
                             </div>
-                            <div className="text-[0.74rem] text-muted flex items-center gap-1.5 flex-wrap tabular-nums">
-                              <span>{p?.owner_name || p?.contact_person_name_1 || 'Principal'}</span>
-                              <span>•</span>
-                              <MaskedPhoneDisplay phone={phone} size="sm" />
+                            <div className="flex flex-col gap-1">
+                              {contactEntries.length === 0 ? (
+                                <span className="text-[0.72rem] text-muted">{p?.owner_name || p?.contact_person_name_1 || 'Principal'}</span>
+                              ) : (
+                                contactEntries.map(entry => (
+                                  <div key={entry.tag} className="text-[0.72rem] text-muted flex items-center gap-1 flex-wrap leading-snug tabular-nums">
+                                    <span
+                                      style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                      className="text-[0.62rem] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                    >
+                                      {entry.tag}
+                                    </span>
+                                    <span className="font-semibold text-ink">{entry.name}</span>
+                                    {entry.phones.map(num => (
+                                      <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                    ))}
+                                  </div>
+                                ))
+                              )}
                             </div>
                           </td>
 
@@ -1327,6 +1337,27 @@ export default function DailyFollowupQueueTable({
                             <div className="text-[0.72rem] text-muted">
                               {p?.owner_name} • {p?.district_name}
                             </div>
+                            {(() => {
+                              const ledgerContacts = buildPartyContactEntries(p);
+                              if (ledgerContacts.length === 0) return null;
+                              return (
+                                <div className="flex flex-col gap-0.5 mt-1">
+                                  {ledgerContacts.map(entry => (
+                                    <div key={entry.tag} className="text-[0.68rem] text-muted flex items-center gap-1 flex-wrap tabular-nums">
+                                      <span
+                                        style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                        className="text-[0.6rem] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                      >
+                                        {entry.tag}
+                                      </span>
+                                      {entry.phones.map(num => (
+                                        <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                      ))}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                           </td>
 
                           <td className="px-3 py-2">
@@ -1415,7 +1446,10 @@ export default function DailyFollowupQueueTable({
                   Record Order Follow-up Call
                 </h3>
                 <div className="text-[0.78rem] text-muted mt-1 flex items-center gap-2 flex-wrap tabular-nums">
-                  <span>{selectedParty.party?.firm_name} • {selectedParty.party?.owner_name} ({selectedParty.party?.primary_mobile})</span>
+                  <span>{selectedParty.party?.firm_name} • {selectedParty.party?.owner_name || selectedParty.party?.contact_person_name_1 || 'Principal'}</span>
+                  {extractAllPartyPhones(selectedParty.party).map(num => (
+                    <MaskedPhoneDisplay key={`modal-${num}`} phone={num} size="sm" />
+                  ))}
                   {selectedParty.party?.our_company && (
                     <span className="text-[0.7rem] font-bold px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-solid border-sky-500/30">
                       Branch: {selectedParty.party?.our_company}

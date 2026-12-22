@@ -11,6 +11,7 @@ import {
   Upload, Download, FileText, AlertTriangle, ArrowRightLeft, UserPlus, X, RotateCcw
 } from 'lucide-react';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
+import { buildPartyContactEntries, extractAllPartyPhones } from './partyContactUtils';
 import PartyImportModal from './PartyImportModal';
 import S07BulkTeamModal from './S07BulkTeamModal';
 import { B2B_OPERATIONAL_STATUSES } from './StageConfigModal';
@@ -381,10 +382,7 @@ export default function StageDataTable({
       const company = (p.our_company || '').toLowerCase();
       const firm = (p.firm_name || '').toLowerCase();
       const legal = (p.legal_name || '').toLowerCase();
-      const phone = [
-        p.primary_mobile, p.biz_contact_no_1, p.biz_contact_no_2,
-        p.contact_mobile_1_1, p.contact_mobile_2_1, p.contact_mobile_3_1
-      ].filter(Boolean).join(' ').toLowerCase();
+      const phone = extractAllPartyPhones(p).join(' ').toLowerCase();
       const contactPerson = [
         p.contact_person_name_1, p.contact_person_name_2, p.contact_person_name_3,
         p.owner_name, p.contact_person
@@ -1264,10 +1262,31 @@ export default function StageDataTable({
 
                     {/* Contact & Location */}
                     <td className="py-3 px-3.5">
-                      <div className="font-semibold text-ink flex items-center tabular-nums">
-                        <MaskedPhoneDisplay phone={party.primary_mobile || party.biz_contact_no_1 || party.contact_mobile_1_1} size="sm" />
-                      </div>
-                      <div className="text-[11.5px] text-muted flex items-center gap-1 mt-0.5">
+                      {(() => {
+                        const contactEntries = buildPartyContactEntries(party);
+                        if (contactEntries.length === 0) {
+                          return <div className="text-xs text-muted">-</div>;
+                        }
+                        return (
+                          <div className="flex flex-col gap-1">
+                            {contactEntries.map(entry => (
+                              <div key={entry.tag} className="text-[11.5px] text-muted flex items-center gap-1 flex-wrap leading-snug tabular-nums">
+                                <span
+                                  style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                  className="text-[10px] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                  title={`${entry.tag}: ${entry.name}`}
+                                >
+                                  {entry.tag}
+                                </span>
+                                {entry.phones.map(num => (
+                                  <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                ))}
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                      <div className="text-[11.5px] text-muted flex items-center gap-1 mt-1">
                         <MapPin size={11} className="text-sky-400 shrink-0" />
                         <span>{party.district_name || 'District'}{party.state_name ? `, ${party.state_name}` : ''}</span>
                       </div>

@@ -897,23 +897,23 @@ export default function WorkspaceHome({
   return (
     <div className="spc-workspace-home p-0 w-full flex flex-col gap-3.5 text-ink">
       {/* 1. Header Greeting & Status Bar */}
-      <div className="spc-home-greeting bg-gradient-to-r from-indigo-500/[0.07] via-blue-500/[0.05] to-violet-500/[0.06] border border-solid border-indigo-500/20 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-lg leading-none">👋</span>
-            <h1 className="spc-home-title text-base leading-tight font-extrabold m-0 tracking-tight text-[var(--spc-home-text,var(--text-primary,#0f172a))] whitespace-nowrap">
+      <div className="spc-home-greeting bg-gradient-to-r from-indigo-500/[0.07] via-blue-500/[0.05] to-violet-500/[0.06] border border-solid border-indigo-500/20 rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 sm:gap-x-2.5 sm:gap-y-1 min-w-0 lg:flex-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-lg leading-none shrink-0">👋</span>
+            <h1 className="spc-home-title text-base leading-tight font-extrabold m-0 tracking-tight text-[var(--spc-home-text,var(--text-primary,#0f172a))] sm:whitespace-nowrap break-words min-w-0">
               {istGreeting}, {userName || 'Colleague'}!
             </h1>
           </div>
-          <div className="spc-home-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          <div className="spc-home-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted min-w-0">
             <span className="spc-home-lead-sep opacity-40">•</span>
-            <span className="inline-flex items-center gap-1.5 font-medium whitespace-nowrap tabular-nums">
-              <Clock className="spc-home-accent-icon text-blue-500" size={12} />
-              {istTimeStr || 'IST'}
+            <span className="inline-flex items-center gap-1.5 font-medium tabular-nums min-w-0 max-w-full">
+              <Clock className="spc-home-accent-icon text-blue-500 shrink-0" size={12} />
+              <span className="truncate sm:whitespace-nowrap">{istTimeStr || 'IST'}</span>
             </span>
-            <span className="opacity-40">•</span>
+            <span className="hidden sm:inline opacity-40">•</span>
             <span
-              className={`spc-home-role font-bold px-2.5 py-0.5 rounded-full text-[10px] tracking-wide whitespace-nowrap border border-solid ${
+              className={`spc-home-role font-bold px-2.5 py-0.5 rounded-full text-[10px] tracking-wide whitespace-nowrap shrink-0 border border-solid ${
                 isMasterAdminUser
                   ? 'text-amber-700 bg-amber-500/15 border-amber-500/35'
                   : 'text-[var(--spc-home-violet,var(--accent-color,#4f46e5))] bg-indigo-500/12 border-indigo-500/25'
@@ -925,22 +925,22 @@ export default function WorkspaceHome({
         </div>
 
         {/* Add Anything & Customize Home Triggers */}
-        <div className="inline-flex items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto sm:items-center sm:shrink-0">
           <button
             type="button"
             onClick={() => openCustomize('shortcuts')}
             title="Pin any permitted module, sub-tab, stage, or create your own custom Home card"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent/10 hover:bg-accent/15 border border-solid border-accent/30 text-accent font-semibold text-xs cursor-pointer whitespace-nowrap transition-all"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[34px] sm:min-h-0 rounded-xl bg-accent/10 hover:bg-accent/15 border border-solid border-accent/30 text-accent font-semibold text-xs cursor-pointer whitespace-nowrap transition-all"
           >
-            <Plus size={13} />
+            <Plus size={13} className="shrink-0" />
             <span>Add to Home</span>
           </button>
           <button
             type="button"
             onClick={() => openCustomize('cards')}
-            className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+            className="crm-saas-btn-secondary inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[34px] sm:min-h-0 text-xs cursor-pointer whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           >
-            <Sliders className="spc-home-accent-icon text-blue-600" size={13} />
+            <Sliders className="spc-home-accent-icon text-blue-600 shrink-0" size={13} />
             <span>Customize Dashboard</span>
           </button>
         </div>
@@ -953,24 +953,24 @@ export default function WorkspaceHome({
         const showQuickBody = !quickPanelAutoHide || quickPanelExpanded;
 
         const quickControls = (
-          <div className="inline-flex items-center gap-1.5 shrink-0 ml-auto">
+          <div className="flex items-center gap-1.5 w-full sm:w-auto sm:inline-flex sm:shrink-0 sm:ml-auto">
             <button
               type="button"
               onClick={() => openCustomize('shortcuts')}
               title="Pin any permitted page, sub-tab or action to this quick bar"
-              className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border border-solid border-line text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold cursor-pointer transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-1 min-h-[30px] sm:min-h-[28px] rounded-lg bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border border-solid border-line text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
-              <Plus size={11} />
+              <Plus size={11} className="shrink-0" />
               <span>Pin Shortcuts</span>
             </button>
             {quickPanelAutoHide && (
               <button
                 type="button"
                 onClick={() => setQuickPanelExpanded(prev => !prev)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border border-solid border-line text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold cursor-pointer transition-colors"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-1 min-h-[30px] sm:min-h-[28px] rounded-lg bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border border-solid border-line text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 <span>{showQuickBody ? 'Hide' : 'Show'}</span>
-                {showQuickBody ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                {showQuickBody ? <ChevronUp size={12} className="shrink-0" /> : <ChevronDown size={12} className="shrink-0" />}
               </button>
             )}
             <button
@@ -978,13 +978,13 @@ export default function WorkspaceHome({
               onClick={toggleQuickAutoHide}
               title={quickPanelAutoHide ? 'Auto-Hide ON — click to Pin open' : 'Pinned open — click to enable Auto-Hide'}
               aria-pressed={quickPanelAutoHide}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-lg border border-solid text-[11px] font-semibold cursor-pointer transition-colors ${
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-1 min-h-[30px] sm:min-h-[28px] rounded-lg border border-solid text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                 quickPanelAutoHide
                   ? 'bg-accent/12 border-accent/35 text-accent'
                   : 'bg-[var(--spc-home-control-surface,var(--bg-primary,#f8fafc))] hover:bg-raised border-line text-[var(--spc-home-muted,var(--text-secondary,#64748b))]'
               }`}
             >
-              <Pin size={11} />
+              <Pin size={11} className="shrink-0" />
               <span>{quickPanelAutoHide ? 'Auto-Hide On' : 'Pin / Auto-Hide'}</span>
             </button>
           </div>

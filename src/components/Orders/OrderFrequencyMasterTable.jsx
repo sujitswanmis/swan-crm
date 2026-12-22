@@ -11,6 +11,7 @@ import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { calculateNextDueDate } from '@/utils/orderFrequency';
 import { upsertPartyOrderSchedule } from '@/app/actions/orderFulfillment';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import { buildPartyContactEntries, extractAllPartyPhones } from '../Party/partyContactUtils';
 import StandardTablePagination from '../common/StandardTablePagination';
 import { B2B_OPERATIONAL_STATUSES } from '@/components/Party/StageConfigModal';
 
@@ -196,8 +197,9 @@ export default function OrderFrequencyMasterTable({
       const person = (p.owner_name || p.contact_person_name_1 || '').toLowerCase();
       const city = (p.district_name || '').toLowerCase();
       const state = (p.state_name || '').toLowerCase();
+      const phones = extractAllPartyPhones(p).join(' ').toLowerCase();
 
-      return code.includes(term) || firm.includes(term) || person.includes(term) || city.includes(term) || state.includes(term);
+      return code.includes(term) || firm.includes(term) || person.includes(term) || city.includes(term) || state.includes(term) || phones.includes(term);
     });
   }, [schedules, frequencyFilter, tierFilter, searchTerm]);
 
@@ -305,7 +307,7 @@ export default function OrderFrequencyMasterTable({
                   const p = item.party;
                   const isDist = p.party_type === 'Distributor';
                   const isDealer = p.party_type === 'Dealer';
-                  const phone = p.contact_mobile_1_1 || p.primary_mobile;
+                  const contactEntries = buildPartyContactEntries(p);
                   const opStatus = resolvePartnerOperationalStatus(p);
 
                   const freqLabel = FREQUENCY_OPTIONS.find(f => f.id === item.frequency_type)?.label || item.frequency_type;
@@ -349,13 +351,28 @@ export default function OrderFrequencyMasterTable({
                       </td>
 
                       <td className="px-3 py-2">
-                        <div className="font-bold text-ink mb-0.5">
+                        <div className="font-bold text-ink mb-1">
                           {p.firm_name}
                         </div>
-                        <div className="text-[0.78rem] text-muted flex items-center gap-1.5 flex-wrap tabular-nums">
-                          <span>{p.owner_name || p.contact_person_name_1 || 'Principal'}</span>
-                          <span>•</span>
-                          <MaskedPhoneDisplay phone={phone} size="sm" />
+                        <div className="flex flex-col gap-1">
+                          {contactEntries.length === 0 ? (
+                            <span className="text-[0.74rem] text-muted">{p.owner_name || p.contact_person_name_1 || 'Principal'}</span>
+                          ) : (
+                            contactEntries.map(entry => (
+                              <div key={entry.tag} className="text-[0.74rem] text-muted flex items-center gap-1 flex-wrap leading-snug tabular-nums">
+                                <span
+                                  style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                  className="text-[0.62rem] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                >
+                                  {entry.tag}
+                                </span>
+                                <span className="font-semibold text-ink">{entry.name}</span>
+                                {entry.phones.map(num => (
+                                  <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                ))}
+                              </div>
+                            ))
+                          )}
                         </div>
                       </td>
 

@@ -21,6 +21,7 @@ import { getComplaintPipelineConfig } from '@/app/actions/complaintPipelineConfi
 import { getEndCustomers } from '@/app/actions/endCustomers';
 import { getTeamMembers } from '@/app/actions/team';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import { buildPartyContactEntries } from '../Party/partyContactUtils';
 import DateRangePicker from '../common/DateRangePicker';
 import SearchablePartySelect from '../common/SearchablePartySelect';
 import StandardTablePagination from '../common/StandardTablePagination';
@@ -872,8 +873,30 @@ export default function ComplaintManagementModule({
                               <span>🏢 {ticket.party?.firm_name || 'Dealer Partner'}</span>
                             )}
                           </div>
-                          <div className="text-[0.72rem] text-muted tabular-nums">
-                            {ticket.customer_phone || ticket.party?.primary_mobile || '-'}
+                          <div className="text-[0.72rem] text-muted tabular-nums mt-0.5">
+                            {ticket.customer_phone ? (
+                              <MaskedPhoneDisplay phone={ticket.customer_phone} size="sm" />
+                            ) : (() => {
+                              const contactEntries = buildPartyContactEntries(ticket.party);
+                              if (contactEntries.length === 0) return <span>-</span>;
+                              return (
+                                <div className="flex flex-col gap-0.5">
+                                  {contactEntries.map(entry => (
+                                    <div key={entry.tag} className="flex items-center gap-1 flex-wrap tabular-nums">
+                                      <span
+                                        style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                        className="text-[0.6rem] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                      >
+                                        {entry.tag}
+                                      </span>
+                                      {entry.phones.map(num => (
+                                        <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                      ))}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </td>
 
@@ -923,7 +946,13 @@ export default function ComplaintManagementModule({
                           {ticket.technician_name ? (
                             <div>
                               <strong className="text-[0.78rem] text-violet-600 dark:text-violet-400">{ticket.technician_name}</strong>
-                              <div className="text-[0.7rem] text-muted tabular-nums">{ticket.technician_phone || '-'}</div>
+                              <div className="text-[0.7rem] text-muted tabular-nums mt-0.5">
+                                {ticket.technician_phone ? (
+                                  <MaskedPhoneDisplay phone={ticket.technician_phone} size="sm" />
+                                ) : (
+                                  '-'
+                                )}
+                              </div>
                             </div>
                           ) : (
                             <span className="text-[0.74rem] text-muted">Not Deputed</span>
