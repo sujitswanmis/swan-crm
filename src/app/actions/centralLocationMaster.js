@@ -1397,7 +1397,7 @@ export async function getPostOfficesCentral(pinCode, districtId = null, includeI
 
   let q20 = adminClient
     .from('location_post_offices')
-    .select('*, settlement:location_settlements(settlement_name), district:location_districts(name, state_id, state:location_states(name))')
+    .select('*, settlement:location_settlements(name), district:location_districts(name, state_id, state:location_states(name))')
     .order('post_office_name', { ascending: true });
   if (cleanPin) q20 = q20.ilike('pin_code', cleanPin.length === 6 ? cleanPin : `${cleanPin}%`);
   if (isUuid(districtId)) q20 = q20.eq('district_id', districtId);
@@ -2074,20 +2074,28 @@ export async function searchLocationMasterGlobal(searchText = '', options = {}) 
   if ((want('SETTLEMENT') || want('CITY')) && !isDigits) {
     tasks.push((async () => {
       try {
-        const { data } = await adminClient
+        let res = await adminClient
           .from('location_settlements')
-          .select('id, settlement_name, settlement_type, district:location_districts(name, state:location_states(name))')
-          .ilike('name_normalized', safeLike)
-          .order('settlement_name', { ascending: true })
+          .select('id, name, district:location_districts(name, state:location_states(name))')
+          .ilike('name', safeLike)
+          .order('name', { ascending: true })
           .limit(maxPerLevel);
-        return (data || []).map(st => {
+        if (res.error && isSchemaColumnOrTableError(res.error)) {
+          res = await adminClient
+            .from('location_settlements')
+            .select('id, settlement_name, settlement_type, district:location_districts(name, state:location_states(name))')
+            .ilike('name_normalized', safeLike)
+            .order('settlement_name', { ascending: true })
+            .limit(maxPerLevel);
+        }
+        return (res.data || []).map(st => {
           const distName = st.district?.name || '';
           const stateName = st.district?.state?.name || '';
           return {
             key: `settlement:${st.id}`,
             level: 'SETTLEMENT',
             id: st.id,
-            label: st.settlement_name || '',
+            label: st.name || st.settlement_name || '',
             sublabel: [st.settlement_type, distName, stateName].filter(Boolean).join(' · ') || 'City / Village',
             state: stateName,
             district: distName,
@@ -2106,7 +2114,7 @@ export async function searchLocationMasterGlobal(searchText = '', options = {}) 
       try {
         let query = adminClient
           .from('location_post_offices')
-          .select('id, pin_code, post_office_name, settlement:location_settlements(settlement_name)')
+          .select('id, pin_code, post_office_name, settlement:location_settlements(name)')
           .eq('is_active', true);
         if (isDigits) {
           query = query.ilike('pin_code', `${raw}%`);
@@ -2115,7 +2123,7 @@ export async function searchLocationMasterGlobal(searchText = '', options = {}) 
         }
         const { data } = await query.order('pin_code', { ascending: true }).limit(maxPerLevel);
         return (data || []).map(po => {
-          const settlementName = po.settlement?.settlement_name || '';
+          const settlementName = po.settlement?.name || po.settlement?.settlement_name || '';
           return {
             key: `pincode:${po.id}`,
             level: 'PINCODE',

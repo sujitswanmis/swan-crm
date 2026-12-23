@@ -168,33 +168,35 @@ async function deskPersonNames({ db, role, user }, calls) {
       }));
     }
     if (parties.view) {
+      const parsePartyMeta = raw => {
+        const prefix = 'SWAN_PARTY_META:';
+        if (typeof raw !== 'string' || !raw.startsWith(prefix)) return {};
+        try { return JSON.parse(raw.slice(prefix.length)) || {}; } catch { return {}; }
+      };
       tasks.push(read(db.from('party_contacts')
-        .select('contact_name,primary_mobile,alternate_mobile,status,party_master!inner(tenant_id,our_company)')
+        .select('contact_name,primary_mobile,alternate_mobile,status,party_master!inner(tenant_id,business_nature)')
         .eq('party_master.tenant_id', tenant).or(filter(['primary_mobile', 'alternate_mobile'])), row => {
-          if (row.party_master?.tenant_id !== tenant || !visible(row.party_master.our_company) ||
+          const meta = parsePartyMeta(row.party_master?.business_nature);
+          if (row.party_master?.tenant_id !== tenant || !visible(meta.our_company || meta.branch_code) ||
               (row.status && row.status.toLowerCase() !== 'active')) return;
           add(row.primary_mobile, row.contact_name);
           add(row.alternate_mobile, row.contact_name);
         }));
       const collectParty = row => {
-        const prefix = 'SWAN_PARTY_META:';
-        let meta = {};
-        if (row.business_nature?.startsWith(prefix)) {
-          try { meta = JSON.parse(row.business_nature.slice(prefix.length)) || {}; } catch { /* Use stored columns. */ }
-        }
-        if (!visible(row.our_company || meta.our_company)) return;
+        const meta = parsePartyMeta(row.business_nature);
+        if (!visible(meta.our_company || meta.branch_code)) return;
         const value = key => row[key] || meta[key];
         for (const field of partyPhones) add(value(field), value('contact_person') || value('contact_person_name_1'));
         for (const i of slots) {
           for (const field of partyFields(i)) add(value(field), value(`contact_person_name_${i}`));
         }
       };
-      // Older Party Master schemas store contact slots in business_nature.
+      // Older Party Master schemas store contact slots and branch metadata in business_nature.
       const readParties = (fields, columns) => read(db.from('party_master').select([...columns, ...fields].join(','))
         .eq('tenant_id', tenant).or(filter(fields)), collectParty);
       const fields = [...partyPhones, ...partyFields(1), ...partyFields(2), 'business_nature'];
-      tasks.push(readParties(fields, ['our_company', 'contact_person', 'contact_person_name_1', 'contact_person_name_2']).then(error => {
-        if (missingColumn(error)) return readParties(['primary_mobile', 'business_nature'], ['contact_person']);
+      tasks.push(readParties(fields, ['contact_person_name_1', 'contact_person_name_2']).then(error => {
+        if (missingColumn(error)) return readParties(['primary_mobile', 'business_nature'], []);
       }));
     }
     await Promise.race([Promise.allSettled(tasks), deadline]);
