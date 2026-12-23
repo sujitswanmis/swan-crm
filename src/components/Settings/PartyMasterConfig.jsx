@@ -13,6 +13,7 @@ import {
   resetPartyMasterConfig
 } from '@/app/actions/partyMasterConfig';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 const ALL_TENANTS = [
   { code: 'TNT00002', name: 'New Swan Group' },
@@ -292,20 +293,20 @@ export default function PartyMasterConfig({
           )}
 
           {/* Branch Selector */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-[0.8rem] text-muted font-medium">Branch Scope:</span>
-            <select
-              className="crm-saas-input border border-solid bg-surface px-3 py-2 text-[0.85rem] font-medium text-ink cursor-pointer tabular-nums"
+          <div className="flex items-center gap-1.5 min-w-[240px]">
+            <span className="text-[0.8rem] text-muted font-medium whitespace-nowrap">Branch Scope:</span>
+            <UniversalBranchSelect
+              mode="filter"
+              valueField="name"
+              compact
               value={selectedBranch}
-              onChange={(e) => setSelectedBranch(e.target.value)}
-            >
-              <option value="All Branches">🌐 All Branches (Tenant Default)</option>
-              {tenantBranches.map(b => (
-                <option key={b.id || b.branch_code} value={b.branch_name}>
-                  📍 {b.branch_name} {b.branch_code ? `(${b.branch_code})` : ''}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedBranch(val)}
+              branches={tenantBranches}
+              allValue="All Branches"
+              allLabel="All Branches (Tenant Default)"
+              title="BRANCH SCOPE"
+              portalZIndex={110050}
+            />
           </div>
 
           {/* Reset Button */}

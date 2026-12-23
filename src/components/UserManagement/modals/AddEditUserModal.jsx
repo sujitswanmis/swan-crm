@@ -10,8 +10,293 @@ import { getTenantBranches, resolveKnownTenant } from '@/app/actions/tenantBranc
 import { getTenantAttendancePolicy } from '@/app/actions/attendance';
 import { getAllTenantsWithSubscriptions } from '@/app/actions/saasSubscription';
 import { getTeamMembers } from '@/app/actions/team';
-import { resolveCompanyTokenForBranch, matchesCompanyToken } from '@/utils/branchAccess';
+import { resolveCompanyTokenForBranch, matchesCompanyToken, formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { searchLocationMasterGlobal } from '@/app/actions/centralLocationMaster';
+import { getSalesTargetLocations } from '@/app/actions/salesTargetLocations';
+
+const TERRITORY_WORK_LOCATION_TYPES = new Set([
+  'Sales Territory',
+  'Field-Based',
+  'Regional',
+  'Territorial'
+]);
+
+const TERRITORY_LEVEL_PILLS = [
+  { id: 'ALL', label: 'All' },
+  { id: 'STATE', label: 'State' },
+  { id: 'DISTRICT', label: 'District' },
+  { id: 'SUBDISTRICT', label: 'Tehsil' },
+  { id: 'SETTLEMENT', label: 'City / Village' },
+  { id: 'PINCODE', label: 'PIN Code' },
+  { id: 'TERRITORY', label: 'Territory' }
+];
+
+const TERRITORY_LEVEL_META = {
+  STATE: { label: 'State', badge: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border-indigo-500/25' },
+  DISTRICT: { label: 'District', badge: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25' },
+  SUBDISTRICT: { label: 'Tehsil', badge: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25' },
+  SETTLEMENT: { label: 'City', badge: 'bg-teal-500/12 text-teal-700 dark:text-teal-300 border-teal-500/25' },
+  PINCODE: { label: 'PIN', badge: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25' },
+  TERRITORY: { label: 'Territory', badge: 'bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/25' }
+};
+
+function TerritoryLocationPicker({ chips = [], onChange, tenantId = '' }) {
+  const [level, setLevel] = useState('ALL');
+  const [searchText, setSearchText] = useState('');
+  const [results, setResults] = useState([]);
+  const [salesLocations, setSalesLocations] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [loadedTenant, setLoadedTenant] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const cleanTenant = String(tenantId || '').trim();
+    if (!cleanTenant || loadedTenant === cleanTenant) return;
+    let active = true;
+    getSalesTargetLocations({ tenantId: cleanTenant, branchCode: 'All' })
+      .then(res => {
+        if (!active) return;
+        const rows = Array.isArray(res?.locations) ? res.locations : [];
+        setSalesLocations(rows.map(loc => ({
+          key: `territory:${loc.id}`,
+          level: 'TERRITORY',
+          id: loc.id,
+          label: loc.location_name || '',
+          sublabel: [loc.location_code, loc.district_name, loc.state_name].filter(Boolean).join(' · ') || 'Sales Target Territory',
+          state: loc.state_name || '',
+          district: loc.district_name || '',
+          code: loc.location_code || '',
+          pinCode: Array.isArray(loc.pin_codes) ? (loc.pin_codes[0] || '') : ''
+        })));
+        setLoadedTenant(cleanTenant);
+      })
+      .catch(() => {
+        if (active) setSalesLocations([]);
+      });
+    return () => { active = false; };
+  }, [tenantId, loadedTenant]);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    let active = true;
+    const q = searchText.trim();
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const lowerQ = q.toLowerCase();
+        const territoryMatches = (level === 'ALL' || level === 'TERRITORY')
+          ? salesLocations.filter(loc => {
+              if (!lowerQ) return true;
+              return (
+                loc.label.toLowerCase().includes(lowerQ) ||
+                loc.sublabel.toLowerCase().includes(lowerQ) ||
+                loc.code.toLowerCase().includes(lowerQ) ||
+                loc.district.toLowerCase().includes(lowerQ) ||
+                loc.state.toLowerCase().includes(lowerQ)
+              );
+            }).slice(0, 15)
+          : [];
+
+        const centralMatches = level === 'TERRITORY'
+          ? []
+          : await searchLocationMasterGlobal(q, { level, limit: 15 });
+
+        if (!active) return;
+        const merged = [...territoryMatches, ...(Array.isArray(centralMatches) ? centralMatches : [])];
+        setResults(merged);
+      } catch (_) {
+        if (active) setResults([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [searchText, level, dropdownOpen, salesLocations]);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const handleOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [dropdownOpen]);
+
+  const selectedKeySet = useMemo(() => new Set((chips || []).map(c => c.key)), [chips]);
+
+  const overlapNote = useMemo(() => {
+    const selectedStates = new Set(
+      (chips || []).filter(c => c.level === 'STATE' && c.state).map(c => c.state.toLowerCase())
+    );
+    if (selectedStates.size === 0) return '';
+    const covered = (chips || []).filter(
+      c => c.level !== 'STATE' && c.state && selectedStates.has(c.state.toLowerCase())
+    );
+    if (covered.length === 0) return '';
+    const firstState = covered[0].state;
+    return `Whole ${firstState} already covers ${covered.length} selected sub-location${covered.length > 1 ? 's' : ''}.`;
+  }, [chips]);
+
+  const handleToggleChip = (item) => {
+    if (!item?.key) return;
+    if (selectedKeySet.has(item.key)) {
+      onChange((chips || []).filter(c => c.key !== item.key));
+    } else {
+      onChange([...(chips || []), item]);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="col-span-full rounded-xl border border-solid border-line bg-raised/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <label className="text-[0.78rem] font-semibold text-ink m-0 flex items-center gap-1.5">
+          <MapPin size={13} className="text-accent" />
+          Assigned Locations / Territories (Location Master)
+        </label>
+        <span className="text-[0.7rem] text-muted tabular-nums">
+          {(chips || []).length} selected
+        </span>
+      </div>
+
+      {/* Selected Territory Chips */}
+      {Array.isArray(chips) && chips.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-2 p-2 rounded-lg border border-solid border-line bg-surface">
+          {chips.map(chip => {
+            const meta = TERRITORY_LEVEL_META[chip.level] || TERRITORY_LEVEL_META.TERRITORY;
+            return (
+              <span
+                key={chip.key}
+                title={[chip.label, chip.sublabel].filter(Boolean).join(' — ')}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.73rem] font-semibold border border-solid max-w-full ${meta.badge}`}
+              >
+                <span className="text-[0.62rem] font-bold uppercase tracking-wide opacity-80">
+                  {meta.label} ·
+                </span>
+                <span className="truncate">{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={() => onChange(chips.filter(c => c.key !== chip.key))}
+                  aria-label={`Remove ${chip.label}`}
+                  className="bg-transparent border-0 p-0 cursor-pointer text-current inline-flex items-center opacity-75 hover:opacity-100"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {overlapNote && (
+        <div className="mb-2 px-2.5 py-1.5 rounded-lg border border-solid border-amber-500/30 bg-amber-500/10 text-[0.72rem] text-amber-700 dark:text-amber-300">
+          {overlapNote}
+        </div>
+      )}
+
+      {/* Level Filter Pills */}
+      <div className="flex flex-wrap gap-1 mb-2">
+        {TERRITORY_LEVEL_PILLS.map(pill => {
+          const isActive = level === pill.id;
+          return (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => {
+                setLevel(pill.id);
+                setDropdownOpen(true);
+              }}
+              className={`px-2 py-0.5 rounded-full border border-solid text-[0.7rem] font-semibold cursor-pointer transition-colors ${
+                isActive
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-line bg-surface text-muted hover:text-ink hover:border-accent/50'
+              }`}
+            >
+              {pill.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Global Search Input */}
+      <div className="relative">
+        <input
+          type="text"
+          value={searchText}
+          onFocus={() => setDropdownOpen(true)}
+          onChange={e => {
+            setSearchText(e.target.value);
+            setDropdownOpen(true);
+          }}
+          placeholder="Search state, district, tehsil, city, PIN or territory (e.g. Ludhiana, 141001)..."
+          className="crm-saas-input border border-solid border-line-strong w-full py-2 px-3 text-[0.83rem] bg-surface text-ink box-border"
+        />
+
+        {dropdownOpen && (
+          <div className="absolute left-0 right-0 top-full mt-1 z-[110040] max-h-[240px] overflow-y-auto rounded-xl border border-solid border-line bg-surface shadow-2xl p-1.5">
+            {loading ? (
+              <div className="px-3 py-4 text-center text-[0.78rem] text-muted flex items-center justify-center gap-2">
+                <Loader2 size={14} className="animate-spin" /> Searching Location Master…
+              </div>
+            ) : results.length === 0 ? (
+              <div className="px-3 py-4 text-center text-[0.78rem] text-muted">
+                {searchText.trim().length < 2 && level !== 'STATE' && level !== 'TERRITORY'
+                  ? 'Type at least 2 characters (e.g. Ludhiana, Punjab, 141001)...'
+                  : 'No matching locations found.'}
+              </div>
+            ) : (
+              results.map(item => {
+                const isSelected = selectedKeySet.has(item.key);
+                const meta = TERRITORY_LEVEL_META[item.level] || TERRITORY_LEVEL_META.TERRITORY;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={() => handleToggleChip(item)}
+                    className={`w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border border-solid cursor-pointer mb-0.5 transition-colors ${
+                      isSelected
+                        ? 'border-accent/40 bg-accent/10'
+                        : 'border-transparent bg-transparent hover:bg-canvas'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`shrink-0 px-1.5 py-0 rounded text-[0.62rem] font-bold uppercase border border-solid ${meta.badge}`}>
+                          {meta.label}
+                        </span>
+                        <span className="text-[0.82rem] font-semibold text-ink truncate">
+                          {item.label}
+                        </span>
+                      </div>
+                      {item.sublabel && (
+                        <div className="text-[0.7rem] text-muted truncate mt-0.5">
+                          {item.sublabel}
+                        </div>
+                      )}
+                    </div>
+                    {isSelected && <CheckCircle2 size={15} className="text-accent shrink-0" />}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="text-[0.69rem] text-muted mt-1.5 leading-snug">
+        Direct type any State, District, Tehsil, City/Village, PIN code or Sales Territory. Territory chips auto-sync with <strong>Sales Targets &amp; Locations</strong>.
+      </div>
+    </div>
+  );
+}
 
 function getTenantPlaceholderEmail(tenantInfo) {
   const name = String(tenantInfo?.companyName || '').toLowerCase();
@@ -70,6 +355,9 @@ function buildInitialFormData(user, departments, tenantId, currentUserCompany) {
       ...branchArrays,
       work_location_type: user.work_location_type || (user.module_access?.work_location_type) || 'Headquarters',
       work_location_name: user.work_location_name || (user.module_access?.work_location_name) || '',
+      assigned_territory_locations: Array.isArray(user.assigned_territory_locations)
+        ? user.assigned_territory_locations
+        : (Array.isArray(user.module_access?.assigned_territory_locations) ? user.module_access.assigned_territory_locations : []),
       assigned_shift: user.assigned_shift || (user.module_access?.assigned_shift) || '',
       salary_amount: (user.salary_amount !== null && user.salary_amount !== undefined) ? user.salary_amount : ((user.module_access && user.module_access.salary_amount !== undefined) ? user.module_access.salary_amount : ''),
       emp_mobile: user.emp_mobile || '',
@@ -101,6 +389,7 @@ function buildInitialFormData(user, departments, tenantId, currentUserCompany) {
     assigned_branch_codes: [],
     work_location_type: 'Headquarters',
     work_location_name: '',
+    assigned_territory_locations: [],
     assigned_shift: '',
     salary_amount: '',
     emp_mobile: '',
@@ -886,6 +1175,7 @@ export default function AddEditUserModal({
                           assigned_branch_names: [],
                           assigned_branch_codes: [],
                           work_location_name: '',
+                          assigned_territory_locations: [],
                           assigned_shift: ''
                         }));
                       }}
@@ -1084,18 +1374,6 @@ export default function AddEditUserModal({
                       <label className="text-[0.78rem] font-semibold text-ink m-0">
                         Branch Name
                       </label>
-                      {availableBranches.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCustomBranchNameInput(v => !v);
-                            setCustomBranchDraft('');
-                          }}
-                          className="bg-transparent border-0 text-accent text-[0.72rem] font-semibold cursor-pointer p-0 hover:underline"
-                        >
-                          {customBranchNameInput ? 'Done Custom' : '+ Type Custom'}
-                        </button>
-                      )}
                     </div>
 
                     {/* Selected Branch Chips (Single / Multi / All Branches) */}
@@ -1118,13 +1396,20 @@ export default function AddEditUserModal({
                           branchChips.map((chip, idx) => {
                             const isPrimaryChip = idx === 0;
                             const showPrimaryTag = branchChips.length > 1 && isPrimaryChip;
+                            const chipShortUid = String(chip.branchCode || '').match(/^TNT\d+-(B\d+)$/i)?.[1]?.toUpperCase() || '';
+                            const chipCompact = (typeof formatBranchStandard === 'function'
+                              ? formatBranchStandard({ branch_code: chip.branchCode, branch_name: chip.branchName, custom_code: chip.customCode }, scopedAvailableBranches)
+                              : '') || (chip.customCode && chipShortUid ? `${chip.customCode} · ${chipShortUid}` : (chip.customCode ? `${chip.customCode} · ${chip.branchName}` : chip.branchName));
+                            const chipFullTip = (typeof formatBranchTooltip === 'function'
+                              ? formatBranchTooltip({ branch_code: chip.branchCode, branch_name: chip.branchName, custom_code: chip.customCode }, scopedAvailableBranches)
+                              : '') || (chip.branchName && chip.branchCode ? `${chip.branchName} — ${chip.branchCode}` : chip.branchName);
                             return (
                               <span
                                 key={chip.key}
                                 title={
                                   branchChips.length > 1 && !isPrimaryChip
-                                    ? `Click to set "${chip.branchName}" as Primary branch`
-                                    : `${chip.branchName}${chip.branchCode ? ` (${chip.branchCode})` : ''}`
+                                    ? `Click to set "${chipFullTip}" as Primary branch`
+                                    : chipFullTip
                                 }
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.74rem] font-semibold max-w-full border border-solid ${
                                   isPrimaryChip
@@ -1147,8 +1432,8 @@ export default function AddEditUserModal({
                                     <Star size={11} />
                                   </button>
                                 )}
-                                <span className="overflow-hidden text-ellipsis whitespace-nowrap">
-                                  {chip.customCode ? `${chip.customCode} · ` : ''}{chip.branchName}
+                                <span className="overflow-hidden text-ellipsis whitespace-nowrap font-mono">
+                                  {chipCompact}
                                 </span>
                                 <button
                                   type="button"
@@ -1165,84 +1450,49 @@ export default function AddEditUserModal({
                       </div>
                     )}
 
-                    {/* Branch Selector Dropdown (supports 1, 2+, or All Branches) */}
-                    {scopedAvailableBranches.length > 0 && (
-                      <div className="relative">
-                        <Building size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                        <select
-                          value=""
-                          onChange={e => {
-                            const val = e.target.value;
-                            if (!val) return;
-                            if (val === '__ALL__') {
-                              handleSelectAllBranches();
-                              return;
-                            }
-                            if (val === '__custom__') {
-                              setCustomBranchNameInput(true);
-                              return;
-                            }
-                            handleToggleBranchFromList(val);
-                          }}
-                          className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.84rem] box-border"
-                        >
-                          <option value="">
-                            {isAllBranchesSelected
-                              ? 'Switch to specific branch...'
-                              : branchChips.length > 0
-                                ? `+ Add / toggle branch (${branchChips.length} selected)...`
-                                : (canGrantAllBranches ? '-- Select Branch or All Branches --' : '-- Select Assigned Branch --')}
-                          </option>
-                          {canGrantAllBranches && (
-                            <option value="__ALL__">
-                              {isAllBranchesSelected ? '✓ ' : ''}All Branches (Full Tenant Access)
-                            </option>
-                          )}
-                          {scopedAvailableBranches.map(br => {
-                            const brKey = String(br.branch_code || br.branch_name).toLowerCase();
-                            const isAdded = !isAllBranchesSelected && branchChips.some(c => c.key === brKey);
-                            return (
-                              <option key={br.id || br.branch_code} value={br.branch_name}>
-                                {isAdded ? '✓ ' : ''}{br.branch_code ? `${br.branch_code} — ` : ''}{br.branch_name}{isAdded ? ' (Remove)' : ''}
-                              </option>
-                            );
-                          })}
-                          <option value="__custom__">+ Add Custom Branch Chip...</option>
-                        </select>
-                      </div>
-                    )}
-
-                    {/* Custom Branch Chip Adder (when + Type Custom clicked or tenant has no configured branches) */}
-                    {(customBranchNameInput || availableBranches.length === 0) && (
-                      <div className={`flex gap-1.5 ${availableBranches.length > 0 ? 'mt-1.5' : ''}`}>
-                        <div className="relative flex-1">
-                          <Building size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                          <input
-                            type="text"
-                            value={customBranchDraft}
-                            onChange={e => setCustomBranchDraft(e.target.value)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddCustomBranchChip();
-                              }
-                            }}
-                            placeholder="Type branch / unit & press Add"
-                            className="crm-saas-input border border-solid border-line-strong w-full py-2 pr-3 pl-9 text-[0.83rem] box-border"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleAddCustomBranchChip}
-                          disabled={!customBranchDraft.trim()}
-                          className={`inline-flex items-center gap-1 px-3 rounded-xl border border-solid text-[0.78rem] font-semibold transition-colors ${
-                            customBranchDraft.trim()
-                              ? 'bg-accent border-accent text-white cursor-pointer hover:opacity-95'
-                              : 'bg-surface border-line text-muted cursor-not-allowed'
-                          }`}
-                        >
-                          <Plus size={14} /> Add
-                        </button>
+                    {/* Branch Selector Dropdown (supports 1, 2+, or All Branches — registered branches only) */}
+                    {scopedAvailableBranches.length > 0 ? (
+                      <UniversalBranchSelect
+                        onChange={val => {
+                          if (!val) return;
+                          if (val === '__ALL__') {
+                            handleSelectAllBranches();
+                            return;
+                          }
+                          handleToggleBranchFromList(val);
+                        }}
+                        branches={scopedAvailableBranches}
+                        value=""
+                        valueField="name"
+                        mode="form"
+                        hideAllOption
+                        selectedValues={
+                          isAllBranchesSelected
+                            ? ['__ALL__']
+                            : branchChips.flatMap(c => [c.name, c.label, c.code, c.key].filter(Boolean))
+                        }
+                        extraTopOptions={
+                          canGrantAllBranches
+                            ? [{ value: '__ALL__', label: 'All Branches (Full Tenant Access)', isAll: true }]
+                            : []
+                        }
+                        placeholder={
+                          isAllBranchesSelected
+                            ? 'Switch to specific branch...'
+                            : branchChips.length > 0
+                              ? `+ Add / toggle branch (${branchChips.length} selected)...`
+                              : (canGrantAllBranches ? '-- Select Branch or All Branches --' : '-- Select Assigned Branch --')
+                        }
+                        title="BRANCH NAME"
+                        portalZIndex={110050}
+                        triggerStyle={{
+                          minHeight: '38px',
+                          borderRadius: '8px'
+                        }}
+                      />
+                    ) : (
+                      <div className="px-3 py-2.5 rounded-lg border border-dashed border-line-strong bg-canvas text-[0.76rem] text-muted leading-snug">
+                        No registered branches available for this workspace. Please register a branch first in <strong>Settings → Business Profile &amp; Branches</strong>.
                       </div>
                     )}
 
@@ -1272,6 +1522,14 @@ export default function AddEditUserModal({
                       )}
                     </select>
                   </div>
+
+                  {TERRITORY_WORK_LOCATION_TYPES.has(formData.work_location_type) && (
+                    <TerritoryLocationPicker
+                      chips={Array.isArray(formData.assigned_territory_locations) ? formData.assigned_territory_locations : []}
+                      onChange={nextChips => handleChange('assigned_territory_locations', nextChips)}
+                      tenantId={resolvedTenant.tenantId || formData.tenant_id || tenantId || ''}
+                    />
+                  )}
 
                   <div className="col-span-full">
                     <div className="flex justify-between items-center mb-1.5">

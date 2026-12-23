@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, GitBranch, Search } from 'lucide-react';
-import { STANDARD_SWAN_BRANCH_LIST, STANDARD_SWAN_BRANCH_MAP, KNOWN_BRANCH_ALIAS_MAP } from '@/utils/branchAccess';
+import { STANDARD_SWAN_BRANCH_LIST, KNOWN_BRANCH_ALIAS_MAP, formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 
 function calculateMenuPosition(triggerEl) {
   if (!triggerEl || typeof window === 'undefined') return null;
@@ -32,6 +32,12 @@ export default function UniversalBranchSelect({
   allValue = 'All',
   allLabel = 'All Branches',
   allowAll = false,
+  hideAllOption = false,
+  valueField = 'code', // 'code' | 'name' | 'branch_code'
+  extraTopOptions = [],
+  extraBottomOptions = [],
+  selectedValues = null,
+  compact = false,
   disabled = false,
   required = false,
   name = '',
@@ -56,44 +62,126 @@ export default function UniversalBranchSelect({
   const allOptions = useMemo(() => {
     const list = [];
 
-    if (mode === 'filter' || allowAll) {
+    if (Array.isArray(extraTopOptions) && extraTopOptions.length > 0) {
+      extraTopOptions.forEach(item => {
+        if (!item) return;
+        list.push({
+          value: item.value,
+          code: item.label || item.value || '',
+          name: item.subtitle || '',
+          customCode: '',
+          shortUid: '',
+          shortLabel: item.label || String(item.value || ''),
+          subtitle: item.subtitle || '',
+          badge: item.badge ?? item.count ?? null,
+          isAll: Boolean(item.isAll),
+          isExtra: true
+        });
+      });
+    }
+
+    if ((mode === 'filter' || allowAll) && !hideAllOption) {
       list.push({
         value: allValue,
         code: allLabel,
         name: '',
         customCode: '',
+        shortUid: '',
+        shortLabel: allLabel,
+        subtitle: '',
+        badge: null,
         isAll: true
       });
     }
 
     const sourceBranches = (Array.isArray(branches) && branches.length > 0)
-      ? branches.filter(b => b.is_active !== false)
-      : STANDARD_SWAN_BRANCH_LIST;
+      ? branches.filter(b => b && (typeof b === 'string' || b.is_active !== false))
+      : (Array.isArray(branches) && branches.length === 0 ? STANDARD_SWAN_BRANCH_LIST : []);
 
-    sourceBranches.forEach(b => {
-      const code = b.branch_code || b.custom_code || b.id || '';
+    sourceBranches.forEach(rawItem => {
+      if (typeof rawItem === 'string') {
+        const str = rawItem.trim();
+        if (!str) return;
+        const shortLabel = formatBranchStandard(str) || str;
+        const subtitle = formatBranchTooltip(str) || '';
+        const uidMatch = subtitle.match(/—\s*(TNT\d+-B\d+)$/i);
+        const code = uidMatch ? uidMatch[1].toUpperCase() : str;
+        const shortUid = (code.match(/^TNT\d+-(B\d+)$/i)?.[1] || '').toUpperCase();
+        const customCode = shortLabel.includes(' · ') ? shortLabel.split(' · ')[0] : '';
+
+        list.push({
+          value: str,
+          code: code,
+          name: subtitle ? subtitle.replace(/\s*—\s*TNT\d+-B\d+$/i, '') : str,
+          customCode: customCode,
+          shortUid: shortUid,
+          shortLabel: shortLabel,
+          subtitle: subtitle && subtitle !== shortLabel ? subtitle : '',
+          badge: null,
+          isAll: false
+        });
+        return;
+      }
+
+      const b = rawItem;
+      const code = b.branch_code || b.code || b.custom_code || b.id || '';
       const name = b.branch_name || b.name || '';
       const customCode = b.custom_code || b.legacy_code || '';
-      // Form mode preserves legacy / custom code value if expected, or fallback to branch_code
-      const optionValue = customCode || code;
+      const optionValue = valueField === 'name'
+        ? (name || code)
+        : valueField === 'branch_code'
+          ? (b.branch_code || b.code || b.id || customCode || name)
+          : (customCode || code);
+      const shortLabel = formatBranchStandard(b, sourceBranches) || formatBranchStandard(name) || customCode || code || name;
+      const rawTip = formatBranchTooltip(b, sourceBranches) || formatBranchTooltip(name) || (name && code ? `${name} — ${code}` : (name || code));
+      const subtitle = rawTip && rawTip !== shortLabel ? rawTip : '';
+      const shortUid = (String(code).match(/^TNT\d+-(B\d+)$/i)?.[1] || '').toUpperCase();
 
       list.push({
         value: optionValue,
         code: code,
         name: name,
         customCode: customCode,
+        shortUid: shortUid,
+        shortLabel: shortLabel,
+        subtitle: subtitle,
+        badge: b.badge ?? b.count ?? null,
         isAll: false
       });
     });
 
+    if (Array.isArray(extraBottomOptions) && extraBottomOptions.length > 0) {
+      extraBottomOptions.forEach(item => {
+        if (!item) return;
+        list.push({
+          value: item.value,
+          code: item.label || item.value || '',
+          name: item.subtitle || '',
+          customCode: '',
+          shortUid: '',
+          shortLabel: item.label || String(item.value || ''),
+          subtitle: item.subtitle || '',
+          badge: item.badge ?? item.count ?? null,
+          isAll: false,
+          isExtra: true
+        });
+      });
+    }
+
     return list;
-  }, [branches, mode, allValue, allLabel]);
+  }, [branches, mode, allValue, allLabel, allowAll, hideAllOption, valueField, extraTopOptions, extraBottomOptions]);
 
   // Resolve selected option matching current value
   const selectedOption = useMemo(() => {
-    if (mode === 'filter' || allowAll) {
-      if (!value || value === allValue || value === 'All' || value.toLowerCase?.() === 'all companies') {
-        return allOptions[0];
+    if (value !== undefined && value !== null && value !== '') {
+      const valUpper = String(value).toUpperCase().trim();
+      const extraMatch = allOptions.find(o => o.isExtra && String(o.value).toUpperCase() === valUpper);
+      if (extraMatch) return extraMatch;
+    }
+
+    if ((mode === 'filter' || allowAll) && !hideAllOption) {
+      if (!value || value === allValue || value === 'All' || String(value).toLowerCase() === 'all companies') {
+        return allOptions.find(o => o.isAll && !o.isExtra) || allOptions[0] || null;
       }
     }
     if (!value && mode === 'form') {
@@ -103,27 +191,33 @@ export default function UniversalBranchSelect({
     const valUpper = String(value || '').toUpperCase().trim();
     if (!valUpper) return null;
 
-    // Direct match by value, code, or customCode
-    const directMatch = allOptions.find(o => 
-      String(o.value).toUpperCase() === valUpper ||
-      String(o.code).toUpperCase() === valUpper ||
-      String(o.customCode).toUpperCase() === valUpper
+    // Direct match by value, code, customCode, or name
+    const directMatch = allOptions.find(o =>
+      !o.isAll && !o.isExtra && (
+        String(o.value).toUpperCase() === valUpper ||
+        String(o.code).toUpperCase() === valUpper ||
+        String(o.customCode).toUpperCase() === valUpper ||
+        (o.name && String(o.name).toUpperCase() === valUpper)
+      )
     );
     if (directMatch) return directMatch;
 
     // Match via standard alias map
     for (const [key, aliases] of Object.entries(KNOWN_BRANCH_ALIAS_MAP)) {
       if (key === valUpper || aliases.some(a => a.toUpperCase() === valUpper)) {
-        const found = allOptions.find(o => 
-          String(o.value).toUpperCase() === key ||
-          String(o.customCode).toUpperCase() === key
+        const found = allOptions.find(o =>
+          !o.isAll && !o.isExtra && (
+            String(o.value).toUpperCase() === key ||
+            String(o.customCode).toUpperCase() === key ||
+            String(o.code).toUpperCase() === key
+          )
         );
         if (found) return found;
       }
     }
 
     return null;
-  }, [allOptions, value, mode, allValue]);
+  }, [allOptions, value, mode, allValue, allowAll, hideAllOption]);
 
   // Filtered options based on search query
   const filteredOptions = useMemo(() => {
@@ -132,7 +226,9 @@ export default function UniversalBranchSelect({
     return allOptions.filter(o => 
       o.code.toLowerCase().includes(q) ||
       o.name.toLowerCase().includes(q) ||
-      (o.customCode && o.customCode.toLowerCase().includes(q))
+      (o.customCode && o.customCode.toLowerCase().includes(q)) ||
+      (o.shortUid && o.shortUid.toLowerCase().includes(q)) ||
+      (o.shortLabel && o.shortLabel.toLowerCase().includes(q))
     );
   }, [allOptions, searchQuery]);
 
@@ -256,38 +352,31 @@ export default function UniversalBranchSelect({
         disabled={disabled}
         onClick={() => (isOpen ? closeMenu() : openMenu())}
         onKeyDown={handleKeyDown}
-        title={selectedOption ? `${selectedOption.code} ${selectedOption.name}`.trim() : placeholder}
-        className={`flex items-center gap-2 w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border border-solid bg-surface text-ink outline-none transition-all text-left box-border ${
+        title={selectedOption ? (selectedOption.isAll ? selectedOption.code : (selectedOption.subtitle || selectedOption.shortLabel)) : placeholder}
+        className={`flex items-center gap-2 w-full ${compact ? 'min-h-[32px] h-8 px-2 py-0.5 text-[12px]' : 'min-h-[38px] px-2.5 py-1.5'} rounded-lg border border-solid bg-surface text-ink outline-none transition-all text-left box-border ${
           isOpen
             ? 'border-accent ring-[3px] ring-accent/15'
             : 'border-line-strong hover:border-accent/60'
         } ${disabled ? 'cursor-not-allowed opacity-65 bg-canvas' : 'cursor-pointer'}`}
         style={triggerStyle}
       >
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--crm-menu-tint,rgba(79,70,229,0.08))] text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))] shrink-0">
-          <GitBranch size={13} strokeWidth={2} />
+        <span className={`inline-flex items-center justify-center ${compact ? 'w-5 h-5' : 'w-6 h-6'} rounded-md bg-[var(--crm-menu-tint,rgba(79,70,229,0.08))] text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))] shrink-0`}>
+          <GitBranch size={compact ? 11 : 13} strokeWidth={2} />
         </span>
 
         <span className="min-w-0 flex-1 leading-tight">
           {selectedOption ? (
-            selectedOption.isAll ? (
-              <span className="block font-bold text-[13px] text-ink whitespace-nowrap">
-                {selectedOption.code}
+            selectedOption.isAll || selectedOption.isExtra ? (
+              <span className={`block font-bold ${compact ? 'text-[12px]' : 'text-[13px]'} text-ink truncate`}>
+                {selectedOption.shortLabel}
               </span>
             ) : (
-              <>
-                <span className="block font-bold font-mono text-[12.5px] text-ink truncate">
-                  {selectedOption.code}
-                </span>
-                {selectedOption.name && (
-                  <span className="block text-[11px] text-muted truncate">
-                    {selectedOption.name}
-                  </span>
-                )}
-              </>
+              <span className={`block font-bold font-mono ${compact ? 'text-[11.5px]' : 'text-[12.5px]'} text-ink truncate`}>
+                {selectedOption.shortLabel}{selectedOption.badge != null ? ` (${selectedOption.badge})` : ''}
+              </span>
             )
           ) : (
-            <span className="block text-[13px] text-muted whitespace-nowrap">
+            <span className={`block ${compact ? 'text-[12px]' : 'text-[13px]'} text-muted truncate`}>
               {placeholder}
             </span>
           )}
@@ -353,7 +442,16 @@ export default function UniversalBranchSelect({
             className="flex-1 min-h-0 overflow-y-auto p-1.5"
           >
             {filteredOptions.map((opt, index) => {
-              const isSelected = selectedOption && (opt.value === selectedOption.value || (opt.isAll && selectedOption.isAll));
+              const isSelected = Array.isArray(selectedValues)
+                ? selectedValues.some(sv => {
+                    const svUpper = String(sv || '').toUpperCase().trim();
+                    return svUpper && (
+                      svUpper === String(opt.value || '').toUpperCase().trim() ||
+                      svUpper === String(opt.code || '').toUpperCase().trim() ||
+                      (opt.name && svUpper === String(opt.name).toUpperCase().trim())
+                    );
+                  })
+                : Boolean(selectedOption && (opt.value === selectedOption.value || (opt.isAll && selectedOption.isAll && !opt.isExtra && !selectedOption.isExtra)));
               const isActive = index === activeIndex;
 
               return (
@@ -361,6 +459,7 @@ export default function UniversalBranchSelect({
                   key={opt.code ? `${opt.code}_${opt.value}` : `${opt.value}_${index}`}
                   role="option"
                   aria-selected={isSelected}
+                  title={opt.isAll ? opt.code : (opt.subtitle || opt.shortLabel)}
                   data-active={isActive ? 'true' : undefined}
                   onMouseDown={(e) => e.preventDefault()}
                   onPointerMove={() => setActiveIndex(index)}
@@ -386,26 +485,38 @@ export default function UniversalBranchSelect({
 
                   {/* Option Content: Bold Code on Top, Name Below */}
                   <div className="flex-1 min-w-0 leading-tight">
-                    {opt.isAll ? (
-                      <span
-                        className={`block font-bold text-[13px] ${
-                          isSelected ? 'text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))]' : 'text-ink'
-                        }`}
-                      >
-                        {opt.code}
-                      </span>
-                    ) : (
+                    {opt.isAll || opt.isExtra ? (
                       <>
                         <span
-                          className={`block font-bold font-mono text-[12.5px] ${
+                          className={`block font-bold text-[13px] truncate ${
                             isSelected ? 'text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))]' : 'text-ink'
                           }`}
                         >
-                          {opt.code}
+                          {opt.shortLabel}
                         </span>
-                        {opt.name && (
+                        {opt.subtitle && (
                           <span className="block text-[11px] text-muted truncate">
-                            {opt.name}
+                            {opt.subtitle}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span
+                          className={`flex items-center gap-1.5 font-bold font-mono text-[12.5px] ${
+                            isSelected ? 'text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))]' : 'text-ink'
+                          }`}
+                        >
+                          <span className="truncate">{opt.shortLabel}</span>
+                          {opt.badge != null && (
+                            <span className="shrink-0 font-sans text-[10.5px] font-semibold px-1.5 py-0 rounded-full bg-canvas border border-solid border-line text-muted tabular-nums">
+                              {opt.badge}
+                            </span>
+                          )}
+                        </span>
+                        {opt.subtitle && (
+                          <span className="block text-[11px] text-muted truncate">
+                            {opt.subtitle}
                           </span>
                         )}
                       </>

@@ -8,6 +8,7 @@ import { Clock, Search, ShieldCheck, Globe, Monitor, Smartphone, Cpu, AlertCircl
 import { getAuditLogs } from '@/app/actions/audit';
 import { formatISTDateTime } from '../utils/userManagementUtils';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 const DEFAULT_AUDIT_LOGS_COL_WIDTHS = {
   user: 210,
@@ -323,25 +324,23 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
           />
 
-          <select
-            value={selectedBranch}
-            onChange={e => {
-              setSelectedBranch(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Filter Audit Logs by Branch"
-            title="Filter by Branch"
-            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[165px] ${
-              selectedBranch !== 'All'
-                ? 'border-accent bg-accent/12 text-accent'
-                : 'border-line bg-surface text-ink'
-            }`}
-          >
-            <option value="All">All Branches</option>
-            {branchOptions.map(b => (
-              <option key={b.name} value={b.name}>{b.name} ({b.count})</option>
-            ))}
-          </select>
+          <div className="w-[calc(50%-0.25rem)] sm:w-[170px]">
+            <UniversalBranchSelect
+              mode="filter"
+              valueField="name"
+              compact
+              value={selectedBranch}
+              onChange={val => {
+                setSelectedBranch(val);
+                setCurrentPage(1);
+              }}
+              branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
+              allValue="All"
+              allLabel="All Branches"
+              title="FILTER BY BRANCH"
+              portalZIndex={110050}
+            />
+          </div>
 
           <select
             value={moduleFilter}

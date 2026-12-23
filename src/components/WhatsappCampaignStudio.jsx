@@ -23,6 +23,8 @@ import {
 } from '@/app/actions/whatsappCampaigns';
 import { getCategoryMeta, getRecipientMeta } from '@/components/WhatsappOfficial';
 import { fastSnapshot, rememberSnapshot, readSnapshot, applyDeltaSnapshot, writeSnapshot, mergeRecords, signalUpdate } from '@/utils/whatsappOfficialCache';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 const AUDIENCE_TYPES = [
   { 
@@ -1308,8 +1310,11 @@ export default function WhatsappCampaignStudio({
                         </td>
 
                         {/* Target Branch */}
-                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                          🏢 {camp.branchFilter || 'Universal / All'}
+                        <td
+                          style={{ padding: '0.85rem 1rem', fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}
+                          title={camp.branchFilter && camp.branchFilter !== 'All' ? (formatBranchTooltip(camp.branchFilter, tenantBranches) || undefined) : undefined}
+                        >
+                          🏢 {camp.branchFilter && camp.branchFilter !== 'All' ? (formatBranchStandard(camp.branchFilter, tenantBranches) || camp.branchFilter) : 'Universal / All'}
                         </td>
 
                         {/* Template */}
@@ -1566,32 +1571,18 @@ export default function WhatsappCampaignStudio({
                       <label style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.35rem' }}>
                         <Building2 size={15} color="var(--accent-color, #2563eb)" /> Target Branch Filter:
                       </label>
-                      <select
-                        className={crmStyles.field}
+                      <UniversalBranchSelect
+                        mode="filter"
+                        valueField="name"
                         value={selectedBranch}
-                        onChange={e => setSelectedBranch(e.target.value)}
-                        style={{ width: '100%', padding: '0.6rem 0.85rem', borderRadius: '8px', fontSize: '0.86rem', fontWeight: 700 }}
-                      >
-                        <option value="All">🌐 All Branches (Universal / Group-Wide)</option>
-                        {tenantBranches && tenantBranches.length > 0 ? (
-                          tenantBranches.map(b => (
-                            <option key={b.branch_code || b.id} value={b.branch_name}>
-                              🏢 {b.branch_name} {b.custom_code ? `(${b.custom_code})` : ''}
-                            </option>
-                          ))
-                        ) : (
-                          <>
-                            <option value="New Swan Group (Headquarters)">🏢 New Swan Group (Headquarters)</option>
-                            <option value="New Swan Multitech Limited Raian">🏢 New Swan Multitech Limited Raian (NSMLR)</option>
-                            <option value="New Swan Technologies Limited Paharuwal">🏢 New Swan Technologies Limited Paharuwal (NSTLP)</option>
-                            <option value="New Swan Enterprises - 1">🏢 New Swan Enterprises - 1 (NSE1)</option>
-                            <option value="New Swan Enterprises - 2">🏢 New Swan Enterprises - 2 (NSE2)</option>
-                            <option value="New Swan Enterprises - 3">🏢 New Swan Enterprises - 3 (NSE3)</option>
-                            <option value="New Swan Enterprises - 4">🏢 New Swan Enterprises - 4 (NSE4)</option>
-                            <option value="New Swan Autocomp Pvt. Ltd.">🏢 New Swan Autocomp Pvt. Ltd. (NSACPL1)</option>
-                          </>
-                        )}
-                      </select>
+                        onChange={val => setSelectedBranch(val)}
+                        branches={tenantBranches}
+                        allValue="All"
+                        allLabel="All Branches (Universal / Group-Wide)"
+                        placeholder="Select Target Branch"
+                        title="TARGET BRANCH FILTER"
+                        portalZIndex={110050}
+                      />
                     </div>
                   </div>
 
@@ -1603,7 +1594,7 @@ export default function WhatsappCampaignStudio({
                         Choose Target Audience Segment
                       </label>
                       <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                        Filtered for branch: <strong>{selectedBranch}</strong>
+                        Filtered for branch: <strong title={selectedBranch !== 'All' ? (formatBranchTooltip(selectedBranch, tenantBranches) || undefined) : undefined}>{selectedBranch !== 'All' ? (formatBranchStandard(selectedBranch, tenantBranches) || selectedBranch) : 'All Branches'}</strong>
                       </span>
                     </div>
 
@@ -2103,8 +2094,13 @@ export default function WhatsappCampaignStudio({
                                       </span>
                                     )}
                                   </td>
-                                  <td style={{ padding: '0.5rem 0.85rem', color: 'var(--text-secondary)' }}>
-                                    {rec.tag || selectedBranch}
+                                  <td
+                                    style={{ padding: '0.5rem 0.85rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}
+                                    title={formatBranchTooltip(rec.tag || selectedBranch, tenantBranches) || undefined}
+                                  >
+                                    {(rec.tag || selectedBranch) === 'All'
+                                      ? 'All Branches'
+                                      : (formatBranchStandard(rec.tag || selectedBranch, tenantBranches) || rec.tag || selectedBranch)}
                                   </td>
                                 </tr>
                               );
@@ -2606,7 +2602,7 @@ export default function WhatsappCampaignStudio({
                           Campaign Summary & Launch Review
                         </h4>
                         <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                          Ready to broadcast to <strong>{Number(currentTargetCount || 0).toLocaleString()} recipients</strong> in <strong>{selectedBranch}</strong>.
+                          Ready to broadcast to <strong>{Number(currentTargetCount || 0).toLocaleString()} recipients</strong> in <strong title={selectedBranch !== 'All' ? (formatBranchTooltip(selectedBranch, tenantBranches) || undefined) : undefined}>{selectedBranch !== 'All' ? (formatBranchStandard(selectedBranch, tenantBranches) || selectedBranch) : 'All Branches'}</strong>.
                         </div>
                       </div>
 
@@ -2790,14 +2786,14 @@ export default function WhatsappCampaignStudio({
             </div>
 
             <div style={{ fontSize: '0.88rem', color: 'var(--text-primary)', lineHeight: 1.5 }}>
-              Are you sure you want to {sendMode === 'scheduled' ? 'schedule' : 'broadcast'} this WhatsApp campaign to <strong>{Number(currentTargetCount || 0).toLocaleString()} {AUDIENCE_TYPES.find(a => a.id === selectedAudience)?.label}</strong> in <strong>{selectedBranch}</strong>?
+              Are you sure you want to {sendMode === 'scheduled' ? 'schedule' : 'broadcast'} this WhatsApp campaign to <strong>{Number(currentTargetCount || 0).toLocaleString()} {AUDIENCE_TYPES.find(a => a.id === selectedAudience)?.label}</strong> in <strong title={selectedBranch !== 'All' ? (formatBranchTooltip(selectedBranch, tenantBranches) || undefined) : undefined}>{selectedBranch !== 'All' ? (formatBranchStandard(selectedBranch, tenantBranches) || selectedBranch) : 'All Branches'}</strong>?
             </div>
 
             <div style={{ padding: '0.75rem', background: 'var(--th-bg)', borderRadius: '8px', fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
               <div><strong>Campaign Name:</strong> {campaignName || 'Standard Broadcast'}</div>
               <div><strong>Template:</strong> {activeTemplate?.template_name}</div>
               <div><strong>Audience:</strong> {AUDIENCE_TYPES.find(a => a.id === selectedAudience)?.label} ({activeSubFiltersText})</div>
-              <div><strong>Branch Filter:</strong> {selectedBranch}</div>
+              <div><strong>Branch Filter:</strong> <span title={selectedBranch !== 'All' ? (formatBranchTooltip(selectedBranch, tenantBranches) || undefined) : undefined}>{selectedBranch !== 'All' ? (formatBranchStandard(selectedBranch, tenantBranches) || selectedBranch) : 'All Branches'}</span></div>
               <div><strong>Delivery Mode:</strong> {sendMode === 'scheduled' ? `📅 Scheduled for ${scheduledAt} IST` : '⚡ Send Immediately (Now)'}</div>
               <div><strong>Anti-Spam Safeguards:</strong> Max 3 msgs/contact/day • Auto-retry 3 attempts/3 days</div>
             </div>

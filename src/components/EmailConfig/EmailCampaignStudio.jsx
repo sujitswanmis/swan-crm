@@ -10,6 +10,8 @@ import {
 import { crmStyles, useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { compileEmailTemplateHtml } from '@/utils/emailTemplateCompiler';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import {
   getEmailCampaignAudienceStats,
   getEmailCampaignAudiencePreview,
@@ -886,14 +888,16 @@ export default function EmailCampaignStudio({
                     </div>
                     <div>
                       <label style={{ fontSize: '0.8rem', fontWeight: 700, display: 'block', marginBottom: '0.35rem' }}>Target Branch Filter:</label>
-                      <select
+                      <UniversalBranchSelect
+                        mode="filter"
                         value={selectedBranch}
-                        onChange={e => setSelectedBranch(e.target.value)}
-                        style={{ width: '100%', padding: '0.55rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}
-                      >
-                        <option value="All">🌐 All Branches (Universal)</option>
-                        {branchOptions.map(b => <option key={b} value={b}>{b}</option>)}
-                      </select>
+                        onChange={val => setSelectedBranch(val)}
+                        branches={branchOptions}
+                        allValue="All"
+                        allLabel="All Branches (Universal)"
+                        title="TARGET BRANCH FILTER"
+                        portalZIndex={110050}
+                      />
                     </div>
                   </div>
 
@@ -1030,7 +1034,12 @@ export default function EmailCampaignStudio({
                               <td style={{ padding: '0.45rem 0.75rem', fontWeight: 600 }}>{rec.name}</td>
                               <td style={{ padding: '0.45rem 0.75rem', color: 'var(--text-secondary)' }}>{rec.subName}</td>
                               <td style={{ padding: '0.45rem 0.75rem', color: rec.email === 'N/A' ? '#dc2626' : '#059669', fontWeight: 600 }}>{rec.email}</td>
-                              <td style={{ padding: '0.45rem 0.75rem', color: 'var(--text-secondary)' }}>{rec.tag}</td>
+                              <td
+                                style={{ padding: '0.45rem 0.75rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}
+                                title={rec.tag ? (formatBranchTooltip(rec.tag) || undefined) : undefined}
+                              >
+                                {rec.tag ? (formatBranchStandard(rec.tag) || rec.tag) : '—'}
+                              </td>
                             </tr>
                           ))}
                         </tbody>

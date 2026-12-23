@@ -1152,7 +1152,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
 
       if (!alreadyExists && bCode) {
         const cleanName = b.branch_name || bCode;
-        const displayName = b.branch_code ? `${b.branch_code} — ${cleanName}` : cleanName;
+        const displayName = cleanName;
 
         // Determine parent HQ code strictly
         let parentHqCode = b.tenant_code || b.company || 'NEW_SWAN_GROUP';
@@ -1172,6 +1172,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           id: b.id || bCode,
           name: displayName,
           code: bCode,
+          custom_code: b.custom_code || b.legacy_code || '',
           type: isHQ ? 'headquarters' : 'branch',
           hqCode: parentHqCode,
           group: b.company || 'Branch Office',
@@ -2524,7 +2525,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       label="🏢 Headquarters"
                       title="HEADQUARTERS"
                       style={{ flex: '1 1 220px', minWidth: '210px' }}
-                      branches={hqOptions.map(hq => ({ branch_code: hq.code, branch_name: hq.name }))}
+                      branches={hqOptions.map(hq => ({ branch_code: hq.code, branch_name: hq.name, custom_code: hq.custom_code || '' }))}
                       value={selectedHqForAllocation}
                       placeholder="Select Headquarters"
                       onChange={handleHqChange}
@@ -2534,7 +2535,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       title="BRANCH / OFFICE"
                       style={{ flex: '1 1 240px', minWidth: '220px' }}
                       branches={(branchOptionsForSelectedHq.length > 0
-                        ? branchOptionsForSelectedHq.map(b => ({ branch_code: b.code || b.name, branch_name: b.name }))
+                        ? branchOptionsForSelectedHq.map(b => ({ branch_code: b.code || b.name, branch_name: b.name, custom_code: b.custom_code || '' }))
                         : [{ branch_code: selectedHqForAllocation, branch_name: `${selectedHqForAllocation} (Headquarters)` }])}
                       value={selectedClientForAllocation}
                       placeholder="Select Branch / Office"

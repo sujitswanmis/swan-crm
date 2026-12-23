@@ -1,153 +1,95 @@
 'use server';
 
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
-import { requireAuthenticatedUser, requireAdminUser } from '@/lib/serverAuthGuard';
-
-const getAdminClient = () => {
-  return createSupabaseClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY
-  );
-};
+import {
+  getStatesCentral,
+  createStateCentral,
+  getDistrictsCentral,
+  createDistrictCentral,
+  createSubdistrictCentral,
+  resolveLocationAliasCentral,
+  submitLocationRequest
+} from '@/app/actions/centralLocationMaster';
 
 /**
- * 100% DATABASE-DRIVEN LOCATION MASTER ACTIONS
- * Absolutely ZERO hardcoded state/district arrays or fake fallbacks!
+ * Legacy compatibility facade delegating directly to centralLocationMaster.js
+ * Preserves existing signatures & field shapes (name/code + state_name/district_name).
  */
 
 export async function getStates() {
-  await requireAuthenticatedUser();
-  const adminClient = getAdminClient();
-  const { data, error } = await adminClient
-    .from('location_states')
-    .select('*')
-    .eq('is_active', true)
-    .order('state_name', { ascending: true });
-
-  if (error) {
-    console.error('Error fetching location_states from DB:', error.message);
-    return [];
-  }
-  return data || [];
+  const rows = await getStatesCentral();
+  return (rows || []).map(s => ({
+    ...s,
+    name: s.name || s.state_name || '',
+    code: s.state_code || s.code || ''
+  }));
 }
 
-export async function createState(stateData) {
-  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
-  const adminClient = getAdminClient();
-  const stateCode = stateData.code ? stateData.code.toUpperCase() : stateData.name.slice(0, 3).toUpperCase();
-  const nameNorm = stateData.name.trim().toLowerCase();
-
-  const { data, error } = await adminClient
-    .from('location_states')
-    .insert([{
-      country_id: stateData.country_id || '00000000-0000-0000-0000-000000000001',
-      state_code: stateCode,
-      state_name: stateData.name,
-      name_normalized: nameNorm,
-      state_type: stateData.state_type || 'STATE',
-      official_code: stateData.official_code || null
-    }])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data;
+export async function createState(stateData = {}) {
+  const data = await createStateCentral({
+    country_id: stateData.country_id,
+    state_name: stateData.state_name || stateData.name,
+    state_code: stateData.state_code || stateData.code,
+    state_type: stateData.state_type || 'STATE',
+    official_code: stateData.official_code || ''
+  });
+  return {
+    ...data,
+    name: data.name || data.state_name || '',
+    code: data.state_code || data.code || ''
+  };
 }
 
 export async function getDistricts(stateId) {
-  await requireAuthenticatedUser();
   if (!stateId) return [];
-  const adminClient = getAdminClient();
-  const { data, error } = await adminClient
-    .from('location_districts')
-    .select('*')
-    .eq('state_id', stateId)
-    .eq('is_active', true)
-    .order('district_name', { ascending: true });
+  const rows = await getDistrictsCentral(stateId);
+  return (rows || []).map(d => ({
+    ...d,
+    name: d.name || d.district_name || '',
+    code: d.district_code || d.code || ''
+  }));
+}
 
-  if (error) {
-    console.error('Error fetching location_districts from DB:', error.message);
-    return [];
+export async function createDistrict(districtData = {}) {
+  const data = await createDistrictCentral({
+    state_id: districtData.state_id,
+    district_name: districtData.district_name || districtData.name,
+    district_code: districtData.district_code || districtData.code,
+    official_code: districtData.official_code || ''
+  });
+  return {
+    ...data,
+    name: data.name || data.district_name || '',
+    code: data.district_code || data.code || ''
+  };
+}
+
+export async function createSubdistrict(subdistrictData = {}) {
+  const res = await createSubdistrictCentral({
+    state_id: subdistrictData.state_id,
+    district_id: subdistrictData.district_id,
+    district_name: subdistrictData.district_name,
+    subdistrict_name: subdistrictData.subdistrict_name || subdistrictData.name,
+    subdistrict_code: subdistrictData.subdistrict_code || subdistrictData.code,
+    subdistrict_type: subdistrictData.subdistrict_type || 'TEHSIL'
+  });
+  if (res && res.success === false) {
+    throw new Error(res.error || 'Failed to register sub-district.');
   }
-  return data || [];
-}
-
-export async function createDistrict(districtData) {
-  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
-  const adminClient = getAdminClient();
-  const distCode = districtData.code ? districtData.code.toUpperCase() : `DIST-${Date.now().toString(36).toUpperCase()}`;
-  const nameNorm = districtData.name.trim().toLowerCase();
-
-  const { data, error } = await adminClient
-    .from('location_districts')
-    .insert([{
-      country_id: districtData.country_id || '00000000-0000-0000-0000-000000000001',
-      state_id: districtData.state_id,
-      district_code: distCode,
-      district_name: districtData.name,
-      name_normalized: nameNorm,
-      official_code: districtData.official_code || null
-    }])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data;
-}
-
-export async function createSubdistrict(subdistrictData) {
-  await requireAdminUser({ allowModuleKeys: ['location_master', 'settings'], requireWrite: true });
-  const adminClient = getAdminClient();
-  const subCode = subdistrictData.code ? subdistrictData.code.toUpperCase() : `SUB-${Date.now().toString(36).toUpperCase()}`;
-  const nameNorm = subdistrictData.name.trim().toLowerCase();
-
-  const { data, error } = await adminClient
-    .from('location_subdistricts')
-    .insert([{
-      country_id: subdistrictData.country_id || '00000000-0000-0000-0000-000000000001',
-      state_id: subdistrictData.state_id,
-      district_id: subdistrictData.district_id,
-      subdistrict_code: subCode,
-      subdistrict_name: subdistrictData.name,
-      subdistrict_type: subdistrictData.subdistrict_type || 'TEHSIL',
-      name_normalized: nameNorm,
-      official_code: subdistrictData.official_code || null
-    }])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data;
+  const data = res?.data || res;
+  return {
+    ...data,
+    name: data?.name || data?.subdistrict_name || '',
+    code: data?.subdistrict_code || data?.code || ''
+  };
 }
 
 export async function resolveLocationAlias(rawName) {
-  await requireAuthenticatedUser();
   if (!rawName) return null;
-  const adminClient = getAdminClient();
-  const norm = rawName.trim().toLowerCase();
-
-  const { data } = await adminClient
-    .from('location_aliases')
-    .select('*')
-    .ilike('alias_normalized', norm)
-    .eq('is_active', true)
-    .maybeSingle();
-
-  if (data?.canonical_location_id) {
-    return data.alias_name;
-  }
-  return rawName.trim();
+  const result = await resolveLocationAliasCentral(rawName, 'DISTRICT');
+  if (result?.name) return result.name;
+  return String(rawName).trim();
 }
 
-export async function createLocationRequest(reqData) {
-  await requireAuthenticatedUser();
-  const adminClient = getAdminClient();
-  const { data, error } = await adminClient
-    .from('location_requests')
-    .insert([reqData])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data;
+export async function createLocationRequest(reqData = {}) {
+  return await submitLocationRequest(reqData);
 }

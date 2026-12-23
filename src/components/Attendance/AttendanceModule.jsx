@@ -12,6 +12,7 @@ import {
   Award, Sliders, Settings, Plus, Edit2, Trash2, Navigation, ShieldAlert, Database
 } from 'lucide-react';
 import DateRangePicker from '@/components/common/DateRangePicker';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import {
   getTodayAttendance,
   punchIn,
@@ -5425,30 +5426,24 @@ export default function AttendanceModule({
                   <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5">
-                <MapPin size={13} className="text-muted" />
-                <select
-                  className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+              <div className="flex items-center gap-1.5 min-w-[180px]">
+                <MapPin size={13} className="text-muted shrink-0" />
+                <UniversalBranchSelect
+                  mode="filter"
+                  valueField="name"
+                  compact
                   value={selectedShiftPolicyBranch}
-                  onChange={(e) => {
-                    setSelectedShiftPolicyBranch(e.target.value);
+                  onChange={(val) => {
+                    setSelectedShiftPolicyBranch(val);
                     setActiveShiftIndex(0);
                   }}
-                  title="Select Branch / Plant"
-                >
-                  {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
-                    <option value="All Branches">All Branches (Default)</option>
-                  )}
-                  {scopedPolicyBranches.map((b) => {
-                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
-                    const bCode = b?.branch_code || b?.id || '';
-                    return (
-                      <option key={b.id || bName} value={bName}>
-                        {bCode ? `${bCode} — ` : ''}{bName}
-                      </option>
-                    );
-                  })}
-                </select>
+                  branches={scopedPolicyBranches}
+                  allValue="All Branches"
+                  allLabel="All Branches (Default)"
+                  hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
+                  title="SELECT BRANCH / PLANT"
+                  portalZIndex={110050}
+                />
               </div>
             </div>
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30">
@@ -5484,25 +5479,20 @@ export default function AttendanceModule({
                   <span>{resolvedWorkspaceCompany || selectedLeaveCompany} ({resolvedTenantCode})</span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5">
-                <MapPin size={13} className="text-muted" />
-                <select
-                  className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+              <div className="flex items-center gap-1.5 min-w-[180px]">
+                <MapPin size={13} className="text-muted shrink-0" />
+                <UniversalBranchSelect
+                  mode="filter"
+                  valueField="name"
+                  compact
                   value={selectedLeaveBranch}
-                  onChange={(e) => setSelectedLeaveBranch(e.target.value)}
-                  title="Select Branch / Plant"
-                >
-                  <option value="All Branches">All Branches (Default)</option>
-                  {availableLeaveBranches.map((b) => {
-                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
-                    const bCode = b?.branch_code || b?.id || '';
-                    return (
-                      <option key={b.id || bName} value={bName}>
-                        {bCode ? `${bCode} — ` : ''}{bName}
-                      </option>
-                    );
-                  })}
-                </select>
+                  onChange={(val) => setSelectedLeaveBranch(val)}
+                  branches={availableLeaveBranches}
+                  allValue="All Branches"
+                  allLabel="All Branches (Default)"
+                  title="SELECT BRANCH / PLANT"
+                  portalZIndex={110050}
+                />
               </div>
             </div>
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30">
@@ -5538,27 +5528,21 @@ export default function AttendanceModule({
                   <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5">
-                <MapPin size={13} className="text-muted" />
-                <select
-                  className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+              <div className="flex items-center gap-1.5 min-w-[180px]">
+                <MapPin size={13} className="text-muted shrink-0" />
+                <UniversalBranchSelect
+                  mode="filter"
+                  valueField="name"
+                  compact
                   value={selectedShiftPolicyBranch}
-                  onChange={(e) => handleSelectGeofenceBranch(e.target.value)}
-                  title="Select Branch / Plant"
-                >
-                  {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
-                    <option value="All Branches">All Branches (Default)</option>
-                  )}
-                  {scopedPolicyBranches.map((b) => {
-                    const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
-                    const bCode = b?.branch_code || b?.id || '';
-                    return (
-                      <option key={b.id || bName} value={bName}>
-                        {bCode ? `${bCode} — ` : ''}{bName}
-                      </option>
-                    );
-                  })}
-                </select>
+                  onChange={(val) => handleSelectGeofenceBranch(val)}
+                  branches={scopedPolicyBranches}
+                  allValue="All Branches"
+                  allLabel="All Branches (Default)"
+                  hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
+                  title="SELECT BRANCH / PLANT"
+                  portalZIndex={110050}
+                />
               </div>
             </div>
             <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-solid ${
@@ -9509,24 +9493,18 @@ export default function AttendanceModule({
                     <label className="block text-[13px] font-semibold text-ink mb-1.5">
                       Branch / Manufacturing Plant *
                     </label>
-                    <select
-                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm font-semibold outline-none"
+                    <UniversalBranchSelect
+                      mode="filter"
+                      valueField="name"
                       value={locationForm.branch_name || selectedShiftPolicyBranch}
-                      onChange={(e) => setLocationForm({ ...locationForm, branch_name: e.target.value })}
-                    >
-                      {(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1) && (
-                        <option value="All Branches">All Branches (Company-wide Default)</option>
-                      )}
-                      {scopedPolicyBranches.map((b) => {
-                        const bName = typeof b === 'string' ? b : (b.name || b.branch_name || b.code);
-                        const bCode = b?.branch_code || b?.id || '';
-                        return (
-                          <option key={b.id || bName} value={bName}>
-                            {bCode ? `${bCode} — ` : ''}{bName}
-                          </option>
-                        );
-                      })}
-                    </select>
+                      onChange={(val) => setLocationForm({ ...locationForm, branch_name: val })}
+                      branches={scopedPolicyBranches}
+                      allValue="All Branches"
+                      allLabel="All Branches (Company-wide Default)"
+                      hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
+                      title="BRANCH / MANUFACTURING PLANT"
+                      portalZIndex={110050}
+                    />
                   </div>
 
                   <div>

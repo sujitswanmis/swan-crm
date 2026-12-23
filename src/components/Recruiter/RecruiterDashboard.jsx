@@ -20,7 +20,7 @@ import { getRecruitersList, getTeamMembers } from '@/app/actions/team';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
-import { formatBranchStandard } from '@/utils/branchAccess';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import { showSyncToast } from '@/utils/offlineSync';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { submitRecruiterChange, useRecruiterLists } from '@/utils/recruiterLocalDb';
@@ -4736,19 +4736,15 @@ export default function RecruiterDashboard({
                             );
                           }
                           const standardStr = formatBranchStandard(rawVal, availableBranches);
-                          const parts = standardStr.includes(' — ') ? standardStr.split(' — ') : [standardStr, ''];
-                          const branchCode = parts[0];
-                          const branchName = parts[1] || branchCode;
+                          const branchTooltip = formatBranchTooltip(rawVal, availableBranches) || standardStr;
 
                           return (
-                            <div className="flex flex-col gap-1" title={standardStr}>
-                              <span className="font-semibold text-ink text-[13px] leading-snug whitespace-normal break-words">
-                                {branchName}
-                              </span>
-                              <span className="inline-block w-fit text-[11px] font-mono text-muted bg-canvas border border-solid border-line px-1.5 py-0.5 rounded">
-                                {branchCode}
-                              </span>
-                            </div>
+                            <span
+                              className="inline-block w-fit text-[12px] font-bold font-mono text-ink bg-canvas border border-solid border-line px-2 py-0.5 rounded whitespace-nowrap"
+                              title={branchTooltip}
+                            >
+                              {standardStr}
+                            </span>
                           );
                         })()}
                       </td>

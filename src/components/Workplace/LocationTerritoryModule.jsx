@@ -4,6 +4,7 @@ import MobileTableView from '@/components/common/MobileTableView';
 import React, { useState, useEffect } from 'react';
 import { MapPin, Globe, Map, Compass, UserCheck, ShieldAlert, Plus, RefreshCw, CheckCircle2, Search, ArrowRight, Layers, Building, X } from 'lucide-react';
 import { getStates, createState, getDistricts, createDistrict, createSubdistrict, resolveLocationAlias, createLocationRequest } from '@/app/actions/locationMaster';
+import { getSubdistrictsCentral, getBlocksCentral } from '@/app/actions/centralLocationMaster';
 import { getTerritories, createTerritory, assignTerritoryEmployee } from '@/app/actions/territoryBuilder';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 
@@ -24,6 +25,8 @@ export default function LocationTerritoryModule() {
   const [selectedState, setSelectedState] = useState('');
   const [districts, setDistricts] = useState([]);
   const [selectedDistrict, setSelectedDistrict] = useState(null);
+  const [subdistricts, setSubdistricts] = useState([]);
+  const [blocks, setBlocks] = useState([]);
 
   const [territories, setTerritories] = useState([]);
 
@@ -82,12 +85,27 @@ export default function LocationTerritoryModule() {
   const handleStateChange = async (stId) => {
     setSelectedState(stId);
     setSelectedDistrict(null);
+    setSubdistricts([]);
+    setBlocks([]);
     if (!stId) {
       setDistricts([]);
       return;
     }
     const distList = await getDistricts(stId);
     setDistricts(distList || []);
+  };
+
+  const handleDistrictSelect = async (dist) => {
+    setSelectedDistrict(dist);
+    setSubdistricts([]);
+    setBlocks([]);
+    if (!dist?.id) return;
+    const [subs, blks] = await Promise.all([
+      getSubdistrictsCentral(dist.id, dist.name),
+      getBlocksCentral(dist.id, dist.name)
+    ]);
+    setSubdistricts(subs || []);
+    setBlocks(blks || []);
   };
 
   const handleCreateState = async (e) => {
@@ -128,9 +146,11 @@ export default function LocationTerritoryModule() {
       return;
     }
     try {
-      await createSubdistrict({ ...subdistrictForm, district_id: selectedDistrict.id });
+      await createSubdistrict({ ...subdistrictForm, state_id: selectedState, district_id: selectedDistrict.id, district_name: selectedDistrict.name });
       setShowAddSubdistrictModal(false);
       setSubdistrictForm({ name: '', code: '' });
+      const subs = await getSubdistrictsCentral(selectedDistrict.id, selectedDistrict.name);
+      setSubdistricts(subs || []);
       alert('Tehsil / Mandal registered successfully!');
     } catch (err) {
       alert('Error registering tehsil: ' + err.message);
@@ -268,7 +288,7 @@ export default function LocationTerritoryModule() {
                     return (
                       <div
                         key={d.id}
-                        onClick={() => setSelectedDistrict(d)}
+                        onClick={() => handleDistrictSelect(d)}
                         className={`px-3 py-2.5 mb-1.5 rounded-md cursor-pointer text-[0.88rem] flex items-center justify-between border border-solid transition-colors ${
                           isSelected
                             ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600 font-bold'
@@ -314,21 +334,29 @@ export default function LocationTerritoryModule() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Tehsils / Mandals */}
                     <div className="bg-raised p-3.5 rounded-lg border border-solid border-line">
-                      <h4 className="text-sky-600 m-0 mb-2 text-[0.9rem] font-bold">Tehsils / Mandals / Talukas</h4>
+                      <h4 className="text-sky-600 m-0 mb-2 text-[0.9rem] font-bold">Tehsils / Mandals / Talukas ({subdistricts.length})</h4>
                       <div className="text-[0.85rem] text-ink space-y-1">
-                        <div>• {selectedDistrict.name} Sadar Tehsil</div>
-                        <div>• {selectedDistrict.name} North Sub-Division</div>
-                        <div>• {selectedDistrict.name} Rural Mandal</div>
+                        {subdistricts.length === 0 ? (
+                          <div className="text-muted">No Tehsils registered yet for this district.</div>
+                        ) : (
+                          subdistricts.map(sub => (
+                            <div key={sub.id}>• {sub.subdistrict_name || sub.name} ({sub.subdistrict_type || 'TEHSIL'})</div>
+                          ))
+                        )}
                       </div>
                     </div>
 
                     {/* Development Blocks */}
                     <div className="bg-raised p-3.5 rounded-lg border border-solid border-line">
-                      <h4 className="text-amber-600 m-0 mb-2 text-[0.9rem] font-bold">Development Blocks</h4>
+                      <h4 className="text-amber-600 m-0 mb-2 text-[0.9rem] font-bold">Development Blocks ({blocks.length})</h4>
                       <div className="text-[0.85rem] text-ink space-y-1">
-                        <div>• Block 1 - Central Circle</div>
-                        <div>• Block 2 - Agricultural Zone</div>
-                        <div>• Block 3 - Highway Belt</div>
+                        {blocks.length === 0 ? (
+                          <div className="text-muted">No Development Blocks registered yet for this district.</div>
+                        ) : (
+                          blocks.map(blk => (
+                            <div key={blk.id}>• {blk.block_name || blk.name}</div>
+                          ))
+                        )}
                       </div>
                     </div>
                   </div>

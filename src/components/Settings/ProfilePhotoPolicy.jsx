@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import NextImage from 'next/image';
 import { getProfilePhotoPolicy, saveProfilePhotoPolicy } from '@/app/actions/userProfile';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 async function preparePhoto(file) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
@@ -164,23 +165,25 @@ export default function ProfilePhotoPolicy() {
                 ))}
               </select>
             </label>
-            <label className="block text-sm font-medium text-ink">
+            <div className="block text-sm font-medium text-ink">
               <span className="block mb-1.5 text-xs font-semibold text-muted">Branch / Plant</span>
-              <select
-                aria-label="DP branch"
+              <UniversalBranchSelect
+                mode="filter"
+                valueField="branch_code"
                 value={data.branchCode}
                 disabled={loading || saving || preparing}
-                className="crm-saas-input w-full px-3 py-2.5 rounded-xl border border-solid border-line bg-surface text-ink text-sm box-border"
-                onChange={event => selectScope({ tenantCode: data.tenantCode, branchCode: event.target.value })}
-              >
-                <option value="">All Branches (company default)</option>
-                {data.branches.map(branch => (
-                  <option key={branch.code} value={branch.code}>
-                    {branch.code} — {branch.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={val => selectScope({ tenantCode: data.tenantCode, branchCode: val })}
+                branches={data.branches.map(branch => ({
+                  ...branch,
+                  branch_code: branch.code,
+                  branch_name: branch.name,
+                }))}
+                allValue=""
+                allLabel="All Branches (company default)"
+                title="BRANCH / PLANT"
+                portalZIndex={110050}
+              />
+            </div>
           </div>
           {!data.ready && (
             <p role="status" className="m-0 mb-3 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-solid border-amber-500/25 rounded-lg px-3 py-2">

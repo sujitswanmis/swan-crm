@@ -640,6 +640,208 @@ export async function saveSalesLocationAssignment(payload = {}, tenantId = DEFAU
   return { assignment: data };
 }
 
+export async function bulkSaveSalesLocationAssignments(payload = {}, tenantId = DEFAULT_TENANT_ID) {
+  await requireAdminUser({ allowModuleKeys: ['sales_target_locations', 'leads', 'party', 'analytics', 'settings'], requireWrite: true });
+  const adminClient = getAdminClient();
+  if (!adminClient) throw new Error('Supabase not configured');
+  const dbTenantId = await resolveSalesTargetTenantUuid(tenantId);
+
+  const rawEmployees = Array.isArray(payload.employees) && payload.employees.length > 0
+    ? payload.employees
+    : (Array.isArray(payload.employee_ids) ? payload.employee_ids.map(id => ({ id, name: '' })) : []);
+  const empMap = new Map();
+  rawEmployees.forEach(e => {
+    const id = String(e?.id ?? e ?? '').trim();
+    if (!id) return;
+    if (!empMap.has(id)) {
+      empMap.set(id, { id, name: String(e?.name || '').trim() || null });
+    }
+  });
+  const employees = Array.from(empMap.values());
+  const locationIds = Array.from(new Set(
+    (Array.isArray(payload.location_ids) ? payload.location_ids : [])
+      .map(id => String(id || '').trim())
+      .filter(Boolean)
+  ));
+
+  if (employees.length === 0) throw new Error('Select at least one Salesperson');
+  if (locationIds.length === 0) throw new Error('Select at least one Location Name');
+
+  const todayIST = getTodayIST();
+  const effectiveFrom = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.effective_from || '').trim())
+    ? String(payload.effective_from).trim()
+    : todayIST;
+  const rawEffectiveTo = String(payload.effective_to || '').trim();
+  const effectiveTo = rawEffectiveTo
+    ? (/^\d{4}-\d{2}-\d{2}$/.test(rawEffectiveTo) ? rawEffectiveTo : null)
+    : null;
+  if (rawEffectiveTo && !effectiveTo) {
+    throw new Error('Effective To date must be in YYYY-MM-DD format');
+  }
+  if (effectiveTo && effectiveTo < effectiveFrom) {
+    throw new Error('Effective To date cannot be before Effective From date');
+  }
+
+  const ownershipType = String(payload.ownership_type || 'PRIMARY').trim().toUpperCase() === 'SECONDARY'
+    ? 'SECONDARY'
+    : 'PRIMARY';
+  const roleInArea = String(payload.role_in_area || 'Sales Executive').trim() || 'Sales Executive';
+  const branchCode = (!payload.branch_code || payload.branch_code === 'All') ? null : String(payload.branch_code).trim();
+  const updateExisting = payload.update_existing !== false;
+  const nowIso = new Date().toISOString();
+
+  // Fetch active existing mappings for selected locations in chunks
+  const activeByPair = new Map();
+  const activePrimaryByLoc = new Map();
+  const idChunkSize = 200;
+  for (let i = 0; i < locationIds.length; i += idChunkSize) {
+    const locChunk = locationIds.slice(i, i + idChunkSize);
+    const { data: existingRows, error: fetchErr } = await adminClient
+      .from('sales_target_location_assignments')
+      .select('id, location_id, employee_id, ownership_type, status')
+      .eq('tenant_id', dbTenantId)
+      .eq('status', 'ACTIVE')
+      .in('location_id', locChunk);
+
+    if (fetchErr) {
+      if (isMissingTableError(fetchErr)) {
+        return {
+          created: 0,
+          updated: 0,
+          skipped: employees.length * locationIds.length,
+          primaryWarnings: 0,
+          totalRequested: employees.length * locationIds.length,
+          errors: ['Database migration 61_sales_target_locations_and_area_targets.sql pending.'],
+          migrationPending: true
+        };
+      }
+      throw new Error(fetchErr.message);
+    }
+
+    (existingRows || []).forEach(r => {
+      activeByPair.set(`${String(r.employee_id)}::${String(r.location_id)}`, r);
+      if (r.ownership_type === 'PRIMARY') {
+        if (!activePrimaryByLoc.has(r.location_id)) activePrimaryByLoc.set(r.location_id, new Set());
+        activePrimaryByLoc.get(r.location_id).add(String(r.employee_id));
+      }
+    });
+  }
+
+  const toInsert = [];
+  const toUpdate = [];
+  const primaryWarningLocIds = new Set();
+  let skipped = 0;
+  const errors = [];
+
+  for (const locId of locationIds) {
+    const plannedPrimaryOwners = new Set(activePrimaryByLoc.get(locId) || []);
+
+    for (const emp of employees) {
+      const pairKey = `${emp.id}::${locId}`;
+      const existing = activeByPair.get(pairKey);
+
+      if (existing?.id) {
+        if (updateExisting) {
+          toUpdate.push({
+            id: existing.id,
+            branch_code: branchCode,
+            employee_name: emp.name,
+            role_in_area: roleInArea,
+            ownership_type: ownershipType,
+            effective_from: effectiveFrom,
+            effective_to: effectiveTo,
+            updated_at: nowIso
+          });
+          if (ownershipType === 'PRIMARY') {
+            plannedPrimaryOwners.add(emp.id);
+          } else {
+            plannedPrimaryOwners.delete(emp.id);
+          }
+        } else {
+          skipped++;
+        }
+      } else {
+        toInsert.push({
+          tenant_id: dbTenantId,
+          branch_code: branchCode,
+          location_id: locId,
+          employee_id: emp.id,
+          employee_name: emp.name,
+          role_in_area: roleInArea,
+          ownership_type: ownershipType,
+          effective_from: effectiveFrom,
+          effective_to: effectiveTo,
+          status: 'ACTIVE',
+          created_at: nowIso,
+          updated_at: nowIso
+        });
+        if (ownershipType === 'PRIMARY') {
+          plannedPrimaryOwners.add(emp.id);
+        }
+      }
+    }
+
+    if (ownershipType === 'PRIMARY' && plannedPrimaryOwners.size > 1) {
+      primaryWarningLocIds.add(locId);
+    }
+  }
+
+  let created = 0;
+  let updated = 0;
+
+  // Execute chunked inserts
+  const insertChunkSize = 100;
+  for (let i = 0; i < toInsert.length; i += insertChunkSize) {
+    const chunk = toInsert.slice(i, i + insertChunkSize);
+    const { data: insData, error: insErr } = await adminClient
+      .from('sales_target_location_assignments')
+      .insert(chunk)
+      .select('id');
+    if (insErr) {
+      errors.push(`Insert batch failed: ${insErr.message}`);
+    } else {
+      created += (insData || []).length;
+    }
+  }
+
+  // Execute controlled parallel updates
+  const updateBatchSize = 15;
+  for (let i = 0; i < toUpdate.length; i += updateBatchSize) {
+    const batch = toUpdate.slice(i, i + updateBatchSize);
+    const results = await Promise.all(
+      batch.map(item =>
+        adminClient
+          .from('sales_target_location_assignments')
+          .update({
+            branch_code: item.branch_code,
+            employee_name: item.employee_name,
+            role_in_area: item.role_in_area,
+            ownership_type: item.ownership_type,
+            effective_from: item.effective_from,
+            effective_to: item.effective_to,
+            updated_at: item.updated_at
+          })
+          .eq('id', item.id)
+          .eq('tenant_id', dbTenantId)
+      )
+    );
+    results.forEach((res) => {
+      if (res.error) errors.push(`Update failed: ${res.error.message}`);
+      else updated++;
+    });
+  }
+
+  return {
+    created,
+    updated,
+    skipped,
+    primaryWarnings: primaryWarningLocIds.size,
+    totalRequested: employees.length * locationIds.length,
+    errors,
+    migrationPending: false
+  };
+}
+
 export async function toggleSalesLocationAssignmentStatus(id, status = 'INACTIVE', tenantId = DEFAULT_TENANT_ID) {
   await requireAdminUser({ allowModuleKeys: ['leads', 'party', 'analytics', 'settings'], requireWrite: true });
   const adminClient = getAdminClient();

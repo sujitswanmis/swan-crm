@@ -6,7 +6,7 @@ import {
   Clock, Share2, Check, ExternalLink, UserPlus, Edit3, ShieldAlert, 
   ChevronRight, AlertCircle, FileText, CheckCircle2, User, Phone, Mail, Award
 } from 'lucide-react';
-import { formatBranchStandard } from '@/utils/branchAccess';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 
 export default function PositionDetailsPanel({
   position,
@@ -83,10 +83,9 @@ export default function PositionDetailsPanel({
   };
 
   // Branch display
-  const standardBranch = formatBranchStandard(position.branch_code || position.workspace_branch_code, branches);
-  const branchParts = standardBranch ? standardBranch.split(' — ') : [];
-  const branchCode = branchParts[0] || position.branch_code || 'N/A';
-  const branchName = branchParts[1] || branchCode;
+  const rawBranch = position.branch_code || position.workspace_branch_code;
+  const standardBranch = formatBranchStandard(rawBranch, branches) || position.branch_code || 'N/A';
+  const branchTooltip = formatBranchTooltip(rawBranch, branches) || standardBranch;
 
   // Recruiter Claim / Release logic
   const isAssigned = position.recruiter_assigned && position.recruiter_assigned !== 'All';
@@ -145,8 +144,8 @@ export default function PositionDetailsPanel({
                   <Building2 size={13} /> {position.department}
                 </span>
                 <span className="opacity-50">•</span>
-                <span className="inline-flex items-center gap-1" title={standardBranch}>
-                  <MapPin size={13} /> {branchName}
+                <span className="inline-flex items-center gap-1" title={branchTooltip}>
+                  <MapPin size={13} /> {standardBranch}
                 </span>
                 <span className="opacity-50">•</span>
                 <span className="inline-flex items-center gap-1 tabular-nums">

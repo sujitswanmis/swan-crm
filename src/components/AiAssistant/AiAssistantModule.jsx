@@ -11,6 +11,12 @@ import {
 import ReactMarkdown from 'react-markdown';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
 import remarkGfm from 'remark-gfm';
+import {
+  aiCacheKeys,
+  readAiCache,
+  writeAiCache,
+  getAiCacheSync,
+} from '@/utils/aiWorkspaceLocalDb';
 
 const VOICE_SAMPLE = 'नमस्ते, मैं आपकी एआई असिस्टेंट हूँ। आज मैं आपकी क्या मदद कर सकती हूँ?';
 const ASSISTANT_VOICES = {
@@ -723,14 +729,38 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
     : selectedChat;
   const messages = currentSession?.messages || [];
 
-  // Load History from Database
+  // Load History from LocalDB first (0ms instant paint), then `?since=` delta sync from DB
   const loadSessions = async () => {
+    const cacheKey = aiCacheKeys().chatHistory(userId || 'guest');
+    let cachedCursor = null;
+    let paintedFromCache = false;
     try {
-      const response = await fetch(`/api/ai/history?workspace=assistant&userId=${encodeURIComponent(userId || 'guest')}`, { cache: 'no-store' });
+      const cached = await readAiCache(cacheKey);
+      if (cached && Array.isArray(cached.data) && cached.data.length > 0) {
+        paintedFromCache = true;
+        cachedCursor = cached.cursor || null;
+        if (typeof cached.canOrganize === 'boolean') setCanOrganize(cached.canOrganize);
+        setSessions(cached.data);
+        sessionsRef.current = cached.data;
+        const firstCached = cached.data.find(s => !s.isDeleted && !s.locked) || cached.data.find(s => !s.isDeleted);
+        if (firstCached) setCurrentSessionId(firstCached.id);
+        setIsHistoryLoaded(true);
+      }
+    } catch {}
+
+    try {
+      const qs = new URLSearchParams({ workspace: 'assistant', userId: String(userId || 'guest') });
+      if (cachedCursor && paintedFromCache) qs.set('since', cachedCursor);
+      const response = await fetch(`/api/ai/history?${qs.toString()}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('Failed to fetch history');
       const data = await response.json();
       setCanOrganize(data.canOrganize === true);
-      
+
+      // Server confirmed local cache is already up-to-date — skip redundant re-render!
+      if (data.unchanged === true && paintedFromCache) {
+        return;
+      }
+
       let loadedSessions = data.sessions || [];
       const now = Date.now();
       const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
@@ -750,9 +780,14 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
       if (loadedSessions.length > 0) {
         setSessions(loadedSessions);
         sessionsRef.current = loadedSessions;
-        const firstActive = loadedSessions.find(s => !s.isDeleted && !s.locked) || loadedSessions.find(s => !s.isDeleted);
-        const activeId = firstActive ? firstActive.id : null;
-        setCurrentSessionId(activeId);
+        if (!paintedFromCache || !loadedSessions.some(s => s.id === currentSessionId && !s.isDeleted)) {
+          const firstActive = loadedSessions.find(s => !s.isDeleted && !s.locked) || loadedSessions.find(s => !s.isDeleted);
+          setCurrentSessionId(firstActive ? firstActive.id : null);
+        }
+        writeAiCache(cacheKey, loadedSessions, {
+          cursor: data.updated_at || null,
+          extra: { canOrganize: data.canOrganize === true },
+        }).catch(() => {});
       } else {
         // Only create a new session if we successfully fetched and there are no sessions
         const newId = Date.now().toString();
@@ -761,6 +796,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
         welcomeChat.current = newSession;
         sessionsRef.current = [newSession];
         setCurrentSessionId(newId);
+        writeAiCache(cacheKey, [], { cursor: data.updated_at || null }).catch(() => {});
       }
 
       if (needsSave && loadedSessions.length > 0) {
@@ -770,7 +806,9 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
       setIsHistoryLoaded(true);
     } catch (error) {
       console.error('Error loading history:', error);
-      setHistoryError('History unavailable. Refresh before making changes.');
+      if (!paintedFromCache) {
+        setHistoryError('History unavailable. Refresh before making changes.');
+      }
       setIsHistoryLoaded(true);
     }
   };
@@ -785,6 +823,12 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
   const replaceHistory = (next) => {
     sessionsRef.current = next;
     setSessions(next);
+    const cacheKey = aiCacheKeys().chatHistory(userId || 'guest');
+    const prev = getAiCacheSync(cacheKey);
+    writeAiCache(cacheKey, next, {
+      cursor: prev?.cursor || null,
+      extra: { canOrganize: prev?.canOrganize === true || canOrganize },
+    }).catch(() => {});
   };
 
   const patchChat = async (action, id, fields) => {
@@ -811,6 +855,14 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
     }).catch(error => setHistoryError(error.message));
   };
   const fetchMyModels = async () => {
+    const modelsKey = aiCacheKeys().chatModels(userId || 'guest');
+    try {
+      const cachedModels = await readAiCache(modelsKey);
+      if (Array.isArray(cachedModels?.data) && cachedModels.data.length > 0) {
+        setAssignedModels(cachedModels.data);
+        setSelectedAiModel(prev => (cachedModels.data.includes(prev) ? prev : cachedModels.data[0]));
+      }
+    } catch {}
     try {
       const res = await fetch('/api/ai/my-models', { cache: 'no-store' });
       let models = ['gpt-4o-mini'];
@@ -849,6 +901,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
 
       setAssignedModels(models);
       setSelectedAiModel(models[0] || 'gpt-4o-mini');
+      writeAiCache(modelsKey, models).catch(() => {});
     } catch (e) {
       console.error('Error fetching my models:', e);
     }

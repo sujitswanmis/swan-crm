@@ -11,6 +11,7 @@ import {
   UserCheck, UserMinus, X, Columns3
 } from 'lucide-react';
 import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { 
   getStatusBadgeStyle, HoverIconButton, isMasterAdmin, EMP_STATUS_OPTIONS 
 } from '../utils/userManagementUtils';
@@ -766,6 +767,34 @@ export default function UserManageTab({
                 {u.company}
               </div>
             ) : null}
+            {(() => {
+              const territories = Array.isArray(u.assigned_territory_locations)
+                ? u.assigned_territory_locations
+                : (Array.isArray(ma.assigned_territory_locations) ? ma.assigned_territory_locations : []);
+              if (territories.length === 0) return null;
+              const visible = territories.slice(0, 2);
+              const extra = territories.length - visible.length;
+              return (
+                <div
+                  className="mt-1 flex flex-wrap items-center gap-1"
+                  title={territories.map(t => `${t.level}: ${t.label}${t.sublabel ? ` (${t.sublabel})` : ''}`).join(' | ')}
+                >
+                  {visible.map(t => (
+                    <span
+                      key={t.key || `${t.level}:${t.label}`}
+                      className="inline-block rounded-full border border-solid border-purple-500/25 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:text-purple-300 max-w-[140px] truncate"
+                    >
+                      {t.label}
+                    </span>
+                  ))}
+                  {extra > 0 && (
+                    <span className="inline-block rounded-full border border-solid border-purple-500/25 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300 tabular-nums">
+                      +{extra}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
           </td>
         );
       }
@@ -1294,25 +1323,23 @@ export default function UserManageTab({
             )}
           </div>
 
-          <select
-            value={selectedBranch}
-            onChange={e => {
-              setSelectedBranch(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Filter by Branch"
-            title="Filter by Branch"
-            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition ${
-              selectedBranch !== 'All'
-                ? 'border-accent bg-accent/10 text-accent'
-                : 'border-line bg-canvas text-ink'
-            }`}
-          >
-            <option value="All">All Branches</option>
-            {branchOptions.map(b => (
-              <option key={b.name} value={b.name}>{b.name} ({b.count})</option>
-            ))}
-          </select>
+          <div className="w-[calc(50%-0.25rem)] sm:w-[165px]">
+            <UniversalBranchSelect
+              mode="filter"
+              valueField="name"
+              compact
+              value={selectedBranch}
+              onChange={val => {
+                setSelectedBranch(val);
+                setCurrentPage(1);
+              }}
+              branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
+              allValue="All"
+              allLabel="All Branches"
+              title="FILTER BY BRANCH"
+              portalZIndex={110050}
+            />
+          </div>
 
           <select
             value={selectedDepartment}

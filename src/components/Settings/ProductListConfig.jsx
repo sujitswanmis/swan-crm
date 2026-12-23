@@ -21,7 +21,8 @@ import {
   importTenantProducts
 } from '@/app/actions/tenantProducts';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
-import { expandCompanyAliases } from '@/utils/branchAccess';
+import { expandCompanyAliases, formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 const isUniversalBranchValue = (branchName, branchId) => {
   const cleanName = String(branchName || '').trim().toLowerCase();
@@ -1568,20 +1569,20 @@ export default function ProductListConfig({ userCompany = '' }) {
         </div>
 
         {/* Branch Filter (TENANT'S BRANCH-WISE FILTER) */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-[200px]">
           <Building2 size={16} className="shrink-0 text-view-muted" />
-          <select
-            className="crm-saas-input cursor-pointer rounded-xl border border-solid border-view-border bg-view-raised px-3 py-2 text-[0.825rem] font-medium text-view-text"
+          <UniversalBranchSelect
+            mode="filter"
+            valueField="name"
+            compact
             value={selectedBranch}
-            onChange={(e) => setSelectedBranch(e.target.value)}
-          >
-            <option value="ALL">🏢 All Branches (Universal View)</option>
-            {branches.map(b => (
-              <option key={b.id || b.branch_code} value={b.branch_name}>
-                📍 {b.branch_name} ({b.branch_code || 'HQ'})
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setSelectedBranch(val)}
+            branches={branches}
+            allValue="ALL"
+            allLabel="All Branches (Universal View)"
+            title="BRANCH FILTER"
+            portalZIndex={110050}
+          />
         </div>
 
         {/* Category Filter */}
@@ -1809,6 +1810,13 @@ export default function ProductListConfig({ userCompany = '' }) {
                 {paginatedProducts.map((p, idx) => {
                   const displayBranch = getDisplayBranchName(p, branches);
                   const isUniversal = displayBranch === 'All Branches';
+                  const branchRec = isUniversal ? null : resolveBranchRecord(p.branch_name, p.branch_id, branches);
+                  const branchBadge = isUniversal
+                    ? 'All Branches'
+                    : (formatBranchStandard(branchRec || displayBranch, branches) || displayBranch);
+                  const branchTip = isUniversal
+                    ? 'All Branches'
+                    : (formatBranchTooltip(branchRec || displayBranch, branches) || displayBranch);
                   const isActive = p.is_active !== false;
                   const isDayUnit = (p.coverage_period_unit || '').toLowerCase().startsWith('day');
                   const coverageBadgeClass =
@@ -1875,14 +1883,15 @@ export default function ProductListConfig({ userCompany = '' }) {
                       {/* Branch */}
                       <td className="border-0 border-b border-solid border-view-border px-4 py-3">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md border border-solid px-2 py-0.5 text-xs font-medium ${
+                          title={branchTip}
+                          className={`inline-flex items-center gap-1 rounded-md border border-solid px-2 py-0.5 text-xs whitespace-nowrap font-mono font-semibold ${
                             isUniversal
                               ? 'border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]'
                               : 'border-[var(--spc-view-warning-border)] bg-[var(--spc-view-warning-bg)] text-[var(--spc-view-warning)]'
                           }`}
                         >
                           <Building2 size={12} className="shrink-0" />
-                          {displayBranch}
+                          {branchBadge}
                         </span>
                       </td>
 
@@ -2072,23 +2081,24 @@ export default function ProductListConfig({ userCompany = '' }) {
                 <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                   Target Branch Location *
                 </label>
-                <select
-                  className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] font-medium text-view-text"
+                <UniversalBranchSelect
+                  mode="filter"
+                  valueField="name"
                   value={formData.branchName}
-                  onChange={(e) => setFormData(prev => ({ ...prev, branchName: e.target.value }))}
-                >
-                  <option value="All Branches">🌐 All Branches (Universal / Workspace Default)</option>
-                  {branches.map(b => (
-                    <option key={b.id || b.branch_code} value={b.branch_name}>
-                      📍 {b.branch_name} ({b.branch_code || 'Office'})
-                    </option>
-                  ))}
-                  {formData.branchName &&
+                  onChange={(val) => setFormData(prev => ({ ...prev, branchName: val }))}
+                  branches={branches}
+                  extraBottomOptions={
+                    formData.branchName &&
                     formData.branchName !== 'All Branches' &&
-                    !branches.some(b => b.branch_name === formData.branchName) && (
-                      <option value={formData.branchName}>📍 {formData.branchName}</option>
-                  )}
-                </select>
+                    !branches.some(b => b.branch_name === formData.branchName)
+                      ? [{ value: formData.branchName, label: formData.branchName }]
+                      : []
+                  }
+                  allValue="All Branches"
+                  allLabel="All Branches (Universal / Workspace Default)"
+                  title="TARGET BRANCH LOCATION"
+                  portalZIndex={110050}
+                />
                 <span className="mt-0.5 block text-[0.725rem] text-view-muted">
                   Select whether this product applies across the entire company or is restricted to a specific branch.
                 </span>
@@ -2533,18 +2543,17 @@ export default function ProductListConfig({ userCompany = '' }) {
                       <label className="mb-1 block text-[0.8rem] font-semibold text-view-text">
                         Default Branch for Imported Products
                       </label>
-                      <select
-                        className="crm-saas-input box-border w-full rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.825rem] text-view-text"
+                      <UniversalBranchSelect
+                        mode="filter"
+                        valueField="name"
                         value={importBranch}
-                        onChange={(e) => setImportBranch(e.target.value)}
-                      >
-                        <option value="All Branches">🌐 All Branches (Universal)</option>
-                        {branches.map(b => (
-                          <option key={b.id || b.branch_code} value={b.branch_name}>
-                            📍 {b.branch_name}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => setImportBranch(val)}
+                        branches={branches}
+                        allValue="All Branches"
+                        allLabel="All Branches (Universal)"
+                        title="DEFAULT IMPORT BRANCH"
+                        portalZIndex={110050}
+                      />
                     </div>
 
                     <div>
@@ -2834,7 +2843,12 @@ export default function ProductListConfig({ userCompany = '' }) {
                                     {r.coverage_type || 'Warranty'}{r.coverage_period ? ` (${formatCoveragePeriodDisplay(r.coverage_period, r.coverage_period_unit)})` : ''}
                                   </span>
                                 </td>
-                                <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-view-muted">{r.branch_name || '-'}</td>
+                                <td
+                                  className="border-0 border-b border-solid border-view-border px-3 py-2 text-view-muted whitespace-nowrap font-mono font-semibold"
+                                  title={r.branch_name && r.branch_name !== 'All Branches' ? (formatBranchTooltip(r.branch_name, branches) || undefined) : undefined}
+                                >
+                                  {r.branch_name ? (r.branch_name === 'All Branches' ? 'All Branches' : (formatBranchStandard(r.branch_name, branches) || r.branch_name)) : '-'}
+                                </td>
                                 <td className="border-0 border-b border-solid border-view-border px-3 py-2 text-right font-semibold tabular-nums text-view-text">
                                   ₹{Number(r.price || 0).toLocaleString('en-IN')}
                                 </td>

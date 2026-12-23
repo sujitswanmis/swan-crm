@@ -16,7 +16,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { upsertLeadsLocally, deleteLeadLocally } from '@/utils/offlineSync';
 import { notifyRegistrationChanged } from '@/utils/clientRegistrationLifecycle';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
-import { formatBranchStandard } from '@/utils/branchAccess';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 
 export const EDITABLE_COLUMNS = [
   { key: 'state_name', label: 'State' },
@@ -1817,14 +1817,22 @@ export default function ClientReport({
                   </div>
                 </td>
                 {visibleReportCols.map(col => {
-                  let val = lead[col.key];
-                  if (col.key === 'created_at' && val) val = new Date(val).toLocaleString();
-                  if (col.key === 'our_company' && val) val = formatBranchStandard(val);
+                  const rawVal = lead[col.key];
+                  let val = rawVal;
+                  let cellTitle = typeof val === 'string' || typeof val === 'number' ? String(val) : undefined;
+                  if (col.key === 'created_at' && val) {
+                    val = new Date(val).toLocaleString();
+                    cellTitle = val;
+                  }
+                  if (col.key === 'our_company' && val) {
+                    val = formatBranchStandard(rawVal);
+                    cellTitle = formatBranchTooltip(rawVal) || val;
+                  }
                   return (
                     <td 
                       key={col.key} 
                       className="py-2.5 px-3 text-sm text-ink whitespace-normal break-words leading-snug border-0 border-r border-solid border-line box-border align-top tabular-nums"
-                      title={typeof val === 'string' || typeof val === 'number' ? String(val) : undefined}
+                      title={cellTitle}
                     >
                       {val || '-'}
                     </td>

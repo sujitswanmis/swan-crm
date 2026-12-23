@@ -81,7 +81,7 @@ export function resolveCompanyTokenForBranch(branch, tenantCompanyName = '') {
 }
 
 export const STANDARD_SWAN_BRANCH_MAP = {
-  'NSG': { branch_code: 'TNT00002-B0001', branch_name: 'New Swan Group (Headquarters)', custom_code: 'HQ' },
+  'NSG': { branch_code: 'TNT00002-B0001', branch_name: 'New Swan Group (Headquarters)', custom_code: 'NSG' },
   'NSMLR': { branch_code: 'TNT00002-B0002', branch_name: 'New Swan Multitech Limited Raian', custom_code: 'NSMLR' },
   'NSTLP': { branch_code: 'TNT00002-B0003', branch_name: 'New Swan Technologies Limited Paharuwal', custom_code: 'NSTLP' },
   'NSE1': { branch_code: 'TNT00002-B0004', branch_name: 'New Swan Enterprises - 1', custom_code: 'NSE1' },
@@ -95,52 +95,155 @@ export const STANDARD_SWAN_BRANCH_MAP = {
 export const STANDARD_SWAN_BRANCH_LIST = Object.values(STANDARD_SWAN_BRANCH_MAP);
 
 /**
- * Universal standard branch display formatter matching WhatsApp Official standard:
- * Returns `${branch_code} — ${branch_name}`
- * Example: "TNT00002-B0002 — New Swan Multitech Limited Raian"
+ * Extract short branch unit ID by dropping the tenant prefix (e.g. "TNT00002-B0002" -> "B0002").
+ */
+export function extractShortBranchUid(branchCode) {
+  const raw = String(branchCode || '').trim();
+  if (!raw) return '';
+  const match = raw.match(/^TNT\d+-(B\d+)$/i);
+  return match ? match[1].toUpperCase() : raw;
+}
+
+function resolveBranchDisplayMeta(branch, branchList = null) {
+  if (!branch) return null;
+
+  const findInList = (token) => {
+    if (!token || !Array.isArray(branchList) || branchList.length === 0) return null;
+    const upper = String(token).trim().toUpperCase();
+    return branchList.find(b =>
+      b && (
+        (b.branch_code && String(b.branch_code).toUpperCase() === upper) ||
+        (b.code && String(b.code).toUpperCase() === upper) ||
+        (b.id && String(b.id).toUpperCase() === upper) ||
+        (b.custom_code && String(b.custom_code).toUpperCase() === upper) ||
+        (b.legacy_code && String(b.legacy_code).toUpperCase() === upper) ||
+        (b.branch_name && String(b.branch_name).toUpperCase() === upper) ||
+        (b.name && String(b.name).toUpperCase() === upper)
+      )
+    ) || null;
+  };
+
+  const findInStandardMap = (token) => {
+    if (!token) return null;
+    const upper = String(token).trim().toUpperCase();
+    for (const [key, info] of Object.entries(STANDARD_SWAN_BRANCH_MAP)) {
+      if (
+        key.toUpperCase() === upper ||
+        info.branch_code.toUpperCase() === upper ||
+        info.custom_code.toUpperCase() === upper ||
+        info.branch_name.toUpperCase() === upper
+      ) {
+        return info;
+      }
+    }
+    for (const [key, aliases] of Object.entries(KNOWN_BRANCH_ALIAS_MAP)) {
+      if (key.toUpperCase() === upper || aliases.some(a => a.toUpperCase() === upper)) {
+        const info = STANDARD_SWAN_BRANCH_MAP[key];
+        if (info) return info;
+      }
+    }
+    return null;
+  };
+
+  if (typeof branch === 'string') {
+    const raw = branch.trim();
+    if (!raw) return null;
+
+    // Handle legacy "TNT00002-B0002 — Name" strings by extracting the UID token
+    const legacyMatch = raw.match(/^(TNT\d+-B\d+)\s*—\s*(.+)$/i);
+    const lookupToken = legacyMatch ? legacyMatch[1] : raw;
+
+    const dynMatch = findInList(lookupToken);
+    if (dynMatch) {
+      const uid = String(dynMatch.branch_code || dynMatch.code || dynMatch.id || '').trim();
+      const name = String(dynMatch.branch_name || dynMatch.name || dynMatch.company || '').trim();
+      const customCode = String(dynMatch.custom_code || dynMatch.legacy_code || '').trim();
+      return { uid, name, customCode, raw };
+    }
+
+    const stdMatch = findInStandardMap(lookupToken);
+    if (stdMatch) {
+      return {
+        uid: stdMatch.branch_code,
+        name: stdMatch.branch_name,
+        customCode: stdMatch.custom_code,
+        raw
+      };
+    }
+
+    if (legacyMatch) {
+      return { uid: legacyMatch[1].toUpperCase(), name: legacyMatch[2].trim(), customCode: '', raw };
+    }
+
+    return { uid: '', name: '', customCode: '', raw };
+  }
+
+  let uid = String(branch.branch_code || branch.code || '').trim();
+  let name = String(branch.branch_name || branch.name || branch.company || '').trim();
+  let customCode = String(branch.custom_code || branch.legacy_code || '').trim();
+
+  if (!customCode || !uid || !name) {
+    const dynMatch = findInList(uid) || findInList(customCode) || findInList(name);
+    if (dynMatch) {
+      if (!uid) uid = String(dynMatch.branch_code || dynMatch.code || dynMatch.id || '').trim();
+      if (!name) name = String(dynMatch.branch_name || dynMatch.name || dynMatch.company || '').trim();
+      if (!customCode) customCode = String(dynMatch.custom_code || dynMatch.legacy_code || '').trim();
+    }
+  }
+
+  if (!customCode || !uid || !name) {
+    const stdMatch = findInStandardMap(uid) || findInStandardMap(customCode) || findInStandardMap(name);
+    if (stdMatch) {
+      if (!uid) uid = stdMatch.branch_code;
+      if (!name) name = stdMatch.branch_name;
+      if (!customCode) customCode = stdMatch.custom_code;
+    }
+  }
+
+  return { uid, name, customCode, raw: '' };
+}
+
+/**
+ * Compact standard branch display formatter:
+ * Returns `${custom_code} · ${short_uid}` (dropping the tenant prefix, e.g. "NSMLR · B0002").
  */
 export function formatBranchStandard(branch, branchList = null) {
   if (!branch) return '';
   if (typeof branch === 'string') {
     const raw = branch.trim();
     if (!raw) return '';
-    if (/^TNT\d+-B\d+\s*—/i.test(raw)) return raw;
-
-    // Check optional dynamic branchList first if provided
-    if (Array.isArray(branchList) && branchList.length > 0) {
-      const match = branchList.find(b => 
-        (b.branch_code && b.branch_code.toUpperCase() === raw.toUpperCase()) ||
-        (b.code && b.code.toUpperCase() === raw.toUpperCase()) ||
-        (b.id && b.id.toUpperCase() === raw.toUpperCase()) ||
-        (b.custom_code && b.custom_code.toUpperCase() === raw.toUpperCase())
-      );
-      if (match) {
-        const uid = match.branch_code || match.code || match.id || raw;
-        const name = match.branch_name || match.name || match.company || '';
-        if (uid && name) return `${uid} — ${name}`;
-      }
-    }
-
-    const upper = raw.toUpperCase();
-    for (const [key, info] of Object.entries(STANDARD_SWAN_BRANCH_MAP)) {
-      if (key === upper || info.branch_code.toUpperCase() === upper) {
-        return `${info.branch_code} — ${info.branch_name}`;
-      }
-    }
-    for (const [key, aliases] of Object.entries(KNOWN_BRANCH_ALIAS_MAP)) {
-      if (key === upper || aliases.some(a => a.toUpperCase() === upper)) {
-        const info = STANDARD_SWAN_BRANCH_MAP[key];
-        if (info) return `${info.branch_code} — ${info.branch_name}`;
-      }
-    }
-    return raw;
+    if (/^[^·—\s]+\s*·\s*B\d+$/i.test(raw)) return raw;
   }
-  const uid = branch.branch_code || branch.code || '';
-  const name = branch.branch_name || branch.name || branch.company || '';
+
+  const meta = resolveBranchDisplayMeta(branch, branchList);
+  if (!meta) return '';
+
+  const { uid, name, customCode, raw } = meta;
+  const shortUid = extractShortBranchUid(uid);
+
+  if (customCode && shortUid && customCode.toUpperCase() !== uid.toUpperCase() && customCode.toUpperCase() !== shortUid.toUpperCase()) {
+    return `${customCode} · ${shortUid}`;
+  }
+  if (shortUid && name && shortUid !== uid) {
+    return `${name} · ${shortUid}`;
+  }
   if (uid && name) {
     return `${uid} — ${name}`;
   }
-  return uid || name || branch.custom_code || '';
+  return customCode || shortUid || uid || name || raw || '';
+}
+
+/**
+ * Full branch tooltip / subtitle formatter:
+ * Returns `${branch_name} — ${branch_code}` (e.g. "New Swan Multitech Limited Raian — TNT00002-B0002").
+ */
+export function formatBranchTooltip(branch, branchList = null) {
+  if (!branch) return '';
+  const meta = resolveBranchDisplayMeta(branch, branchList);
+  if (!meta) return '';
+  const { uid, name, customCode, raw } = meta;
+  if (name && uid) return `${name} — ${uid}`;
+  return name || uid || customCode || raw || '';
 }
 
 export function expandCompanyAliases(companyToken) {

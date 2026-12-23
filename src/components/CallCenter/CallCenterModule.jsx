@@ -2,37 +2,49 @@
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  PhoneCall, Users, Clock, Database, Loader2, ShieldAlert,
+  PhoneCall, Users, Clock, Database, Loader2, ShieldAlert, ChevronDown,
   Calendar, Search, RefreshCw, FileSpreadsheet, Play, Pause,
   Download, PhoneIncoming, PhoneOutgoing
 } from 'lucide-react';
-import CallCenterPagination, { stickyHeader, tableScroll } from './CallCenterPagination';
+import CallCenterPagination, { stickyHeader } from './CallCenterPagination';
 import { viewScope, readViewCache, writeViewCache, clearViewCache, fetchPageData } from './callCenterViewCache';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 
-const CALL_CENTER_DEFAULT_COL_WIDTHS = {
-  time: 175,
-  direction: 110,
-  customer: 155,
-  status: 125,
-  answer_time: 175,
-  end_time: 175,
-  ringing: 130,
-  talk: 130,
-  recording: 110
-};
+const callColumns = [
+  { key: 'time', label: 'Called', width: 112, min: 98 },
+  { key: 'direction', label: 'Direction', width: 104, min: 98 },
+  { key: 'customer', label: 'Customer number', width: 142, min: 118 },
+  { key: 'status', label: 'Status', width: 106, min: 90 },
+  { key: 'answer_time', label: 'Answered', width: 108, min: 98 },
+  { key: 'end_time', label: 'Ended', width: 108, min: 98 },
+  { key: 'ringing', label: 'Ring time', width: 84, min: 68 },
+  { key: 'talk', label: 'Talk time', width: 84, min: 68 },
+  { key: 'recording', label: 'Recording', width: 100, min: 92 },
+];
+const CALL_CENTER_DEFAULT_COL_WIDTHS = Object.fromEntries(callColumns.map(({ key, width }) => [key, width]));
+const CALL_CENTER_MIN_COL_WIDTHS = Object.fromEntries(callColumns.map(({ key, min }) => [key, min]));
 
-const CALL_CENTER_MIN_COL_WIDTHS = {
-  time: 120,
-  direction: 80,
-  customer: 110,
-  status: 90,
-  answer_time: 120,
-  end_time: 120,
-  ringing: 90,
-  talk: 90,
-  recording: 80
-};
+const dateIST = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+});
+const timeIST = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+});
+
+const displayDuration = seconds => seconds != null && seconds !== '' && Number.isFinite(Number(seconds)) && seconds >= 0
+  ? `${seconds}s` : '—';
+
+function CallTimestamp({ value }) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return (
+    <time dateTime={date.toISOString()} className="inline-flex flex-col gap-0.5 leading-tight tabular-nums">
+      <span className="text-[12.5px] font-medium text-view-text">{dateIST.format(date)}</span>
+      <span className="text-[11.5px] text-view-muted">{timeIST.format(date)}</span>
+    </time>
+  );
+}
 
 // ─── Strict IST Helpers ───────────────────────────────────────────
 const fmtDate = (d) => {
@@ -73,7 +85,8 @@ const callStatusBadge = (s) => {
     agent_answered:   'bg-[var(--spc-view-success-bg,#dcfce7)] text-[var(--spc-view-success,#166534)]',
   };
   const badgeClasses = map[s] || 'bg-view-raised text-view-muted';
-  return <span className={`inline-flex items-center rounded-full px-[0.6rem] py-[0.2rem] text-[0.74rem] font-semibold ${badgeClasses}`}>{s || '—'}</span>;
+  const label = s ? s.replaceAll('_', ' ').replace(/^./, char => char.toUpperCase()) : '—';
+  return <span className={`inline-block max-w-full rounded-md px-1.5 py-0.5 text-xs font-semibold leading-tight [overflow-wrap:anywhere] ${badgeClasses}`}>{label}</span>;
 };
 
 // Strict IST Date Boundaries Calculator for API Filters
@@ -166,14 +179,15 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
     colWidths,
     resizingCol,
     handleResizeStart,
-    resetColWidth,
-    getTotalTableWidth
+    resetColWidth
   } = useTableColumnResize(
     'callcenter_agent_col_widths',
     CALL_CENTER_DEFAULT_COL_WIDTHS,
     CALL_CENTER_MIN_COL_WIDTHS
   );
 
+  const columnWidth = ({ key, min, width }) => Math.max(min, Number(colWidths[key]) || width);
+  const totalTableMinWidth = callColumns.reduce((sum, column) => sum + columnWidth(column), 0);
   const [pageSize, setPageSize] = useState(25);
 
   // Quick Date Presets (Strict IST)
@@ -402,250 +416,148 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
   }
 
   return (
-    <div data-spc-module-theme className="h-full overflow-y-auto bg-view-canvas p-4">
-      {/* Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="m-0 flex items-center gap-2 text-[1.5rem] font-bold text-view-text">
-            <PhoneCall size={26} className="text-[var(--spc-view-info,#3b82f6)]" /> Telecalling Dashboard
-          </h1>
-          <p className="m-0 mt-[0.2rem] text-[0.85rem] text-view-muted">
-            Agent: <strong>{agentData.display_name || 'Agent'}</strong> | SIP: {agentData.plivo_sip_uri || 'Not Assigned'}
-          </p>
+    <section data-spc-module-theme aria-label="My Call Logs"
+      className="crm-saas-card @container min-w-0 overflow-hidden rounded-xl border border-solid border-view-border bg-view-surface text-view-text">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 pt-3">
+        <div className="flex items-center gap-2">
+          <Clock size={17} aria-hidden="true" className="text-[var(--spc-view-info)]" />
+          <h2 className="m-0 text-[15px] font-semibold">My Call Logs</h2>
+          <span className="rounded-md bg-view-raised px-2 py-0.5 text-xs font-semibold tabular-nums">{totalCalls}</span>
+          <span title="All times in Asia/Kolkata" className="text-xs text-view-muted">IST</span>
         </div>
-        <div className="flex items-center gap-2 rounded-3xl border border-solid border-view-border bg-view-surface px-4 py-[0.45rem] shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
-          <div className={`h-2.5 w-2.5 rounded-full ${agentStatus === 'available' ? 'bg-[var(--spc-view-success-fill)]' : 'bg-line-strong'}`} />
-          <span className="text-[0.85rem] font-semibold text-view-text">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+          <strong className="font-semibold [overflow-wrap:anywhere]">{agentData.display_name || 'Agent'}</strong>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+            <span className={`h-2 w-2 rounded-full ${agentStatus === 'available' ? 'bg-[var(--spc-view-success-fill)]' : 'bg-line-strong'}`} />
             {agentStatus === 'available' ? 'Agent Ready' : 'Offline'}
           </span>
+          <details className="group min-w-0 text-xs text-view-muted">
+            <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md border border-solid border-view-border px-2 py-1 font-medium hover:bg-view-raised">
+              SIP <ChevronDown size={13} aria-hidden="true" className="group-open:rotate-180" />
+            </summary>
+            <div className="pt-1 [overflow-wrap:anywhere]">{agentData.plivo_sip_uri || 'Not Assigned'}</div>
+          </details>
         </div>
-      </div>
+      </header>
 
-      {/* Controls Bar: Search, Quick IST Date Presets, Excel Export, Refresh, Total Records */}
-      <div className="crm-saas-card mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-solid border-view-border bg-view-surface px-4 py-[0.85rem] shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-        
-        {/* Search */}
-        <div className="relative min-w-[180px] flex-1">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-view-muted" />
+      <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5">
+        <label className="relative min-w-0 flex-[1_1_200px] @max-[730px]:basis-[calc(100%-170px)]">
+          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted" />
           <input
-            placeholder="Search customer number..."
+            type="search"
+            aria-label="Search customer number"
+            placeholder="Search number"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-            className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface py-2 pl-9 pr-4 text-[0.85rem] text-view-text outline-none transition-colors focus:border-[var(--spc-view-accent,var(--accent-color))]"
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+            className="box-border h-[34px] w-full min-w-0 rounded-lg border border-solid border-view-border bg-view-surface pl-8 pr-2 text-[13px] text-view-text focus:border-[var(--spc-view-accent)]"
           />
-        </div>
-
-        {/* Quick Date Presets (Strict IST) */}
-        <div className="flex flex-wrap items-center gap-[0.4rem]">
-          <div className="flex items-center gap-[0.35rem] rounded-lg border border-solid border-view-border bg-view-canvas px-[0.6rem] py-[0.35rem]">
-            <Calendar size={14} className="text-view-muted" />
-            <select
-              value={datePreset}
-              onChange={(e) => {
-                setDatePreset(e.target.value);
-                setPage(0);
-              }}
-              className="cursor-pointer border-0 bg-transparent text-[0.82rem] font-semibold text-view-text outline-none"
-            >
-              <option value="all">📅 All Time</option>
-              <option value="today">⚡ Today (IST)</option>
-              <option value="yesterday">⏪ Yesterday (IST)</option>
-              <option value="last_7_days">📆 Last 7 Days (IST)</option>
-              <option value="this_month">🗓️ This Month (IST)</option>
-              <option value="last_month">⏮️ Last Month (IST)</option>
-              <option value="custom">🛠️ Custom Range</option>
-            </select>
-          </div>
-
-          {datePreset === 'custom' && (
-            <div className="flex items-center gap-[0.3rem]">
-              <input
-                type="date"
-                value={customStartDate}
-                onChange={(e) => { setCustomStartDate(e.target.value); setPage(0); }}
-                className="rounded-md border border-solid border-view-border bg-view-surface px-2 py-[0.35rem] text-[0.8rem] text-view-text outline-none focus:border-[var(--spc-view-accent,var(--accent-color))]"
-              />
-              <span className="text-[0.8rem] text-view-muted">to</span>
-              <input
-                type="date"
-                value={customEndDate}
-                onChange={(e) => { setCustomEndDate(e.target.value); setPage(0); }}
-                className="rounded-md border border-solid border-view-border bg-view-surface px-2 py-[0.35rem] text-[0.8rem] text-view-text outline-none focus:border-[var(--spc-view-accent,var(--accent-color))]"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Excel Export Button */}
-        <button 
-          onClick={exportToExcel} 
-          disabled={exportingExcel || recentCalls.length === 0}
-          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[0.85rem] py-2 text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors enabled:hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] disabled:cursor-not-allowed disabled:opacity-60"
-          title="Export displayed call records to Excel"
-        >
-          <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
-        </button>
-
-        {/* Refresh Button */}
-        <button 
+        </label>
+        <label className="relative">
+          <Calendar size={15} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted" />
+          <select
+            aria-label="Call date range (IST)"
+            value={datePreset}
+            onChange={(e) => { setDatePreset(e.target.value); setPage(0); }}
+            className="box-border h-[34px] w-full cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface pl-8 pr-2 text-[13px] font-medium text-view-text"
+          >
+            <option value="all">All time</option>
+            <option value="today">Today (IST)</option>
+            <option value="yesterday">Yesterday (IST)</option>
+            <option value="last_7_days">Last 7 days</option>
+            <option value="this_month">This month</option>
+            <option value="last_month">Last month</option>
+            <option value="custom">Custom range</option>
+          </select>
+        </label>
+        <button
+          type="button"
           onClick={() => {
             if (agentData?.id) {
               fetchCalls(agentData.id, page, pageSize, datePreset, customStartDate, customEndDate, search);
             }
-          }} 
+          }}
+          aria-label="Refresh call logs"
+          title="Refresh call logs"
           disabled={callsLoading}
-          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[0.85rem] py-2 text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-colors enabled:hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-solid border-view-border bg-view-surface px-2.5 text-[13px] font-semibold text-view-text enabled:hover:bg-view-raised disabled:opacity-60"
         >
-          <RefreshCw size={14} className={callsLoading ? 'spin' : ''} /> Refresh
+          <RefreshCw size={15} aria-hidden="true" className={callsLoading ? 'spin' : ''} />
+          <span className="@max-[830px]:sr-only">Refresh</span>
         </button>
-
-        {/* Total Records Badge */}
-        <span className="rounded-md bg-view-raised px-3 py-[0.4rem] text-[0.82rem] text-view-muted tabular-nums">
-          Total: <strong className="text-view-text">{totalCalls}</strong>
-        </span>
+        <button
+          type="button"
+          onClick={exportToExcel}
+          disabled={exportingExcel || recentCalls.length === 0}
+          className="inline-flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--spc-view-action)] px-3 text-[13px] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] enabled:hover:bg-[var(--spc-view-action-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+          title="Export displayed call records to Excel"
+        >
+          <FileSpreadsheet size={15} aria-hidden="true" />
+          <span className="@max-[370px]:sr-only">{exportingExcel ? 'Exporting…' : 'Export Excel'}</span>
+        </button>
+        <TableViewToggle view={callLogView} onChange={setCallLogView} />
       </div>
 
-      {deskError && <div role="alert" className="p-3 text-sm text-[var(--spc-view-danger)]">{deskError}</div>}
-      {/* Main Call Logs Card */}
-      <div className="crm-saas-card overflow-hidden rounded-xl border border-solid border-view-border bg-view-surface shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-0 border-b border-solid border-view-border bg-view-canvas px-5 py-[0.85rem]">
-          <h3 className="m-0 flex items-center gap-2 text-[1rem] font-semibold text-view-text">
-            <Clock size={16} className="text-[var(--spc-view-info,#3b82f6)]" /> My Call Logs
-          </h3>
-          <div className="flex items-center gap-3">
-            <span className="text-[0.8rem] text-view-muted">
-              Strict IST (Asia/Kolkata)
-            </span>
-            <TableViewToggle view={callLogView} onChange={setCallLogView} />
-          </div>
+      {datePreset === 'custom' && (
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 text-xs text-view-muted">
+          <label className="flex items-center gap-2">From
+            <input type="date" value={customStartDate}
+              onChange={(e) => { setCustomStartDate(e.target.value); setPage(0); }}
+              className="h-[34px] rounded-lg border border-solid border-view-border bg-view-surface px-2 text-[13px] text-view-text" />
+          </label>
+          <label className="flex items-center gap-2">To
+            <input type="date" value={customEndDate}
+              onChange={(e) => { setCustomEndDate(e.target.value); setPage(0); }}
+              className="h-[34px] rounded-lg border border-solid border-view-border bg-view-surface px-2 text-[13px] text-view-text" />
+          </label>
         </div>
+      )}
 
-        {/* Responsive Table with Draggable Resizable Columns */}
-        <div style={tableScroll}>
-          <MobileTableView id="CallCenter/CallCenterModule-1" view={callLogView} hideToggle={true}><table style={{ minWidth: `${Math.max(1185, getTotalTableWidth())}px` }} className="w-full table-fixed border-collapse text-left text-[0.85rem]">
+      {deskError && <div role="alert" className="px-3 pb-2 text-sm text-[var(--spc-view-danger)]">{deskError}</div>}
+      <div className="relative min-w-0 overflow-auto" style={{ maxHeight: 'max(180px, calc(100dvh - 242px))' }}>
+        <MobileTableView id="CallCenter/CallCenterModule-1" view={callLogView} hideToggle
+          summaryKeys={['customer', 'status', 'time', 'direction', 'talk', 'recording']}>
+          <table data-column-resize-managed="true" aria-label="Call records in IST" aria-busy={callsLoading}
+            style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse' }}
+            className="text-left text-[13px] leading-snug tabular-nums [&_td]:px-2.5 [&_td]:py-1.5 [&_td]:align-middle">
             <thead style={stickyHeader}>
-              <tr className="border-0 border-b border-solid border-view-border text-[0.76rem] uppercase tracking-[0.04em] text-view-muted">
-                <th style={{ width: `${colWidths.time}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Calling Timestamp</span>
-                  </div>
-                  <ColumnResizer colKey="time" isResizing={resizingCol === 'time'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.direction}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Direction</span>
-                  </div>
-                  <ColumnResizer colKey="direction" isResizing={resizingCol === 'direction'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.customer}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Customer Number</span>
-                  </div>
-                  <ColumnResizer colKey="customer" isResizing={resizingCol === 'customer'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.status}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Status</span>
-                  </div>
-                  <ColumnResizer colKey="status" isResizing={resizingCol === 'status'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.answer_time}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Answer Time (IST)</span>
-                  </div>
-                  <ColumnResizer colKey="answer_time" isResizing={resizingCol === 'answer_time'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.end_time}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">End Time (IST)</span>
-                  </div>
-                  <ColumnResizer colKey="end_time" isResizing={resizingCol === 'end_time'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.ringing}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Ringing Duration</span>
-                  </div>
-                  <ColumnResizer colKey="ringing" isResizing={resizingCol === 'ringing'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.talk}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Talk Duration</span>
-                  </div>
-                  <ColumnResizer colKey="talk" isResizing={resizingCol === 'talk'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
-                <th style={{ width: `${colWidths.recording}px`, ...stickyHeader }} className="box-border px-3 py-[0.65rem] align-middle font-bold">
-                  <div className="flex items-center justify-between pr-2">
-                    <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">Recording</span>
-                  </div>
-                  <ColumnResizer colKey="recording" isResizing={resizingCol === 'recording'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
-                </th>
+              <tr>
+                {callColumns.map((column, index) => {
+                  const last = index === callColumns.length - 1;
+                  return (
+                    <th key={column.key} scope="col" style={{
+                      ...stickyHeader, padding: '10px', minWidth: column.min,
+                      width: last ? undefined : columnWidth(column),
+                    }}>
+                      {column.label}
+                      {!last && <ColumnResizer colKey={column.key} isResizing={resizingCol === column.key}
+                        onResizeStart={handleResizeStart} onReset={resetColWidth} />}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
-              {callsLoading && !recentCalls.length ? (
+              {!recentCalls.length ? (
                 <tr>
-                  <td colSpan={9} className="p-12 text-center">
-                    <Loader2 className="spin mx-auto mb-2 block text-[var(--spc-view-info,#3b82f6)]" size={24} />
-                    <div className="text-[0.85rem] text-view-muted">Loading call records...</div>
-                  </td>
-                </tr>
-              ) : recentCalls.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="p-12 text-center text-view-muted">
-                    No call records found for the selected criteria.
+                  <td colSpan={callColumns.length}>
+                    <div role="status" className="flex items-center justify-center gap-2 py-3 text-view-muted">
+                      {callsLoading && <Loader2 className="spin" size={16} aria-hidden="true" />}
+                      {callsLoading ? 'Loading call records…' : 'No call records found for the selected criteria.'}
+                    </div>
                   </td>
                 </tr>
               ) : (
                 recentCalls.map((call, idx) => (
-                  <tr
-                    key={call.id || `call-${idx}`}
-                    className={`border-0 border-b border-solid border-view-border ${idx % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}
-                  >
-                    {/* Calling Timestamp */}
-                    <td style={{ width: `${colWidths.time}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={fmtDate(call.created_at || call.start_time)}>
-                      {fmtDate(call.created_at || call.start_time)}
-                    </td>
-
-                    {/* Direction */}
-                    <td style={{ width: `${colWidths.direction}px` }} className="box-border whitespace-nowrap px-4 py-3" title={call.direction || 'outbound'}>
-                      {directionBadge(call.direction || 'outbound')}
-                    </td>
-
-                    {/* Customer */}
-                    <td style={{ width: `${colWidths.customer}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 font-mono text-[0.85rem] font-semibold text-view-text tabular-nums" title={call.customer_number || '—'}>
-                      {call.customer_number || '—'}
-                    </td>
-
-                    {/* Status */}
-                    <td style={{ width: `${colWidths.status}px` }} className="box-border whitespace-nowrap px-4 py-3" title={call.status || '—'}>
-                      {callStatusBadge(call.status)}
-                    </td>
-
-                    {/* Answer Time (IST) */}
-                    <td style={{ width: `${colWidths.answer_time}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={fmtDate(call.agent_answer_time || call.customer_answer_time)}>
-                      {fmtDate(call.agent_answer_time || call.customer_answer_time)}
-                    </td>
-
-                    {/* End Time (IST) */}
-                    <td style={{ width: `${colWidths.end_time}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={fmtDate(call.end_time)}>
-                      {fmtDate(call.end_time)}
-                    </td>
-
-                    {/* Ringing Duration */}
-                    <td style={{ width: `${colWidths.ringing}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] text-view-muted tabular-nums" title={call.ringing_duration_sec != null ? `${call.ringing_duration_sec}s` : '—'}>
-                      {call.ringing_duration_sec != null ? `${call.ringing_duration_sec}s` : '—'}
-                    </td>
-
-                    {/* Talk Duration */}
-                    <td style={{ width: `${colWidths.talk}px` }} className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 text-[0.82rem] font-medium text-view-text tabular-nums" title={call.talk_duration_sec != null ? `${call.talk_duration_sec}s` : '—'}>
-                      {call.talk_duration_sec != null ? `${call.talk_duration_sec}s` : '—'}
-                    </td>
-
-                    {/* Recording Audio & Download */}
-                    <td style={{ width: `${colWidths.recording}px` }} className="box-border whitespace-nowrap px-4 py-3 text-[0.82rem]">
+                  <tr key={call.id || `call-${idx}`} className={idx % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}>
+                    <td key="time"><CallTimestamp value={call.created_at || call.start_time} /></td>
+                    <td key="direction">{directionBadge(call.direction || 'outbound')}</td>
+                    <td key="customer" className="font-semibold [overflow-wrap:anywhere]">{call.customer_number || '—'}</td>
+                    <td key="status">{callStatusBadge(call.status)}</td>
+                    <td key="answer_time"><CallTimestamp value={call.agent_answer_time || call.customer_answer_time} /></td>
+                    <td key="end_time"><CallTimestamp value={call.end_time} /></td>
+                    <td key="ringing" className="text-view-muted">{displayDuration(call.ringing_duration_sec)}</td>
+                    <td key="talk" className="font-medium">{displayDuration(call.talk_duration_sec)}</td>
+                    <td key="recording">
                       {call.recording_url ? (
                         <div className="flex items-center gap-[0.4rem]">
                           <button
@@ -675,11 +587,12 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
                 ))
               )}
             </tbody>
-          </table></MobileTableView>
-        </div>
-
+          </table>
+        </MobileTableView>
+      </div>
+      <div className="[&>div]:border-x-0! [&>div]:border-y-0! [&>div]:px-3! [&>div]:py-1.5!">
         <CallCenterPagination total={totalCalls} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} disabled={callsLoading} />
       </div>
-    </div>
+    </section>
   );
 }

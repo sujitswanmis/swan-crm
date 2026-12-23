@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookUser, Archive, Eye, EyeOff, Filter, Phone, Plus, Search, X } from 'lucide-react';
+import {
+  Archive, ArchiveRestore, BookUser, Building2, Eye, EyeOff, Filter, FolderInput, FolderMinus, FolderPlus, History,
+  ListPlus, Pencil, Phone, Plus, Search, SlidersHorizontal, UsersRound, X,
+} from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import { enqueueOfflineAction, syncPendingQueue } from '@/utils/offlineSync';
@@ -9,13 +12,22 @@ import { cacheContactsPage, getContactsPage, getFastContactsPage, sealContactsDr
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import MultiColumnFilterModal from '@/components/TableControls/MultiColumnFilterModal';
 import styles from './CallContacts.module.css';
 
-const sources = [['private', 'My Contacts'], ['shared', 'Shared Groups'], ['party', 'Assigned Parties']];
-const contactColumns = [['name', 'Contact Name'], ['number', 'Number'], ['department', 'Department'],
-  ['designation', 'Designation'], ['group', 'Group Name'], ['branch', 'Branch'], ['actions', 'Actions']];
-const widths = { name: 175, number: 140, department: 145, designation: 145, group: 160, branch: 260, actions: 255 };
+const sources = [['private', 'My Contacts', BookUser], ['shared', 'Shared Groups', UsersRound], ['party', 'Assigned Parties', Building2]];
+const contactColumns = [['name', 'Contact'], ['number', 'Number'], ['actions', 'Actions'],
+  ['department', 'Dept. / Role'], ['group', 'Group'], ['branch', 'Branch']];
+const contactFilterGroups = {
+  name: [['name', 'Contact Name']],
+  number: [['number', 'Number']],
+  department: [['department', 'Department'], ['designation', 'Designation']],
+  group: [['group', 'Group Name']],
+  branch: [['branch', 'Branch']],
+};
+const widths = { name: 206, number: 180, actions: 90, department: 145, group: 120, branch: 184 };
+const minWidths = { name: 128, number: 152, actions: 76, department: 114, group: 92, branch: 164 };
 const partyBusinessColumns = [
   ['biz_contact_no_1', 'Business Mobile 1'], ['biz_contact_no_2', 'Business Mobile 2'],
   ['biz_alt_no_1', 'Business Alternate 1'], ['biz_alt_no_2', 'Business Alternate 2'],
@@ -25,7 +37,8 @@ const partyColumns = [
   ['hubBilling', 'Party Hub & Billing Route'],
   ['stateDistrict', 'State & District'], ['marketCoverageAreas', 'Market Coverage Areas'],
 ];
-const partyWidths = { code: 155, firm: 230, people: 225, hubBilling: 230, stateDistrict: 160, marketCoverageAreas: 215 };
+const partyWidths = { code: 126, firm: 210, people: 186, hubBilling: 194, stateDistrict: 130, marketCoverageAreas: 160 };
+const partyMinWidths = { code: 98, firm: 158, people: 148, hubBilling: 138, stateDistrict: 110, marketCoverageAreas: 128 };
 const partyFilterGroups = {
   code: [['code', 'Party Code']],
   firm: [['name', 'Firm Name'], ...partyBusinessColumns],
@@ -34,7 +47,7 @@ const partyFilterGroups = {
   stateDistrict: [['state', 'State'], ['district', 'District']],
   marketCoverageAreas: [['marketCoverageAreas', 'Market Coverage Areas']],
 };
-const contactFilterFields = contactColumns.filter(([key]) => key !== 'actions');
+const contactFilterFields = Object.values(contactFilterGroups).flat();
 const partyFilterFields = Object.values(partyFilterGroups).flat();
 const phoneFilterFields = new Set(['number', 'cp1', 'cp2', ...partyBusinessColumns.map(([key]) => key)]);
 const isAll = branch => ['', 'all', 'all branches', 'all companies'].includes(String(branch || '').toLowerCase());
@@ -65,11 +78,11 @@ async function request(scope, params, { body, signal } = {}) {
 }
 
 function ContactNumber({ label, number, onDial, disabled, fullNumber, revealButton }) {
-  return <small className={revealButton ? `${styles.contactNumber} ${styles.revealNumber}` : styles.contactNumber}>
-    {onDial && <button type="button" disabled={disabled} onClick={onDial}
+  return <small className={styles.contactNumber}>
+    <span>{label && <span className={styles.phoneLabel}>{label} </span>}{fullNumber || number}</span>
+    {onDial && <button type="button" className={styles.callButton} disabled={disabled} onClick={onDial} title="Call"
       aria-label={`Call ${label ? `${label} ` : ''}number ending in ${number.slice(-4)}`}><Phone size={13} aria-hidden="true" /></button>}
     {revealButton}
-    <span>{label && `${label} `}{fullNumber || number}</span>
   </small>;
 }
 
@@ -130,7 +143,7 @@ function BranchField({ label = 'Branch List', branches, value, onChange, disable
   if (!branches.length || disabled) {
     const branch = branches.find(item => item.branch_code === value);
     return <label>{label}
-      <input readOnly value={branch ? `${branch.branch_code} — ${branch.branch_name}` : (value || '')} placeholder="No branch selected" />
+      <input readOnly value={branch ? formatBranchStandard(branch, branches) : (value || '')} title={branch ? (formatBranchTooltip(branch, branches) || undefined) : undefined} placeholder="No branch selected" />
     </label>;
   }
   return <div className={styles.branchField}>
@@ -471,12 +484,8 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
     item.branch_name.toLowerCase() === branch.toLowerCase() ||
     String(item.custom_code || '').toLowerCase() === branch.toLowerCase())?.branch_code ||
     (directory.branches.length === 1 ? directory.branches[0].branch_code : '');
-  const contactResize = useTableColumnResize('crm-call-contacts-widths', widths);
-  const partyResize = useTableColumnResize('crm-call-party-directory-widths', partyWidths);
   const partyView = source === 'party';
-  const columns = partyView ? partyColumns : contactColumns;
-  const resize = partyView ? partyResize : contactResize;
-  const fieldsFor = key => partyView ? partyFilterGroups[key] : contactFilterFields.filter(([field]) => field === key);
+  const fieldsFor = key => partyView ? partyFilterGroups[key] : contactFilterGroups[key];
   const menuFields = !shownFilterMenu ? [] : shownFilterMenu.key === 'advanced'
     ? (partyView ? partyFilterFields : contactFilterFields) : fieldsFor(shownFilterMenu.key);
   const filterCount = Object.keys(selectedFilters?.rules || {}).length;
@@ -742,39 +751,65 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
 
   const canAddContact = source === 'private' ? directory.permissions.add : source === 'shared' && canManageGroup;
   const rows = !online && source !== 'private' ? [] : directory.items;
+  const actionsFor = item => {
+    const canEdit = source === 'private' ? directory.permissions.edit : source === 'shared' && item.canManage;
+    const canArchive = source === 'private' ? directory.permissions.delete : source === 'shared' && admin;
+    return {
+      edit: canEdit && !item.archived,
+      link: source === 'shared' && admin && !item.archived && directory.groups.length > 1,
+      unlink: canEdit && !item.archived && (item.groupId || (source === 'private' && groupId)),
+      archive: canArchive && (source === 'private' || item.groups.length <= 1),
+    };
+  };
+  const actionCount = partyView ? 0 : rows.reduce((count, item) =>
+    Math.max(count, Object.values(actionsFor(item)).filter(Boolean).length), 0);
+  const columns = partyView ? partyColumns : contactColumns.filter(([key]) => key !== 'actions' || actionCount > 0);
+  const contactMinimums = { ...minWidths, actions: Math.max(minWidths.actions, 32 * actionCount + 18) };
+  const contactResize = useTableColumnResize('crm-call-contacts-widths', widths, contactMinimums);
+  const partyResize = useTableColumnResize('crm-call-party-directory-widths', partyWidths, partyMinWidths);
+  const resize = partyView ? partyResize : contactResize;
+  const minimums = partyView ? partyMinWidths : contactMinimums;
+  // Count only visible columns. The final data column absorbs spare space after a resize.
+  const columnWidth = key => Math.max(minimums[key], Number(resize.colWidths[key]) || 0);
+  const totalTableMinWidth = columns.reduce((sum, [key]) => sum + columnWidth(key), 0);
+  const loading = !current && !rows.length && !currentError && online;
+  const historyButton = source === 'shared' && admin && <button type="button" onClick={() => loadHistory()}>
+    <History size={15} aria-hidden="true" />Change History
+  </button>;
   return <section className={styles.module} aria-label="Contact List">
-    <header className={styles.split}>
-      <h1><BookUser size={21} aria-hidden="true" /> Contact List</h1>
-      <div className={styles.inline}>
-        {source !== 'party' && canAddContact && !archived && <button className={styles.primary} type="button" onClick={() => openContact()}>
-          <Plus size={15} /> Add Contact
-        </button>}
+    <header className={styles.header}>
+      <div className={styles.sourceButtons} role="group" aria-label="Contact source">
+        {sources.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={source === key}
+          onClick={() => {
+            close(); clearFilters(); setFilterMenu(null); setSource(key); setArchived(false); setSearch(''); setGroupChoice(null);
+          }}><Icon size={15} aria-hidden="true" />{label}</button>)}
+      </div>
+      <div className={styles.createActions}>
+        {!group && historyButton}
         {((source === 'private' && directory.permissions.add) || (source === 'shared' && admin)) &&
-          <button type="button" onClick={() => openPanel('group')}>New Group</button>}
+          <button type="button" onClick={() => openPanel('group')}><FolderPlus size={15} aria-hidden="true" />New Group</button>}
         {((source === 'private' && directory.permissions.add) || (source === 'shared' && admin && group)) &&
-          <button type="button" onClick={() => openPanel('field')}>Add Custom Field</button>}
+          <button type="button" onClick={() => openPanel('field')}><ListPlus size={15} aria-hidden="true" />Add Custom Field</button>}
+        {source !== 'party' && canAddContact && !archived && <button className={styles.primary} type="button" onClick={() => openContact()}>
+          <Plus size={15} aria-hidden="true" />Add Contact
+        </button>}
       </div>
     </header>
     <div className={styles.toolbar}>
-      <label className={styles.search}><Search size={15} aria-hidden="true" /><input aria-label="Search contacts" type="search"
-        placeholder={partyView ? 'Party code or firm name' : 'Name, department or group'}
+      <label className={styles.listSearch}><Search size={16} aria-hidden="true" /><input aria-label={partyView ? 'Search assigned parties' : 'Search contacts'} type="search"
+        placeholder={partyView ? 'Search by party code or firm name' : 'Search by name, department or group'}
         value={search} maxLength={80} onChange={event => { setSearch(event.target.value); setPageChoice(null); }} /></label>
-      <div className={styles.sourceButtons} role="group" aria-label="Contact source">
-        {sources.map(([key, label]) => <button key={key} type="button" aria-pressed={source === key}
-          onClick={() => {
-            close(); clearFilters(); setFilterMenu(null); setSource(key); setArchived(false); setSearch(''); setGroupChoice(null);
-          }}>{label}</button>)}
-      </div>
-      <button type="button" disabled={!online} aria-expanded={shownFilterMenu?.key === 'advanced'}
-        onClick={event => openFilters(event, 'advanced')}><Filter size={15} aria-hidden="true" />
-        Advanced Filters{filterCount ? ` (${filterCount})` : ''}</button>
-      {filterCount > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
-      {source !== 'party' && <label className={styles.inline}>Group<select value={groupId} onChange={event => { close(); pickGroup(event.target.value); }}>
+      {source !== 'party' && <select className={styles.groupSelect} aria-label="Filter by group" value={groupId}
+        onChange={event => { close(); pickGroup(event.target.value); }}>
         <option value="">All groups</option>
         {directory.groups.filter(item => !item.archived).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-      </select></label>}
+      </select>}
+      <button type="button" disabled={!online} aria-expanded={shownFilterMenu?.key === 'advanced'}
+        data-active={filterCount > 0} onClick={event => openFilters(event, 'advanced')}>
+        <SlidersHorizontal size={15} aria-hidden="true" />Filters{filterCount ? ` (${filterCount})` : ''}</button>
+      {filterCount > 0 && <button type="button" onClick={clearFilters} title="Clear filters" aria-label="Clear filters"><X size={15} /></button>}
       {source !== 'party' && (source === 'private' || admin) && <button type="button" aria-pressed={archived}
-        onClick={() => { close(); setArchived(value => !value); setPageChoice(null); }}><Archive size={15} /> {archived ? 'Show Active' : 'Archive'}</button>}
+        onClick={() => { close(); setArchived(value => !value); setPageChoice(null); }}><Archive size={15} aria-hidden="true" />{archived ? 'Show Active' : 'View Archive'}</button>}
     </div>
     {shownFilterMenu && <div className={styles.filterMenu} ref={focusFilterMenu} tabIndex={-1}
       style={{ '--filter-left': `${shownFilterMenu.left}px`, '--filter-top': `${shownFilterMenu.top}px` }}
@@ -791,34 +826,36 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
     </div>}
     {filterIssue?.scope === filterScope && <p className={styles.message} role="alert">{filterIssue.message}</p>}
     {dialIssue?.scope === filterScope && <p className={styles.message} role="alert">{dialIssue.message}</p>}
-    <div className={styles.inline}>
+    <div className={styles.groupActions}>
       {group && canManageGroup && <button type="button" onClick={() => openPanel('group', { group })}>Edit Group</button>}
       {group && source === 'shared' && admin && <button type="button" onClick={() => openPanel('share', { group })}>Manage Access</button>}
       {group && ((source === 'shared' && admin) || (source === 'private' && directory.permissions.delete)) &&
         <button type="button" onClick={() => openPanel('confirm', { label: group.name, action: 'archive_group', values: { groupId: group.id, revision: group.revision } })}>Archive Group</button>}
-      {source === 'shared' && admin && <button type="button" onClick={() => loadHistory()}>Change History</button>}
+      {group && historyButton}
     </div>
-    {archived && directory.groups.filter(item => item.archived).map(item => <div className={styles.split} key={item.id}>
+    {archived && directory.groups.filter(item => item.archived).map(item => <div className={styles.message} key={item.id}>
       <span>{item.name} · Archived group</span>
       {(admin || directory.permissions.delete) && <button type="button" disabled={saving} onClick={() => submit('restore_group', { groupId: item.id, revision: item.revision })}>Restore Group</button>}
     </div>)}
     {notice && <p role="status" className={styles.message}>{notice} <button aria-label="Dismiss message" type="button" onClick={() => setNotice('')}><X size={14} /></button></p>}
     {currentError && <p role="alert" className={styles.message}>{currentError}
       <button type="button" onClick={signalContactsChange}>Retry</button></p>}
-    {!online && <p role="status">Offline. {source === 'private' ? 'Showing locally saved contact summaries.' : 'Group and party access will refresh when you reconnect.'}</p>}
-    {!current && !rows.length && !currentError && online && <p role="status">Loading contacts…</p>}
+    {!online && <p className={styles.message} role="status">Offline. {source === 'private' ? 'Showing locally saved contact summaries.' : 'Group and party access will refresh when you reconnect.'}</p>}
     <div className={styles.tableScroll}>
-      <table className={styles.table} style={{ width: partyView
-        ? partyColumns.reduce((sum, [key]) => sum + (Number(resize.colWidths[key]) || partyWidths[key]), 0)
-        : resize.getTotalTableWidth() }}>
-        <thead><tr>{columns.map(([key, label]) => <th key={key} scope="col" style={{ width: resize.colWidths[key] }}>
-          <div className={styles.columnHeading}>{label}{key !== 'actions' && <button type="button"
-            aria-label={`Filter ${label}`} aria-expanded={shownFilterMenu?.key === key}
-            data-active={fieldsFor(key).some(([field]) => selectedFilters?.rules[field])}
-            disabled={!online} onClick={event => openFilters(event, key)}><Filter size={14} aria-hidden="true" /></button>}</div>
-          <ColumnResizer colKey={key} isResizing={resize.resizingCol === key}
-            onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} />
-        </th>)}</tr></thead>
+      <table className={styles.table} data-column-resize-managed="true" aria-busy={loading}
+        style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse' }}>
+        <thead><tr>{columns.map(([key, label], index) => {
+          const last = index === columns.length - 1;
+          return <th key={key} scope="col" style={{ minWidth: minimums[key], width: last ? undefined : columnWidth(key) }}>
+            <div className={styles.columnHeading}>{label}{key !== 'actions' && <button type="button"
+              aria-label={`Filter ${label}`} aria-expanded={shownFilterMenu?.key === key}
+              title={key === 'department' ? 'Filter department or designation' : `Filter ${label}`}
+              data-active={fieldsFor(key).some(([field]) => selectedFilters?.rules[field])}
+              disabled={!online} onClick={event => openFilters(event, key)}><Filter size={14} aria-hidden="true" /></button>}</div>
+            {!last && <ColumnResizer colKey={key} isResizing={resize.resizingCol === key}
+              onResizeStart={resize.handleResizeStart} onReset={resize.resetColWidth} />}
+          </th>;
+        })}</tr></thead>
         <tbody>
           {partyView ? rows.map(item => <tr key={item.id}>
             <td>{item.code || '—'}</td>
@@ -838,10 +875,14 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
               {item.marketCoverageAreas.map(area => <span className={styles.coverageChip} key={area}>{area}</span>)}
             </div> : '—'}</td>
           </tr>) : rows.map(item => {
-            const canEdit = source === 'private' ? directory.permissions.edit : source === 'shared' && item.canManage;
-            const canArchive = source === 'private' ? directory.permissions.delete : source === 'shared' && admin;
+            const actions = actionsFor(item);
+            const groupNames = item.groupName || item.groups.map(itemGroup => itemGroup.name).join(', ');
+            const archiveLabel = item.archived ? 'Restore' : 'Archive';
             return <tr key={`${item.id}:${item.groupId || ''}`}>
-              <td><strong>{item.name}</strong>{item.code && <small>{item.code}</small>}</td>
+              <td><div className={styles.person}>
+                <span aria-hidden="true" className={styles.initials}>{item.name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}</span>
+                <div><strong>{item.name}</strong>{item.code && <small>{item.code}</small>}</div>
+              </div></td>
               <td>{item.numbers.map(number => {
                 const props = {
                   number: number.label, label: number.slot === 'alternate' ? 'Alternate' : '',
@@ -852,32 +893,35 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
                   {...props} scope={cookieScope} contactId={item.id} groupId={groupId} slot={number.slot}
                   archived={item.archived} online={online} /> : <ContactNumber key={number.slot} {...props} />;
               })}</td>
-              <td>{item.department}</td><td>{item.designation}</td>
-              <td>{item.groupName || item.groups.map(itemGroup => itemGroup.name).join(', ')}</td>
-              <td>{item.branchLabel}</td>
-              <td><div className={styles.inline}>
-                {canEdit && !item.archived && <button type="button" onClick={() => openContact(item)}>Edit</button>}
-                {source === 'shared' && admin && !item.archived && directory.groups.length > 1 &&
-                  <button type="button" onClick={() => openPanel('link', { contact: item })}>Add to Group</button>}
-                {canEdit && !item.archived && (item.groupId || (source === 'private' && groupId)) &&
-                  <button type="button" onClick={() => openPanel('confirm', { label: item.name, action: 'unlink_contact',
-                    values: { id: item.id, revision: item.revision, groupId: item.groupId || groupId } })}>Remove from Group</button>}
-                {canArchive && (source === 'private' || item.groups.length <= 1) &&
-                  <button type="button" onClick={() => openPanel('confirm', { label: item.name,
+              {actionCount > 0 && <td><div className={styles.rowActions}>
+                {actions.edit && <button type="button" title="Edit contact" aria-label={`Edit ${item.name}`}
+                  onClick={() => openContact(item)}><Pencil size={14} aria-hidden="true" /></button>}
+                {actions.link && <button type="button" title="Add to group" aria-label={`Add ${item.name} to group`}
+                  onClick={() => openPanel('link', { contact: item })}><FolderInput size={15} aria-hidden="true" /></button>}
+                {actions.unlink && <button type="button" title="Remove from group" aria-label={`Remove ${item.name} from group`}
+                  onClick={() => openPanel('confirm', { label: item.name, action: 'unlink_contact',
+                    values: { id: item.id, revision: item.revision, groupId: item.groupId || groupId } })}>
+                  <FolderMinus size={15} aria-hidden="true" /></button>}
+                {actions.archive && <button type="button" title={`${archiveLabel} contact`} aria-label={`${archiveLabel} ${item.name}`}
+                  onClick={() => openPanel('confirm', { label: item.name,
                     action: item.archived ? 'restore_contact' : 'archive_contact',
-                    values: { id: item.id, revision: item.revision, groupId: item.groupId } })}>{item.archived ? 'Restore' : 'Archive'}</button>}
-              </div></td>
+                    values: { id: item.id, revision: item.revision, groupId: item.groupId } })}>
+                  {item.archived ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}</button>}
+              </div></td>}
+              <td>{item.department || (!item.designation && '—')}{item.designation && <small>{item.designation}</small>}</td>
+              <td>{groupNames || '—'}</td>
+              <td>{item.branchLabel || '—'}</td>
             </tr>;
           })}
-          {!rows.length && (!partyView || current) && <tr><td colSpan={columns.length}>
-            {filterCount ? 'No contacts match these filters.' : partyView ? (search.trim() ? 'No matching assigned parties.' : admin
+          {!rows.length && !currentError && (online || source === 'private') && <tr><td className={styles.empty} colSpan={columns.length}>
+            <span role="status">{loading ? 'Loading contacts…' : filterCount ? 'No matches for these filters.' : partyView ? (search.trim() ? 'No matching assigned parties.' : admin
               ? 'No confirmed active parties for this branch filter.' : 'No confirmed active parties assigned to you.')
-              : 'No contacts found.'}
+              : archived ? 'No archived contacts found.' : 'No contacts found.'}</span>
           </td></tr>}
         </tbody>
       </table>
     </div>
-    <StandardTablePagination currentPage={page} pageSize={size} totalRecords={directory.total}
+    <StandardTablePagination className={styles.pagination} currentPage={page} pageSize={size} totalRecords={directory.total}
       onPageChange={next => setPageChoice({ key: queryKey, page: next })}
       onPageSizeChange={next => { setSize(next); setPageChoice(null); }} />
     {shownPanel && <div className={styles.backdrop} onKeyDown={event => {

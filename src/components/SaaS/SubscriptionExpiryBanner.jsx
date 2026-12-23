@@ -79,7 +79,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
 
   useEffect(() => {
     const initialTimer = setTimeout(() => setNowMs(Date.now()), 0);
-    const interval = setInterval(() => setNowMs(Date.now()), 10000);
+    const interval = setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       clearTimeout(initialTimer);
       clearInterval(interval);
@@ -108,16 +108,18 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
   const theme = WARNING_STAGES[Math.ceil(diffMs / DAY_MS) - 1];
   if (!theme) return null;
 
-  const totalMinutes = Math.max(1, Math.floor(diffMs / 60000));
-  const days = Math.floor(totalMinutes / (24 * 60));
-  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
-  const minutes = totalMinutes % 60;
-
-  const parts = [];
-  if (days > 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
-  if (days > 0 || hours > 0) parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`);
-  parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
-  const countdownText = parts.join(' ');
+  const totalSeconds = Math.max(1, Math.floor(diffMs / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const flipUnits = [
+    { label: 'DAYS', value: pad2(days) },
+    { label: 'HRS', value: pad2(hours) },
+    { label: 'MIN', value: pad2(minutes) },
+    { label: 'SEC', value: pad2(seconds) }
+  ];
 
   return (
     <div
@@ -126,23 +128,60 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
         borderBottomColor: theme.border,
         color: theme.color
       }}
-      className="border-0 border-b border-solid px-4 sm:px-5 py-2.5 text-[13px] w-full shrink-0 flex items-center justify-between flex-wrap gap-3 relative z-50 shadow-xs"
+      className="border-0 border-b border-solid px-3 sm:px-5 py-1.5 text-xs sm:text-[13px] w-full shrink-0 flex items-center justify-between flex-wrap gap-2 sm:gap-3 relative z-20 shadow-xs"
     >
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
         {theme.urgentIcon ? (
           <ShieldAlert size={18} style={{ color: theme.accent }} className="shrink-0" />
         ) : (
           <AlertTriangle size={18} style={{ color: theme.accent }} className="shrink-0" />
         )}
-        <span>
-          <strong>Subscription Alert:</strong> Your Workplace subscription expires in{' '}
-          <strong className="underline tabular-nums">{countdownText}</strong>. Renew
-          {diffMs <= DAY_MS && (
-            <>
-              {' '}by <strong className="tabular-nums">{expiryDateFormatter.format(expiryMs)} at {expiryTimeFormatter.format(expiryMs).toUpperCase()} IST</strong>
-            </>
-          )}{' '}
-          to continue using Workplace.
+        <span className="inline-flex items-center gap-2 flex-wrap">
+          <span>
+            <strong>Subscription Alert:</strong> Your Workplace subscription expires in
+          </span>
+          <span
+            role="timer"
+            aria-label={`${days} days ${hours} hours ${minutes} minutes ${seconds} seconds`}
+            className="inline-flex items-center gap-1 align-middle"
+          >
+            {flipUnits.map((unit) => (
+              <span key={unit.label} className="inline-flex flex-col items-center">
+                <span
+                  style={{
+                    background: 'linear-gradient(180deg, #3a3a3f 0%, #222226 48%, #101012 50%, #1c1c20 52%, #18181b 100%)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.24), inset 0 -1px 0 rgba(0,0,0,0.65), 0 2px 5px rgba(0,0,0,0.35)',
+                    border: '1px solid rgba(255,255,255,0.14)'
+                  }}
+                  className="relative inline-flex items-center justify-center min-w-[24px] sm:min-w-[26px] h-[21px] sm:h-[23px] px-1 rounded-[4px] overflow-hidden select-none"
+                >
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/10 to-transparent" />
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-[1px] bg-black/80 shadow-[0_1px_0_rgba(255,255,255,0.12)] z-10" />
+                  <span
+                    key={unit.value}
+                    className="relative z-[5] font-black text-[12px] sm:text-[13px] leading-none tracking-tight text-[#f1f5f9] tabular-nums drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]"
+                  >
+                    {unit.value}
+                  </span>
+                </span>
+                <span
+                  style={{ color: theme.accent }}
+                  className="text-[6.5px] sm:text-[7px] font-extrabold tracking-[0.04em] leading-none uppercase mt-[2px]"
+                >
+                  {unit.label}
+                </span>
+              </span>
+            ))}
+          </span>
+          <span>
+            Renew
+            {diffMs <= DAY_MS && (
+              <>
+                {' '}by <strong className="tabular-nums">{expiryDateFormatter.format(expiryMs)} at {expiryTimeFormatter.format(expiryMs).toUpperCase()} IST</strong>
+              </>
+            )}{' '}
+            to continue using Workplace.
+          </span>
         </span>
       </div>
 

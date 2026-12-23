@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, GitBranch, Search } from 'lucide-react';
+import { extractShortBranchUid } from '@/utils/branchAccess';
 
 function calculateMenuPosition(triggerEl) {
   if (!triggerEl || typeof window === 'undefined') return null;
@@ -48,6 +49,10 @@ export default function HeaderBranchFilter({
         value: 'All',
         code: 'All Branches',
         name: '',
+        customCode: '',
+        shortUid: '',
+        shortLabel: 'All Branches',
+        subtitle: '',
         isAll: true
       }
     ];
@@ -55,14 +60,22 @@ export default function HeaderBranchFilter({
     (branches || []).forEach(b => {
       const code = b.branch_code || b.custom_code || b.id || '';
       const name = b.branch_name || b.name || '';
-      const customCode = b.custom_code || '';
+      const customCode = b.custom_code || b.legacy_code || '';
       const optionValue = customCode || code;
+      const shortUid = extractShortBranchUid(code);
+      const shortLabel = (customCode && shortUid && customCode.toUpperCase() !== code.toUpperCase() && customCode.toUpperCase() !== shortUid.toUpperCase())
+        ? `${customCode} · ${shortUid}`
+        : (customCode || shortUid || code);
+      const subtitle = name && code ? `${name} — ${code}` : (name || code);
 
       list.push({
         value: optionValue,
         code: code,
         name: name,
         customCode: customCode,
+        shortUid: shortUid,
+        shortLabel: shortLabel,
+        subtitle: subtitle,
         isAll: false
       });
     });
@@ -92,7 +105,9 @@ export default function HeaderBranchFilter({
     return allOptions.filter(o => 
       o.code.toLowerCase().includes(q) ||
       o.name.toLowerCase().includes(q) ||
-      (o.customCode && o.customCode.toLowerCase().includes(q))
+      (o.customCode && o.customCode.toLowerCase().includes(q)) ||
+      (o.shortUid && o.shortUid.toLowerCase().includes(q)) ||
+      (o.shortLabel && o.shortLabel.toLowerCase().includes(q))
     );
   }, [allOptions, searchQuery]);
 
@@ -203,7 +218,7 @@ export default function HeaderBranchFilter({
             ? 'border-accent ring-[3px] ring-accent/15'
             : 'border-line hover:border-line-strong'
         } ${disabled ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'} ${triggerClassName || ''}`.trim()}
-        aria-label={triggerClassName ? `Branch, ${selectedOption.code} ${selectedOption.name}`.trim() : undefined}
+        aria-label={triggerClassName ? `Branch, ${selectedOption.isAll ? selectedOption.code : (selectedOption.subtitle || selectedOption.shortLabel)}`.trim() : undefined}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={isOpen ? `${id}-list` : undefined}
@@ -212,7 +227,7 @@ export default function HeaderBranchFilter({
         disabled={disabled}
         onClick={() => (isOpen ? closeMenu() : openMenu())}
         onKeyDown={handleKeyDown}
-        title={selectedOption ? `${selectedOption.code} ${selectedOption.name}`.trim() : 'Select Branch'}
+        title={selectedOption ? (selectedOption.isAll ? selectedOption.code : (selectedOption.subtitle || selectedOption.shortLabel)) : 'Select Branch'}
         style={triggerStyle}
       >
         <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[var(--crm-menu-tint,rgba(79,70,229,0.08))] text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))] shrink-0">
@@ -225,16 +240,9 @@ export default function HeaderBranchFilter({
               All Branches
             </span>
           ) : (
-            <>
-              <span className="block font-bold font-mono text-[12.5px] text-ink truncate">
-                {selectedOption.code}
-              </span>
-              {selectedOption.name && (
-                <span className="block text-[11px] text-muted truncate">
-                  {selectedOption.name}
-                </span>
-              )}
-            </>
+            <span className="block font-bold font-mono text-[12.5px] text-ink truncate">
+              {selectedOption.shortLabel}
+            </span>
           )}
         </span>
 
@@ -306,6 +314,7 @@ export default function HeaderBranchFilter({
                   key={opt.value}
                   role="option"
                   aria-selected={isSelected}
+                  title={opt.isAll ? opt.code : (opt.subtitle || opt.shortLabel)}
                   data-active={isActive ? 'true' : undefined}
                   onMouseDown={(e) => e.preventDefault()}
                   onPointerMove={() => setActiveIndex(index)}
@@ -346,11 +355,11 @@ export default function HeaderBranchFilter({
                             isSelected ? 'text-[var(--crm-menu-accent,var(--accent-color,#4f46e5))]' : 'text-ink'
                           }`}
                         >
-                          {opt.code}
+                          {opt.shortLabel}
                         </span>
-                        {opt.name && (
+                        {opt.subtitle && (
                           <span className="block text-[11.5px] text-[var(--crm-menu-muted,var(--text-secondary,#64748b))] mt-px truncate">
-                            {opt.name}
+                            {opt.subtitle}
                           </span>
                         )}
                       </>

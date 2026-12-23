@@ -4706,62 +4706,67 @@ export default function CRMContainer({
     if (tabId === 'ai' && activeTab !== 'ai') {
       const requestId = ++screenCaptureRequestRef.current;
       setLastScreenCapture(null);
-      let offscreenHost = null;
-      try {
-        const sourceEl = document.querySelector('.main-content') || document.body;
-        const clone = sourceEl.cloneNode(true);
-        const origCanvases = sourceEl.querySelectorAll('canvas');
-        const clonedCanvases = clone.querySelectorAll('canvas');
-        origCanvases.forEach((origCanvas, idx) => {
-          const targetCanvas = clonedCanvases[idx];
-          if (!targetCanvas || !origCanvas.width || !origCanvas.height) return;
+      const mainEl = document.querySelector('.main-content');
+      const sourceEl = mainEl?.querySelector('[data-heading-source]') || mainEl?.querySelector(':scope > div:not(.hidden)') || null;
+      // Guard against main-thread freeze on huge DOM trees (e.g. large tables or hidden KeepAliveTabs).
+      if (sourceEl && sourceEl.getElementsByTagName('*').length <= 2500) {
+        const scheduleCapture = () => {
+          if (screenCaptureRequestRef.current !== requestId) return;
+          if (!sourceEl.isConnected || sourceEl.classList.contains('hidden')) return;
+          let offscreenHost = null;
           try {
-            targetCanvas.width = origCanvas.width;
-            targetCanvas.height = origCanvas.height;
-            const ctx = targetCanvas.getContext('2d');
-            if (ctx) ctx.drawImage(origCanvas, 0, 0);
-          } catch (_) {}
-        });
-        offscreenHost = document.createElement('div');
-        offscreenHost.style.position = 'fixed';
-        offscreenHost.style.left = '-14000px';
-        offscreenHost.style.top = '0';
-        offscreenHost.style.width = `${sourceEl.offsetWidth || window.innerWidth}px`;
-        offscreenHost.style.height = `${sourceEl.offsetHeight || window.innerHeight}px`;
-        offscreenHost.style.overflow = 'hidden';
-        offscreenHost.style.pointerEvents = 'none';
-        offscreenHost.style.zIndex = '-1';
-        offscreenHost.style.background = 'var(--bg-primary, #f8fafc)';
-        offscreenHost.appendChild(clone);
-        document.body.appendChild(offscreenHost);
-      } catch (cloneErr) {
-        console.warn('Previous screen DOM clone failed:', cloneErr);
-        offscreenHost = null;
-      }
-
-      const captureWhenIdle = () => {
-        if (screenCaptureRequestRef.current !== requestId) {
-          if (offscreenHost?.parentNode) offscreenHost.parentNode.removeChild(offscreenHost);
-          return;
+            const clone = sourceEl.cloneNode(true);
+            const origCanvases = sourceEl.querySelectorAll('canvas');
+            const clonedCanvases = clone.querySelectorAll('canvas');
+            origCanvases.forEach((origCanvas, idx) => {
+              const targetCanvas = clonedCanvases[idx];
+              if (!targetCanvas || !origCanvas.width || !origCanvas.height) return;
+              try {
+                targetCanvas.width = origCanvas.width;
+                targetCanvas.height = origCanvas.height;
+                const ctx = targetCanvas.getContext('2d');
+                if (ctx) ctx.drawImage(origCanvas, 0, 0);
+              } catch (_) {}
+            });
+            offscreenHost = document.createElement('div');
+            offscreenHost.style.position = 'fixed';
+            offscreenHost.style.left = '-14000px';
+            offscreenHost.style.top = '0';
+            offscreenHost.style.width = `${sourceEl.offsetWidth || window.innerWidth}px`;
+            offscreenHost.style.height = `${sourceEl.offsetHeight || window.innerHeight}px`;
+            offscreenHost.style.overflow = 'hidden';
+            offscreenHost.style.pointerEvents = 'none';
+            offscreenHost.style.zIndex = '-1';
+            offscreenHost.style.background = 'var(--bg-primary, #f8fafc)';
+            offscreenHost.appendChild(clone);
+            document.body.appendChild(offscreenHost);
+          } catch (cloneErr) {
+            console.warn('Previous screen DOM clone failed:', cloneErr);
+            offscreenHost = null;
+            return;
+          }
+          import('html2canvas')
+            .then(({ default: html2canvas }) => html2canvas(offscreenHost, {
+              scale: 1,
+              useCORS: true,
+              logging: false
+            }))
+            .then(canvas => {
+              if (screenCaptureRequestRef.current === requestId) {
+                setLastScreenCapture(canvas.toDataURL('image/jpeg', 0.65));
+              }
+            })
+            .catch(err => console.warn('Screenshot capture failed:', err))
+            .finally(() => {
+              if (offscreenHost?.parentNode) offscreenHost.parentNode.removeChild(offscreenHost);
+            });
+        };
+        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(scheduleCapture, { timeout: 1200 });
+        } else {
+          window.setTimeout(scheduleCapture, 250);
         }
-        const targetNode = offscreenHost || document.body;
-        import('html2canvas')
-          .then(({ default: html2canvas }) => html2canvas(targetNode, {
-            scale: Math.min(window.devicePixelRatio || 1, 1.35),
-            useCORS: true,
-            logging: false
-          }))
-          .then(canvas => {
-            if (screenCaptureRequestRef.current === requestId) {
-              setLastScreenCapture(canvas.toDataURL('image/jpeg', 0.7));
-            }
-          })
-          .catch(err => console.warn('Screenshot capture failed:', err))
-          .finally(() => {
-            if (offscreenHost?.parentNode) offscreenHost.parentNode.removeChild(offscreenHost);
-          });
-      };
-      window.setTimeout(captureWhenIdle, 40);
+      }
     } else if (tabId !== 'ai') {
       screenCaptureRequestRef.current += 1;
       setLastScreenCapture(null);
@@ -4816,7 +4821,10 @@ export default function CRMContainer({
 
     if (tabId === 'aiadmin') {
       setActiveTab('aiadmin');
-      window.history.pushState(null, '', '/aiadmin/models');
+      const currentPath = window.location.pathname.toLowerCase();
+      if (!currentPath.startsWith('/aiadmin/')) {
+        window.history.pushState(null, '', '/aiadmin/models');
+      }
       if (window.innerWidth <= 768) setIsSidebarOpen(false);
       return;
     }
@@ -9764,37 +9772,6 @@ export default function CRMContainer({
 
       {/* Main Content Area */}
       <main className="main-content">
-        <SubscriptionExpiryBanner subscription={tenantSubscription} isMasterAdmin={isMasterAdmin} canManageBilling={canManageSaaSBilling} />
-        {/* Impersonation Floating Notification Banner */}
-        {impersonationInfo && (
-          <div className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white py-2 px-5 text-[0.82rem] font-semibold flex items-center justify-between gap-4 z-[45] shadow-[0_2px_8px_rgba(79,70,229,0.3)] shrink-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-base">🕶️</span>
-              <span>
-                <strong>Impersonation Mode:</strong> Currently logged in as <span className="underline">{userName}</span> ({userRole})
-              </span>
-            </div>
-            <div className="flex items-center gap-2 flex-nowrap">
-              <button
-                type="button"
-                onClick={handleReturnToAdmin}
-                className="bg-white hover:bg-slate-50 text-indigo-700 border-0 py-1 px-3 rounded-md text-[0.78rem] font-bold cursor-pointer shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-              >
-                <span>🔄</span>
-                Return to Admin Account
-              </button>
-              <button
-                type="button"
-                onClick={handleExitImpersonation}
-                className="bg-white/20 hover:bg-white/30 text-white border border-solid border-white/35 py-1 px-2.5 rounded-md text-[0.78rem] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
-              >
-                <LogOut size={13} />
-                Sign Out
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Top Header */}
         <header
           className={`top-header spc-header ${shellStyles.header} sticky top-0 shrink-0 ${showNotifications && !showNotificationPreferencesModal ? 'z-[9500]' : 'z-40'}`}
@@ -11505,9 +11482,40 @@ export default function CRMContainer({
           </div>
         </header>
 
+        <SubscriptionExpiryBanner subscription={tenantSubscription} isMasterAdmin={isMasterAdmin} canManageBilling={canManageSaaSBilling} />
+        {/* Impersonation Floating Notification Banner */}
+        {impersonationInfo && (
+          <div className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white py-2 px-5 text-[0.82rem] font-semibold flex items-center justify-between gap-4 z-20 shadow-[0_2px_8px_rgba(79,70,229,0.3)] shrink-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-base">🕶️</span>
+              <span>
+                <strong>Impersonation Mode:</strong> Currently logged in as <span className="underline">{userName}</span> ({userRole})
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-nowrap">
+              <button
+                type="button"
+                onClick={handleReturnToAdmin}
+                className="bg-white hover:bg-slate-50 text-indigo-700 border-0 py-1 px-3 rounded-md text-[0.78rem] font-bold cursor-pointer shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <span>🔄</span>
+                Return to Admin Account
+              </button>
+              <button
+                type="button"
+                onClick={handleExitImpersonation}
+                className="bg-white/20 hover:bg-white/30 text-white border border-solid border-white/35 py-1 px-2.5 rounded-md text-[0.78rem] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <LogOut size={13} />
+                Sign Out
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Global Floating Field Visit in Progress Banner */}
         {activeFieldVisit && activeTab !== 'field_force' && (
-          <div className="bg-gradient-to-r from-blue-900 to-blue-600 text-white py-2 px-5 flex items-center justify-between text-[0.825rem] shadow-md z-45 shrink-0 gap-3 flex-wrap">
+          <div className="bg-gradient-to-r from-blue-900 to-blue-600 text-white py-2 px-5 flex items-center justify-between text-[0.825rem] shadow-md z-20 shrink-0 gap-3 flex-wrap">
             <div className="flex items-center gap-2.5 tabular-nums">
               <span className="text-base">⏱️</span>
               <span>

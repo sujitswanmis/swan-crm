@@ -9,6 +9,9 @@ import { STT_PROVIDERS, TTS_PROVIDERS, VOICE_MODEL_CAPABILITIES } from '@/lib/ai
 
 export const dynamic = 'force-dynamic';
 
+const MODELS_CACHE_TTL_MS = 10 * 60 * 1000;
+let cachedOpenAiModels = { models: null, expiresAt: 0 };
+
 const DEFAULT_MODELS = [
   "gpt-4o-mini",
   "gpt-4o",
@@ -45,28 +48,39 @@ export async function GET(req) {
     let fetchedModels = [];
 
     if (apiKey) {
-      const response = await fetch('https://api.openai.com/v1/models', {
-        headers: { 'Authorization': `Bearer ${apiKey}` },
-        cache: 'no-store'
-      });
+      if (Array.isArray(cachedOpenAiModels.models) && cachedOpenAiModels.expiresAt > Date.now()) {
+        fetchedModels = cachedOpenAiModels.models;
+      } else {
+        try {
+          const response = await fetch('https://api.openai.com/v1/models', {
+            headers: { 'Authorization': `Bearer ${apiKey}` },
+            cache: 'no-store',
+            signal: AbortSignal.timeout(5000),
+          });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (Array.isArray(data.data)) {
-          // Filter for general chat/completion models
-          fetchedModels = data.data
-            .map(m => m.id)
-            .filter(id => {
-              const isChatPrefix = id.startsWith('gpt-') || id.startsWith('o1') || id.startsWith('o3') || id.startsWith('o4');
-              const isExcluded = id.includes('embedding') || 
-                                 id.includes('tts') || 
-                                 id.includes('whisper') || 
-                                 id.includes('transcribe') || 
-                                 id.includes('realtime') || 
-                                 id.includes('audio') || 
-                                 id.includes('image');
-              return isChatPrefix && !isExcluded;
-            });
+          if (response.ok) {
+            const data = await response.json();
+            if (Array.isArray(data.data)) {
+              // Filter for general chat/completion models
+              fetchedModels = data.data
+                .map(m => m.id)
+                .filter(id => {
+                  const isChatPrefix = id.startsWith('gpt-') || id.startsWith('o1') || id.startsWith('o3') || id.startsWith('o4');
+                  const isExcluded = id.includes('embedding') || 
+                                     id.includes('tts') || 
+                                     id.includes('whisper') || 
+                                     id.includes('transcribe') || 
+                                     id.includes('realtime') || 
+                                     id.includes('audio') || 
+                                     id.includes('image');
+                  return isChatPrefix && !isExcluded;
+                });
+              cachedOpenAiModels = { models: fetchedModels, expiresAt: Date.now() + MODELS_CACHE_TTL_MS };
+            }
+          }
+        } catch (fetchErr) {
+          console.warn('OpenAI models sync timed out/failed, falling back:', fetchErr?.message || fetchErr);
+          if (Array.isArray(cachedOpenAiModels.models)) fetchedModels = cachedOpenAiModels.models;
         }
       }
     }

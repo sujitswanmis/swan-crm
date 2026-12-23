@@ -1578,10 +1578,19 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
                 <option value="">All Contact Groups</option>
                 {(payload?.filters?.groups || []).map((g) => <option key={g.id} value={g.id}>{g.name} ({g.scope})</option>)}
               </select>
-              <select value={branch} onChange={(e) => { setBranch(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
-                <option value="all">All Branches</option>
-                {(payload?.filters?.branches || []).map((b) => <option key={b} value={b}>{b}</option>)}
-              </select>
+              <div className="min-w-[165px]">
+                <UniversalBranchSelect
+                  mode="filter"
+                  compact
+                  value={branch}
+                  onChange={(val) => { setBranch(val); setPage(1); }}
+                  branches={payload?.filters?.branches || []}
+                  allValue="all"
+                  allLabel="All Branches"
+                  title="FILTER BY BRANCH"
+                  portalZIndex={110050}
+                />
+              </div>
             </>
           )}
 

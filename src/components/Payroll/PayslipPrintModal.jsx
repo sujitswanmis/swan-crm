@@ -8,6 +8,7 @@ import {
   formatISTDate,
   getMonthLabel,
 } from '@/lib/payrollCalculations';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 
 export default function PayslipPrintModal({ item, run, settings = {}, onClose }) {
   const printRef = useRef(null);
@@ -136,7 +137,7 @@ export default function PayslipPrintModal({ item, run, settings = {}, onClose })
                 </tr>
                 <tr>
                   <td style={{ border: '1px solid #cbd5e1', padding: '6px 10px', background: '#f8fafc', fontWeight: 700 }}>Branch / Location</td>
-                  <td style={{ border: '1px solid #cbd5e1', padding: '6px 10px' }}>{item.branch_name || 'Head Office'}</td>
+                  <td style={{ border: '1px solid #cbd5e1', padding: '6px 10px' }} title={item.branch_name ? (formatBranchTooltip(item.branch_name) || undefined) : undefined}>{item.branch_name ? formatBranchStandard(item.branch_name) : 'Head Office'}</td>
                   <td style={{ border: '1px solid #cbd5e1', padding: '6px 10px', background: '#f8fafc', fontWeight: 700 }}>PAN / UAN / ESIC</td>
                   <td style={{ border: '1px solid #cbd5e1', padding: '6px 10px', fontSize: 11 }}>
                     {stat.pan || '—'} / {stat.uan || '—'} / {stat.esic || '—'}

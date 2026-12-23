@@ -3775,18 +3775,20 @@ export default function PartyMasterModule({
             {/* Bottom Row: Filters Grid */}
             <div className="flex gap-2.5 flex-wrap items-center">
               {/* Company Filter */}
-              <select
-                value={companyFilter}
-                onChange={e => { setCompanyFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                {(effectiveBranchAccess.isAllBranches || scopedCompanyOptions.length > 1) && (
-                  <option value="ALL">{effectiveBranchAccess.isAllBranches ? 'All Companies' : 'All Assigned Branches'}</option>
-                )}
-                {scopedCompanyOptions.map(opt => (
-                  <option key={opt} value={opt}>{opt}</option>
-                ))}
-              </select>
+              <div className="min-w-[175px]">
+                <UniversalBranchSelect
+                  mode="filter"
+                  compact
+                  value={companyFilter}
+                  onChange={val => { setCompanyFilter(val); setReportCurrentPage(1); }}
+                  branches={scopedCompanyOptions}
+                  allValue="ALL"
+                  allLabel={effectiveBranchAccess.isAllBranches ? 'All Companies' : 'All Assigned Branches'}
+                  hideAllOption={!(effectiveBranchAccess.isAllBranches || scopedCompanyOptions.length > 1)}
+                  title="BRANCH / COMPANY FILTER"
+                  portalZIndex={110050}
+                />
+              </div>
 
               {/* Tier Filter */}
               <select

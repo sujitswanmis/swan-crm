@@ -16,6 +16,7 @@ import { forceLogoutSession, forceLogoutUserSessions } from '@/app/actions/audit
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { parseSessionDeviceSummary } from '@/utils/deviceSessionId';
 import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 const DEFAULT_ACTIVE_SESSIONS_COL_WIDTHS = {
   user_employee: 240,
@@ -539,25 +540,23 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           }}
         />
 
-        <select
-          value={selectedBranch}
-          onChange={e => {
-            setSelectedBranch(e.target.value);
-            setCurrentPage(1);
-          }}
-          aria-label="Filter Sessions by Branch"
-          title="Filter by Branch / Plant"
-          className={`h-8 py-0 rounded-lg border border-solid px-2 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[170px] ${
-            selectedBranch !== 'All'
-              ? 'border-accent bg-accent/10 text-accent'
-              : 'border-line bg-canvas text-ink'
-          }`}
-        >
-          <option value="All">All Branches ({evaluatedEmployees.length})</option>
-          {branchOptions.map(b => (
-            <option key={b.name} value={b.name}>{b.name} ({b.count})</option>
-          ))}
-        </select>
+        <div className="w-[175px]">
+          <UniversalBranchSelect
+            mode="filter"
+            valueField="name"
+            compact
+            value={selectedBranch}
+            onChange={val => {
+              setSelectedBranch(val);
+              setCurrentPage(1);
+            }}
+            branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
+            allValue="All"
+            allLabel={`All Branches (${evaluatedEmployees.length})`}
+            title="FILTER BY BRANCH / PLANT"
+            portalZIndex={110050}
+          />
+        </div>
 
         <button
           type="button"

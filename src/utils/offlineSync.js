@@ -1588,6 +1588,10 @@ export function sanitizeLeadPayloadForDb(payload, isUpdate = false) {
   for (const k in clean) {
     if (clean[k] === '' && (k.endsWith('_date') || k.endsWith('_at') || k.endsWith('timestamp') || k === 'assigned_to' || k.endsWith('_id'))) {
       clean[k] = null;
+    } else if ((k === 'calling_status' || k === 'product_category') && typeof clean[k] === 'string' && clean[k].trim() === '') {
+      clean[k] = null;
+    } else if (k === 'interested_products' && (clean[k] === '' || clean[k] === null)) {
+      clean[k] = [];
     }
   }
 

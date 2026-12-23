@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import {
   ShieldCheck,
   Smartphone,
@@ -735,31 +737,26 @@ export default function FieldDeviceHealthAudit({
             </div>
           )}
 
-          <select
-            value={(!isMasterScope && branchAccess && !branchAccess.isAllBranches && branches.length === 1 && selectedBranch === 'ALL') ? (branches[0]?.branch_code || branches[0]?.id || 'ALL') : selectedBranch}
-            onChange={(e) => { setSelectedBranch(e.target.value); setCurrentPage(1); setLoading(true); }}
-            disabled={(isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL')) || branches.length === 0}
-            className="crm-saas-input px-2.5 py-[7px] rounded-lg border border-solid border-line text-xs font-semibold bg-canvas text-ink min-w-0 flex-[1_1_200px] disabled:opacity-60"
-            title="Filter by Branch / Plant of Active Tenant"
-          >
-            {(isMasterScope || !branchAccess || branchAccess.isAllBranches || branches.length > 1) && (
-              <option value="ALL">
-                {!isMasterScope && branchAccess && !branchAccess.isAllBranches
+          <div className="min-w-[200px] flex-[1_1_220px]">
+            <UniversalBranchSelect
+              mode="filter"
+              valueField="branch_code"
+              compact
+              value={(!isMasterScope && branchAccess && !branchAccess.isAllBranches && branches.length === 1 && selectedBranch === 'ALL') ? (branches[0]?.branch_code || branches[0]?.id || 'ALL') : selectedBranch}
+              onChange={(val) => { setSelectedBranch(val); setCurrentPage(1); setLoading(true); }}
+              disabled={(isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL')) || branches.length === 0}
+              branches={branches}
+              allValue="ALL"
+              allLabel={
+                !isMasterScope && branchAccess && !branchAccess.isAllBranches
                   ? `All Assigned Branches (${branches.length})`
-                  : `All Branches (${isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL') ? 'Select Tenant First' : branches.length})`}
-              </option>
-            )}
-            {branches.map((b) => {
-              const code = b.branch_code || b.id || b.code;
-              const name = b.branch_name || b.name || code;
-              const shortTag = b.custom_code || b.legacy_code;
-              return (
-                <option key={code} value={code}>
-                  {code} — {name}{shortTag ? ` (${shortTag})` : ''}
-                </option>
-              );
-            })}
-          </select>
+                  : `All Branches (${isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL') ? 'Select Tenant First' : branches.length})`
+              }
+              hideAllOption={!(isMasterScope || !branchAccess || branchAccess.isAllBranches || branches.length > 1)}
+              title="BRANCH / PLANT"
+              portalZIndex={110050}
+            />
+          </div>
 
           <div className="relative flex-[1_1_220px] min-w-0">
             <Search size={14} className="text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -908,7 +905,16 @@ export default function FieldDeviceHealthAudit({
                       <div className="font-bold text-blue-600 dark:text-blue-400 text-[11.5px]">
                         {row.tenantCode} {row.companyName ? `— ${row.companyName}` : ''}
                       </div>
-                      <div className="text-[11px] text-muted mt-px">{row.branchCode}</div>
+                      {(() => {
+                        const rawBranch = String(row.branchCode || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+                        const compactBranch = rawBranch ? (formatBranchStandard(rawBranch, branches) || row.branchCode) : '—';
+                        const branchTip = rawBranch ? (formatBranchTooltip(rawBranch, branches) || row.branchCode) : undefined;
+                        return (
+                          <div className="text-[11px] font-mono font-semibold text-muted mt-px" title={branchTip}>
+                            {compactBranch}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="px-2 py-[7px]">

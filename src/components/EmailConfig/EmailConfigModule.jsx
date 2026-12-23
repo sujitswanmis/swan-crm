@@ -33,6 +33,7 @@ import {
 import { compileEmailTemplateHtml, DESIGN_PRESETS } from '@/utils/emailTemplateCompiler';
 import EmailDragDropBuilder, { DEFAULT_DRAG_DROP_BLOCKS } from '@/components/EmailConfig/EmailDragDropBuilder';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { getAllTenantsWithSubscriptions, updateTenantSmtpLimit } from '@/app/actions/saasSubscription';
 import { PREBUILT_EMAIL_TEMPLATES } from '@/config/crmPreBuiltTemplates';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
@@ -1851,33 +1852,21 @@ export default function EmailConfigModule({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
                 <MapPin size={14} style={{ color: 'var(--text-secondary)' }} />
                 <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Branch:</span>
-                <select
-                  value={templateBranchFilter}
-                  onChange={(e) => setTemplateBranchFilter(e.target.value)}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    outline: 'none'
-                  }}
-                >
-                  <option value="all">🌐 All Scopes ({templates.length})</option>
-                  <option value="All Branches">🌐 All Branches (Global)</option>
-                  {branches
-                    .map(b => {
-                      const bName = b.branch_name || b.name || b.branch_code;
-                      if (!bName) return null;
-                      return (
-                        <option key={b.id || bName} value={bName}>
-                          🏢 {bName}
-                        </option>
-                      );
-                    })
-                    .filter(Boolean)}
-                </select>
+                <div style={{ minWidth: '180px' }}>
+                  <UniversalBranchSelect
+                    mode="filter"
+                    valueField="name"
+                    compact
+                    value={templateBranchFilter}
+                    onChange={(val) => setTemplateBranchFilter(val)}
+                    branches={branches}
+                    extraTopOptions={[{ value: 'all', label: `All Scopes (${templates.length})`, isAll: true }]}
+                    allValue="All Branches"
+                    allLabel="All Branches (Global)"
+                    title="TEMPLATE BRANCH SCOPE"
+                    portalZIndex={110050}
+                  />
+                </div>
               </div>
 
               {/* 10 CRM Modules Filter Dropdown */}
@@ -2661,14 +2650,17 @@ export default function EmailConfigModule({
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 260px),1fr))', gap: '.75rem', marginBottom: '.75rem' }}>
                       <div>
                         <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>Company / Branch</label>
-                        <select value={currentAuto.company || 'All'} onChange={e => setCurrentAuto({ ...currentAuto, company: e.target.value })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
-                          <option value="All">All Companies</option>
-                          <option value="NSMLR">NSMLR Only</option>
-                          <option value="NSTLP">NSTLP Only</option>
-                          {branches.filter(b => b.branch_name && b.branch_name !== 'NSMLR' && b.branch_name !== 'NSTLP').map(b => (
-                            <option key={b.id || b.branch_name} value={b.branch_name}>{b.branch_name}</option>
-                          ))}
-                        </select>
+                        <UniversalBranchSelect
+                          mode="filter"
+                          valueField="name"
+                          value={currentAuto.company || 'All'}
+                          onChange={(val) => setCurrentAuto({ ...currentAuto, company: val })}
+                          branches={branches}
+                          allValue="All"
+                          allLabel="All Companies"
+                          title="COMPANY / BRANCH"
+                          portalZIndex={110050}
+                        />
                       </div>
 
                       <div>
@@ -3567,25 +3559,17 @@ export default function EmailConfigModule({
                       <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
                         Assigned Branch / Location Scope *
                       </label>
-                      <select
+                      <UniversalBranchSelect
+                        mode="filter"
+                        valueField="name"
                         value={currentTemplate.branch || 'All Branches'}
-                        onChange={(e) => setCurrentTemplate(prev => ({ ...prev, branch: e.target.value }))}
-                        style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', backgroundColor: 'var(--bg-surface)', fontWeight: 600, color: 'var(--text-primary)' }}
-                      >
-                        <option value="All Branches">🌐 All Branches (Global for this Client)</option>
-                        {((modalBranches && modalBranches.length > 0) ? modalBranches : branches)
-                          .map(b => {
-                            const bName = b.branch_name || b.name || b.branch_code;
-                            if (!bName) return null;
-                            const subLabel = b.location_type || b.city || b.location;
-                            return (
-                              <option key={b.id || bName} value={bName}>
-                                {b.branch_code ? `${b.branch_code} — ` : ''}{bName}
-                              </option>
-                            );
-                          })
-                          .filter(Boolean)}
-                      </select>
+                        onChange={(val) => setCurrentTemplate(prev => ({ ...prev, branch: val }))}
+                        branches={(modalBranches && modalBranches.length > 0) ? modalBranches : branches}
+                        allValue="All Branches"
+                        allLabel="All Branches (Global for this Client)"
+                        title="ASSIGNED BRANCH / LOCATION SCOPE"
+                        portalZIndex={110050}
+                      />
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
                         This template will only be accessible and triggered for candidates/leads in this branch scope.
                       </div>
@@ -4661,21 +4645,18 @@ export default function EmailConfigModule({
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>
                   Assigned Branch / Scope
                 </label>
-                <select
+                <UniversalBranchSelect
+                  mode="filter"
+                  valueField="name"
                   value={editingSmtp.branch || 'All Branches'}
-                  onChange={(e) => setEditingSmtp({ ...editingSmtp, branch: e.target.value })}
+                  onChange={(val) => setEditingSmtp({ ...editingSmtp, branch: val })}
+                  branches={(modalBranches && modalBranches.length > 0) ? modalBranches : branches}
+                  allValue="All Branches"
+                  allLabel="All Branches (Global)"
                   disabled={loadingModalBranches}
-                  style={{ width: '100%', padding: '0.55rem 0.8rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem', backgroundColor: 'var(--bg-surface)' }}
-                >
-                  <option value="All Branches">🌐 All Branches (Global)</option>
-                  {((modalBranches && modalBranches.length > 0) ? modalBranches : branches)
-                    .filter(b => b.branch_name)
-                    .map(b => (
-                      <option key={b.id || b.branch_name} value={b.branch_name}>
-                        {b.branch_code ? `${b.branch_code} — ` : ''}{b.branch_name}
-                      </option>
-                    ))}
-                </select>
+                  title="ASSIGNED BRANCH / SCOPE"
+                  portalZIndex={110050}
+                />
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.5rem' }}>

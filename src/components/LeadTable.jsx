@@ -32,7 +32,7 @@ import { getPrimaryClaimAssignees, getLeadStageAccess,
   getPrimaryLeadHandoff, canClaimPrimaryTeamLead } from '@/utils/reportingHierarchy';
 import { claimPrimaryReportingLead } from '@/app/actions/reportingLeadClaims';
 import { getLeadFieldAssignmentSummaries } from '@/app/actions/fieldTasks';
-import { formatBranchStandard } from '@/utils/branchAccess';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import {
   buildLeadMetaScope,
   loadCachedLeadMeta,
@@ -1003,9 +1003,10 @@ const LeadCompanyCell = ({ info }) => {
   const rawValue = info.getValue();
   if (!rawValue) return <span className="text-muted">-</span>;
   const formatted = formatBranchStandard(rawValue);
+  const tooltip = formatBranchTooltip(rawValue) || formatted;
   return (
     <span 
-      title={formatted} 
+      title={tooltip} 
       className="block whitespace-normal break-words text-[0.8rem] leading-[1.3] font-semibold text-ink [overflow-wrap:anywhere]"
     >
       {formatted}

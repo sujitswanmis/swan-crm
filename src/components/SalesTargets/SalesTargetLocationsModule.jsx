@@ -22,7 +22,7 @@ import {
   toggleSalesTargetLocationStatus,
   bulkUpsertSalesTargetLocations,
   getSalesLocationAssignments,
-  saveSalesLocationAssignment,
+  bulkSaveSalesLocationAssignments,
   toggleSalesLocationAssignmentStatus,
   getSalespersonAreaTargets,
   upsertSalespersonAreaTarget,
@@ -274,6 +274,16 @@ export default function SalesTargetLocationsModule({
     id: null, location_id: '', employee_id: '', role_in_area: 'Sales Executive',
     ownership_type: 'PRIMARY', effective_from: getISTToday(), effective_to: ''
   });
+  const [assignEmployeeIds, setAssignEmployeeIds] = useState([]);
+  const [assignLocationIds, setAssignLocationIds] = useState([]);
+  const [assignUpdateExisting, setAssignUpdateExisting] = useState(true);
+  const [assignSaving, setAssignSaving] = useState(false);
+  const [assignEmpSearch, setAssignEmpSearch] = useState('');
+  const [assignLocSearch, setAssignLocSearch] = useState('');
+  const [assignLocState, setAssignLocState] = useState('ALL');
+  const [assignLocDistrict, setAssignLocDistrict] = useState('ALL');
+  const [assignLocZone, setAssignLocZone] = useState('ALL');
+  const [assignOnlyUnassigned, setAssignOnlyUnassigned] = useState(false);
 
   const [showTargetModal, setShowTargetModal] = useState(false);
   const [targetForm, setTargetForm] = useState({
@@ -463,22 +473,83 @@ export default function SalesTargetLocationsModule({
     }
   };
 
+  const handleOpenAssignModal = () => {
+    setAssignForm({
+      id: null, location_id: '', employee_id: '', role_in_area: 'Sales Executive',
+      ownership_type: 'PRIMARY', effective_from: getISTToday(), effective_to: ''
+    });
+    setAssignEmployeeIds([]);
+    setAssignLocationIds([]);
+    setAssignUpdateExisting(true);
+    setAssignEmpSearch('');
+    setAssignLocSearch('');
+    setAssignLocState('ALL');
+    setAssignLocDistrict('ALL');
+    setAssignLocZone('ALL');
+    setAssignOnlyUnassigned(false);
+    setShowAssignModal(true);
+  };
+
   const handleSaveAssignment = async (e) => {
     e.preventDefault();
-    const emp = activeSalesMembers.find(m => String(m.user_id || m.id) === String(assignForm.employee_id));
-    const payload = {
-      ...assignForm,
-      employee_name: emp?.emp_name || emp?.email || '',
-      branch_code: adminCompanyFilter === 'All' ? null : adminCompanyFilter
-    };
+    if (assignEmployeeIds.length === 0) {
+      notify('Please select at least one Salesperson.', 'error');
+      return;
+    }
+    if (assignLocationIds.length === 0) {
+      notify('Please select at least one Location Name.', 'error');
+      return;
+    }
+    if (assignForm.effective_to && assignForm.effective_from && assignForm.effective_to < assignForm.effective_from) {
+      notify('Effective To date cannot be before Effective From date.', 'error');
+      return;
+    }
+    const selectedEmpSet = new Set(assignEmployeeIds.map(String));
+    const employees = activeSalesMembers
+      .filter(m => selectedEmpSet.has(String(m.user_id || m.id)))
+      .map(m => ({ id: String(m.user_id || m.id), name: m.emp_name || m.email || '' }));
+
+    setAssignSaving(true);
     try {
-      await saveSalesLocationAssignment(payload, effectiveTenantId);
+      const res = await bulkSaveSalesLocationAssignments({
+        employees,
+        location_ids: assignLocationIds,
+        role_in_area: assignForm.role_in_area,
+        ownership_type: assignForm.ownership_type,
+        effective_from: assignForm.effective_from,
+        effective_to: assignForm.effective_to || null,
+        branch_code: adminCompanyFilter === 'All' ? null : adminCompanyFilter,
+        update_existing: assignUpdateExisting
+      }, effectiveTenantId);
+
+      if (res?.migrationPending) {
+        setMigrationPending(true);
+        notify('Please run Migration 61 in Supabase SQL Editor first.', 'error');
+        return;
+      }
+
       setShowAssignModal(false);
       await syncAllData(true);
       emitSalesTargetLocationsUpdated();
-      notify('Salesperson Area Mapping saved!');
+
+      if (res?.errors?.length > 0 && res.created === 0 && res.updated === 0) {
+        notify(`Assignment failed: ${res.errors[0]}`, 'error');
+      } else {
+        const warnPart = res?.primaryWarnings > 0
+          ? ` • Warning: ${res.primaryWarnings} location(s) have multiple PRIMARY owners.`
+          : '';
+        const errPart = res?.errors?.length > 0
+          ? ` • ${res.errors.length} issue(s): ${res.errors[0]}`
+          : '';
+        notify(
+          `Mappings saved: ${res?.created || 0} created, ${res?.updated || 0} updated, ${res?.skipped || 0} skipped.${warnPart}${errPart}`,
+          res?.errors?.length > 0 ? 'info' : 'success'
+        );
+      }
     } catch (err) {
-      notify(err.message || 'Failed to save mapping', 'error');
+      notify(err.message || 'Failed to save mappings', 'error');
+    } finally {
+      setAssignSaving(false);
     }
   };
 
@@ -750,6 +821,125 @@ export default function SalesTargetLocationsModule({
     return Array.from(new Set(locations.map(l => l.state_name).filter(Boolean))).sort();
   }, [locations]);
 
+  // Multi-select Assign Modal memos
+  const activeMasterLocations = useMemo(
+    () => locations.filter(l => l.status === 'ACTIVE'),
+    [locations]
+  );
+
+  const assignModalStates = useMemo(
+    () => Array.from(new Set(activeMasterLocations.map(l => l.state_name).filter(Boolean))).sort(),
+    [activeMasterLocations]
+  );
+
+  const assignModalDistricts = useMemo(() => {
+    const base = assignLocState === 'ALL'
+      ? activeMasterLocations
+      : activeMasterLocations.filter(l => (l.state_name || '') === assignLocState);
+    return Array.from(new Set(base.map(l => l.district_name).filter(Boolean))).sort();
+  }, [activeMasterLocations, assignLocState]);
+
+  const assignModalZones = useMemo(() => {
+    const base = activeMasterLocations.filter(l => {
+      if (assignLocState !== 'ALL' && (l.state_name || '') !== assignLocState) return false;
+      if (assignLocDistrict !== 'ALL' && (l.district_name || '') !== assignLocDistrict) return false;
+      return true;
+    });
+    return Array.from(new Set(base.map(l => l.zone_name).filter(Boolean))).sort();
+  }, [activeMasterLocations, assignLocState, assignLocDistrict]);
+
+  const filteredAssignEmployees = useMemo(() => {
+    const q = assignEmpSearch.trim().toLowerCase();
+    if (!q) return activeSalesMembers;
+    return activeSalesMembers.filter(m =>
+      (m.emp_name || '').toLowerCase().includes(q) ||
+      (m.emp_department || '').toLowerCase().includes(q) ||
+      (m.emp_code || '').toLowerCase().includes(q) ||
+      (m.email || '').toLowerCase().includes(q)
+    );
+  }, [activeSalesMembers, assignEmpSearch]);
+
+  const filteredAssignLocations = useMemo(() => {
+    const q = assignLocSearch.trim().toLowerCase();
+    return activeMasterLocations.filter(l => {
+      if (assignLocState !== 'ALL' && (l.state_name || '') !== assignLocState) return false;
+      if (assignLocDistrict !== 'ALL' && (l.district_name || '') !== assignLocDistrict) return false;
+      if (assignLocZone !== 'ALL' && (l.zone_name || '') !== assignLocZone) return false;
+      if (assignOnlyUnassigned && l.primary_salesperson_id) return false;
+      if (!q) return true;
+      return (
+        (l.location_name || '').toLowerCase().includes(q) ||
+        (l.location_code || '').toLowerCase().includes(q) ||
+        (l.district_name || '').toLowerCase().includes(q) ||
+        (l.state_name || '').toLowerCase().includes(q) ||
+        (l.zone_name || '').toLowerCase().includes(q) ||
+        (l.primary_salesperson_name || '').toLowerCase().includes(q) ||
+        (Array.isArray(l.pin_codes) ? l.pin_codes.join(',') : '').includes(q)
+      );
+    });
+  }, [activeMasterLocations, assignLocState, assignLocDistrict, assignLocZone, assignOnlyUnassigned, assignLocSearch]);
+
+  const activeAssignPairSet = useMemo(() => {
+    const set = new Set();
+    assignments.forEach(a => {
+      if (a.status === 'ACTIVE' && a.employee_id && a.location_id) {
+        set.add(`${String(a.employee_id)}::${String(a.location_id)}`);
+      }
+    });
+    return set;
+  }, [assignments]);
+
+  const assignPreviewStats = useMemo(() => {
+    let existingCount = 0;
+    let newCount = 0;
+    const primaryOverlapLocs = new Set();
+    const activePrimaryByLoc = new Map();
+    if (assignForm.ownership_type === 'PRIMARY') {
+      assignments.forEach(a => {
+        if (a.status === 'ACTIVE' && a.ownership_type === 'PRIMARY' && a.location_id && a.employee_id) {
+          if (!activePrimaryByLoc.has(a.location_id)) activePrimaryByLoc.set(a.location_id, new Set());
+          activePrimaryByLoc.get(a.location_id).add(String(a.employee_id));
+        }
+      });
+    }
+    for (const locId of assignLocationIds) {
+      const owners = new Set(activePrimaryByLoc.get(locId) || []);
+      for (const empId of assignEmployeeIds) {
+        const key = `${String(empId)}::${String(locId)}`;
+        if (activeAssignPairSet.has(key)) existingCount++;
+        else newCount++;
+        if (assignForm.ownership_type === 'PRIMARY') owners.add(String(empId));
+      }
+      if (assignForm.ownership_type === 'PRIMARY' && owners.size > 1) {
+        primaryOverlapLocs.add(locId);
+      }
+    }
+    return {
+      totalPairs: assignEmployeeIds.length * assignLocationIds.length,
+      existingCount,
+      newCount,
+      primaryOverlapLocCount: primaryOverlapLocs.size
+    };
+  }, [assignEmployeeIds, assignLocationIds, activeAssignPairSet, assignments, assignForm.ownership_type]);
+
+  const toggleAssignEmployee = (empId) => {
+    const key = String(empId);
+    setAssignEmployeeIds(prev => prev.includes(key) ? prev.filter(id => id !== key) : [...prev, key]);
+  };
+
+  const toggleAssignLocation = (locId) => {
+    const key = String(locId);
+    setAssignLocationIds(prev => prev.includes(key) ? prev.filter(id => id !== key) : [...prev, key]);
+  };
+
+  const selectAllFilteredEmployees = () => {
+    setAssignEmployeeIds(prev => Array.from(new Set([...prev, ...filteredAssignEmployees.map(m => String(m.user_id || m.id))])));
+  };
+
+  const selectAllFilteredLocations = () => {
+    setAssignLocationIds(prev => Array.from(new Set([...prev, ...filteredAssignLocations.map(l => String(l.id))])));
+  };
+
   const fyOptions = useMemo(() => getISTFYOptions(), []);
 
   return (
@@ -989,13 +1179,7 @@ export default function SalesTargetLocationsModule({
           {activeTab === 'assignments' && tabPerms.add && (
             <button
               type="button"
-              onClick={() => {
-                setAssignForm({
-                  id: null, location_id: '', employee_id: '', role_in_area: 'Sales Executive',
-                  ownership_type: 'PRIMARY', effective_from: getISTToday(), effective_to: ''
-                });
-                setShowAssignModal(true);
-              }}
+              onClick={handleOpenAssignModal}
               className="px-[0.95rem] py-[0.48rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-95 transition"
             >
               <Plus size={15} /> Assign Salesperson Area
@@ -1396,64 +1580,269 @@ export default function SalesTargetLocationsModule({
         </div>
       )}
 
-      {/* Modal 2: Assign Salesperson Area */}
+      {/* Modal 2: Assign Salesperson Area (Multi-Select) */}
       {showAssignModal && (
         <div className="fixed inset-0 bg-slate-900/55 z-[99990] flex items-center justify-center p-4">
-          <form onSubmit={handleSaveAssignment} className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[500px] flex flex-col gap-[0.85rem] text-ink shadow-xl">
-            <div className="flex justify-between items-center">
-              <h3 className="m-0 text-[1.05rem] font-bold text-ink">Assign Salesperson Area</h3>
+          <form onSubmit={handleSaveAssignment} className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[920px] max-h-[92vh] flex flex-col gap-3.5 text-ink shadow-xl overflow-hidden">
+            <div className="flex justify-between items-center gap-3 shrink-0">
+              <div>
+                <h3 className="m-0 text-[1.05rem] font-bold text-ink">Assign Salesperson Area (Multiple Select)</h3>
+                <div className="text-[0.76rem] text-muted mt-0.5">Select one or multiple salespersons and map them to multiple Location Names at once.</div>
+              </div>
               <button type="button" onClick={() => setShowAssignModal(false)} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded-md"><X size={18} /></button>
             </div>
-            <div>
-              <label className="text-[0.8rem] font-semibold text-ink block">Location Name *</label>
-              <select required value={assignForm.location_id} onChange={e => setAssignForm(p => ({ ...p, location_id: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
-                <option value="">Select Location Name</option>
-                {locations.filter(l => l.status === 'ACTIVE').map(l => (
-                  <option key={l.id} value={l.id}>{l.location_name} {l.district_name ? `(${l.district_name}, ${l.state_name || ''})` : ''}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-[0.8rem] font-semibold text-ink block">Salesperson *</label>
-              <select required value={assignForm.employee_id} onChange={e => setAssignForm(p => ({ ...p, employee_id: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
-                <option value="">Select Salesperson</option>
-                {activeSalesMembers.map(m => (
-                  <option key={m.user_id || m.id} value={m.user_id || m.id}>{m.emp_name} {m.emp_department ? `(${m.emp_department})` : ''}</option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[0.8rem] font-semibold text-ink block">Role in Area</label>
-                <select value={assignForm.role_in_area} onChange={e => setAssignForm(p => ({ ...p, role_in_area: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
-                  <option value="NSM">NSM</option>
-                  <option value="RSM">RSM</option>
-                  <option value="ASM">ASM</option>
-                  <option value="Sales Executive">Sales Executive</option>
-                  <option value="Telecaller">Telecaller</option>
-                </select>
+
+            <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5 pr-0.5">
+              {/* Two-column Multi-Select Checklists */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {/* Left: Salespersons Multi-Select */}
+                <div className="border border-solid border-line rounded-lg bg-canvas flex flex-col overflow-hidden">
+                  <div className="px-3 py-2 border-0 border-b border-solid border-line bg-raised flex justify-between items-center gap-2">
+                    <span className="text-[0.8rem] font-bold text-ink inline-flex items-center gap-1.5">
+                      <Users size={14} className="text-[var(--spc-view-info,#0369a1)]" />
+                      Salespersons *
+                    </span>
+                    <span className="text-[0.72rem] font-bold px-2 py-0.5 rounded-full bg-[var(--spc-view-info-bg,rgba(37,99,235,0.12))] text-[var(--spc-view-info,#1d4ed8)] tabular-nums">
+                      Selected: {assignEmployeeIds.length}
+                    </span>
+                  </div>
+                  <div className="p-2.5 border-0 border-b border-solid border-line flex flex-col gap-2">
+                    <div className="relative">
+                      <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                      <input
+                        type="text"
+                        value={assignEmpSearch}
+                        onChange={e => setAssignEmpSearch(e.target.value)}
+                        placeholder="Search name, dept, code..."
+                        className="w-full py-1.5 pl-8 pr-2.5 rounded-md border border-solid border-line bg-surface text-ink text-[0.8rem] box-border outline-none focus:border-accent"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[0.72rem]">
+                      <span className="text-muted tabular-nums">Showing {filteredAssignEmployees.length} active</span>
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={selectAllFilteredEmployees} className="bg-transparent border-0 p-0 text-[var(--spc-view-info,#0369a1)] font-semibold cursor-pointer hover:underline">
+                          Select All ({filteredAssignEmployees.length})
+                        </button>
+                        <button type="button" onClick={() => setAssignEmployeeIds([])} className="bg-transparent border-0 p-0 text-muted font-semibold cursor-pointer hover:text-ink">
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="overflow-y-auto max-h-[250px] divide-y divide-line">
+                    {filteredAssignEmployees.length === 0 ? (
+                      <div className="p-4 text-center text-[0.8rem] text-muted">No matching salespersons found.</div>
+                    ) : filteredAssignEmployees.map(m => {
+                      const empId = String(m.user_id || m.id);
+                      const checked = assignEmployeeIds.includes(empId);
+                      return (
+                        <label
+                          key={empId}
+                          className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors ${
+                            checked ? 'bg-[var(--spc-view-info-bg,rgba(37,99,235,0.08))]' : 'hover:bg-raised/60'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleAssignEmployee(empId)}
+                            className="cursor-pointer accent-[var(--spc-view-action,#0f766e)] shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[0.82rem] font-semibold text-ink truncate">{m.emp_name}</div>
+                            <div className="text-[0.7rem] text-muted truncate">
+                              {[m.emp_department, m.emp_code].filter(Boolean).join(' • ') || m.email || 'Active Team Member'}
+                            </div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Right: Location Names Multi-Select */}
+                <div className="border border-solid border-line rounded-lg bg-canvas flex flex-col overflow-hidden">
+                  <div className="px-3 py-2 border-0 border-b border-solid border-line bg-raised flex justify-between items-center gap-2">
+                    <span className="text-[0.8rem] font-bold text-ink inline-flex items-center gap-1.5">
+                      <MapPin size={14} className="text-[var(--spc-view-success,#0f766e)]" />
+                      Location Names *
+                    </span>
+                    <span className="text-[0.72rem] font-bold px-2 py-0.5 rounded-full bg-[var(--spc-view-success-bg,rgba(16,185,129,0.12))] text-[var(--spc-view-success,#047857)] tabular-nums">
+                      Selected: {assignLocationIds.length}
+                    </span>
+                  </div>
+                  <div className="p-2.5 border-0 border-b border-solid border-line flex flex-col gap-2">
+                    <div className="relative">
+                      <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                      <input
+                        type="text"
+                        value={assignLocSearch}
+                        onChange={e => setAssignLocSearch(e.target.value)}
+                        placeholder="Search location, district, code, PIN..."
+                        className="w-full py-1.5 pl-8 pr-2.5 rounded-md border border-solid border-line bg-surface text-ink text-[0.8rem] box-border outline-none focus:border-accent"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <select
+                        value={assignLocState}
+                        onChange={e => { setAssignLocState(e.target.value); setAssignLocDistrict('ALL'); setAssignLocZone('ALL'); }}
+                        className="w-full px-1.5 py-1 rounded-md border border-solid border-line bg-surface text-ink text-[0.74rem] outline-none"
+                      >
+                        <option value="ALL">All States</option>
+                        {assignModalStates.map(s => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                      <select
+                        value={assignLocDistrict}
+                        onChange={e => { setAssignLocDistrict(e.target.value); setAssignLocZone('ALL'); }}
+                        className="w-full px-1.5 py-1 rounded-md border border-solid border-line bg-surface text-ink text-[0.74rem] outline-none"
+                      >
+                        <option value="ALL">All Districts</option>
+                        {assignModalDistricts.map(d => <option key={d} value={d}>{d}</option>)}
+                      </select>
+                      <select
+                        value={assignLocZone}
+                        onChange={e => setAssignLocZone(e.target.value)}
+                        className="w-full px-1.5 py-1 rounded-md border border-solid border-line bg-surface text-ink text-[0.74rem] outline-none"
+                      >
+                        <option value="ALL">All Zones</option>
+                        {assignModalZones.map(z => <option key={z} value={z}>{z}</option>)}
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[0.72rem] flex-wrap">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-ink font-medium">
+                        <input
+                          type="checkbox"
+                          checked={assignOnlyUnassigned}
+                          onChange={e => setAssignOnlyUnassigned(e.target.checked)}
+                          className="cursor-pointer accent-[var(--spc-view-action,#0f766e)]"
+                        />
+                        <span>Unassigned only</span>
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted tabular-nums">({filteredAssignLocations.length})</span>
+                        <button type="button" onClick={selectAllFilteredLocations} className="bg-transparent border-0 p-0 text-[var(--spc-view-success,#0f766e)] font-semibold cursor-pointer hover:underline">
+                          Select All ({filteredAssignLocations.length})
+                        </button>
+                        <button type="button" onClick={() => setAssignLocationIds([])} className="bg-transparent border-0 p-0 text-muted font-semibold cursor-pointer hover:text-ink">
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="overflow-y-auto max-h-[250px] divide-y divide-line">
+                    {filteredAssignLocations.length === 0 ? (
+                      <div className="p-4 text-center text-[0.8rem] text-muted">No matching active Location Names.</div>
+                    ) : filteredAssignLocations.map(l => {
+                      const locId = String(l.id);
+                      const checked = assignLocationIds.includes(locId);
+                      return (
+                        <label
+                          key={locId}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer transition-colors ${
+                            checked ? 'bg-[var(--spc-view-success-bg,rgba(16,185,129,0.08))]' : 'hover:bg-raised/60'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleAssignLocation(locId)}
+                              className="cursor-pointer accent-[var(--spc-view-action,#0f766e)] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[0.82rem] font-semibold text-ink truncate">{l.location_name}</div>
+                              <div className="text-[0.7rem] text-muted truncate">
+                                {[l.district_name, l.state_name, l.zone_name, l.location_code].filter(Boolean).join(' • ') || '—'}
+                              </div>
+                            </div>
+                          </div>
+                          <span className={`text-[0.68rem] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                            l.primary_salesperson_name
+                              ? 'bg-raised text-ink'
+                              : 'bg-[var(--spc-view-warning-bg,rgba(245,158,11,0.14))] text-[var(--spc-view-warning,#b45309)]'
+                          }`}>
+                            {l.primary_salesperson_name || 'Unassigned'}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="text-[0.8rem] font-semibold text-ink block">Ownership</label>
-                <select value={assignForm.ownership_type} onChange={e => setAssignForm(p => ({ ...p, ownership_type: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
-                  <option value="PRIMARY">PRIMARY</option>
-                  <option value="SECONDARY">SECONDARY</option>
-                </select>
+
+              {/* Assignment Rules */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-[0.78rem] font-semibold text-ink block">Role in Area</label>
+                  <select value={assignForm.role_in_area} onChange={e => setAssignForm(p => ({ ...p, role_in_area: e.target.value }))} className="w-full p-[0.52rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
+                    <option value="NSM">NSM</option>
+                    <option value="RSM">RSM</option>
+                    <option value="ASM">ASM</option>
+                    <option value="Sales Executive">Sales Executive</option>
+                    <option value="Telecaller">Telecaller</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[0.78rem] font-semibold text-ink block">Ownership</label>
+                  <select value={assignForm.ownership_type} onChange={e => setAssignForm(p => ({ ...p, ownership_type: e.target.value }))} className="w-full p-[0.52rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent">
+                    <option value="PRIMARY">PRIMARY</option>
+                    <option value="SECONDARY">SECONDARY</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[0.78rem] font-semibold text-ink block">Effective From (IST)</label>
+                  <input type="date" value={assignForm.effective_from} onChange={e => setAssignForm(p => ({ ...p, effective_from: e.target.value }))} className="w-full p-[0.5rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
+                </div>
+                <div>
+                  <label className="text-[0.78rem] font-semibold text-ink block">Effective To (Optional)</label>
+                  <input type="date" value={assignForm.effective_to} onChange={e => setAssignForm(p => ({ ...p, effective_to: e.target.value }))} className="w-full p-[0.5rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
+                </div>
               </div>
+
+              {/* Live Summary & Duplicate Policy */}
+              <div className="rounded-lg border border-solid border-line bg-raised px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <label className="inline-flex items-center gap-2 text-[0.78rem] font-medium text-ink cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={assignUpdateExisting}
+                    onChange={e => setAssignUpdateExisting(e.target.checked)}
+                    className="cursor-pointer accent-[var(--spc-view-action,#0f766e)]"
+                  />
+                  <span>Update existing active mappings (if unchecked, duplicates will be skipped)</span>
+                </label>
+                <div className="text-[0.78rem] font-semibold text-ink tabular-nums">
+                  {assignEmployeeIds.length} Salesperson(s) × {assignLocationIds.length} Location(s) = <span className="text-[var(--spc-view-success,#0f766e)]">{assignPreviewStats.totalPairs}</span> mapping(s)
+                  {assignPreviewStats.totalPairs > 0 && (
+                    <span className="text-muted font-normal ml-2">
+                      ({assignPreviewStats.newCount} new, {assignPreviewStats.existingCount} existing)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {assignForm.ownership_type === 'PRIMARY' && assignPreviewStats.primaryOverlapLocCount > 0 && (
+                <div className="rounded-lg border border-solid border-[var(--spc-view-warning-border,#f59e0b)] bg-[var(--spc-view-warning-bg,rgba(245,158,11,0.12))] px-3.5 py-2 text-[0.78rem] text-ink flex items-center gap-2">
+                  <AlertTriangle size={15} className="text-[var(--spc-view-warning,#d97706)] shrink-0" />
+                  <span>
+                    <strong>{assignPreviewStats.primaryOverlapLocCount}</strong> selected location(s) will have more than one <strong>PRIMARY</strong> owner. Existing owners will be kept safe (not deleted).
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[0.8rem] font-semibold text-ink block">Effective From (IST)</label>
-                <input type="date" value={assignForm.effective_from} onChange={e => setAssignForm(p => ({ ...p, effective_from: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
-              </div>
-              <div>
-                <label className="text-[0.8rem] font-semibold text-ink block">Effective To (Optional)</label>
-                <input type="date" value={assignForm.effective_to} onChange={e => setAssignForm(p => ({ ...p, effective_to: e.target.value }))} className="w-full p-[0.55rem] rounded-[7px] border border-solid border-line bg-canvas text-ink mt-1 box-border outline-none focus:border-accent tabular-nums" />
-              </div>
-            </div>
-            <div className="flex justify-end gap-[0.6rem] mt-[0.4rem]">
+
+            <div className="flex justify-end gap-[0.6rem] pt-2 border-0 border-t border-solid border-line shrink-0">
               <button type="button" onClick={() => setShowAssignModal(false)} className="px-4 py-2 rounded-[7px] border border-solid border-line bg-transparent text-ink font-medium cursor-pointer hover:bg-raised transition">Cancel</button>
-              <button type="submit" className="px-[1.2rem] py-2 rounded-[7px] border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold cursor-pointer hover:opacity-95 transition">Save Mapping</button>
+              <button
+                type="submit"
+                disabled={assignSaving || assignPreviewStats.totalPairs === 0}
+                className="px-[1.2rem] py-2 rounded-[7px] border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold cursor-pointer hover:opacity-95 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {assignSaving
+                  ? 'Saving Mappings...'
+                  : assignPreviewStats.totalPairs > 0
+                    ? `Assign ${assignPreviewStats.totalPairs} Mapping${assignPreviewStats.totalPairs === 1 ? '' : 's'}`
+                    : 'Assign Mappings'}
+              </button>
             </div>
           </form>
         </div>

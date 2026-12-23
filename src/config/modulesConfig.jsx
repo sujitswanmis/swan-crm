@@ -396,17 +396,17 @@ export const MODULES_CONFIG = [
     icon: <Globe size={20} />,
     subItemsType: 'tabs',
     subItems: [
-      { id: 'explorer', label: '1. Explorer' },
-      { id: 'states', label: '2. States / UTs' },
-      { id: 'districts', label: '3. Districts' },
-      { id: 'subdistricts', label: '4. Tehsil / Sub-District' },
-      { id: 'blocks', label: '5. Development Blocks' },
-      { id: 'settlements', label: '6. Cities / Towns / Villages' },
-      { id: 'post_offices', label: '7. PIN / Post Offices' },
-      { id: 'aliases', label: '8. Aliases' },
-      { id: 'import', label: '9. Import' },
-      { id: 'requests', label: '10. Location Requests' },
-      { id: 'history', label: '11. Change History' }
+      { id: 'explorer', label: 'Explorer' },
+      { id: 'zones', label: 'Zones' },
+      { id: 'states', label: 'States' },
+      { id: 'districts', label: 'Districts' },
+      { id: 'subdistricts', label: 'Tehsils' },
+      { id: 'blocks', label: 'Blocks' },
+      { id: 'settlements', label: 'Cities' },
+      { id: 'post_offices', label: 'PIN / PO' },
+      { id: 'aliases', label: 'Aliases' },
+      { id: 'requests', label: 'Requests' },
+      { id: 'history', label: 'History' }
     ]
   },
   {

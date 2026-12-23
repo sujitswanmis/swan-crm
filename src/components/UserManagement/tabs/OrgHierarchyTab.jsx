@@ -5,6 +5,7 @@ import { Network, Users, ChevronDown, ChevronRight, AlertTriangle, Search, Build
 import { isMasterAdmin } from '../utils/userManagementUtils';
 import { getHodTeam } from '@/utils/reportingHierarchy';
 import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 
 export default function OrgHierarchyTab({
   users = [],
@@ -250,25 +251,23 @@ export default function OrgHierarchyTab({
           )}
         </div>
 
-        <select
-          value={selectedBranch}
-          onChange={e => {
-            setSelectedBranch(e.target.value);
-            setSelectedDept('All');
-          }}
-          aria-label="Filter Hierarchy by Branch"
-          title="Filter by Branch"
-          className={`h-8 py-0 rounded-lg border border-solid px-2.5 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[180px] ${
-            selectedBranch !== 'All'
-              ? 'border-accent bg-accent/10 text-accent'
-              : 'border-line bg-canvas text-ink'
-          }`}
-        >
-          <option value="All">All Branches ({staff.length})</option>
-          {branchOptions.map(b => (
-            <option key={b.name} value={b.name}>{b.name} ({b.count})</option>
-          ))}
-        </select>
+        <div className="w-[180px]">
+          <UniversalBranchSelect
+            mode="filter"
+            valueField="name"
+            compact
+            value={selectedBranch}
+            onChange={val => {
+              setSelectedBranch(val);
+              setSelectedDept('All');
+            }}
+            branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
+            allValue="All"
+            allLabel={`All Branches (${staff.length})`}
+            title="FILTER BY BRANCH"
+            portalZIndex={110050}
+          />
+        </div>
 
         <select
           value={selectedDept}

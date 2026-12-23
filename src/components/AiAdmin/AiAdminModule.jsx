@@ -1,13 +1,21 @@
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
-import { Bot, Save, Users, Zap, AlertTriangle, CheckCircle2, Edit2, X, FileText, Trash2, Loader2, ChevronDown, Search, Plus, Sparkles, Check, Key, Eye, EyeOff, ShieldCheck, RefreshCw, BarChart3, Shield, Building2, Mic, Volume2, Globe } from 'lucide-react';
+import { Bot, Save, Users, Zap, AlertTriangle, CheckCircle2, Edit2, X, FileText, Trash2, Loader2, ChevronDown, Search, Plus, Sparkles, Check, Key, Eye, EyeOff, ShieldCheck, RefreshCw, BarChart3, Shield, Building2, Mic, Volume2, Globe, Wallet, ExternalLink, Settings2 } from 'lucide-react';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import { getTenantAiConfig, saveTenantAiConfig, testAiProviderKey, testVoiceProviderConfig, listPlivoKoyalVoices } from '@/app/actions/aiConfig';
-import { getAiBillingSummary } from '@/app/actions/aiBilling';
+import { getAiBillingSummary, saveAiBillingSettings } from '@/app/actions/aiBilling';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
+import {
+  aiCacheKeys,
+  readAiCache,
+  writeAiCache,
+  sanitizeBillingSnapshotForCache,
+} from '@/utils/aiWorkspaceLocalDb';
 
 const AI_ADMIN_TABS = [
   { id: 'users', label: 'AI Chatbot Users', Icon: Users },
@@ -20,6 +28,54 @@ const AI_PROVIDERS = [
   { id: 'claude', label: 'Anthropic Claude', desc: 'Claude models' }
 ];
 const USD_FORMAT = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const NUM_FORMAT = new Intl.NumberFormat('en-IN');
+const BILLING_PRESET_OPTIONS = [
+  { id: 'today', label: 'Today' },
+  { id: 'yesterday', label: 'Yesterday' },
+  { id: '7d', label: 'Last 7 Days' },
+  { id: '14d', label: 'Last 14 Days' },
+  { id: '30d', label: 'Last 30 Days' },
+  { id: 'this_week', label: 'This Week' },
+  { id: 'last_week', label: 'Last Week' },
+  { id: 'this_month', label: 'This Month' },
+  { id: 'last_month', label: 'Last Month' }
+];
+const fmtIstYmdLocal = (date) => {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+  } catch {
+    return date.toISOString().split('T')[0];
+  }
+};
+const resolveBillingDateRange = (preset, customStart = '', customEnd = '') => {
+  if (preset === '7d' || preset === '14d' || preset === '30d') {
+    const days = preset === '7d' ? 6 : preset === '14d' ? 13 : 29;
+    const now = new Date();
+    const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const s = fmtIstYmdLocal(start);
+    const e = fmtIstYmdLocal(now);
+    const label = preset === '7d' ? 'Last 7 Days' : preset === '14d' ? 'Last 14 Days' : 'Last 30 Days';
+    return { startDate: s, endDate: e, label, fullLabel: `${label} (${s} → ${e})` };
+  }
+  return computeDateRange(preset, customStart, customEnd);
+};
+const formatDurationShort = (seconds) => {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return rem ? `${m}m ${rem}s` : `${m}m`;
+};
+const toIstInputDatetime = (iso) => {
+  try {
+    const d = iso ? new Date(iso) : new Date();
+    if (!Number.isFinite(d.getTime())) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  } catch {
+    return '';
+  }
+};
 
 const DEFAULT_AI_USERS_COL_WIDTHS = {
   employee: 240,
@@ -64,25 +120,50 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
     return filterVisibleSubTabs(moduleAccess, userRole, 'aiadmin', AI_ADMIN_TABS);
   }, [moduleAccess, userRole]);
 
+  const sectionFromPath = (p) => (p === '/aiadmin/users' ? 'users' : p === '/aiadmin/billing' ? 'billing' : 'models');
   const [currentSection, setCurrentSection] = useState(() => {
     const isAllowed = (s) => visibleTabs.some(vt => vt.id === s);
-    const candidate = sectionPath === '/aiadmin/users' ? 'users' : sectionPath === '/aiadmin/billing' ? 'billing' : 'models';
+    const candidate = sectionFromPath(sectionPath);
     return isAllowed(candidate) ? candidate : (visibleTabs[0]?.id || 'users');
   });
+  const lastSectionPathRef = useRef(sectionPath);
 
+  // Sync only when the URL pathname genuinely changes (prevents snap-back on pushState tab switches).
   useEffect(() => {
-    const isAllowed = (s) => visibleTabs.some(vt => vt.id === s);
-    const candidate = sectionPath === '/aiadmin/users' ? 'users' : sectionPath === '/aiadmin/billing' ? 'billing' : 'models';
-    if (isAllowed(candidate)) {
+    if (sectionPath === lastSectionPathRef.current) return;
+    lastSectionPathRef.current = sectionPath;
+    if (!sectionPath || !sectionPath.startsWith('/aiadmin')) return;
+    const candidate = sectionFromPath(sectionPath);
+    if (visibleTabs.some(vt => vt.id === candidate)) {
       setCurrentSection(candidate);
-    } else if (visibleTabs.length > 0 && !visibleTabs.some(vt => vt.id === currentSection)) {
-      setCurrentSection(visibleTabs[0]?.id || 'users');
     }
-  }, [sectionPath, visibleTabs, currentSection]);
+  }, [sectionPath, visibleTabs]);
+
+  // Keep back/forward navigation working with zero lag.
+  useEffect(() => {
+    const onPopState = () => {
+      const p = window.location.pathname.toLowerCase().replace(/\/$/, '');
+      if (!p.startsWith('/aiadmin')) return;
+      lastSectionPathRef.current = p;
+      const candidate = sectionFromPath(p);
+      if (visibleTabs.some(vt => vt.id === candidate)) {
+        setCurrentSection(candidate);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [visibleTabs]);
+
+  // Fallback only if permissions change and hide the active tab.
+  useEffect(() => {
+    if (visibleTabs.length > 0 && !visibleTabs.some(vt => vt.id === currentSection)) {
+      setCurrentSection(visibleTabs[0].id);
+    }
+  }, [visibleTabs, currentSection]);
 
   const activeSection = visibleTabs.some(vt => vt.id === currentSection) ? currentSection : (visibleTabs[0]?.id || 'users');
   const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [editingLimit, setEditingLimit] = useState(null);
   const [newLimitValue, setNewLimitValue] = useState("");
   const [newPremiumLimitValue, setNewPremiumLimitValue] = useState("");
@@ -129,6 +210,22 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
   const [configLoadError, setConfigLoadError] = useState('');
   const [billing, setBilling] = useState(null);
   const [billingLoading, setBillingLoading] = useState(false);
+  const [billingRange, setBillingRange] = useState(() => {
+    const initial = resolveBillingDateRange('this_month');
+    return { preset: 'this_month', startDate: initial.startDate, endDate: initial.endDate };
+  });
+  const [billingSearch, setBillingSearch] = useState('');
+  const [showBillingSetup, setShowBillingSetup] = useState(false);
+  const [showAdminKeyInput, setShowAdminKeyInput] = useState(false);
+  const [billingSaving, setBillingSaving] = useState(false);
+  const [billingSaveMsg, setBillingSaveMsg] = useState(null);
+  const [billingForm, setBillingForm] = useState({
+    openaiAdminKey: '',
+    openAiApiKeyId: '',
+    startingBalanceUsd: '',
+    lowBalanceThresholdUsd: '5',
+    asOfLocal: ''
+  });
   const billingRequestId = useRef(0);
 
   // Dynamic AI Models State
@@ -138,6 +235,9 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
   const [dropdownPosition, setDropdownPosition] = useState(null);
   const [modelSearch, setModelSearch] = useState("");
   const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersPageSize, setUsersPageSize] = useState(25);
+  const [usersView, setUsersView] = useTableViewPreference('AiAdmin/AiAdminModule-1');
   const [customModelInput, setCustomModelInput] = useState("");
 
   const [documents, setDocuments] = useState([]);
@@ -160,14 +260,38 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
   const dropdownRef = useRef(null);
   const dropdownTriggerRef = useRef(null);
+  const loadedScopeRef = useRef({ key: '', users: false, models: false, config: false, billingKey: '' });
+  const workspaceKey = `${tenantId || ''}::${userCompany || ''}`;
 
+  // Reset lazy-load flags when switching workspace/tenant.
   useEffect(() => {
-    fetchUsers();
-    fetchDocuments();
-    fetchModels();
-    loadAiConfig();
+    if (loadedScopeRef.current.key !== workspaceKey) {
+      loadedScopeRef.current = { key: workspaceKey, users: false, models: false, config: false, billingKey: '' };
+    }
+  }, [workspaceKey]);
 
-  }, [userCompany, tenantId]);
+  // Lazy per-tab loading (instant 0ms return on already-loaded tabs; dead fetchDocuments removed).
+  useEffect(() => {
+    if (activeSection === 'users') {
+      if (!loadedScopeRef.current.users) {
+        loadedScopeRef.current.users = true;
+        fetchUsers();
+      }
+      if (!loadedScopeRef.current.models) {
+        loadedScopeRef.current.models = true;
+        fetchModels();
+      }
+    } else if (activeSection === 'models') {
+      if (!loadedScopeRef.current.config) {
+        loadedScopeRef.current.config = true;
+        loadAiConfig();
+      }
+      if (!loadedScopeRef.current.models) {
+        loadedScopeRef.current.models = true;
+        fetchModels();
+      }
+    }
+  }, [activeSection, workspaceKey]);
 
   useEffect(() => {
     if (openDropdownUserId === null) return;
@@ -254,26 +378,102 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
     }
   };
 
-  const loadBilling = useCallback(async () => {
+  const loadBilling = useCallback(async (overrideRange, { force = false } = {}) => {
+    const activeRange = overrideRange || billingRange;
+    const payload = activeRange?.preset === 'custom'
+      ? { preset: 'custom', startDate: activeRange.startDate, endDate: activeRange.endDate }
+      : (activeRange?.preset || 'this_month');
+    const rangeKeyStr = typeof payload === 'string' ? payload : `${payload.preset}:${payload.startDate}:${payload.endDate}`;
+    const rangeCacheKey = `${workspaceKey}::${rangeKeyStr}`;
+    if (!force && loadedScopeRef.current.billingKey === rangeCacheKey && billing?.success) {
+      return;
+    }
+    const idbKey = aiCacheKeys().adminBilling(workspaceKey, rangeKeyStr);
+    let paintedFromCache = false;
+    if (!force) {
+      try {
+        const cached = await readAiCache(idbKey);
+        if (cached?.data?.success) {
+          paintedFromCache = true;
+          setBilling(cached.data);
+          if (cached.data.wallet) {
+            setBillingForm({
+              openaiAdminKey: cached.data.wallet.hasWorkspaceAdminKey ? cached.data.wallet.maskedAdminKey : '',
+              openAiApiKeyId: cached.data.wallet.openAiApiKeyId || '',
+              startingBalanceUsd: cached.data.wallet.startingBalanceUsd !== null && cached.data.wallet.startingBalanceUsd !== undefined ? String(cached.data.wallet.startingBalanceUsd) : '',
+              lowBalanceThresholdUsd: cached.data.wallet.lowBalanceThresholdUsd !== null && cached.data.wallet.lowBalanceThresholdUsd !== undefined ? String(cached.data.wallet.lowBalanceThresholdUsd) : '5',
+              asOfLocal: cached.data.wallet.asOfIso ? toIstInputDatetime(cached.data.wallet.asOfIso) : toIstInputDatetime(null)
+            });
+          }
+        }
+      } catch {}
+    }
     const requestId = ++billingRequestId.current;
-    setBillingLoading(true);
+    if (!paintedFromCache) setBillingLoading(true);
     try {
-      const result = await getAiBillingSummary(tenantId || userCompany);
-      if (requestId === billingRequestId.current) setBilling(result);
+      const result = await getAiBillingSummary(tenantId || userCompany, payload);
+      if (requestId === billingRequestId.current) {
+        setBilling(result);
+        if (result?.success) {
+          loadedScopeRef.current.billingKey = rangeCacheKey;
+          writeAiCache(idbKey, sanitizeBillingSnapshotForCache(result)).catch(() => {});
+        }
+        if (result?.success && result.wallet) {
+          setBillingForm({
+            openaiAdminKey: result.wallet.hasWorkspaceAdminKey ? result.wallet.maskedAdminKey : '',
+            openAiApiKeyId: result.wallet.openAiApiKeyId || '',
+            startingBalanceUsd: result.wallet.startingBalanceUsd !== null && result.wallet.startingBalanceUsd !== undefined ? String(result.wallet.startingBalanceUsd) : '',
+            lowBalanceThresholdUsd: result.wallet.lowBalanceThresholdUsd !== null && result.wallet.lowBalanceThresholdUsd !== undefined ? String(result.wallet.lowBalanceThresholdUsd) : '5',
+            asOfLocal: result.wallet.asOfIso ? toIstInputDatetime(result.wallet.asOfIso) : toIstInputDatetime(null)
+          });
+        }
+      }
     } catch {
-      if (requestId === billingRequestId.current) setBilling({ success: false, error: 'Billing data unavailable. Try again later.' });
+      if (requestId === billingRequestId.current && !paintedFromCache) {
+        setBilling({ success: false, error: 'Billing data unavailable. Try again later.' });
+      }
     } finally {
       if (requestId === billingRequestId.current) setBillingLoading(false);
     }
-  }, [tenantId, userCompany]);
+  }, [tenantId, userCompany, billingRange, workspaceKey, billing?.success]);
+
+  const handleSaveBillingSettings = async (extra = {}) => {
+    setBillingSaving(true);
+    setBillingSaveMsg(null);
+    try {
+      let asOfIso;
+      if (billingForm.asOfLocal) {
+        const parsed = Date.parse(billingForm.asOfLocal);
+        if (Number.isFinite(parsed)) asOfIso = new Date(parsed).toISOString();
+      }
+      const res = await saveAiBillingSettings(tenantId || userCompany, {
+        openaiAdminKey: billingForm.openaiAdminKey,
+        openAiApiKeyId: billingForm.openAiApiKeyId,
+        startingBalanceUsd: billingForm.startingBalanceUsd,
+        lowBalanceThresholdUsd: billingForm.lowBalanceThresholdUsd,
+        asOfIso,
+        ...extra
+      });
+      if (res?.success) {
+        setBillingSaveMsg({ type: 'success', text: res.message || 'Saved successfully.' });
+        loadedScopeRef.current.billingKey = '';
+        await loadBilling(billingRange, { force: true });
+      } else {
+        setBillingSaveMsg({ type: 'error', text: res?.error || 'Could not save billing settings.' });
+      }
+    } catch {
+      setBillingSaveMsg({ type: 'error', text: 'Could not save billing settings.' });
+    } finally {
+      setBillingSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (activeSection === 'billing') {
-      setBilling(null);
-      loadBilling();
+      loadBilling(billingRange);
     }
     return () => { billingRequestId.current += 1; };
-  }, [activeSection, loadBilling]);
+  }, [activeSection, billingRange, loadBilling]);
 
   const handleTestProvider = async (provider) => {
     setTestingProvider(provider);
@@ -300,12 +500,23 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
   };
 
   const fetchModels = async () => {
+    const modelsCacheKey = aiCacheKeys().adminModels(workspaceKey);
+    try {
+      const cached = await readAiCache(modelsCacheKey);
+      if (Array.isArray(cached?.data?.models) && cached.data.models.length > 0) {
+        setAvailableModels(cached.data.models);
+        setLiveSynced(Boolean(cached.data.liveSynced));
+      }
+    } catch {}
     try {
       const res = await fetch('/api/ai/models');
       if (res.ok) {
         const data = await res.json();
-        setAvailableModels(data.models || []);
-        setLiveSynced(!!data.liveSynced);
+        const models = data.models || [];
+        const synced = !!data.liveSynced;
+        setAvailableModels(models);
+        setLiveSynced(synced);
+        writeAiCache(modelsCacheKey, { models, liveSynced: synced }).catch(() => {});
       }
     } catch (e) {
       console.error("Failed to fetch AI models:", e);
@@ -369,6 +580,17 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
   };
 
   const fetchUsers = async () => {
+    const usersCacheKey = aiCacheKeys().adminUsers(workspaceKey);
+    let paintedFromCache = false;
+    try {
+      const cached = await readAiCache(usersCacheKey);
+      if (Array.isArray(cached?.data)) {
+        paintedFromCache = true;
+        setUsers(cached.data);
+        setLoading(false);
+      }
+    } catch {}
+    if (!paintedFromCache) setLoading(true);
     try {
       const q = new URLSearchParams();
       if (userCompany) q.set('company', userCompany);
@@ -376,7 +598,9 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
       const res = await fetch(`/api/ai/admin${q.toString() ? `?${q.toString()}` : ''}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        setUsers(data.users || []);
+        const list = data.users || [];
+        setUsers(list);
+        writeAiCache(usersCacheKey, list).catch(() => {});
       }
     } catch (e) {
       console.error(e);
@@ -458,11 +682,19 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
     return name.includes(q) || email.includes(q) || role.includes(q);
   });
 
+  const effectiveUsersPageSize = usersPageSize === 'all' || Number(usersPageSize) <= 0 ? filteredUsers.length || 1 : Number(usersPageSize);
+  const totalUsersPages = Math.max(1, Math.ceil(filteredUsers.length / effectiveUsersPageSize));
+  const safeUsersPage = Math.min(usersPage, totalUsersPages);
+  const paginatedUsers = usersPageSize === 'all' || Number(usersPageSize) <= 0
+    ? filteredUsers
+    : filteredUsers.slice((safeUsersPage - 1) * effectiveUsersPageSize, safeUsersPage * effectiveUsersPageSize);
+
   const switchSection = (section) => {
     if (!visibleTabs.some(vt => vt.id === section)) return;
     setOpenDropdownUserId(null);
     setCurrentSection(section);
     const route = `/aiadmin/${section}`;
+    lastSectionPathRef.current = route;
     if (window.location.pathname !== route) window.history.pushState(null, '', route);
   };
 
@@ -491,7 +723,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
     event.currentTarget.querySelector(`[data-ai-admin-tab="${nextSection}"]`)?.focus();
   };
 
-  if (loading) {
+  if (loading && activeSection === 'users') {
     return <PremiumProgressLoader message="Loading AI Stats" active={loading} />;
   }
 
@@ -1197,82 +1429,88 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
       <div id="ai-admin-users-panel" role="tabpanel" aria-labelledby="ai-admin-users-tab" hidden={activeSection !== 'users' || !visibleTabs.some(vt => vt.id === 'users')}>
       {/* User Search Bar Container */}
-      <div className="flex justify-between items-center mb-5 flex-wrap gap-4">
-        <div className="relative flex-1 max-w-[380px]">
-          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted z-[5] pointer-events-none" />
+      <div className="flex justify-between items-center mb-3 flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[240px] max-w-[380px]">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted z-[5] pointer-events-none" />
           <input 
             type="text" 
             placeholder="Search by name, email, or role..." 
             value={userSearchQuery}
-            onChange={(e) => setUserSearchQuery(e.target.value)}
-            className="search-input-field crm-saas-input w-full py-2 pl-11 pr-10 text-sm"
+            onChange={(e) => { setUserSearchQuery(e.target.value); setUsersPage(1); }}
+            className="search-input-field crm-saas-input w-full py-1.5 pl-9 pr-8 text-xs"
           />
           {userSearchQuery && (
             <button 
               type="button"
-              onClick={() => setUserSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center"
+              onClick={() => { setUserSearchQuery(''); setUsersPage(1); }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center"
               title="Clear search"
             >
-              <X size={16} />
+              <X size={14} />
             </button>
           )}
         </div>
-        <div className="text-sm text-muted font-medium tabular-nums">
-          Showing {filteredUsers.length} of {users.length} users
+        <div className="flex items-center gap-3 ml-auto">
+          <div className="text-xs text-muted font-medium tabular-nums whitespace-nowrap">
+            {filteredUsers.length === users.length
+              ? `${users.length} users`
+              : `Filtered: ${filteredUsers.length} of ${users.length} users`}
+          </div>
+          <TableViewToggle view={usersView} onChange={setUsersView} />
         </div>
       </div>
 
-      <div className="crm-saas-card overflow-auto max-h-[calc(100vh-240px)]">
-        <MobileTableView id="AiAdmin/AiAdminModule-1"><table className="border-separate border-spacing-0 text-left table-fixed" style={{ width: `${getTotalTableWidth()}px` }}>
-          <thead className="bg-raised">
+      <div className="crm-saas-card overflow-hidden flex flex-col">
+        <div className="overflow-auto max-h-[calc(100vh-260px)]">
+        <MobileTableView id="AiAdmin/AiAdminModule-1" view={usersView} hideToggle={true}><table className="w-full border-separate border-spacing-0 text-left table-fixed" style={{ width: '100%', minWidth: `${getTotalTableWidth()}px` }}>
+          <thead className="bg-raised sticky top-0 z-10">
             <tr>
-              <th style={{ width: `${colWidths.employee}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+              <th style={{ width: `${Math.max(220, colWidths.employee)}px` }} className="px-3.5 py-2.5 border-b border-solid border-line bg-raised text-muted font-semibold text-[11px] uppercase tracking-wider relative box-border align-middle">
                 <div className="flex items-center justify-between pr-2">
-                  <span className="whitespace-normal break-words leading-tight">Employee</span>
+                  <span className="truncate">Employee</span>
                 </div>
                 <ColumnResizer colKey="employee" isResizing={resizingCol === 'employee'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.role}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+              <th style={{ width: `${colWidths.role}px` }} className="px-3 py-2.5 border-b border-solid border-line bg-raised text-muted font-semibold text-[11px] uppercase tracking-wider relative box-border align-middle">
                 <div className="flex items-center justify-between pr-2">
-                  <span className="whitespace-normal break-words leading-tight">Role</span>
+                  <span className="truncate">Role</span>
                 </div>
                 <ColumnResizer colKey="role" isResizing={resizingCol === 'role'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.token_usage}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+              <th style={{ width: `${colWidths.token_usage}px` }} className="px-3.5 py-2.5 border-b border-solid border-line bg-raised text-muted font-semibold text-[11px] uppercase tracking-wider relative box-border align-middle">
                 <div className="flex items-center justify-between pr-2">
-                  <span className="whitespace-normal break-words leading-tight">Token Usage</span>
+                  <span className="truncate">Token Usage</span>
                 </div>
                 <ColumnResizer colKey="token_usage" isResizing={resizingCol === 'token_usage'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.token_limit}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
-                <div className="flex items-center justify-between pr-2">
-                  <span className="whitespace-normal break-words leading-tight">Token Limit</span>
+              <th style={{ width: `${colWidths.token_limit}px` }} className="px-3.5 py-2.5 border-b border-solid border-line bg-raised text-muted font-semibold text-[11px] uppercase tracking-wider relative box-border align-middle text-right">
+                <div className="flex items-center justify-end pr-2">
+                  <span className="truncate">Token Limit</span>
                 </div>
                 <ColumnResizer colKey="token_limit" isResizing={resizingCol === 'token_limit'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.premium_limit}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
-                <div className="flex items-center justify-between pr-2">
-                  <span className="whitespace-normal break-words leading-tight">Premium Limit</span>
+              <th style={{ width: `${colWidths.premium_limit}px` }} className="px-3.5 py-2.5 border-b border-solid border-line bg-raised text-muted font-semibold text-[11px] uppercase tracking-wider relative box-border align-middle text-right">
+                <div className="flex items-center justify-end pr-2">
+                  <span className="truncate">Premium Limit</span>
                 </div>
                 <ColumnResizer colKey="premium_limit" isResizing={resizingCol === 'premium_limit'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.ai_models}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
+              <th style={{ width: `${colWidths.ai_models}px` }} className="px-3.5 py-2.5 border-b border-solid border-line bg-raised text-muted font-semibold text-[11px] uppercase tracking-wider relative box-border align-middle">
                 <div className="flex items-center justify-between pr-2">
-                  <span className="whitespace-normal break-words leading-tight">AI Models</span>
+                  <span className="truncate">AI Models</span>
                 </div>
                 <ColumnResizer colKey="ai_models" isResizing={resizingCol === 'ai_models'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
-              <th style={{ width: `${colWidths.actions}px` }} className="p-4 border-b border-solid border-line text-muted font-semibold text-xs uppercase tracking-wider relative box-border align-middle">
-                <div className="flex items-center justify-between pr-2">
-                  <span className="whitespace-normal break-words leading-tight">Actions</span>
+              <th style={{ width: `${colWidths.actions}px` }} className="px-3.5 py-2.5 border-b border-solid border-line bg-raised text-muted font-semibold text-[11px] uppercase tracking-wider relative box-border align-middle text-right">
+                <div className="flex items-center justify-end pr-2">
+                  <span className="truncate">Actions</span>
                 </div>
                 <ColumnResizer colKey="actions" isResizing={resizingCol === 'actions'} onResizeStart={handleResizeStart} onReset={resetColWidth} />
               </th>
             </tr>
           </thead>
           <tbody>
-            {filteredUsers.map(user => {
+            {paginatedUsers.map(user => {
               const usagePercent = Math.min(100, Math.round((user.total_tokens / user.token_limit) * 100)) || 0;
               const isDanger = usagePercent >= 90;
               const isWarning = usagePercent >= 75 && usagePercent < 90;
@@ -1285,19 +1523,19 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               );
 
               return (
-                <tr key={user.id} className="border-b border-solid border-line hover:bg-raised/40 transition-colors">
-                  <td style={{ width: `${colWidths.employee}px` }} className="p-4 box-border align-top border-b border-solid border-line">
-                    <div className="font-semibold text-ink whitespace-normal break-words leading-snug" title={user.name || 'Unknown User'}>{user.name || 'Unknown User'}</div>
-                    <div className="text-xs text-muted whitespace-normal break-all leading-snug mt-0.5" title={user.email}>{user.email}</div>
+                <tr key={user.id} className="hover:bg-raised/50 transition-colors">
+                  <td style={{ width: `${Math.max(220, colWidths.employee)}px` }} className="px-3.5 py-2.5 box-border align-middle border-b border-solid border-line">
+                    <div className="font-semibold text-[13px] text-ink truncate leading-tight" title={user.name || 'Unknown User'}>{user.name || 'Unknown User'}</div>
+                    <div className="text-[11px] text-muted truncate leading-tight mt-0.5" title={user.email}>{user.email}</div>
                   </td>
-                  <td style={{ width: `${colWidths.role}px` }} className="p-4 box-border border-b border-solid border-line">
-                    <span className="px-2 py-0.5 bg-raised border border-solid border-line rounded-md text-xs text-ink capitalize font-medium">
+                  <td style={{ width: `${colWidths.role}px` }} className="px-3 py-2.5 box-border align-middle border-b border-solid border-line">
+                    <span className="inline-flex px-2 py-0.5 bg-raised border border-solid border-line rounded-md text-[11px] text-ink capitalize font-medium whitespace-nowrap">
                       {user.role}
                     </span>
                   </td>
-                  <td style={{ width: `${colWidths.token_usage}px` }} className="p-4 box-border border-b border-solid border-line">
-                    <div className="flex flex-col gap-1.5 w-full tabular-nums">
-                      <div className="flex justify-between text-xs">
+                  <td style={{ width: `${colWidths.token_usage}px` }} className="px-3.5 py-2.5 box-border align-middle border-b border-solid border-line">
+                    <div className="flex flex-col gap-1 w-full tabular-nums">
+                      <div className="flex justify-between text-[11px]">
                         <span className={`font-semibold ${isDanger ? 'text-red-500' : 'text-ink'}`}>{user.total_tokens.toLocaleString()}</span>
                         <span className="text-muted">{usagePercent}%</span>
                       </div>
@@ -1309,34 +1547,34 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       </div>
                     </div>
                   </td>
-                  <td style={{ width: `${colWidths.token_limit}px` }} className="p-4 box-border border-b border-solid border-line tabular-nums">
+                  <td style={{ width: `${colWidths.token_limit}px` }} className="px-3.5 py-2.5 box-border align-middle border-b border-solid border-line tabular-nums text-right">
                     {editingLimit === user.id ? (
                       <input 
                         type="number" 
                         value={newLimitValue} 
                         onChange={(e) => setNewLimitValue(e.target.value)}
-                        className="crm-saas-input w-20 px-2 py-1.5 text-xs border-accent tabular-nums"
+                        className="crm-saas-input w-20 px-2 py-1 text-xs border-accent tabular-nums text-right"
                       />
                     ) : (
-                      <span className="font-semibold text-ink">{user.token_limit.toLocaleString()}</span>
+                      <span className="font-semibold text-[13px] text-ink">{user.token_limit.toLocaleString()}</span>
                     )}
                   </td>
-                  <td style={{ width: `${colWidths.premium_limit}px` }} className="p-4 box-border border-b border-solid border-line tabular-nums">
+                  <td style={{ width: `${colWidths.premium_limit}px` }} className="px-3.5 py-2.5 box-border align-middle border-b border-solid border-line tabular-nums text-right">
                     {editingLimit === user.id ? (
                       <input 
                         type="number" 
                         value={newPremiumLimitValue} 
                         onChange={(e) => setNewPremiumLimitValue(e.target.value)}
                         placeholder="Premium limit"
-                        className="crm-saas-input w-20 px-2 py-1.5 text-xs border-accent tabular-nums"
+                        className="crm-saas-input w-20 px-2 py-1 text-xs border-accent tabular-nums text-right"
                       />
                     ) : (
-                      <span className="font-semibold text-violet-600 dark:text-violet-400">{user.premium_limit ? user.premium_limit.toLocaleString() : 'N/A'}</span>
+                      <span className="font-semibold text-[13px] text-violet-600 dark:text-violet-400">{user.premium_limit ? user.premium_limit.toLocaleString() : 'N/A'}</span>
                     )}
                   </td>
                   
                   {/* Multi-Select Dropdown Column */}
-                  <td style={{ width: `${colWidths.ai_models}px` }} className="p-4 relative box-border border-b border-solid border-line">
+                  <td style={{ width: `${colWidths.ai_models}px` }} className="px-3.5 py-2.5 relative box-border align-middle border-b border-solid border-line">
                     <button
                       ref={isDropdownOpen ? dropdownTriggerRef : null}
                       type="button"
@@ -1344,7 +1582,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       aria-expanded={isDropdownOpen}
                       aria-haspopup="dialog"
                       onClick={(event) => toggleModelDropdown(event, user.id)}
-                      className={`w-full px-3 py-1.5 rounded-lg border border-solid bg-surface cursor-pointer flex items-center justify-between gap-2 min-w-[200px] max-w-[240px] transition ${
+                      className={`w-full px-2.5 py-1 rounded-lg border border-solid bg-surface cursor-pointer flex items-center justify-between gap-2 min-w-[160px] transition ${
                         isDropdownOpen
                           ? 'border-accent ring-2 ring-indigo-500/20'
                           : 'border-line hover:border-line-strong'
@@ -1470,33 +1708,33 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                     )}
                   </td>
 
-                  <td style={{ width: `${colWidths.actions}px` }} className="p-4 box-border border-b border-solid border-line">
+                  <td style={{ width: `${colWidths.actions}px` }} className="px-3.5 py-2.5 box-border align-middle border-b border-solid border-line text-right">
                     {editingLimit === user.id ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button 
                           type="button"
                           onClick={() => handleSaveLimit(user.id)}
                           disabled={saving}
-                          className="crm-saas-btn-primary px-2.5 py-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center"
+                          className="crm-saas-btn-primary px-2 py-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center"
                         >
-                          <CheckCircle2 size={16} />
+                          <CheckCircle2 size={14} />
                         </button>
                         <button 
                           type="button"
                           onClick={() => { setEditingLimit(null); setNewLimitValue(""); setNewPremiumLimitValue(""); }}
                           disabled={saving}
-                          className="bg-red-500 hover:bg-red-600 text-white border-0 rounded-lg px-2.5 py-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center transition"
+                          className="bg-red-500 hover:bg-red-600 text-white border-0 rounded-lg px-2 py-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center transition"
                         >
-                          <X size={16} />
+                          <X size={14} />
                         </button>
                       </div>
                     ) : (
                       <button 
                         type="button"
                         onClick={() => { setEditingLimit(user.id); setNewLimitValue(user.token_limit.toString()); setNewPremiumLimitValue(user.premium_limit ? user.premium_limit.toString() : "10000"); }}
-                        className="bg-transparent text-muted hover:text-ink border-0 cursor-pointer flex items-center gap-1 text-xs font-medium p-1 rounded transition"
+                        className="bg-transparent text-muted hover:text-ink border-0 cursor-pointer inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded hover:bg-raised transition whitespace-nowrap"
                       >
-                        <Edit2 size={14} /> Edit Limits
+                        <Edit2 size={13} /> Edit Limits
                       </button>
                     )}
                   </td>
@@ -1512,93 +1750,615 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
             )}
           </tbody>
         </table></MobileTableView>
+        </div>
+        {filteredUsers.length > 0 && (
+          <StandardTablePagination
+            currentPage={safeUsersPage}
+            totalRecords={filteredUsers.length}
+            pageSize={usersPageSize}
+            onPageChange={setUsersPage}
+            onPageSizeChange={(nextSize) => { setUsersPageSize(nextSize); setUsersPage(1); }}
+          />
+        )}
       </div>
       </div>
 
       <div id="ai-admin-billing-panel" role="tabpanel" aria-labelledby="ai-admin-billing-tab" hidden={activeSection !== 'billing' || !visibleTabs.some(vt => vt.id === 'billing')}>
-        <div className="crm-saas-card p-5">
-          <div className="flex justify-between items-start flex-wrap gap-4 mb-5">
+        <div className="crm-saas-card p-5 space-y-5">
+          {/* Header & Controls */}
+          <div className="flex justify-between items-start flex-wrap gap-4">
             <div>
               <h3 className="m-0 text-lg font-bold text-ink">API Usage & Billing</h3>
-              <p className="mt-1.5 mb-0 text-muted text-sm">
-                Provider reported spend for connected workspace accounts. This is usage cost, not wallet balance.
+              <p className="mt-1 mb-0 text-muted text-sm">
+                OpenAI exact spend &amp; usage (via Read-only Admin Key), estimated prepaid wallet tracker, and live CRM Chat/Voice consumption.
               </p>
             </div>
-            <button type="button" onClick={loadBilling} disabled={billingLoading} className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
-              {billingLoading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-              Refresh
-            </button>
+            <div className="flex items-center flex-wrap gap-2">
+              <div className="relative min-w-[200px] sm:min-w-[230px]">
+                <Search size={14} className="text-muted pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={billingSearch}
+                  onChange={e => setBillingSearch(e.target.value)}
+                  placeholder="Search user, model, date…"
+                  aria-label="Search billing usage"
+                  className="w-full pl-8 pr-7 py-1.5 rounded-lg border border-solid border-line-strong bg-surface text-ink text-xs focus:outline-none focus:border-accent"
+                />
+                {billingSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setBillingSearch('')}
+                    aria-label="Clear billing search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-none text-muted hover:text-ink cursor-pointer p-0.5"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+              <DateRangePicker
+                preset={billingRange.preset}
+                startDate={billingRange.startDate}
+                endDate={billingRange.endDate}
+                presetOptions={BILLING_PRESET_OPTIONS}
+                rangeResolver={resolveBillingDateRange}
+                title="Select Billing Date Range"
+                onChange={({ preset, startDate, endDate }) => setBillingRange({ preset, startDate, endDate })}
+              />
+              <button
+                type="button"
+                onClick={() => { setShowBillingSetup(prev => !prev); setBillingSaveMsg(null); }}
+                className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <Settings2 size={14} />
+                {showBillingSetup ? 'Hide Setup' : 'Billing & Wallet Setup'}
+              </button>
+              <button
+                type="button"
+                onClick={() => loadBilling(billingRange, { force: true })}
+                disabled={billingLoading}
+                className="crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {billingLoading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                Refresh
+              </button>
+            </div>
           </div>
 
-          {billingLoading && !billing && <div role="status" className="text-muted py-4 text-sm">Loading provider billing reports…</div>}
-          {billing && !billing.success && <div role="alert" className="text-red-700 dark:text-red-400 bg-red-500/12 border border-solid border-red-500/30 p-3.5 rounded-xl text-sm">{billing.error}</div>}
-          {billing?.success && (
-            <>
-              <div className="px-3.5 py-2.5 rounded-xl bg-raised border border-solid border-line text-muted text-xs mb-4">
-                Provider billing month to date: <strong className="text-ink">{billing.periodLabel}</strong>. Daily billing buckets begin at 05:30 IST. Reports can arrive with a delay.
-              </div>
-              {Object.keys(billing.providers || {}).length === 0 ? (
-                <div className="border border-dashed border-line rounded-xl p-5 text-muted text-sm bg-canvas">
-                  No workspace API key is saved. Add a provider in AI Model Setup to see its billing setup and usage here.
+          {/* Collapsible Billing & Wallet Setup Drawer */}
+          {showBillingSetup && (
+            <div className="p-4 rounded-xl border border-solid border-line bg-raised space-y-4">
+              <div className="flex items-start justify-between flex-wrap gap-2">
+                <div>
+                  <div className="text-sm font-bold text-ink flex items-center gap-1.5">
+                    <Key size={15} />
+                    Workspace Billing &amp; Wallet Setup
+                  </div>
+                  <p className="text-xs text-muted mt-1 mb-0">
+                    Each workspace configures its own Read-only OpenAI Admin Key (<code className="text-[11px]">sk-admin-…</code>) and manual wallet snapshot. Secrets are never returned to the browser.
+                  </p>
                 </div>
-              ) : (
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-4">
-                  {AI_PROVIDERS.filter(provider => billing.providers?.[provider.id]).map(provider => {
-                    const report = billing.providers[provider.id];
-                    return (
-                      <section key={provider.id} aria-label={`${provider.label} billing`} className="crm-saas-card p-4">
-                        <div className="flex justify-between items-center gap-2 mb-3">
-                          <strong className="text-ink text-sm">{provider.label}</strong>
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full border border-solid ${
-                            report.status === 'ready'
-                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-                              : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
-                          }`}>
-                            {report.status === 'ready' ? 'Billing connected' : report.status === 'error' ? 'Report unavailable' : 'Setup needed'}
-                          </span>
-                        </div>
-                        {report.status === 'ready' ? (
-                          <>
-                            <div className="grid grid-cols-2 gap-2.5">
-                              <div className="p-3 bg-raised border border-solid border-line rounded-xl">
-                                <div className="text-muted text-xs">Latest available day</div>
-                                <div className="text-ink font-bold text-lg mt-1 tabular-nums">
-                                  {report.latestDay ? USD_FORMAT.format(report.latestDay.amount) : 'No report yet'}
-                                </div>
-                              </div>
-                              <div className="p-3 bg-raised border border-solid border-line rounded-xl">
-                                <div className="text-muted text-xs">Month to date</div>
-                                <div className="text-ink font-bold text-lg mt-1 tabular-nums">
-                                  {report.monthAmount === null ? 'No report yet' : USD_FORMAT.format(report.monthAmount)}
-                                </div>
-                              </div>
-                            </div>
-                            {report.latestDay && <div className="text-muted text-xs mt-2">Latest day: {report.latestDay.label}</div>}
-                            {report.daily?.length > 0 && (
-                              <div className="mt-3.5">
-                                <div className="text-ink font-semibold text-xs mb-1.5">Daily spend</div>
-                                <div className="max-h-[230px] overflow-y-auto grid gap-1.5">
-                                  {report.daily.map(day => (
-                                    <div key={day.start} className="flex justify-between gap-2 px-2.5 py-1.5 bg-raised rounded-lg text-xs tabular-nums">
-                                      <span className="text-muted">{day.label}</span>
-                                      <strong className="text-ink whitespace-nowrap">{USD_FORMAT.format(day.amount)}</strong>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                            {provider.id === 'claude' && <p className="text-muted text-xs mt-2.5 mb-0">Claude Cost API excludes Priority Tier charges.</p>}
-                          </>
-                        ) : (
-                          <div className="p-3 rounded-xl bg-raised text-muted text-xs">{report.message}</div>
-                        )}
-                      </section>
-                    );
-                  })}
+                <div className="flex items-center gap-2">
+                  <a
+                    href="https://platform.openai.com/settings/organization/admin-keys"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                  >
+                    Create Admin Key <ExternalLink size={12} />
+                  </a>
+                  <a
+                    href="https://platform.openai.com/settings/organization/billing"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                  >
+                    OpenAI Wallet <ExternalLink size={12} />
+                  </a>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink">
+                    OpenAI Admin Key <span className="text-muted font-normal">(sk-admin-…, Read-only)</span>
+                  </span>
+                  <div className="relative">
+                    <input
+                      type={showAdminKeyInput ? 'text' : 'password'}
+                      value={billingForm.openaiAdminKey}
+                      onChange={e => setBillingForm(prev => ({ ...prev, openaiAdminKey: e.target.value }))}
+                      placeholder={billing?.wallet?.hasEnvAdminKey ? `Using server env (${billing.wallet.maskedAdminKey})` : 'sk-admin-...'}
+                      className="w-full px-3 py-2 pr-9 rounded-lg border border-solid border-line bg-canvas text-ink text-xs focus:outline-none focus:border-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminKeyInput(s => !s)}
+                      aria-label={showAdminKeyInput ? 'Hide admin key' : 'Show admin key'}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-none text-muted cursor-pointer p-0.5"
+                    >
+                      {showAdminKeyInput ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink">
+                    OpenAI API Key ID <span className="text-muted font-normal">(optional filter)</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={billingForm.openAiApiKeyId}
+                    onChange={e => setBillingForm(prev => ({ ...prev, openAiApiKeyId: e.target.value }))}
+                    placeholder="key_... (leave blank for full org)"
+                    className="w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-xs focus:outline-none focus:border-accent"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink">
+                    Wallet Balance Snapshot <span className="text-muted font-normal">(USD)</span>
+                  </span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={billingForm.startingBalanceUsd}
+                    onChange={e => setBillingForm(prev => ({ ...prev, startingBalanceUsd: e.target.value }))}
+                    placeholder="e.g. 1.11 or 25.00"
+                    className="w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-xs focus:outline-none focus:border-accent"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink">Balance Checked On</span>
+                  <input
+                    type="datetime-local"
+                    value={billingForm.asOfLocal}
+                    onChange={e => setBillingForm(prev => ({ ...prev, asOfLocal: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-xs focus:outline-none focus:border-accent"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink">
+                    Low Balance Alert <span className="text-muted font-normal">(USD)</span>
+                  </span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={billingForm.lowBalanceThresholdUsd}
+                    onChange={e => setBillingForm(prev => ({ ...prev, lowBalanceThresholdUsd: e.target.value }))}
+                    placeholder="5"
+                    className="w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-xs focus:outline-none focus:border-accent"
+                  />
+                </label>
+              </div>
+
+              {billingSaveMsg && (
+                <div className={`text-xs px-3 py-2 rounded-lg border border-solid ${
+                  billingSaveMsg.type === 'success'
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                    : 'bg-red-500/12 text-red-700 dark:text-red-400 border-red-500/30'
+                }`}>
+                  {billingSaveMsg.text}
                 </div>
               )}
-            </>
+
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-[11px] text-muted">
+                  OpenAI does not expose live prepaid wallet balance via API. Estimated Remaining = Snapshot Balance − OpenAI spend since that date.
+                </span>
+                <div className="flex items-center gap-2">
+                  {billing?.wallet?.hasWorkspaceAdminKey && (
+                    <button
+                      type="button"
+                      disabled={billingSaving}
+                      onClick={() => handleSaveBillingSettings({ clearAdminKey: true })}
+                      className="px-3 py-1.5 rounded-lg border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    >
+                      Remove Saved Key
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={billingSaving}
+                    onClick={() => handleSaveBillingSettings()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-none bg-accent text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {billingSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                    Save Settings
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
+
+          {billingLoading && !billing && <div role="status" className="text-muted py-4 text-sm">Loading billing &amp; usage reports…</div>}
+          {billing && !billing.success && <div role="alert" className="text-red-700 dark:text-red-400 bg-red-500/12 border border-solid border-red-500/30 p-3.5 rounded-xl text-sm">{billing.error}</div>}
+
+          {billing?.success && (() => {
+            const oai = billing.providers?.openai;
+            const wallet = billing.wallet || {};
+            const chat = billing.chatUsage;
+            const voice = billing.voiceUsage;
+            const chatPct = chat?.totalLimit > 0 ? Math.min(100, Math.round((chat.totalTokens / chat.totalLimit) * 100)) : 0;
+            const searchTerm = billingSearch.trim().toLowerCase();
+            const sourceChatUsers = searchTerm ? (chat?.allUsers || chat?.topUsers || []) : (chat?.topUsers || []);
+            const filteredChatUsers = searchTerm
+              ? sourceChatUsers.filter(u =>
+                  `${u.name || ''} ${u.email || ''} ${u.role || ''}`.toLowerCase().includes(searchTerm)
+                ).slice(0, 25)
+              : sourceChatUsers;
+
+            return (
+              <div className="space-y-5">
+                <div className="px-3.5 py-2.5 rounded-xl bg-raised border border-solid border-line text-muted text-xs flex items-center justify-between flex-wrap gap-2">
+                  <span>
+                    {billing.rangeLabel || 'Month to date'}: <strong className="text-ink">{billing.periodLabel}</strong>. Daily provider buckets begin at 05:30 IST.
+                  </span>
+                  {wallet.adminKeySource === 'workspace' && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30">
+                      Workspace Admin Key Active
+                    </span>
+                  )}
+                  {wallet.adminKeySource === 'env' && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30">
+                      Master Env Admin Key ({oai?.scopeMode === 'api_key' ? 'Key Scoped' : 'Org-Wide'})
+                    </span>
+                  )}
+                </div>
+
+                {/* Top 4 KPI Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  <div className="p-4 rounded-xl bg-raised border border-solid border-line">
+                    <div className="flex items-center justify-between text-xs text-muted">
+                      <span>OpenAI Spend ({billing.rangeLabel || 'MTD'})</span>
+                      <BarChart3 size={14} />
+                    </div>
+                    <div className="text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                      {oai?.status === 'ready' ? USD_FORMAT.format(oai.monthAmount || 0) : '—'}
+                    </div>
+                    <div className="text-[11px] text-muted mt-1">
+                      {oai?.status === 'ready'
+                        ? `Latest day: ${oai.latestDay ? USD_FORMAT.format(oai.latestDay.amount) : 'No bucket yet'}`
+                        : 'Connect Admin Key to sync'}
+                    </div>
+                  </div>
+
+                  <div className={`p-4 rounded-xl border border-solid ${
+                    wallet.isLowBalance
+                      ? 'bg-amber-500/10 border-amber-500/40'
+                      : 'bg-raised border-line'
+                  }`}>
+                    <div className="flex items-center justify-between text-xs text-muted">
+                      <span>Est. OpenAI Wallet</span>
+                      <Wallet size={14} />
+                    </div>
+                    <div className={`text-2xl font-bold mt-1.5 tabular-nums ${wallet.isLowBalance ? 'text-amber-700 dark:text-amber-400' : 'text-ink'}`}>
+                      {wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
+                        ? USD_FORMAT.format(wallet.estimatedRemainingUsd)
+                        : 'Not set'}
+                    </div>
+                    <div className="text-[11px] text-muted mt-1 flex items-center justify-between gap-1">
+                      <span>
+                        {wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
+                          ? (wallet.spendSinceWalletUsd !== null ? `Spent ${USD_FORMAT.format(wallet.spendSinceWalletUsd)} since check` : 'Connect Admin Key to deduct')
+                          : 'Click Setup to enter balance'}
+                      </span>
+                      {wallet.isLowBalance && <AlertTriangle size={12} className="text-amber-600 shrink-0" />}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-raised border border-solid border-line">
+                    <div className="flex items-center justify-between text-xs text-muted">
+                      <span>CRM Chatbot Tokens</span>
+                      <Zap size={14} />
+                    </div>
+                    <div className="text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                      {chat ? NUM_FORMAT.format(chat.totalTokens) : '0'}
+                    </div>
+                    <div className="text-[11px] text-muted mt-1">
+                      {chat ? `${chat.activeUsers} active users · ${chatPct}% of ${NUM_FORMAT.format(chat.totalLimit)} limit` : 'No chat usage logged'}
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-raised border border-solid border-line">
+                    <div className="flex items-center justify-between text-xs text-muted">
+                      <span>AI Voice Calls ({billing.rangeLabel || 'MTD'})</span>
+                      <Mic size={14} />
+                    </div>
+                    <div className="text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                      {voice ? NUM_FORMAT.format(voice.calls) : '0'}
+                    </div>
+                    <div className="text-[11px] text-muted mt-1 tabular-nums">
+                      {voice ? `${formatDurationShort(voice.plivoSeconds)} talk · Est. ${USD_FORMAT.format(voice.estimatedCostUsd || 0)}` : 'No voice usage logged'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* CRM Internal Usage Section (Always visible even without Admin Key) */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <section aria-label="CRM Chatbot Token Usage" className="crm-saas-card p-4">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <strong className="text-ink text-sm flex items-center gap-1.5">
+                        <Users size={15} /> CRM Chatbot Usage ({searchTerm ? `Filtered: ${filteredChatUsers.length}` : 'Top 5'})
+                      </strong>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30">
+                        Live DB
+                      </span>
+                    </div>
+                    {filteredChatUsers.length > 0 ? (
+                      <div className="space-y-2.5 max-h-[260px] overflow-y-auto">
+                        {filteredChatUsers.map(u => {
+                          const pct = u.tokenLimit > 0 ? Math.min(100, Math.round((u.totalTokens / u.tokenLimit) * 100)) : 0;
+                          return (
+                            <div key={u.userId} className="space-y-1">
+                              <div className="flex justify-between text-xs gap-2">
+                                <span className="text-ink font-medium truncate" title={u.email || u.name}>{u.name}</span>
+                                <span className="text-muted whitespace-nowrap tabular-nums">
+                                  {NUM_FORMAT.format(u.totalTokens)} / {NUM_FORMAT.format(u.tokenLimit)} ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 rounded-full bg-raised overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${pct >= 90 ? 'bg-red-500' : pct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-muted p-3 rounded-lg bg-raised">
+                        {searchTerm ? `No users match "${billingSearch}".` : 'No chatbot token usage recorded for this workspace yet.'}
+                      </div>
+                    )}
+                  </section>
+
+                  <section aria-label="CRM AI Voice Center Usage" className="crm-saas-card p-4">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <strong className="text-ink text-sm flex items-center gap-1.5">
+                        <Volume2 size={15} /> AI Voice Call Center Usage
+                      </strong>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/30">
+                        {billing.rangeLabel || 'MTD'}
+                      </span>
+                    </div>
+                    {voice ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div className="p-2.5 rounded-lg bg-raised">
+                          <div className="text-muted">Total Calls</div>
+                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.calls)}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-raised">
+                          <div className="text-muted">LLM Tokens</div>
+                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.llmTokens)}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-raised">
+                          <div className="text-muted">Est. Cost</div>
+                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{USD_FORMAT.format(voice.estimatedCostUsd || 0)}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-raised">
+                          <div className="text-muted">STT Audio</div>
+                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{formatDurationShort(voice.sttSeconds)}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-raised">
+                          <div className="text-muted">TTS Chars</div>
+                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.ttsChars)}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-raised">
+                          <div className="text-muted">Plivo Talk Time</div>
+                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{formatDurationShort(voice.plivoSeconds)}</div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-muted p-3 rounded-lg bg-raised">No AI voice usage recorded in this period.</div>
+                    )}
+                  </section>
+                </div>
+
+                {/* Provider Billing Reports */}
+                {Object.keys(billing.providers || {}).length === 0 ? (
+                  <div className="border border-dashed border-line rounded-xl p-5 text-muted text-sm bg-canvas">
+                    No provider API key is configured. Add a provider in AI Model Setup or connect a Read-only OpenAI Admin Key above.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4">
+                    {AI_PROVIDERS.filter(provider => billing.providers?.[provider.id]).map(provider => {
+                      const report = billing.providers[provider.id];
+                      const usage = report.usage;
+                      return (
+                        <section key={provider.id} aria-label={`${provider.label} billing`} className="crm-saas-card p-4">
+                          <div className="flex justify-between items-center gap-2 flex-wrap mb-3">
+                            <div className="flex items-center gap-2">
+                              <strong className="text-ink text-sm">{provider.label}</strong>
+                              {provider.id === 'openai' && report.scopeMode && (
+                                <span className="text-[11px] text-muted">
+                                  ({report.scopeMode === 'api_key' ? 'Filtered by API Key ID' : 'Organization-wide'})
+                                </span>
+                              )}
+                            </div>
+                            <span className={`text-xs font-bold px-2 py-0.5 rounded-full border border-solid ${
+                              report.status === 'ready'
+                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                                : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                            }`}>
+                              {report.status === 'ready' ? 'Billing connected' : report.status === 'error' ? 'Report unavailable' : 'Setup needed'}
+                            </span>
+                          </div>
+
+                          {report.status === 'ready' ? (
+                            <div className="space-y-4">
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                  <div className="text-muted text-xs">Latest available day</div>
+                                  <div className="text-ink font-bold text-lg mt-1 tabular-nums">
+                                    {report.latestDay ? USD_FORMAT.format(report.latestDay.amount) : 'No report yet'}
+                                  </div>
+                                </div>
+                                <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                  <div className="text-muted text-xs">{billing.rangeLabel || 'Month to date'}</div>
+                                  <div className="text-ink font-bold text-lg mt-1 tabular-nums">
+                                    {USD_FORMAT.format(report.monthAmount || 0)}
+                                  </div>
+                                </div>
+                                {usage?.completions && (
+                                  <>
+                                    <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                      <div className="text-muted text-xs">API Tokens (In / Out)</div>
+                                      <div className="text-ink font-bold text-sm mt-1 tabular-nums">
+                                        {NUM_FORMAT.format(usage.completions.inputTokens)} / {NUM_FORMAT.format(usage.completions.outputTokens)}
+                                      </div>
+                                      <div className="text-[11px] text-muted mt-0.5 tabular-nums">
+                                        Cached: {NUM_FORMAT.format(usage.completions.cachedTokens)}
+                                      </div>
+                                    </div>
+                                    <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                      <div className="text-muted text-xs">API Requests</div>
+                                      <div className="text-ink font-bold text-lg mt-1 tabular-nums">
+                                        {NUM_FORMAT.format(usage.completions.requests)}
+                                      </div>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+
+                              {/* OpenAI Embeddings / TTS / STT Usage Strip */}
+                              {provider.id === 'openai' && usage && (usage.embeddings || usage.tts || usage.stt) && (
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                                  {usage.embeddings && (
+                                    <div className="p-2.5 rounded-lg bg-raised border border-solid border-line flex justify-between items-center">
+                                      <span className="text-muted">Embeddings (RAG)</span>
+                                      <strong className="text-ink tabular-nums">{NUM_FORMAT.format(usage.embeddings.inputTokens)} tok · {NUM_FORMAT.format(usage.embeddings.requests)} req</strong>
+                                    </div>
+                                  )}
+                                  {usage.tts && (
+                                    <div className="p-2.5 rounded-lg bg-raised border border-solid border-line flex justify-between items-center">
+                                      <span className="text-muted">Audio TTS</span>
+                                      <strong className="text-ink tabular-nums">{NUM_FORMAT.format(usage.tts.characters)} chars · {NUM_FORMAT.format(usage.tts.requests)} req</strong>
+                                    </div>
+                                  )}
+                                  {usage.stt && (
+                                    <div className="p-2.5 rounded-lg bg-raised border border-solid border-line flex justify-between items-center">
+                                      <span className="text-muted">Audio STT</span>
+                                      <strong className="text-ink tabular-nums">{formatDurationShort(usage.stt.seconds)} · {NUM_FORMAT.format(usage.stt.requests)} req</strong>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                {report.daily?.length > 0 && (() => {
+                                  const filteredDaily = searchTerm
+                                    ? report.daily.filter(day => String(day.label || '').toLowerCase().includes(searchTerm))
+                                    : report.daily;
+                                  return (
+                                    <div>
+                                      <div className="text-ink font-semibold text-xs mb-1.5">Daily spend</div>
+                                      <div className="max-h-[230px] overflow-y-auto grid gap-1.5">
+                                        {filteredDaily.length > 0 ? filteredDaily.map(day => (
+                                          <div key={day.start} className="flex justify-between gap-2 px-2.5 py-1.5 bg-raised rounded-lg text-xs tabular-nums">
+                                            <span className="text-muted">{day.label}</span>
+                                            <strong className="text-ink whitespace-nowrap">{USD_FORMAT.format(day.amount)}</strong>
+                                          </div>
+                                        )) : (
+                                          <div className="text-xs text-muted p-2.5 bg-raised rounded-lg">No dates match &ldquo;{billingSearch}&rdquo;.</div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+
+                                {provider.id === 'openai' && (report.lineItems?.length > 0 || report.modelFamilies?.length > 0) && (() => {
+                                  const rawBreakdown = report.modelFamilies?.length > 0 ? report.modelFamilies : report.lineItems;
+                                  const filteredBreakdown = searchTerm
+                                    ? rawBreakdown.filter(item => String(item.label || '').toLowerCase().includes(searchTerm))
+                                    : rawBreakdown;
+                                  return (
+                                    <div>
+                                      <div className="text-ink font-semibold text-xs mb-1.5">
+                                        {report.modelFamilies?.length > 0 ? 'Spend by model family' : 'Spend by line item'}
+                                      </div>
+                                      <div className="max-h-[230px] overflow-y-auto grid gap-1.5">
+                                        {filteredBreakdown.length > 0 ? filteredBreakdown.map(item => (
+                                          <div key={item.label} className="flex justify-between gap-2 px-2.5 py-1.5 bg-raised rounded-lg text-xs tabular-nums">
+                                            <span className="text-muted truncate">{item.label}</span>
+                                            <strong className="text-ink whitespace-nowrap">{USD_FORMAT.format(item.amount)}</strong>
+                                          </div>
+                                        )) : (
+                                          <div className="text-xs text-muted p-2.5 bg-raised rounded-lg">No items match &ldquo;{billingSearch}&rdquo;.</div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
+                              </div>
+
+                              {provider.id === 'openai' && usage?.models?.length > 0 && (() => {
+                                const filteredModels = searchTerm
+                                  ? usage.models.filter(m => String(m.model || '').toLowerCase().includes(searchTerm))
+                                  : usage.models;
+                                return (
+                                  <div>
+                                    <div className="text-ink font-semibold text-xs mb-1.5">Model-wise Completions Usage</div>
+                                    <div className="overflow-x-auto rounded-lg border border-solid border-line">
+                                      <table className="w-full text-xs border-collapse">
+                                        <thead>
+                                          <tr className="bg-raised text-muted text-left">
+                                            <th className="py-2 px-3 font-semibold">Model</th>
+                                            <th className="py-2 px-3 font-semibold text-right">Requests</th>
+                                            <th className="py-2 px-3 font-semibold text-right">Input Tokens</th>
+                                            <th className="py-2 px-3 font-semibold text-right">Cached</th>
+                                            <th className="py-2 px-3 font-semibold text-right">Output Tokens</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {filteredModels.length > 0 ? filteredModels.map(m => (
+                                            <tr key={m.model} className="border-t border-solid border-line tabular-nums">
+                                              <td className="py-2 px-3 font-medium text-ink">{m.model}</td>
+                                              <td className="py-2 px-3 text-right text-muted">{NUM_FORMAT.format(m.requests)}</td>
+                                              <td className="py-2 px-3 text-right text-ink">{NUM_FORMAT.format(m.inputTokens)}</td>
+                                              <td className="py-2 px-3 text-right text-muted">{NUM_FORMAT.format(m.cachedTokens)}</td>
+                                              <td className="py-2 px-3 text-right text-ink">{NUM_FORMAT.format(m.outputTokens)}</td>
+                                            </tr>
+                                          )) : (
+                                            <tr className="border-t border-solid border-line">
+                                              <td colSpan={5} className="py-3 px-3 text-center text-muted">No models match &ldquo;{billingSearch}&rdquo;.</td>
+                                            </tr>
+                                          )}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+
+                              {provider.id === 'claude' && <p className="text-muted text-xs m-0">Claude Cost API excludes Priority Tier charges.</p>}
+                            </div>
+                          ) : (
+                            <div className="p-3 rounded-xl bg-raised text-muted text-xs flex items-center justify-between flex-wrap gap-2">
+                              <span>{report.message}</span>
+                              {provider.id === 'openai' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setShowBillingSetup(true)}
+                                  className="px-2.5 py-1 rounded-lg border-none bg-accent text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  Open Billing Setup
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </section>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
 

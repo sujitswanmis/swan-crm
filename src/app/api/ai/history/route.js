@@ -65,8 +65,20 @@ export async function GET(req) {
     const row = await readHistory(targetUserId);
     const workspace = searchParams.get('workspace') === 'assistant' &&
       targetUserId === actor.user.id && canManageChats(actor);
+    const sinceParam = searchParams.get('since');
+    const rowUpdatedAt = row?.updated_at || null;
+    if (sinceParam && rowUpdatedAt) {
+      const sinceMs = Date.parse(sinceParam);
+      const rowMs = Date.parse(rowUpdatedAt);
+      if (Number.isFinite(sinceMs) && Number.isFinite(rowMs) && rowMs <= sinceMs) {
+        return NextResponse.json(
+          { unchanged: true, updated_at: rowUpdatedAt, ...(workspace ? { canOrganize: true } : {}) },
+          { headers: { 'Cache-Control': 'private, no-store' } }
+        );
+      }
+    }
     const sessions = (row?.sessions || []).map(item => historyItem(item, workspace)).filter(Boolean);
-    return NextResponse.json({ sessions, ...(workspace ? { canOrganize: true } : {}) },
+    return NextResponse.json({ sessions, updated_at: rowUpdatedAt, ...(workspace ? { canOrganize: true } : {}) },
       { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error?.status) return authErrorResponse(error);

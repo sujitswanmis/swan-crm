@@ -87,12 +87,120 @@ const PRESERVED_ACCESS_METADATA_KEYS = [
   'assigned_branches',
   'assigned_branch_names',
   'assigned_branch_codes',
+  'assigned_territory_locations',
   'branch_name',
   'company_name',
   'tracking_policy',
   'vehicle_type',
   'conveyance_rate_per_km'
 ];
+
+function normalizeTerritoryLocationChip(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const key = String(raw.key || '').trim();
+  const label = String(raw.label || '').trim();
+  const level = String(raw.level || '').trim().toUpperCase();
+  if (!key || !label || !level) return null;
+  return {
+    key,
+    level,
+    id: raw.id || '',
+    label,
+    sublabel: String(raw.sublabel || '').trim(),
+    state: String(raw.state || '').trim(),
+    district: String(raw.district || '').trim(),
+    code: String(raw.code || '').trim(),
+    pinCode: String(raw.pinCode || '').trim()
+  };
+}
+
+function extractTerritoryModuleMetadata(details = {}, prevAccess = {}) {
+  if (Array.isArray(details.assigned_territory_locations)) {
+    const seen = new Set();
+    const cleaned = [];
+    for (const item of details.assigned_territory_locations) {
+      const chip = normalizeTerritoryLocationChip(item);
+      if (chip && !seen.has(chip.key)) {
+        seen.add(chip.key);
+        cleaned.push(chip);
+      }
+    }
+    return { assigned_territory_locations: cleaned };
+  }
+  if (Array.isArray(prevAccess?.assigned_territory_locations)) {
+    return { assigned_territory_locations: prevAccess.assigned_territory_locations };
+  }
+  return {};
+}
+
+async function syncSalesTargetTerritoryAssignments(adminClient, {
+  tenantId,
+  userId,
+  empName = '',
+  empDesignation = '',
+  branchCode = null,
+  territories = []
+} = {}) {
+  if (!adminClient || !tenantId || !userId || !Array.isArray(territories)) return;
+  try {
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const targetIds = new Set(
+      territories
+        .filter(t => String(t?.level || '').toUpperCase() === 'TERRITORY' && uuidRe.test(String(t?.id || '')))
+        .map(t => String(t.id))
+    );
+    const { data: existing, error: readErr } = await adminClient
+      .from('sales_target_location_assignments')
+      .select('id, location_id, status')
+      .eq('tenant_id', tenantId)
+      .eq('employee_id', String(userId));
+    if (readErr) return;
+
+    const nowIso = new Date().toISOString();
+    const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const cleanBranch = (!branchCode || branchCode === 'All' || branchCode === 'All Branches') ? null : String(branchCode).trim();
+    const existingByLoc = new Map((existing || []).map(row => [String(row.location_id), row]));
+
+    for (const locId of targetIds) {
+      const prev = existingByLoc.get(locId);
+      if (prev) {
+        if (prev.status !== 'ACTIVE') {
+          await adminClient
+            .from('sales_target_location_assignments')
+            .update({ status: 'ACTIVE', employee_name: empName || null, updated_at: nowIso })
+            .eq('id', prev.id);
+        }
+      } else {
+        await adminClient
+          .from('sales_target_location_assignments')
+          .insert([{
+            tenant_id: tenantId,
+            branch_code: cleanBranch,
+            location_id: locId,
+            employee_id: String(userId),
+            employee_name: empName || null,
+            role_in_area: empDesignation || 'Sales Executive',
+            ownership_type: 'PRIMARY',
+            effective_from: todayIST,
+            status: 'ACTIVE',
+            created_at: nowIso,
+            updated_at: nowIso
+          }]);
+      }
+    }
+
+    for (const row of (existing || [])) {
+      if (row.status === 'ACTIVE' && !targetIds.has(String(row.location_id))) {
+        await adminClient
+          .from('sales_target_location_assignments')
+          .update({ status: 'INACTIVE', effective_to: todayIST, updated_at: nowIso })
+          .eq('id', row.id);
+      }
+    }
+  } catch (syncErr) {
+    console.warn('[syncSalesTargetTerritoryAssignments] Non-blocking sync warning:', syncErr?.message || syncErr);
+  }
+}
 
 function extractBranchModuleMetadata(details = {}, prevAccess = {}) {
   const patch = {};
@@ -237,6 +345,7 @@ export async function getTeamMembers(requesterCompany = null, tenantId = null, b
   return finalData.map(u => {
     const resolvedVehicle = u.vehicle_type || u.module_access?.vehicle_type || 'BIKE';
     const branchMeta = extractBranchModuleMetadata({}, u.module_access || {});
+    const territoryMeta = extractTerritoryModuleMetadata({}, u.module_access || {});
     return {
       ...u,
       tenant_id: u.tenant_id || u.module_access?._tenantId || null,
@@ -249,6 +358,7 @@ export async function getTeamMembers(requesterCompany = null, tenantId = null, b
       assigned_branches: branchMeta.assigned_branches || [],
       assigned_branch_names: branchMeta.assigned_branch_names || [],
       assigned_branch_codes: branchMeta.assigned_branch_codes || [],
+      assigned_territory_locations: territoryMeta.assigned_territory_locations || [],
       work_location_type: u.work_location_type || (u.module_access && u.module_access.work_location_type) || '',
       work_location_name: u.work_location_name || (u.module_access && u.module_access.work_location_name) || '',
       assigned_shift: u.assigned_shift || (u.module_access && u.module_access.assigned_shift) || null,
@@ -578,12 +688,14 @@ export async function registerEmployeeDetails(userId, email, details) {
     // Just update the details, do NOT overwrite role or is_approved UNLESS they are a customer
     const prevExistingAccess = existingUser.module_access || {};
     const branchModuleMeta = extractBranchModuleMetadata(details, prevExistingAccess);
+    const territoryModuleMeta = extractTerritoryModuleMetadata(details, prevExistingAccess);
     const mergedExistingAccess = {
       ...prevExistingAccess,
       _tenantId: targetTenantId,
       company_name: details.company_name || details.company || prevExistingAccess.company_name || '',
       ...(details.branch_name !== undefined ? { branch_name: details.branch_name || '' } : {}),
       ...branchModuleMeta,
+      ...territoryModuleMeta,
       ...(trackingPolicy !== undefined ? { tracking_policy: trackingPolicy } : {}),
       ...(vehicleType !== undefined ? { vehicle_type: vehicleType } : {}),
       ...(conveyanceRate !== undefined ? { conveyance_rate_per_km: conveyanceRate } : {})
@@ -666,6 +778,7 @@ export async function registerEmployeeDetails(userId, email, details) {
     const resolvedRate = conveyanceRate !== undefined ? conveyanceRate : (resolvedVehicle === 'NONE' ? 0 : 4.50);
     const resolvedPolicy = trackingPolicy || 'PUNCH_ONLY';
     const branchModuleMeta = extractBranchModuleMetadata(details, {});
+    const territoryModuleMeta = extractTerritoryModuleMetadata(details, {});
 
     const insertPayload = {
       user_id: userId,
@@ -703,6 +816,7 @@ export async function registerEmployeeDetails(userId, email, details) {
         company_name: details.company_name || details.company || (isCustomer ? 'Public' : ''),
         branch_name: details.branch_name || '',
         ...branchModuleMeta,
+        ...territoryModuleMeta,
         emp_status: details.emp_status || 'Active',
         emp_sub_department: details.emp_sub_department || '',
         emp_alt_mobile: details.emp_alt_mobile || '',
@@ -742,6 +856,18 @@ export async function registerEmployeeDetails(userId, email, details) {
     }
   }
   
+  if (Array.isArray(details.assigned_territory_locations)) {
+    const territoryMeta = extractTerritoryModuleMetadata(details, {});
+    await syncSalesTargetTerritoryAssignments(adminClient, {
+      tenantId: targetTenantId,
+      userId,
+      empName: details.emp_name || '',
+      empDesignation: details.emp_designation || '',
+      branchCode: Array.isArray(details.assigned_branch_codes) ? details.assigned_branch_codes[0] : (details.branch_name || null),
+      territories: territoryMeta.assigned_territory_locations || []
+    });
+  }
+
   return { success: true };
 }
 
@@ -787,6 +913,7 @@ export async function updateEmployeeDetailsAdmin(userId, details) {
     ...(details.branch_name !== undefined ? { branch_name: details.branch_name || '' } : {}),
     ...(details.company_name !== undefined || details.company !== undefined ? { company_name: details.company_name || details.company || '' } : {}),
     ...extractBranchModuleMetadata(details, existingAccess),
+    ...extractTerritoryModuleMetadata(details, existingAccess),
     ...(trackingPolicy !== undefined ? { tracking_policy: trackingPolicy } : {}),
     ...(vehicleType !== undefined ? { vehicle_type: vehicleType } : {}),
     ...(conveyanceRate !== undefined ? { conveyance_rate_per_km: conveyanceRate } : {})
@@ -914,6 +1041,18 @@ export async function updateEmployeeDetailsAdmin(userId, details) {
   if (error) {
     console.error('Error updating employee details:', error);
     return { success: false, error: error.message };
+  }
+
+  if (Array.isArray(details.assigned_territory_locations)) {
+    const territoryMeta = extractTerritoryModuleMetadata(details, existingAccess);
+    await syncSalesTargetTerritoryAssignments(adminClient, {
+      tenantId: updateData.tenant_id || currentAuth?.tenant_id || existingAccess?._tenantId || '00000000-0000-0000-0000-000000000001',
+      userId,
+      empName: details.emp_name || currentAuth?.emp_name || '',
+      empDesignation: details.emp_designation || currentAuth?.emp_designation || '',
+      branchCode: Array.isArray(mergedAccess.assigned_branch_codes) ? mergedAccess.assigned_branch_codes[0] : (updateData.branch_name || currentAuth?.branch_name || null),
+      territories: territoryMeta.assigned_territory_locations || []
+    });
   }
 
   try {

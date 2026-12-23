@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Camera, CheckCircle2, Clock, Printer, Save, ShieldCheck, AlertTriangle } from 'lucide-react';
 import SignaturePadBox from '@/components/ComplianceAssets/SignaturePadBox';
 import { formatINR, formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
+import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 
 function compressImageToDataUrl(file, maxWidth = 1100) {
   return new Promise((resolve, reject) => {
@@ -229,7 +230,7 @@ function PublicHandoverSignContent() {
               {isReturnMode ? 'Returning Employee' : 'Employee'}: {receipt.empName} {receipt.empCode ? `(Emp ID: ${receipt.empCode})` : ''}
             </div>
             <div className="text-xs text-slate-500 mt-1 tabular-nums">
-              Branch: {assets[0]?.branch_name || 'Head Office'} · {isReturnMode ? `Status: ${assets[0]?.status || 'RETURNED'}` : `Issued: ${assets[0]?.assigned_at ? formatISTDateTime(assets[0].assigned_at) : '—'}`}
+              Branch: <span title={assets[0]?.branch_name ? (formatBranchTooltip(assets[0].branch_name) || undefined) : undefined}>{assets[0]?.branch_name ? formatBranchStandard(assets[0].branch_name) : 'Head Office'}</span> · {isReturnMode ? `Status: ${assets[0]?.status || 'RETURNED'}` : `Issued: ${assets[0]?.assigned_at ? formatISTDateTime(assets[0].assigned_at) : '—'}`}
             </div>
           </div>
 

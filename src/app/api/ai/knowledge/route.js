@@ -727,17 +727,49 @@ export async function GET(req) {
     const reqTenantId = actor.isMaster ? (searchParams.get('tenantId') || '') : (actor.tenantId || '');
     const reqCompany = actor.isMaster ? (searchParams.get('company') || '') : (actor.company || '');
     const rawFilter = reqTenantId || reqCompany || '';
+    const sinceRaw = searchParams.get('since') || '';
+    const sinceMs = sinceRaw ? Date.parse(sinceRaw) : NaN;
+    const validSince = Number.isFinite(sinceMs) ? new Date(sinceMs).toISOString() : null;
+    const idsOnly = searchParams.get('idsOnly') === 'true';
 
-    let res = await supabase
-      .from('company_documents')
-      .select(KNOWLEDGE_METADATA_COLUMNS)
-      .order('created_at', { ascending: false });
-
-    if (res.error && isMissingSchemaError(res.error)) {
+    let isDelta = false;
+    let res;
+    if (idsOnly) {
       res = await supabase
         .from('company_documents')
-        .select('id, title, created_at')
+        .select('id, title, tenant_id')
         .order('created_at', { ascending: false });
+      if (res.error && isMissingSchemaError(res.error)) {
+        res = await supabase
+          .from('company_documents')
+          .select('id, title')
+          .order('created_at', { ascending: false });
+      }
+    } else if (validSince) {
+      isDelta = true;
+      res = await supabase
+        .from('company_documents')
+        .select(KNOWLEDGE_METADATA_COLUMNS)
+        .gte('updated_at', validSince)
+        .order('created_at', { ascending: false });
+      if (res.error && isMissingSchemaError(res.error)) {
+        isDelta = false;
+        res = await supabase
+          .from('company_documents')
+          .select('id, title, created_at')
+          .order('created_at', { ascending: false });
+      }
+    } else {
+      res = await supabase
+        .from('company_documents')
+        .select(KNOWLEDGE_METADATA_COLUMNS)
+        .order('created_at', { ascending: false });
+      if (res.error && isMissingSchemaError(res.error)) {
+        res = await supabase
+          .from('company_documents')
+          .select('id, title, created_at')
+          .order('created_at', { ascending: false });
+      }
     }
     if (res.error) throw res.error;
 
@@ -764,7 +796,28 @@ export async function GET(req) {
       });
     }
 
-    return NextResponse.json({ documents: finalDocuments, canBulkUpdate: canWriteKnowledge(actor) });
+    if (idsOnly) {
+      return NextResponse.json({ ids: finalDocuments.map((d) => String(d.id)) });
+    }
+
+    let cursor = validSince;
+    let bestMs = validSince ? Date.parse(validSince) : 0;
+    for (const d of finalDocuments) {
+      const rawTs = d.updated_at || d.updatedAt || d.created_at || d.createdAt;
+      if (!rawTs) continue;
+      const ms = Date.parse(rawTs);
+      if (Number.isFinite(ms) && ms > bestMs) {
+        bestMs = ms;
+        cursor = new Date(ms).toISOString();
+      }
+    }
+
+    return NextResponse.json({
+      documents: finalDocuments,
+      canBulkUpdate: canWriteKnowledge(actor),
+      isDelta,
+      cursor,
+    });
   } catch (error) {
     if (error?.status) return authErrorResponse(error);
     return NextResponse.json({ error: error.message }, { status: 500 });

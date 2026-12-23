@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import {Field} from './MappingEditor';
+import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 export default function IntegrationScopeSelector({data,onChange,disabled}) {
   const selectClass='crm-saas-input w-full px-3 py-2.5 border border-solid border-line rounded-xl bg-surface text-ink box-border text-sm disabled:opacity-60 disabled:cursor-not-allowed';
   return (
@@ -16,15 +17,19 @@ export default function IntegrationScopeSelector({data,onChange,disabled}) {
         </select>
       </Field>
       <Field label="Branch / Plant">
-        <select
+        <UniversalBranchSelect
+          mode="filter"
+          valueField="branch_code"
           value={data.branchCode || ''}
           disabled={disabled}
-          className={selectClass}
-          onChange={event=>onChange({tenantCode:data.tenantCode,branchCode:event.target.value || null})}
-        >
-          {data.tenantWide&&<option value="">All Branches — tenant-wide configuration</option>}
-          {data.branches.map(branch=><option key={branch.code} value={branch.code}>{branch.code} — {branch.name}</option>)}
-        </select>
+          onChange={val=>onChange({tenantCode:data.tenantCode,branchCode:val || null})}
+          branches={data.branches.map(branch=>({...branch,branch_code:branch.code,branch_name:branch.name}))}
+          allValue=""
+          allLabel="All Branches — tenant-wide configuration"
+          hideAllOption={!data.tenantWide}
+          title="BRANCH / PLANT"
+          portalZIndex={110050}
+        />
       </Field>
     </div>
   );

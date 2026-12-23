@@ -5,6 +5,14 @@ import UniversalBranchSelect from '../common/UniversalBranchSelect';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { getTenantProducts } from '@/app/actions/tenantProducts';
 import { formatBranchStandard } from '@/utils/branchAccess';
+import {
+  aiCacheKeys,
+  readAiCache,
+  writeAiCache,
+  buildDeltaSinceCursor,
+  computeMaxTimestamp,
+  mergeRecordsById,
+} from '@/utils/aiWorkspaceLocalDb';
 
 const CHANNEL_OPTIONS = [
   { id: 'ai_assistant_chat', label: 'AI Assistant Chat' },
@@ -364,20 +372,69 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
   const fetchDocuments = useCallback(async (signal) => {
     const request = ++documentRequest.current;
     const isCurrent = () => !signal?.aborted && documentRequest.current === request;
+    const scopeKey = tenantId || userCompany || 'default';
+    const docsCacheKey = aiCacheKeys().knowledgeDocs(scopeKey);
+    let cachedDocs = [];
+    let cachedCursor = null;
+    let paintedFromCache = false;
+
+    try {
+      const cached = await readAiCache(docsCacheKey);
+      if (cached && Array.isArray(cached.data)) {
+        cachedDocs = cached.data;
+        cachedCursor = cached.cursor || null;
+        if (isCurrent()) {
+          paintedFromCache = true;
+          setDocuments(cachedDocs);
+          if (typeof cached.canBulkUpdate === 'boolean') setCanBulkUpdate(cached.canBulkUpdate);
+          setLoading(false);
+        }
+      }
+    } catch {}
+
     try {
       const q = new URLSearchParams();
       if (tenantId) q.set('tenantId', tenantId);
       if (userCompany) q.set('company', userCompany);
+      const sinceIso = paintedFromCache ? buildDeltaSinceCursor(cachedCursor) : null;
+      if (sinceIso) q.set('since', sinceIso);
+
       const url = `/api/ai/knowledge${q.toString() ? `?${q.toString()}` : ''}`;
       const res = await fetch(url, { signal });
       if (!res.ok) throw new Error('Knowledge documents could not be loaded.');
       const data = await res.json();
       if (!isCurrent()) return;
-      setDocuments(data.documents || []);
+
+      let nextDocs = data.documents || [];
+      if (data.isDelta && paintedFromCache) {
+        nextDocs = mergeRecordsById(cachedDocs, nextDocs, 'created_at');
+        // Lightweight hard-delete reconciliation using IDs-only query
+        try {
+          const idQ = new URLSearchParams();
+          if (tenantId) idQ.set('tenantId', tenantId);
+          if (userCompany) idQ.set('company', userCompany);
+          idQ.set('idsOnly', 'true');
+          const idRes = await fetch(`/api/ai/knowledge?${idQ.toString()}`, { signal });
+          if (idRes.ok) {
+            const idJson = await idRes.json();
+            if (Array.isArray(idJson?.ids)) {
+              const liveIds = new Set(idJson.ids.map(String));
+              nextDocs = nextDocs.filter(d => liveIds.has(String(d.id)));
+            }
+          }
+        } catch {}
+      }
+
+      const nextCursor = data.cursor || computeMaxTimestamp(nextDocs, 'updated_at', cachedCursor);
+      setDocuments(nextDocs);
       setCanBulkUpdate(data.canBulkUpdate === true);
       setLoadError('');
+      writeAiCache(docsCacheKey, nextDocs, {
+        cursor: nextCursor,
+        extra: { canBulkUpdate: data.canBulkUpdate === true },
+      }).catch(() => {});
     } catch {
-      if (isCurrent()) setLoadError('Knowledge documents could not be loaded.');
+      if (isCurrent() && !paintedFromCache) setLoadError('Knowledge documents could not be loaded.');
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -502,7 +559,12 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
     try {
       const res = await fetch(`/api/ai/knowledge?id=${id}`, { method: 'DELETE' });
       if (res.ok) {
-        setDocuments(prev => prev.filter(d => d.id !== id));
+        setDocuments(prev => {
+          const next = prev.filter(d => d.id !== id);
+          const docsCacheKey = aiCacheKeys().knowledgeDocs(tenantId || userCompany || 'default');
+          writeAiCache(docsCacheKey, next, { cursor: computeMaxTimestamp(next, 'updated_at') }).catch(() => {});
+          return next;
+        });
       }
     } catch (e) {
       console.error(e);

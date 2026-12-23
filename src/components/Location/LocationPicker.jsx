@@ -1,8 +1,7 @@
-'use me';
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { MapPin, Globe, AlertTriangle, Plus, Search, CheckCircle2, ChevronRight, X } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { MapPin, AlertTriangle, Plus, X } from 'lucide-react';
 import {
   getStatesCentral,
   getDistrictsCentral,
@@ -12,6 +11,21 @@ import {
   getPostOfficesCentral,
   submitLocationRequest
 } from '@/app/actions/centralLocationMaster';
+
+const DEFAULT_COUNTRY_ID = '00000000-0000-0000-0000-000000000001';
+
+// Keep a saved historical value visible without offering it for new selections.
+function locationOptions(rows, selected, label) {
+  return rows.map(row => {
+    const retired = row.status === 'INACTIVE' || row.is_active === false;
+    if (retired && row.id !== selected) return null;
+    return (
+      <option key={row.id} value={row.id} disabled={retired}>
+        {label(row)}{retired ? ' (inactive)' : ''}
+      </option>
+    );
+  });
+}
 
 export default function LocationPicker({
   value = {},
@@ -38,19 +52,20 @@ export default function LocationPicker({
   const [settlements, setSettlements] = useState([]);
   const [postOffices, setPostOffices] = useState([]);
 
-  const [selectedState, setSelectedState] = useState(value.state_id || '');
-  const [selectedDistrict, setSelectedDistrict] = useState(value.district_id || '');
-  const [selectedSubdistrict, setSelectedSubdistrict] = useState(value.subdistrict_id || '');
-  const [selectedBlock, setSelectedBlock] = useState(value.block_id || '');
-  const [selectedSettlement, setSelectedSettlement] = useState(value.settlement_id || '');
-  const [selectedPostOffice, setSelectedPostOffice] = useState(value.post_office_id || '');
-  const [pinCodeInput, setPinCodeInput] = useState(value.pin_code || '');
+  const [selectedState, setSelectedState] = useState(value?.state_id || '');
+  const [selectedDistrict, setSelectedDistrict] = useState(value?.district_id || '');
+  const [selectedSubdistrict, setSelectedSubdistrict] = useState(value?.subdistrict_id || '');
+  const [selectedBlock, setSelectedBlock] = useState(value?.block_id || '');
+  const [selectedSettlement, setSelectedSettlement] = useState(value?.settlement_id || '');
+  const [selectedPostOffice, setSelectedPostOffice] = useState(value?.post_office_id || '');
+  const [pinCodeInput, setPinCodeInput] = useState(value?.pin_code || '');
 
-  // Guard warning for cross-state invalid combination
   const [hierarchyMismatch, setHierarchyMismatch] = useState('');
+  const [pinStatus, setPinStatus] = useState('');
+  const [loadingChildren, setLoadingChildren] = useState(false);
 
-  // Location Not Found Modal
   const [showRequestModal, setShowRequestModal] = useState(false);
+  const [requestSubmitting, setRequestSubmitting] = useState(false);
   const [requestForm, setRequestForm] = useState({
     requested_location_type: 'SETTLEMENT',
     proposed_name: '',
@@ -58,16 +73,103 @@ export default function LocationPicker({
     proposed_pin_code: ''
   });
 
+  const lastEmittedRef = useRef('');
+
   useEffect(() => {
-    loadStates();
+    let active = true;
+    (async () => {
+      const data = await getStatesCentral(DEFAULT_COUNTRY_ID);
+      if (active) setStates(data || []);
+    })();
+    return () => { active = false; };
   }, []);
 
-  const loadStates = async () => {
-    const data = await getStatesCentral('00000000-0000-0000-0000-000000000001');
-    setStates(data || []);
+  // Sync external value prop changes into cascading dropdowns
+  const extState = value?.state_id || '';
+  const extDistrict = value?.district_id || '';
+  const extSubdistrict = value?.subdistrict_id || '';
+  const extBlock = value?.block_id || '';
+  const extSettlement = value?.settlement_id || '';
+  const extPostOffice = value?.post_office_id || '';
+  const extPin = value?.pin_code || '';
+
+  useEffect(() => {
+    const key = [extState, extDistrict, extSubdistrict, extBlock, extSettlement, extPostOffice, extPin].join('|');
+    if (key === lastEmittedRef.current) return;
+
+    let active = true;
+    setSelectedState(extState);
+    setSelectedDistrict(extDistrict);
+    setSelectedSubdistrict(extSubdistrict);
+    setSelectedBlock(extBlock);
+    setSelectedSettlement(extSettlement);
+    setSelectedPostOffice(extPostOffice);
+    setPinCodeInput(extPin);
+    setHierarchyMismatch('');
+
+    (async () => {
+      if (!extState) {
+        if (active) {
+          setDistricts([]);
+          setSubdistricts([]);
+          setBlocks([]);
+          setSettlements([]);
+          setPostOffices([]);
+        }
+        return;
+      }
+      setLoadingChildren(true);
+      try {
+        const dists = await getDistrictsCentral(extState);
+        if (!active) return;
+        setDistricts(dists || []);
+
+        if (extDistrict) {
+          const belongs = (dists || []).some(d => d.id === extDistrict);
+          if (!belongs && (dists || []).length > 0 && validationMode === 'strict') {
+            setHierarchyMismatch('Selected District does not belong to the selected State.');
+          }
+          const [subs, blks, setts, pos] = await Promise.all([
+            subdistrictEnabled ? getSubdistrictsCentral(extDistrict) : Promise.resolve([]),
+            blockEnabled ? getBlocksCentral(extDistrict) : Promise.resolve([]),
+            settlementEnabled ? getSettlementsCentral(extDistrict, extSubdistrict || null, extBlock || null) : Promise.resolve([]),
+            postOfficeEnabled ? getPostOfficesCentral(extPin.length === 6 ? extPin : '', extDistrict) : Promise.resolve([])
+          ]);
+          if (!active) return;
+          setSubdistricts(subs || []);
+          setBlocks(blks || []);
+          setSettlements(setts || []);
+          setPostOffices(pos || []);
+        } else {
+          setSubdistricts([]);
+          setBlocks([]);
+          setSettlements([]);
+          setPostOffices([]);
+        }
+      } finally {
+        if (active) setLoadingChildren(false);
+      }
+    })();
+
+    return () => { active = false; };
+  }, [extState, extDistrict, extSubdistrict, extBlock, extSettlement, extPostOffice, extPin, subdistrictEnabled, blockEnabled, settlementEnabled, postOfficeEnabled, validationMode]);
+
+  const emitChange = (newVal) => {
+    const next = {
+      country_id: DEFAULT_COUNTRY_ID,
+      state_id: selectedState,
+      district_id: selectedDistrict,
+      subdistrict_id: selectedSubdistrict,
+      block_id: selectedBlock,
+      settlement_id: selectedSettlement,
+      post_office_id: selectedPostOffice,
+      pin_code: pinCodeInput,
+      ...newVal
+    };
+    lastEmittedRef.current = [next.state_id, next.district_id, next.subdistrict_id, next.block_id, next.settlement_id, next.post_office_id, next.pin_code].join('|');
+    onChange(next);
   };
 
-  // State Change Handler
   const handleStateChange = async (e) => {
     const stId = e.target.value;
     setSelectedState(stId);
@@ -82,15 +184,17 @@ export default function LocationPicker({
     setSettlements([]);
     setPostOffices([]);
     setHierarchyMismatch('');
+    setPinStatus('');
 
     if (stId) {
+      setLoadingChildren(true);
       const dists = await getDistrictsCentral(stId);
       setDistricts(dists || []);
+      setLoadingChildren(false);
     }
     emitChange({ state_id: stId, district_id: '', subdistrict_id: '', block_id: '', settlement_id: '', post_office_id: '', pin_code: pinCodeInput });
   };
 
-  // District Change Handler
   const handleDistrictChange = async (e) => {
     const distId = e.target.value;
     setSelectedDistrict(distId);
@@ -103,8 +207,10 @@ export default function LocationPicker({
     setSettlements([]);
     setPostOffices([]);
     setHierarchyMismatch('');
+    setPinStatus('');
 
     if (distId) {
+      setLoadingChildren(true);
       const [subs, blks, setts, pos] = await Promise.all([
         subdistrictEnabled ? getSubdistrictsCentral(distId) : Promise.resolve([]),
         blockEnabled ? getBlocksCentral(distId) : Promise.resolve([]),
@@ -115,36 +221,107 @@ export default function LocationPicker({
       setBlocks(blks || []);
       setSettlements(setts || []);
       setPostOffices(pos || []);
+      setLoadingChildren(false);
     }
     emitChange({ state_id: selectedState, district_id: distId, subdistrict_id: '', block_id: '', settlement_id: '', post_office_id: '', pin_code: pinCodeInput });
   };
 
-  // PIN Code Lookup Handler
-  const handlePinLookup = async (pin) => {
-    setPinCodeInput(pin);
-    if (pin.length === 6) {
-      const pos = await getPostOfficesCentral(pin);
-      if (pos && pos.length > 0) {
-        setPostOffices(pos);
-      }
+  const handleSubdistrictChange = async (e) => {
+    const subId = e.target.value;
+    setSelectedSubdistrict(subId);
+    setSelectedSettlement('');
+    if (settlementEnabled && selectedDistrict) {
+      const setts = await getSettlementsCentral(selectedDistrict, subId || null, selectedBlock || null);
+      setSettlements(setts || []);
     }
-    emitChange({ state_id: selectedState, district_id: selectedDistrict, subdistrict_id: selectedSubdistrict, block_id: selectedBlock, settlement_id: selectedSettlement, post_office_id: selectedPostOffice, pin_code: pin });
+    emitChange({ subdistrict_id: subId, settlement_id: '' });
   };
 
-  const emitChange = (newVal) => {
-    onChange({
-      country_id: '00000000-0000-0000-0000-000000000001',
-      ...newVal
+  const handleBlockChange = async (e) => {
+    const blkId = e.target.value;
+    setSelectedBlock(blkId);
+    setSelectedSettlement('');
+    if (settlementEnabled && selectedDistrict) {
+      const setts = await getSettlementsCentral(selectedDistrict, selectedSubdistrict || null, blkId || null);
+      setSettlements(setts || []);
+    }
+    emitChange({ block_id: blkId, settlement_id: '' });
+  };
+
+  const handlePostOfficeChange = (e) => {
+    const poId = e.target.value;
+    setSelectedPostOffice(poId);
+    const chosen = postOffices.find(p => p.id === poId);
+    const nextPin = chosen?.pin_code || pinCodeInput;
+    if (chosen?.pin_code) setPinCodeInput(chosen.pin_code);
+    emitChange({
+      post_office_id: poId,
+      pin_code: nextPin,
+      settlement_id: chosen?.settlement_id || selectedSettlement
+    });
+  };
+
+  const handlePinLookup = async (rawPin) => {
+    const pin = String(rawPin || '').replace(/\D/g, '').slice(0, 6);
+    setPinCodeInput(pin);
+    setPinStatus('');
+
+    let nextState = selectedState;
+    let nextDistrict = selectedDistrict;
+    let nextPostOffice = selectedPostOffice;
+
+    if (pin.length === 6) {
+      setLoadingChildren(true);
+      const pos = await getPostOfficesCentral(pin);
+      setLoadingChildren(false);
+      if (pos && pos.length > 0) {
+        setPostOffices(pos);
+        const first = pos[0];
+        setPinStatus(`${pos.length} post office${pos.length > 1 ? 's' : ''} found for ${pin}.`);
+        if (first.state_id && !selectedState) {
+          nextState = first.state_id;
+          setSelectedState(first.state_id);
+          const dists = await getDistrictsCentral(first.state_id);
+          setDistricts(dists || []);
+        }
+        if (first.district_id && !selectedDistrict) {
+          nextDistrict = first.district_id;
+          setSelectedDistrict(first.district_id);
+        }
+        if (pos.length === 1) {
+          nextPostOffice = first.id;
+          setSelectedPostOffice(first.id);
+        }
+        if (selectedState && first.state_id && first.state_id !== selectedState && validationMode === 'strict') {
+          setHierarchyMismatch(`PIN ${pin} belongs to ${first.state_name || 'another State'}, not the selected State.`);
+        } else {
+          setHierarchyMismatch('');
+        }
+      } else {
+        setPinStatus(`No post office registered for PIN ${pin}.`);
+      }
+    } else if (pin.length > 0) {
+      setPinStatus('Enter a 6-digit numeric PIN code.');
+    }
+
+    emitChange({
+      state_id: nextState,
+      district_id: nextDistrict,
+      post_office_id: nextPostOffice,
+      pin_code: pin
     });
   };
 
   const handleSubmitRequest = async (e) => {
     e.preventDefault();
+    setRequestSubmitting(true);
     try {
       await submitLocationRequest({
         ...requestForm,
         state_id: selectedState || null,
         district_id: selectedDistrict || null,
+        subdistrict_id: selectedSubdistrict || null,
+        block_id: selectedBlock || null,
         reason: requestForm.reason || 'Location not found in Central Master'
       });
       setShowRequestModal(false);
@@ -152,15 +329,18 @@ export default function LocationPicker({
       alert('Location Request submitted to Location Admin successfully!');
     } catch (err) {
       alert('Failed to submit request: ' + err.message);
+    } finally {
+      setRequestSubmitting(false);
     }
   };
 
   return (
     <div className={noStyle ? undefined : 'crm-saas-card bg-surface border border-solid border-line p-5 rounded-xl shadow-[0_1px_3px_rgba(0,0,0,0.05)]'}>
       {!hideHeader && (
-        <div className="flex justify-between items-center mb-4">
+        <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
           <h4 className="m-0 text-[0.95rem] font-bold text-ink flex items-center gap-1.5">
             <MapPin size={18} className="text-[var(--spc-view-info,#2563eb)]" /> Cascading Location Picker (Central Master)
+            {loadingChildren && <span className="text-[0.72rem] text-muted font-medium ml-1">Loading…</span>}
           </h4>
           {allowLocationRequest && (
             <button
@@ -180,13 +360,12 @@ export default function LocationPicker({
         </div>
       )}
 
-      {/* Cascading Picker Form */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
         {/* Country */}
         <div>
-          <label className="text-[0.78rem] font-semibold text-muted block mb-1">Country *</label>
+          <label className="text-[0.78rem] font-semibold text-muted block mb-1">Country {countryRequired && '*'}</label>
           <select disabled className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink text-[0.85rem] box-border">
-            <option>India (IN)</option>
+            <option value={DEFAULT_COUNTRY_ID}>India (IN)</option>
           </select>
         </div>
 
@@ -200,9 +379,7 @@ export default function LocationPicker({
             className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
           >
             <option value="">Select State / UT...</option>
-            {states.map(s => (
-              <option key={s.id} value={s.id}>{s.state_name} ({s.state_code})</option>
-            ))}
+            {locationOptions(states, selectedState, row => row.state_name + ' (' + row.state_code + ')')}
           </select>
         </div>
 
@@ -216,9 +393,7 @@ export default function LocationPicker({
             className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
           >
             <option value="">{selectedState ? 'Select District...' : 'Select State First'}</option>
-            {districts.map(d => (
-              <option key={d.id} value={d.id}>{d.district_name}</option>
-            ))}
+            {locationOptions(districts, selectedDistrict, row => row.district_name)}
           </select>
         </div>
 
@@ -228,17 +403,12 @@ export default function LocationPicker({
             <label className="text-[0.78rem] font-semibold text-muted block mb-1">Tehsil / Sub-District</label>
             <select
               value={selectedSubdistrict}
-              onChange={e => {
-                setSelectedSubdistrict(e.target.value);
-                emitChange({ state_id: selectedState, district_id: selectedDistrict, subdistrict_id: e.target.value, block_id: selectedBlock, settlement_id: selectedSettlement, post_office_id: selectedPostOffice, pin_code: pinCodeInput });
-              }}
+              onChange={handleSubdistrictChange}
               disabled={disabled || readOnly || !selectedDistrict}
               className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
             >
               <option value="">{selectedDistrict ? 'Select Tehsil / Mandal...' : 'Select District First'}</option>
-              {subdistricts.map(sub => (
-                <option key={sub.id} value={sub.id}>{sub.subdistrict_name} ({sub.subdistrict_type})</option>
-              ))}
+              {locationOptions(subdistricts, selectedSubdistrict, row => row.subdistrict_name + ' (' + row.subdistrict_type + ')')}
             </select>
           </div>
         )}
@@ -249,17 +419,12 @@ export default function LocationPicker({
             <label className="text-[0.78rem] font-semibold text-muted block mb-1">Development Block</label>
             <select
               value={selectedBlock}
-              onChange={e => {
-                setSelectedBlock(e.target.value);
-                emitChange({ state_id: selectedState, district_id: selectedDistrict, subdistrict_id: selectedSubdistrict, block_id: e.target.value, settlement_id: selectedSettlement, post_office_id: selectedPostOffice, pin_code: pinCodeInput });
-              }}
+              onChange={handleBlockChange}
               disabled={disabled || readOnly || !selectedDistrict}
               className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
             >
               <option value="">{selectedDistrict ? 'Select Block...' : 'Select District First'}</option>
-              {blocks.map(b => (
-                <option key={b.id} value={b.id}>{b.block_name}</option>
-              ))}
+              {locationOptions(blocks, selectedBlock, row => row.block_name)}
             </select>
           </div>
         )}
@@ -272,7 +437,7 @@ export default function LocationPicker({
               value={selectedSettlement}
               onChange={e => {
                 setSelectedSettlement(e.target.value);
-                emitChange({ state_id: selectedState, district_id: selectedDistrict, subdistrict_id: selectedSubdistrict, block_id: selectedBlock, settlement_id: e.target.value, post_office_id: selectedPostOffice, pin_code: pinCodeInput });
+                emitChange({ settlement_id: e.target.value });
               }}
               disabled={disabled || readOnly || !selectedDistrict}
               className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
@@ -291,6 +456,7 @@ export default function LocationPicker({
             <label className="text-[0.78rem] font-semibold text-muted block mb-1">PIN Code</label>
             <input
               type="text"
+              inputMode="numeric"
               maxLength={6}
               value={pinCodeInput}
               onChange={e => handlePinLookup(e.target.value)}
@@ -298,6 +464,31 @@ export default function LocationPicker({
               disabled={disabled || readOnly}
               className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border tabular-nums"
             />
+            {pinStatus && (
+              <div className="text-[0.72rem] text-muted mt-1">{pinStatus}</div>
+            )}
+          </div>
+        )}
+
+        {/* Post Office */}
+        {postOfficeEnabled && (
+          <div>
+            <label className="text-[0.78rem] font-semibold text-muted block mb-1">Post Office</label>
+            <select
+              value={selectedPostOffice}
+              onChange={handlePostOfficeChange}
+              disabled={disabled || readOnly || (!selectedDistrict && postOffices.length === 0)}
+              className="w-full p-2.5 bg-surface border border-solid border-line-strong rounded-md text-ink text-[0.85rem] outline-none box-border"
+            >
+              <option value="">
+                {postOffices.length > 0 ? 'Select Post Office...' : (selectedDistrict || pinCodeInput.length === 6 ? 'No Post Offices Found' : 'Select District or Enter PIN')}
+              </option>
+              {postOffices.map(po => (
+                <option key={po.id} value={po.id}>
+                  {po.post_office_name}{po.pin_code ? ` (${po.pin_code})` : ''}
+                </option>
+              ))}
+            </select>
           </div>
         )}
       </div>
@@ -314,6 +505,7 @@ export default function LocationPicker({
               <div className="mb-3.5">
                 <label className="text-[0.8rem] text-muted font-semibold block mb-1">Location Type</label>
                 <select value={requestForm.requested_location_type} onChange={e => setRequestForm({ ...requestForm, requested_location_type: e.target.value })} className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink box-border">
+                  <option value="STATE">State / UT</option>
                   <option value="DISTRICT">District</option>
                   <option value="SUBDISTRICT">Tehsil / Sub-District</option>
                   <option value="BLOCK">Development Block</option>
@@ -327,7 +519,7 @@ export default function LocationPicker({
               </div>
               <div className="mb-3.5">
                 <label className="text-[0.8rem] text-muted font-semibold block mb-1">PIN Code (Optional)</label>
-                <input type="text" value={requestForm.proposed_pin_code} onChange={e => setRequestForm({ ...requestForm, proposed_pin_code: e.target.value })} placeholder="6-digit PIN" className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink box-border tabular-nums" />
+                <input type="text" inputMode="numeric" maxLength={6} value={requestForm.proposed_pin_code} onChange={e => setRequestForm({ ...requestForm, proposed_pin_code: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="6-digit PIN" className="w-full p-2.5 bg-raised border border-solid border-line-strong rounded-md text-ink box-border tabular-nums" />
               </div>
               <div className="mb-4">
                 <label className="text-[0.8rem] text-muted font-semibold block mb-1">Reason / Details *</label>
@@ -335,7 +527,9 @@ export default function LocationPicker({
               </div>
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => setShowRequestModal(false)} className="px-4 py-2 bg-transparent border border-solid border-line-strong rounded-md text-ink cursor-pointer">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] border-0 rounded-md font-bold cursor-pointer">Submit to Admin</button>
+                <button type="submit" disabled={requestSubmitting} className="px-4 py-2 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] border-0 rounded-md font-bold cursor-pointer disabled:opacity-60">
+                  {requestSubmitting ? 'Submitting…' : 'Submit to Admin'}
+                </button>
               </div>
             </form>
           </div>
