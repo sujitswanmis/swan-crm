@@ -63,6 +63,7 @@ const CALL_ADMIN_DB_MIN_COL_WIDTHS = {
 
 const CALL_ADMIN_PLIVO_DEFAULT_COL_WIDTHS = {
   time: 170,
+  call_uuid: 320,
   from: 140,
   to: 160,
   direction: 110,
@@ -73,6 +74,7 @@ const CALL_ADMIN_PLIVO_DEFAULT_COL_WIDTHS = {
 
 const CALL_ADMIN_PLIVO_MIN_COL_WIDTHS = {
   time: 120,
+  call_uuid: 110,
   from: 100,
   to: 100,
   direction: 80,
@@ -1714,6 +1716,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         const worksheet = workbook.addWorksheet('Plivo CDR Records');
         worksheet.columns = [
           { header: 'Call Time (IST)', key: 'time', width: 22 },
+          { header: 'Call UUID', key: 'call_uuid', width: 42 },
           { header: 'From Number', key: 'from', width: 20 },
           { header: 'To Number', key: 'to', width: 24 },
           { header: 'Direction', key: 'direction', width: 14 },
@@ -1726,6 +1729,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         recordsToExport.forEach(c => {
           worksheet.addRow({
             time: fmtDate(c.initiation_time || c.end_time),
+            call_uuid: c.call_uuid || '—',
             from: c.from_number || '—',
             to: c.to_number || '—',
             direction: (c.call_direction || '—').toUpperCase(),
@@ -1917,27 +1921,28 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     </th>
                   )) : [
                     { id: 'time', label: 'Time (IST)' },
+                    { id: 'call_uuid', label: 'Call UUID' },
                     { id: 'from', label: 'From' },
                     { id: 'to', label: 'To' },
                     { id: 'direction', label: 'Direction' },
                     { id: 'duration', label: 'Duration' },
                     { id: 'hangup', label: 'Hangup Cause' },
                     { id: 'cost', label: 'Cost' }
-                  ].map(h => (
-                    <th key={h.id} className={`box-border px-[10px] py-[8px] text-left align-middle font-bold ${h.id === 'cost' ? 'overflow-hidden' : ''}`} style={{ width: plivoColResize.colWidths[h.id], minWidth: CALL_ADMIN_PLIVO_MIN_COL_WIDTHS[h.id], ...stickyHeader }}>
+                  ].map((h, index, columns) => (
+                    <th key={h.id} className={`box-border px-[10px] py-[8px] text-left align-middle font-bold ${h.id === 'cost' ? 'overflow-hidden' : ''}`} style={{ width: index === columns.length - 1 ? undefined : plivoColResize.colWidths[h.id], minWidth: CALL_ADMIN_PLIVO_MIN_COL_WIDTHS[h.id], ...stickyHeader }}>
                       <div className="flex items-center justify-between pr-2">
                         <span className="whitespace-normal break-words text-[0.78rem] leading-[1.25]">{h.label}</span>
                       </div>
-                      <ColumnResizer colKey={h.id} isResizing={plivoColResize.resizingCol === h.id} onResizeStart={plivoColResize.handleResizeStart} onReset={plivoColResize.resetColWidth} />
+                      {index < columns.length - 1 && <ColumnResizer colKey={h.id} isResizing={plivoColResize.resizingCol === h.id} onResizeStart={plivoColResize.handleResizeStart} onReset={plivoColResize.resetColWidth} />}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {loading && !calls.length ? (
-                  <tr><td colSpan={source === 'db' ? 14 : 7} className="px-[10px] py-[8px] text-center"><Loader2 className="spin" size={24} color="#3b82f6" /></td></tr>
+                  <tr><td colSpan={source === 'db' ? 14 : 8} className="px-[10px] py-[8px] text-center"><Loader2 className="spin" size={24} color="#3b82f6" /></td></tr>
                 ) : filtered.length === 0 ? (
-                  <tr><td colSpan={source === 'db' ? 14 : 7} className="px-[10px] py-[8px] text-center text-view-muted">{emptyLabel}</td></tr>
+                  <tr><td colSpan={source === 'db' ? 14 : 8} className="px-[10px] py-[8px] text-center text-view-muted">{emptyLabel}</td></tr>
                 ) : source === 'db' ? filtered.map((c, i) => {
                   const rowSelectId = c.id || c.call_uuid || `row-${i}`;
                   const rowKey = `db-${c.id || c.agent_call_uuid || c.customer_call_uuid || i}`;
@@ -1994,6 +1999,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                   return (
                     <tr key={rowKey} className={`border-0 border-b border-solid border-view-border ${i % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.initiation_time || c.end_time)}</td>
+                      <td className="box-border px-[10px] py-[8px] font-mono text-[0.78rem] [overflow-wrap:anywhere]">{c.call_uuid || '—'}</td>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.from_number || '—'}</td>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.to_number || '—'}</td>
                       <td className="box-border whitespace-nowrap px-[10px] py-[8px]">{directionBadge(c.call_direction)}</td>

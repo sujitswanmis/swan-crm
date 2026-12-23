@@ -73,11 +73,14 @@ async function assertCanManageTargetAgent(actor, adminClient, agentId, { require
 }
 
 async function callFailureDetails(db, session) {
-  if (session.customer_answer_time || !['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(session.hangup_cause)) return null;
+  const browserFailure = session.hangup_cause === 'agent_unavailable' &&
+    session.calling_mode === 'browser_webrtc' && session.call_direction !== 'inbound' && !session.agent_answer_time;
+  if (session.customer_answer_time || (!browserFailure && !['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(session.hangup_cause))) return null;
   let events = [];
   try {
     const result = await db.from('call_events').select('raw_payload').eq('room_name', session.room_name)
-      .in('event_type', ['dial_action', 'plivo_agent_completed', 'plivo_agent_failed', 'plivo_customer_completed', 'plivo_customer_failed']).order('created_at', { ascending: false }).limit(8)
+      .in('event_type', browserFailure ? ['plivo_agent_failed', 'plivo_agent_no-answer'] :
+        ['dial_action', 'plivo_agent_completed', 'plivo_agent_failed', 'plivo_customer_completed', 'plivo_customer_failed']).order('created_at', { ascending: false }).limit(8)
       .abortSignal(AbortSignal.timeout(1500));
     if (!result.error) events = result.data || [];
   } catch { /* Diagnostic lookup must never block the existing end-call recovery. */ }
@@ -89,12 +92,20 @@ async function callFailureDetails(db, session) {
     for (const key of ['DialBLegHangupCauseCode', 'DialHangupCauseCode', 'HangupCauseCode']) if (payload[key]) codes.push(Number(payload[key]));
   }
   const reason = names.join(' ').toLowerCase();
+  if (browserFailure) {
+    if (codes.includes(2020) || /endpoint[ _-]+not[ _-]+registered/.test(reason)) {
+      return { code: 'ENDPOINT_NOT_REGISTERED', message: 'Plivo could not reach your Softphone. Check registration before calling again.' };
+    }
+    if (codes.includes(6010)) return { code: 'AGENT_TIMEOUT', message: 'Your Softphone did not answer in time. The customer was not dialed.' };
+    return { code: 'AGENT_UNAVAILABLE', message: 'Your browser Softphone was unavailable. Check the connection and try again.' };
+  }
   // Only fixed public descriptions leave the server: never echo provider URLs,
   // SIP headers, credentials or the raw webhook/error payload into the popup.
   if (/unknown[\s_-]+caller[\s_-]+id/.test(reason) || codes.includes(3030)) return { code: 'PLIVO_UNKNOWN_CALLER_ID', message: 'Selected caller ID is not authorized for this calling account. Check Telephony & Seats.' };
   if (/answer.?url|redirect url|webhook/.test(reason) || codes.some(code => [7011, 7014].includes(code))) return { code: 'WEBHOOK_UNAVAILABLE', message: 'The public calling webhook could not be reached. Check the configured HTTPS URL.' };
   if (/answer xml|invalid xml/.test(reason) || codes.includes(8011)) return { code: 'INVALID_ANSWER_XML', message: 'The calling provider rejected the answer instructions. Ask the calling administrator to check the webhook.' };
-  if (/balance|insufficient|credit/.test(reason)) return { code: 'CALLING_BALANCE', message: 'The calling account balance could not support this call. Check the tenant wallet.' };
+  if (/insufficient (?:calling |account )?(?:balance|funds|credits?)|(?:balance|credits?) (?:is )?(?:too low|insufficient|exhausted)|not enough (?:credits?|balance)/i.test(reason)) return { code: 'CALLING_BALANCE', message: 'Cloud Calling wallet balance insufficient. Please recharge.' };
+  if (/payment required|status code 402\b/.test(reason)) return { code: 'PAYMENT_REQUIRED', message: 'Calling provider requires payment (402). Check the Cloud Calling wallet and billing.' };
   if (session.hangup_cause === 'capacity_error') return { code: 'CALL_CAPACITY', message: 'The provider call limit was reached. Check calling capacity and try again.' };
   if (session.hangup_cause === 'network_error') return { code: 'CALL_NETWORK_ERROR', message: 'The provider reported a network or routing failure. Please try again.' };
   return { code: 'CALL_SETUP_ERROR', message: 'Call setup could not be confirmed. Check this tenant’s calling settings.' };

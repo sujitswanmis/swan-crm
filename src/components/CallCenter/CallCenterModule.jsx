@@ -12,8 +12,10 @@ import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 
 const callColumns = [
   { key: 'time', label: 'Called', width: 112, min: 98 },
+  { key: 'call_uuid', label: 'Call UUID', width: 320, min: 110 },
   { key: 'direction', label: 'Direction', width: 104, min: 98 },
   { key: 'customer', label: 'Customer number', width: 142, min: 118 },
+  { key: 'person_name', label: 'Person Name', width: 180, min: 100 },
   { key: 'status', label: 'Status', width: 106, min: 90 },
   { key: 'answer_time', label: 'Answered', width: 108, min: 98 },
   { key: 'end_time', label: 'Ended', width: 108, min: 98 },
@@ -23,6 +25,7 @@ const callColumns = [
 ];
 const CALL_CENTER_DEFAULT_COL_WIDTHS = Object.fromEntries(callColumns.map(({ key, width }) => [key, width]));
 const CALL_CENTER_MIN_COL_WIDTHS = Object.fromEntries(callColumns.map(({ key, min }) => [key, min]));
+const callUuid = call => call.agent_call_uuid || call.customer_call_uuid || '—';
 
 const dateIST = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
@@ -287,7 +290,9 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
       const worksheet = workbook.addWorksheet('My Call Logs');
       worksheet.columns = [
         { header: 'Calling Timestamp', key: 'time', width: 22 },
+        { header: 'Call UUID', key: 'call_uuid', width: 42 },
         { header: 'Customer Number', key: 'customer', width: 18 },
+        { header: 'Person Name', key: 'person_name', width: 28 },
         { header: 'Direction', key: 'direction', width: 14 },
         { header: 'Status', key: 'status', width: 14 },
         { header: 'Answer Time (IST)', key: 'answer_time', width: 22 },
@@ -300,7 +305,9 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
       recentCalls.forEach(c => {
         worksheet.addRow({
           time: fmtDate(c.created_at || c.start_time),
+          call_uuid: callUuid(c),
           customer: c.customer_number || '—',
+          person_name: c.person_name || '—',
           direction: (c.direction || 'outbound').toUpperCase(),
           status: (c.status || '—').toUpperCase(),
           answer_time: fmtDate(c.agent_answer_time || c.customer_answer_time),
@@ -550,8 +557,10 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
                 recentCalls.map((call, idx) => (
                   <tr key={call.id || `call-${idx}`} className={idx % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}>
                     <td key="time"><CallTimestamp value={call.created_at || call.start_time} /></td>
+                    <td key="call_uuid" className="font-mono text-[0.78rem] [overflow-wrap:anywhere]">{callUuid(call)}</td>
                     <td key="direction">{directionBadge(call.direction || 'outbound')}</td>
                     <td key="customer" className="font-semibold [overflow-wrap:anywhere]">{call.customer_number || '—'}</td>
+                    <td key="person_name" className="[overflow-wrap:anywhere]">{call.person_name || '—'}</td>
                     <td key="status">{callStatusBadge(call.status)}</td>
                     <td key="answer_time"><CallTimestamp value={call.agent_answer_time || call.customer_answer_time} /></td>
                     <td key="end_time"><CallTimestamp value={call.end_time} /></td>

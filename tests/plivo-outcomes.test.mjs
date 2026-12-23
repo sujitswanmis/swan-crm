@@ -13,10 +13,10 @@ await swc.loadBindings();
 const statusCode = swc.transformSync(fs.readFileSync(new URL('../src/app/api/plivo/session-status/route.js', import.meta.url), 'utf8'), {
   filename: 'route.js', jsc: { parser: { syntax: 'ecmascript' }, target: 'es2022' }, module: { type: 'commonjs' }
 }).code;
-async function endedStatus(cause, payload, fail = false, answered = false) {
+async function endedStatus(cause, payload, fail = false, answered = false, fields = {}) {
   let diagnosisReads = 0;
   const session = { id: 'session', room_name: 'room_test_123', status: 'ended', hangup_cause: cause,
-    customer_answer_time: answered ? '2026-11-30T12:00:00+05:30' : null };
+    customer_answer_time: answered ? '2026-11-30T12:00:00+05:30' : null, ...fields };
   const db = { from(table) {
     const query = { select() { return this; }, eq() { return this; }, in() { return this; }, order() { return this; }, limit(value) { assert.ok(value <= 8); return this; },
       maybeSingle() { return Promise.resolve({ data: session, error: null }); }, abortSignal(signal) { assert.ok(signal); return this; },
@@ -24,6 +24,12 @@ async function endedStatus(cause, payload, fail = false, answered = false) {
     return query;
   } };
   const dependencies = { 'next/server': { NextResponse: { json: body => body } }, '@supabase/supabase-js': { createClient: () => db },
+    '@/lib/serverAuthGuard': {
+      requireAuthenticatedUser: async () => ({ user: { id: 'agent' } }),
+      assertCanControlPlivoRoom: async (actor, room) => {
+        assert.equal(actor.user.id, 'agent'); assert.equal(room, session.room_name);
+      },
+    },
     plivo: { Client: class { constructor() { throw new Error('Diagnostics must not mutate or call the provider'); } } },
     '@/app/api/plivo/utils': { categorizeHangupCause }, '@/lib/plivoConsultation': { isConsultationSession: () => false } };
   const loaded = { exports: {} };
@@ -33,12 +39,25 @@ async function endedStatus(cause, payload, fail = false, answered = false) {
   return { result, diagnosisReads };
 }
 
+test('browser 2020, no-answer and inconclusive events are distinct and never trigger for mobile or inbound', async () => {
+  for (const [HangupCauseCode, code] of [['2020', 'ENDPOINT_NOT_REGISTERED'], ['6010', 'AGENT_TIMEOUT'], ['9999', 'AGENT_UNAVAILABLE']]) {
+    const { result } = await endedStatus('agent_unavailable', { HangupCauseCode }, false, false, { calling_mode: 'browser_webrtc' });
+    assert.equal(result.activeSession.failure_details.code, code);
+  }
+  for (const fields of [{ calling_mode: 'mobile' }, { calling_mode: 'browser_webrtc', call_direction: 'inbound' }]) {
+    const { diagnosisReads } = await endedStatus('agent_unavailable', { HangupCauseCode: 2020 }, false, false, fields);
+    assert.equal(diagnosisReads, 0);
+  }
+});
+
 test('ended setup status exposes fixed provider diagnosis without URLs, tokens or raw payload', async () => {
   for (const [payload, expected] of [
     [{ DialBLegHangupCause: 'PLIVO_UNKNOWN_CALLER_ID' }, 'PLIVO_UNKNOWN_CALLER_ID'],
     [{ HangupCauseCode: '7011', secret: 'test-token', URL: 'https://private.test/webhook' }, 'WEBHOOK_UNAVAILABLE'],
     [{ HangupCauseCode: '8011' }, 'INVALID_ANSWER_XML'],
-    [{ HangupCause: 'Insufficient credits' }, 'CALLING_BALANCE']
+    [{ HangupCause: 'Insufficient credits' }, 'CALLING_BALANCE'],
+    [{ HangupCause: 'Payment required (402)' }, 'PAYMENT_REQUIRED'],
+    [{ HangupCause: 'Insufficient bandwidth' }, 'CALL_SETUP_ERROR']
   ]) {
     const { result, diagnosisReads } = await endedStatus('setup_error', payload);
     assert.equal(result.activeSession.failure_details.code, expected);

@@ -713,13 +713,13 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 2837,
-      "idleSeconds": 22257,
+      "activeSeconds": 10356,
+      "idleSeconds": 78753,
       "firstSeen": "2026-12-22T18:30:01.951667+00:00",
-      "lastSeen": "2026-12-23T06:28:50.478Z",
-      "status": "working",
+      "lastSeen": "2026-12-23T17:38:01.756Z",
+      "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
-      "lastIp": "::1"
+      "lastIp": "127.0.0.1"
     }
   }
 }

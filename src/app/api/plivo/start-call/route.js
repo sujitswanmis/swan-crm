@@ -5,6 +5,44 @@ import { getPlivoWebhookBaseUrl } from '@/app/api/plivo/utils';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import { outboundRoomToken } from '@/app/api/plivo/outbound-intent';
 
+// Check only the authenticated agent on their own workspace's account.
+// A negative answer is distinct from a timeout. Neither may create a session.
+async function browserRegistration(db, agent, authId, authToken) {
+  const username = /^sip:([^@]+)@/i.exec(agent.plivo_sip_uri || '')?.[1];
+  if (!username) return null;
+  const signal = AbortSignal.timeout(4000);
+  const base = 'https://api.plivo.com/v1/Account/' + encodeURIComponent(authId) + '/Endpoint/';
+  const headers = { Authorization: 'Basic ' + Buffer.from(authId + ':' + authToken).toString('base64') };
+  const read = async path => {
+    const response = await fetch(base + path, { headers, signal, cache: 'no-store', redirect: 'error' });
+    if (!response.ok) throw new Error('Endpoint lookup unavailable');
+    return response.json();
+  };
+  let id = String(agent.plivo_endpoint_key || '').trim();
+  let endpoint;
+  if (!/^\d+$/.test(id)) {
+    const registry = await db.from('agent_endpoint_registry').select('endpoint_id')
+      .eq('username', username).abortSignal(signal).maybeSingle();
+    id = String(registry.data?.endpoint_id || '').trim();
+  }
+  if (/^\d+$/.test(id)) {
+    endpoint = await read(id + '/');
+  } else {
+    // Legacy agents may have only a SIP URI. Never take an ID supplied by the browser.
+    for (let page = 0, offset = 0; page < 10; page++) {
+      const result = await read('?limit=100&offset=' + offset);
+      const entries = result.objects || [];
+      endpoint = entries.find(item => item.username === username);
+      if (endpoint || !result.meta?.next || !entries.length) break;
+      offset += entries.length;
+    }
+  }
+  if (endpoint?.username !== username || (endpoint.sip_uri && endpoint.sip_uri !== agent.plivo_sip_uri)) return null;
+  if ([true, 'true'].includes(endpoint.sip_registered)) return true;
+  if ([false, 'false'].includes(endpoint.sip_registered)) return false;
+  return null;
+}
+
 export async function POST(req) {
   try {
     const supabase = await createClient();
@@ -89,13 +127,13 @@ export async function POST(req) {
     // Get Agent ID
     let { data: agentData, error: agentError } = await adminClient
       .from('call_agents')
-      .select('id, plivo_sip_uri, agent_code, is_active, outgoing_caller_id')
+      .select('id, plivo_sip_uri, plivo_endpoint_key, agent_code, is_active, outgoing_caller_id')
       .eq('user_id', user.id)
       .maybeSingle();
 
     // Keep calling available on databases where the additive migration is pending.
     if (agentError?.code === '42703' || agentError?.code === 'PGRST204') {
-      const legacy = await adminClient.from('call_agents').select('id, plivo_sip_uri, agent_code, is_active')
+      const legacy = await adminClient.from('call_agents').select('id, plivo_sip_uri, plivo_endpoint_key, agent_code, is_active')
         .eq('user_id', user.id).maybeSingle();
       agentData = legacy.data;
       agentError = legacy.error;
@@ -113,6 +151,18 @@ export async function POST(req) {
       : agentData.plivo_sip_uri;
     if (!dialTo) {
       return NextResponse.json({ error: 'Valid agent endpoint or mobile number required' }, { status: 400 });
+    }
+
+    if (callingMode === 'browser_webrtc') {
+      const registered = await browserRegistration(adminClient, agentData, authId, authToken).catch(() => null);
+      if (registered === false) {
+        return NextResponse.json({ code: 'ENDPOINT_NOT_REGISTERED', dialStarted: false,
+          error: 'Browser Softphone is not registered with Plivo. Reconnect before calling.' }, { status: 409 });
+      }
+      if (registered !== true) {
+        return NextResponse.json({ code: 'REGISTRATION_CHECK_FAILED',
+          error: 'Could not verify Softphone registration. No call was placed. Please try again.' }, { status: 503 });
+      }
     }
 
     const sessionPayload = {
@@ -180,13 +230,24 @@ export async function POST(req) {
       if (!response?.requestUuid) throw new Error('Provider did not accept the agent call');
     } catch (dialError) {
       const errMsg = dialError?.message || String(dialError);
-      console.error('Plivo agent dial error:', errMsg);
+      const providerReason = [dialError?.response?.data?.error, dialError?.response?.data?.message,
+        dialError?.error, errMsg].filter(value => typeof value === 'string').join(' ');
+      const lowBalance = /insufficient (?:account )?(?:balance|funds|credits?)|(?:balance|credits?) (?:is )?(?:too low|insufficient|exhausted)|not enough (?:credits?|balance)/i.test(providerReason);
+      const paymentRequired = dialError?.response?.status === 402 || /status code 402\b/i.test(errMsg);
+      const reason = lowBalance ? 'Insufficient calling balance' : paymentRequired ? 'Payment required (402)' : errMsg.slice(0, 255);
+      console.error('Plivo agent dial error:', lowBalance ? 'CALLING_BALANCE' : paymentRequired ? 'PAYMENT_REQUIRED' : 'DIAL_FAILED');
       await adminClient.from('call_sessions').update({
         status: 'failed',
         hangup_cause: 'agent_dial_error',
-        hangup_source: errMsg.slice(0, 255),
+        hangup_source: reason,
         end_time: new Date().toISOString()
       }).eq('id', sessionData.id);
+      if (lowBalance || paymentRequired) {
+        return NextResponse.json(lowBalance
+          ? { code: 'CALLING_BALANCE', error: 'Cloud Calling wallet balance insufficient. Please recharge.' }
+          : { code: 'PAYMENT_REQUIRED', error: 'Calling provider requires payment (402). Check the Cloud Calling wallet and billing.' },
+        { status: 402 });
+      }
       throw dialError;
     }
 

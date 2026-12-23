@@ -53,7 +53,8 @@ import {
   SHIFT_RULES
 } from '@/utils/attendanceUtils';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
-import { getCurrentGPSLocation, calculateDistanceMeters } from '@/utils/geoAttendance';
+import { getCurrentGPSLocation, calculateDistanceMeters, resolveAttendancePunchGps } from '@/utils/geoAttendance';
+import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
 import { enqueueOfflineAction, canPerformOfflineAction } from '@/utils/offlineSync';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
@@ -1108,6 +1109,7 @@ export default function AttendanceModule({
   // Punch Confirm Modal state (prevents accidental punch)
   const [punchConfirm, setPunchConfirm] = useState(null); // null | 'IN' | 'OUT'
   const [showLiveTrackingPermissionModal, setShowLiveTrackingPermissionModal] = useState(false);
+  const [gpsDiagnosticModal, setGpsDiagnosticModal] = useState(null);
 
   const checkFieldTrackerBackgroundPermission = useCallback(async () => {
     try {
@@ -3516,46 +3518,24 @@ export default function AttendanceModule({
     const nowTs = Date.now();
 
     if (userTrackingPolicy === 'LIVE_TRACKING') {
-      const isNative = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
-      if (isNative) {
-        const perm = await checkFieldTrackerBackgroundPermission();
-        if (!perm.hasBg) {
-          setShowLiveTrackingPermissionModal(true);
-          return {
-            ok: false,
-            error: '🚗 Live Tracking (Field Force) ke liye Phone Settings me Location permission ko "Allow all the time" karna anivarya hai.'
-          };
-        }
+      const gpsRes = await resolveAttendancePunchGps('LIVE_TRACKING', {
+        cachedCoords:
+          gpsCacheRef.current.location &&
+          !gpsCacheRef.current.isFallback &&
+          gpsCacheRef.current.location.startsWith('GPS')
+            ? (() => {
+                const m = gpsCacheRef.current.location.match(/GPS\s*\(\s*([0-9.-]+)\s*,\s*([0-9.-]+)\s*\)/i);
+                return m
+                  ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]), ageMs: Math.max(0, nowTs - gpsCacheRef.current.timestamp) }
+                  : null;
+              })()
+            : null
+      });
+      if (gpsRes.ok) {
+        gpsCacheRef.current = { location: gpsRes.location, timestamp: Date.now(), isFallback: false };
+        return { ok: true, location: gpsRes.location };
       }
-
-      // Use real GPS cached within last 2 minutes immediately (0ms) — never accept indoor fallback here
-      if (
-        gpsCacheRef.current.location &&
-        !gpsCacheRef.current.isFallback &&
-        gpsCacheRef.current.location.startsWith('GPS') &&
-        (nowTs - gpsCacheRef.current.timestamp) < 120000
-      ) {
-        return { ok: true, location: gpsCacheRef.current.location };
-      }
-
-      try {
-        let gps = gpsPreWarmPromiseRef.current ? await gpsPreWarmPromiseRef.current : null;
-        if (!gps?.success && !(gps?.isPermissionDenied || gps?.errorCode === 1)) {
-          // Fast fused/network GPS fix (<=1800ms) instead of 5000ms high-accuracy satellite stall
-          gps = await getCurrentGPSLocation({ timeout: 1800, enableHighAccuracy: false, maximumAge: 180000 });
-        }
-        if (gps?.success) {
-          const locStr = `GPS (${gps.latitude.toFixed(4)}, ${gps.longitude.toFixed(4)})`;
-          gpsCacheRef.current = { location: locStr, timestamp: Date.now(), isFallback: false };
-          return { ok: true, location: locStr };
-        }
-      } catch {}
-
-      setShowLiveTrackingPermissionModal(true);
-      return {
-        ok: false,
-        error: '🚗 Live Tracking (Field Force) ke liye Location permission anivarya hai. Kripya Phone Settings me "Allow all the time" allow karein.'
-      };
+      return gpsRes;
     }
 
     // Tier 2: PUNCH_ONLY (Office/Plant) — "dont allow pr kam na kare baki sab pr kam kare"
@@ -3593,8 +3573,9 @@ export default function AttendanceModule({
     }
   };
 
-  const handleConfirmedPunchIn = async () => {
+  const handleConfirmedPunchIn = async (overrideCoords = null) => {
     setPunchConfirm(null);
+    if (overrideCoords) setGpsDiagnosticModal(null);
     if (punchInFlightRef.current === attendanceScope) return;
     if (allowMultiPunch) {
       if (todayRecordRef.current?.in_time && !todayRecordRef.current?.out_time) return;
@@ -3636,11 +3617,14 @@ export default function AttendanceModule({
         return;
       }
       // Resolve Attendance & Field GPS Policy (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
-      const gpsResult = await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
+      const gpsResult = overrideCoords?.location
+        ? { ok: true, location: overrideCoords.location }
+        : await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
       if (!gpsResult.ok) {
         setPunchingIn(false);
         setLoadingToday(false);
         setPunchError(gpsResult.error);
+        setGpsDiagnosticModal({ isOpen: true, punchType: 'IN', issue: gpsResult });
         return;
       }
       punchLocation = gpsResult.location;
@@ -3709,8 +3693,9 @@ export default function AttendanceModule({
     }
   };
 
-  const handleConfirmedPunchOut = async () => {
+  const handleConfirmedPunchOut = async (overrideCoords = null) => {
     setPunchConfirm(null);
+    if (overrideCoords) setGpsDiagnosticModal(null);
     if (punchInFlightRef.current === attendanceScope || !todayRecordRef.current?.in_time || todayRecordRef.current?.out_time) return;
     const scope = attendanceScope;
     const isCurrent = () => scope === attendanceScopeRef.current;
@@ -3740,11 +3725,14 @@ export default function AttendanceModule({
         return;
       }
       // Resolve Attendance & Field GPS Policy (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
-      const gpsResultOut = await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
+      const gpsResultOut = overrideCoords?.location
+        ? { ok: true, location: overrideCoords.location }
+        : await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
       if (!gpsResultOut.ok) {
         setPunchingOut(false);
         setLoadingToday(false);
         setPunchError(gpsResultOut.error);
+        setGpsDiagnosticModal({ isOpen: true, punchType: 'OUT', issue: gpsResultOut });
         return;
       }
       punchLocation = gpsResultOut.location;
@@ -10741,6 +10729,21 @@ export default function AttendanceModule({
 
       {/* Hidden Audio Player for Human Voice Announcements */}
       <audio ref={audioPlayerRef} preload="auto" className="hidden" />
+
+      <PunchGpsDiagnosticModal
+        isOpen={Boolean(gpsDiagnosticModal?.isOpen)}
+        onClose={() => setGpsDiagnosticModal(null)}
+        punchType={gpsDiagnosticModal?.punchType || 'IN'}
+        issue={gpsDiagnosticModal?.issue || null}
+        trackingPolicy={moduleAccess?.tracking_policy || 'PUNCH_ONLY'}
+        onPunchWithCoords={async (coords) => {
+          if (gpsDiagnosticModal?.punchType === 'OUT') {
+            await handleConfirmedPunchOut(coords);
+          } else {
+            await handleConfirmedPunchIn(coords);
+          }
+        }}
+      />
 
     </div>
   );

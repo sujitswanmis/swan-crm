@@ -35,6 +35,7 @@ import {
   resolveAttendancePunchGps,
   openNativeAttendanceSettings
 } from '@/utils/geoAttendance';
+import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
 
 function isOfflineNetworkError(err) {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
@@ -240,6 +241,7 @@ export default function WorkspaceHome({
   const [loadingAttendance, setLoadingAttendance] = useState(false);
   const [punching, setPunching] = useState(false);
   const [punchNotice, setPunchNotice] = useState(null);
+  const [gpsDiagnosticModal, setGpsDiagnosticModal] = useState(null);
 
   const rLower = String(userRole || '').trim().toLowerCase();
   const isMasterAdminUser = checkIsMasterAdmin(moduleAccess, userRole, userEmail);
@@ -371,7 +373,7 @@ export default function WorkspaceHome({
   }, [loadTodayAttendance]);
 
   // Direct Punch In / Out Action (enforces Smart Attendance platform matrix + 3-tier GPS policy + Offline Sync Center fallback)
-  const handleDirectPunch = async (type = 'IN') => {
+  const handleDirectPunch = async (type = 'IN', overrideCoords = null) => {
     if (!userEmail || punching) return;
     setPunching(true);
     setPunchNotice(null);
@@ -388,14 +390,18 @@ export default function WorkspaceHome({
 
     // 2. Exact Smart Attendance 3-Tier GPS Policy Check (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
     const trackingPolicy = moduleAccess?.tracking_policy || 'PUNCH_ONLY';
-    const gpsRes = await resolveAttendancePunchGps(trackingPolicy);
+    const gpsRes = overrideCoords?.location && overrideCoords?.method
+      ? { ok: true, location: overrideCoords.location, method: overrideCoords.method }
+      : await resolveAttendancePunchGps(trackingPolicy);
     if (!gpsRes.ok) {
       const settingsMode = gpsRes.needsLocationSettings ? 'location' : (gpsRes.needsAppSettings ? 'app' : null);
       setPunchNotice({ type: 'error', message: gpsRes.error, settingsMode });
+      setGpsDiagnosticModal({ isOpen: true, punchType: type, issue: gpsRes });
       setPunching(false);
       setTimeout(() => { setPunchNotice(null); }, 9000);
       return;
     }
+    if (overrideCoords) setGpsDiagnosticModal(null);
 
     const resolvedLocation = gpsRes.location;
     const resolvedMethod = gpsRes.method;
@@ -2267,6 +2273,17 @@ export default function WorkspaceHome({
         employeeEmail={userEmail}
         tenantId={tenantId}
         userCompany={userCompany}
+      />
+
+      <PunchGpsDiagnosticModal
+        isOpen={Boolean(gpsDiagnosticModal?.isOpen)}
+        onClose={() => setGpsDiagnosticModal(null)}
+        punchType={gpsDiagnosticModal?.punchType || 'IN'}
+        issue={gpsDiagnosticModal?.issue || null}
+        trackingPolicy={moduleAccess?.tracking_policy || 'PUNCH_ONLY'}
+        onPunchWithCoords={async (coords) => {
+          await handleDirectPunch(gpsDiagnosticModal?.punchType || 'IN', coords);
+        }}
       />
     </div>
   );

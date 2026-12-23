@@ -17,9 +17,9 @@ import { punchIn, punchOut } from '@/app/actions/attendance';
 import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/utils/offlineSync';
 import {
   checkAttendancePlatformAccess,
-  resolveAttendancePunchGps,
-  openNativeAttendanceSettings
+  resolveAttendancePunchGps
 } from '@/utils/geoAttendance';
+import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
 import { burnWatermarkOnPhoto } from '@/utils/cameraWatermark';
 import { queueOfflineAction, getPendingQueue, syncOfflineQueue, isOnline } from '@/utils/offlineLocationVault';
 import LeadFormModal from '@/components/LeadFormModal';
@@ -417,6 +417,7 @@ export default function FieldMobileDashboard({
   // 2. Fetch Attendance, Completed Visits, Assigned Tasks & Custom Forms
   const [isPunchingAttendance, setIsPunchingAttendance] = useState(false);
   const [punchFeedback, setPunchFeedback] = useState(null);
+  const [gpsDiagnosticModal, setGpsDiagnosticModal] = useState(null);
 
   const getTodayISTStr = useCallback(() => {
     try {
@@ -1088,7 +1089,7 @@ export default function FieldMobileDashboard({
     }
   }, [tasks, handleSelectTask]);
 
-  const handleDirectAttendancePunch = useCallback(async (type = 'IN') => {
+  const handleDirectAttendancePunch = useCallback(async (type = 'IN', overrideCoords = null) => {
     if (isPunchingAttendance) return;
     if (!userEmail && !currentUserId) {
       setPunchFeedback({ type: 'error', message: 'User session missing. Please refresh the page.' });
@@ -1143,17 +1144,30 @@ export default function FieldMobileDashboard({
     }
 
     // 2. Exact Smart Attendance 3-Tier GPS Policy Check (no silent WEB_PUNCH bypass for LIVE_TRACKING)
-    const gpsRes = await resolveAttendancePunchGps(policyModuleAccess.tracking_policy, {
-      cachedCoords: (userLat != null && userLng != null) ? { lat: userLat, lng: userLng, ageMs: 0 } : null
-    });
+    const gpsRes = overrideCoords?.location && overrideCoords?.method
+      ? {
+          ok: true,
+          location: overrideCoords.location,
+          method: overrideCoords.method,
+          latitude: overrideCoords.lat,
+          longitude: overrideCoords.lng,
+          accuracy: overrideCoords.accuracy
+        }
+      : await resolveAttendancePunchGps(policyModuleAccess.tracking_policy, {
+          cachedCoords: (userLat != null && userLng != null) ? { lat: userLat, lng: userLng, ageMs: 0 } : null
+        });
     if (!gpsRes.ok) {
       setPunchFeedback({ type: 'error', message: gpsRes.error });
-      if (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.() && (gpsRes.needsLocationSettings || gpsRes.needsAppSettings)) {
-        void openNativeAttendanceSettings(gpsRes.needsLocationSettings ? 'location' : 'app');
-      }
+      setGpsDiagnosticModal({
+        isOpen: true,
+        punchType: type,
+        issue: gpsRes,
+        trackingPolicy: policyModuleAccess.tracking_policy
+      });
       setIsPunchingAttendance(false);
       return;
     }
+    if (overrideCoords) setGpsDiagnosticModal(null);
 
     if (gpsRes.latitude != null && gpsRes.longitude != null) {
       setUserLat(gpsRes.latitude);
@@ -2184,6 +2198,17 @@ export default function FieldMobileDashboard({
           onRetryGPS={fetchLiveGPS}
         />
       )}
+
+      <PunchGpsDiagnosticModal
+        isOpen={Boolean(gpsDiagnosticModal?.isOpen)}
+        onClose={() => setGpsDiagnosticModal(null)}
+        punchType={gpsDiagnosticModal?.punchType || 'IN'}
+        issue={gpsDiagnosticModal?.issue || null}
+        trackingPolicy={gpsDiagnosticModal?.trackingPolicy || accessPolicy?.trackingPolicy || 'LIVE_TRACKING'}
+        onPunchWithCoords={async (coords) => {
+          await handleDirectAttendancePunch(gpsDiagnosticModal?.punchType || 'IN', coords);
+        }}
+      />
     </div>
   );
 }

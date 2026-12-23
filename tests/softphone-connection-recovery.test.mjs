@@ -10,7 +10,9 @@ function fixture(authenticate) {
   const states = [], requests = [], timers = new Map();
   let time = 0, next = 0, logouts = 0, ready = 0;
   const client = { isConnected: () => flags.connected, isRegistered: () => flags.registered,
-    isConnecting: () => flags.connecting, getCallUUID: () => flags.call, logout: () => { logouts++; } };
+    isConnecting: () => flags.connecting, getCallUUID: () => flags.call,
+    getIncomingCalls: () => flags.ringing ? [{ state: 'ringing' }] : [],
+    logout: () => { logouts++; flags.connected = flags.registered = false; } };
   const recovery = createSoftphoneConnectionRecovery({ client, online: () => flags.online,
     onState: state => states.push(state), onReady: () => { ready++; },
     schedule(fn, delay) { const id = ++next; timers.set(id, { at: time + delay, fn }); return id; },
@@ -116,4 +118,53 @@ test('registration watchdog retries a missing callback, and confirmed registrati
   assert.equal(h.requests.length, 1);
   await h.tick(15000); await h.tick(2000); assert.equal(h.requests.length, 2);
   h.register(); assert.equal(h.timers.size, 0); h.recovery.destroy();
+});
+
+test('silent registration loss is detected even without a logout event', async () => {
+  const h = fixture(); h.register();
+  h.flags.registered = false;
+  assert.equal(h.recovery.readyForCall(), false);
+  h.recovery.checkConnection(); h.recovery.checkConnection();
+  await flush();
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.state().status, 'connecting');
+  const pending = h.recovery.recoverRegistration();
+  h.register();
+  assert.equal(await pending, true);
+  assert.equal(h.timers.size, 0);
+});
+
+test('provider rejection resets a stale login only once and waits for registration', async () => {
+  const h = fixture(); h.register();
+  const first = h.recovery.recoverRegistration(true);
+  assert.equal(h.recovery.recoverRegistration(true), first);
+  assert.equal(h.logouts, 1);
+  assert.equal(h.recovery.readyForCall(), false);
+  await h.tick(2000);
+  assert.equal(h.requests.length, 1);
+  h.register();
+  assert.equal(await first, true);
+  assert.equal(h.recovery.readyForCall(), true);
+  assert.equal(h.timers.size, 0);
+});
+
+test('a pending reconnect cannot dial after cancellation, timeout, logout, offline or unmount', async () => {
+  for (const action of ['cancelWait', 'disconnect', 'destroy', 'offline', 'timeout']) {
+    const h = fixture(); h.register();
+    h.flags.registered = false;
+    const result = h.recovery.recoverRegistration();
+    if (action === 'timeout') await h.tick(12000);
+    else h.recovery[action]();
+    assert.equal(await result, false, action);
+    h.recovery.destroy();
+  }
+});
+
+test('registration rejection cannot reset a connected or ringing call', async () => {
+  for (const flag of ['call', 'ringing']) {
+    const h = fixture(); h.register(); h.flags[flag] = true;
+    assert.equal(await h.recovery.recoverRegistration(true), false);
+    assert.equal(h.logouts, 0);
+    assert.equal(h.requests.length, 0);
+  }
 });

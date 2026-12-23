@@ -1,0 +1,20 @@
+CRM Softphone v2.27 backup verification
+Captured 2026-12-23T22:56:43+05:30 (Asia/Kolkata)
+Git HEAD 21140ed81419ae03db29498558767a36c33e3225
+Workspace CRM package 2.5.1808
+Git HEAD CRM package 2.5.1806
+Source files 126
+ZIP entries 127
+ZIP SHA-256 27e889c53fe08a89f84d525d57eaa1bb898b960ba85b1c9eedb7a118eef2b089
+
+PASS Captured v2.27 widget version, AGENTS.md v2.27 lock, bounded PlivoLogStorage & speaker output guards, pre-dial browser registration recovery, and auth-hardened Plivo routes.
+PASS ZIP round-trip inventory, embedded manifest, entry sizes, and all 126 source SHA-256 hashes verified.
+PASS Each captured source matched the local working tree at capture.
+INFO ESLint check on src/components/CallCenter/GlobalSoftphoneWidget.jsx exited 0 with 3 pre-existing react-hooks/rules-of-hooks lint errors on helper name useDefault inside protectSpeakerOutput (left untouched under lock-only capture).
+
+Calling & Plivo regression suite check (node --test tests/softphone-*.test.mjs tests/plivo-*.test.mjs):
+Result at capture: 240 run, 235 passed, 1 skipped (# SKIP), 4 failed (pre-existing fixture/workspace drift outside this backup scope):
+- tests/softphone-connection-recovery, contact-lookup, incoming-call, incoming-ringtone, widget-effects: all passed (incl. PlivoLogStorage guard, speaker output fallback, pre-dial recovery & room-scoped guards).
+- tests/plivo-outbound-dial, plivo-start-call, plivo-outcomes: all passed.
+- Known pre-existing failures preserved untouched: tests/plivo-consultation.test.mjs (2 tests missing @/lib/serverAuthGuard mock), tests/plivo-incoming-routing.test.mjs line 282 (1 tampered-token assertion), tests/softphone-contact-picker.test.mjs line 212 (1 branchLabel format assertion).
+Automated checks used local fixtures. Carrier calls were outside the backup verification.

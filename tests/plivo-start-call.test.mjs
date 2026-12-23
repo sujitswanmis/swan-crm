@@ -19,7 +19,7 @@ const ROOM = 'room_tenant_test';
 const copy = value => JSON.parse(JSON.stringify(value));
 
 function setup(options = {}) {
-  const log = { queries: [], config: [], provider: [], calls: [], contacts: [] };
+  const log = { queries: [], config: [], provider: [], calls: [], contacts: [], checks: [] };
   let session;
   class CallContactsError extends Error {
     constructor(message, status) { super(message); this.status = status; }
@@ -33,7 +33,7 @@ function setup(options = {}) {
       is(key, value) { filters.push([key, value]); return this; },
       insert(value) { operation = 'insert'; payload = value; return this; },
       update(value) { operation = 'update'; payload = value; return this; },
-      single() { return this; }, maybeSingle() { return this; },
+      single() { return this; }, maybeSingle() { return this; }, abortSignal() { return this; },
       then(resolve, reject) {
         return Promise.resolve().then(() => {
           log.queries.push({ table, columns, operation, filters: copy(filters) });
@@ -43,7 +43,8 @@ function setup(options = {}) {
             if (columns === 'company' && options.fallbackError) return { data: null, error: options.fallbackError };
             return { data: options.missingRole ? null : { company: 'Tenant A', tenant_id: 'tenant-a', ...options.role }, error: null };
           }
-          if (table === 'call_agents') return { data: { id: 'agent-id', plivo_sip_uri: 'sip:agent@example.com',
+          if (table === 'agent_endpoint_registry') return { data: options.registry ? { endpoint_id: '321' } : null };
+          if (table === 'call_agents') return { data: { id: 'agent-id', plivo_sip_uri: 'sip:agent@example.com', plivo_endpoint_key: options.key ?? '123',
             agent_code: options.agentCallerId || '', is_active: options.agentActive }, error: null };
           assert.equal(table, 'call_sessions');
           if (operation === 'insert') {
@@ -65,7 +66,7 @@ function setup(options = {}) {
       log.provider.push([authId, authToken]);
       this.calls = { async create(...args) {
         log.calls.push(copy(args));
-        if (options.providerError) throw new Error('Provider rejected call');
+        if (options.providerError) throw options.providerError instanceof Error ? options.providerError : new Error('Provider rejected call');
         return { requestUuid: 'provider-agent-request' };
       } };
     }
@@ -94,7 +95,16 @@ function setup(options = {}) {
     module: loaded, exports: loaded.exports,
     process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://db.example.com', SUPABASE_SERVICE_ROLE_KEY: 'test-key' } },
     console: { error() {} },
-    fetch: () => { throw new Error('Tests must never contact live services'); },
+    AbortSignal, Buffer,
+    fetch: async (url, init) => {
+      log.checks.push(url);
+      assert.equal(init.cache, 'no-store');
+      assert.equal(init.redirect, 'error');
+      assert.ok(init.signal);
+      if (options.lookupFail) throw new Error('Timeout');
+      const endpoint = { username: 'agent', sip_registered: 'true', ...options.endpoint };
+      return { ok: true, json: async () => url.includes('?limit') ? { objects: [endpoint] } : endpoint };
+    },
     require(name) {
       assert.ok(name in dependencies, `Unexpected dependency ${name}`);
       return dependencies[name];
@@ -104,6 +114,50 @@ function setup(options = {}) {
     json: async () => ({ customerNumber: '9876543210', callingMode: 'browser_webrtc', roomName: ROOM, ...overrides }),
   }) };
 }
+
+test('only a verified browser endpoint can create a session and the client cannot override its ID', async () => {
+  for (const [options, status] of [
+    [{ endpoint: { sip_registered: false } }, 409], [{ endpoint: { sip_registered: 'false' } }, 409],
+    [{ endpoint: { username: 'other' } }, 503], [{ endpoint: { sip_registered: null } }, 503],
+    [{ endpoint: { sip_uri: 'sip:agent@wrong' } }, 503], [{ lookupFail: true }, 503],
+  ]) {
+    const app = setup(options);
+    const res = await app.request({ endpointId: '999', agentEndpoint: 'sip:other@example.com' });
+    assert.equal(res.status, status);
+    const body = await res.json();
+    assert.equal(body.dialStarted, status === 409 ? false : undefined);
+    assert.equal(body.code, status === 409 ? 'ENDPOINT_NOT_REGISTERED' : 'REGISTRATION_CHECK_FAILED');
+    assert.deepEqual(app.log.checks, ['https://api.plivo.com/v1/Account/tenant-auth/Endpoint/123/']);
+    assert.equal(app.getSession(), undefined);
+    assert.equal(app.log.calls.length, 0);
+  }
+});
+
+test('legacy SIP agents resolve registration via registry or list and Via Mobile skips it', async () => {
+  for (const registry of [true, false]) {
+    const app = setup({ key: 'legacy', registry, endpoint: { sip_registered: true } });
+    assert.equal((await app.request()).status, 200);
+    assert.match(app.log.checks[0], registry ? /321\/$/ : /limit=100/);
+    assert.equal(app.log.calls.length, 1);
+  }
+  const app = setup({ lookupFail: true });
+  assert.equal((await app.request({ callingMode: 'mobile', agentMobile: '9988776655' })).status, 200);
+  assert.equal(app.log.checks.length, 0);
+});
+
+test('only confirmed insufficient credit is described as low balance and payment failures never retry', async () => {
+  for (const confirmed of [false, true]) {
+    const providerError = Object.assign(new Error('AxiosError: Request failed with status code 402'), {
+      response: { status: 402, data: { error: confirmed ? 'Insufficient credits' : 'Payment required' } }
+    });
+    const app = setup({ providerError });
+    const res = await app.request();
+    assert.equal(res.status, 402);
+    assert.equal((await res.json()).code, confirmed ? 'CALLING_BALANCE' : 'PAYMENT_REQUIRED');
+    assert.equal(app.log.calls.length, 1);
+    assert.equal(app.getSession().status, 'failed');
+  }
+});
 
 test('tenant-aware schema passes the caller company and tenant ID to the credential resolver', async () => {
   const { request, log, getSession } = setup();

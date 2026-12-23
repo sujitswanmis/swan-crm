@@ -149,7 +149,92 @@ if (typeof window !== 'undefined') {
   window.__crm_stop_all_ringing = (room) => globalRingController.stop(room);
 }
 
-const SOFTPHONE_VERSION = 'v2.26';
+const SOFTPHONE_VERSION = 'v2.27';
+
+// The SDK appends JSON strings synchronously, including during its import/login.
+// Storage objects treat instance assignments as stored keys, so scope the
+// method guard by both receiver and key, and restore it on final unmount.
+let plivoLogGuard;
+function protectPlivoLogs() {
+  if (plivoLogGuard) {
+    plivoLogGuard.users++;
+    return plivoLogGuard.release;
+  }
+  try {
+    const storage = window.localStorage;
+    const proto = Object.getPrototypeOf(storage);
+    const original = proto.setItem;
+    if (typeof original !== 'function') return () => {};
+    const key = 'PlivoLogStorage';
+    function guardedSetItem(name, value) {
+      if (this !== storage || name !== key) return original.apply(this, arguments);
+      try {
+        const parsed = JSON.parse(value);
+        // Keep the newest lines and always leave the SDK valid JSON to parse.
+        const tail = typeof parsed === 'string' ? parsed.slice(-32768) : '';
+        const json = JSON.stringify(tail);
+        original.call(storage, key, json.length <= 65536 ? json : JSON.stringify(tail.slice(-10000)));
+      } catch {
+        // Invalid old logs and exhausted storage must not interrupt SIP callbacks.
+        try { storage.removeItem(key); } catch { /* storage disabled */ }
+      }
+    }
+    proto.setItem = guardedSetItem;
+    const guard = { users: 1, release() {
+      if (--guard.users !== 0) return;
+      if (proto.setItem === guardedSetItem) proto.setItem = original;
+      plivoLogGuard = null;
+    } };
+    plivoLogGuard = guard;
+    try {
+      const previous = storage.getItem(key);
+      if (previous !== null) guardedSetItem.call(storage, key, previous);
+    } catch { /* Keep cleanup available if reading storage is restricted. */ }
+    return guard.release;
+  } catch { return () => {}; }
+}
+
+function protectSpeakerOutput(client, notify) {
+  const speakers = client.audio?.speakerDevices;
+  const media = window.navigator?.mediaDevices;
+  if (!speakers?.set || !media?.enumerateDevices) return () => {};
+  let outputs = new Set(), generation = 0;
+  const elements = () => document.querySelectorAll('[data-devicetype="speakerDevice"]');
+  const useDefault = () => {
+    for (const element of elements()) {
+      if (!element.sinkId || element.sinkId === 'default' || !element.setSinkId) continue;
+      notify('Speaker unavailable. Switching to the default speaker.');
+      void Promise.resolve().then(() => element.setSinkId(''))
+        .catch(() => notify('Check your default speaker and browser audio permissions.'));
+    }
+    return true;
+  };
+  const refresh = async () => {
+    const request = ++generation;
+    try {
+      const devices = await media.enumerateDevices();
+      if (generation !== request) return;
+      outputs = new Set(devices.filter(d => d.kind === 'audiooutput' && d.deviceId).map(d => d.deviceId));
+      if ([...elements()].some(el => el.sinkId && el.sinkId !== 'default' && !outputs.has(el.sinkId))) useDefault();
+    } catch { /* Keep browser default when enumeration is restricted. */ }
+  };
+  // Do not set a synthetic "default" ID on browsers that omit it.
+  client.audio.speakerDevices = { ...speakers, set(id) {
+    if (typeof id !== 'string' || !id.trim() || id === 'default' || !outputs.has(id)) return useDefault();
+    return speakers.set(id) === false ? useDefault() : true;
+  } };
+  void refresh();
+  media.addEventListener?.('devicechange', refresh);
+  return () => {
+    generation++;
+    media.removeEventListener?.('devicechange', refresh);
+    client.audio.speakerDevices = speakers;
+  };
+}
+
+function saveSoftphonePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* Optional UI preference. */ }
+}
 
 const LAUNCHER_STATE_EVENT = 'crm:softphone-launcher-state';
 const LAUNCHER_REQUEST_EVENT = 'crm:softphone-launcher-request';
@@ -511,6 +596,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
   }, [stopRingingAudio]);
 
   const hangupCall = useCallback(async () => {
+    connectionRecoveryRef.current?.cancelWait();
     const currentRoom = activeSessionRef.current?.room_name || optimisticCallRef.current?.roomName;
     if (currentRoom) {
       recentEndedSessionRef.current = { roomName: currentRoom, session: activeSessionRef.current, time: Date.now() };
@@ -627,6 +713,11 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
   const directCallOriginRef = useRef(null);
   const directChoiceRef = useRef(null);
   const directChoiceScope = `${tenantId || ''}:${userId || ''}`;
+  const dialScopeRef = useRef(null);
+  useEffect(() => {
+    dialScopeRef.current = { scope: directChoiceScope, branch: adminCompanyFilter };
+    return () => { dialScopeRef.current = null; };
+  }, [directChoiceScope, adminCompanyFilter]);
   const closeDirectChoice = () => {
     directChoiceRef.current = null;
     setDirectCallChoice(null);
@@ -752,7 +843,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     const handleOpen = (e) => {
       setIsHidden(false);
       setIsMinimized(false);
-      localStorage.setItem('softphone_hidden', 'false');
+      saveSoftphonePreference('softphone_hidden', 'false');
       if (e?.detail?.number) {
         const clean = String(e.detail.number).replace(/[^0-9]/g, '').slice(-10);
         if (clean.length === 10) {
@@ -763,7 +854,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     const handleToggle = () => {
       setIsHidden(prev => {
         const next = !prev;
-        localStorage.setItem('softphone_hidden', String(next));
+        saveSoftphonePreference('softphone_hidden', String(next));
         return next;
       });
     };
@@ -806,7 +897,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     e?.stopPropagation?.();
     setIsMinimized(prev => {
       const next = !prev;
-      localStorage.setItem('softphone_minimized', String(next));
+      saveSoftphonePreference('softphone_minimized', String(next));
       return next;
     });
   };
@@ -814,12 +905,12 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
   const handleHideWidget = (e) => {
     e?.stopPropagation?.();
     setIsHidden(true);
-    localStorage.setItem('softphone_hidden', 'true');
+    saveSoftphonePreference('softphone_hidden', 'true');
   };
 
   const handleUnhideWidget = () => {
     setIsHidden(false);
-    localStorage.setItem('softphone_hidden', 'false');
+    saveSoftphonePreference('softphone_hidden', 'false');
   };
 
   // Read independently of the Server Action queue used by other CRM modules.
@@ -891,11 +982,13 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     const room = sessionData.room_name;
     const cause = (sessionData.hangup_cause || '').toLowerCase();
     const cleanNum = (sessionData.customer_number || '').replace(/[^0-9]/g, '').slice(-10);
+    const needsDetails = (cause, row) => ['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(cause) ||
+      (cause === 'agent_unavailable' && row.calling_mode === 'browser_webrtc' && row.call_direction !== 'inbound' && !row.agent_answer_time);
 
     if (room && announcedOutcomeRoomsRef.current.has(room)) return;
     if (room && !allowGeneric && !sessionData.customer_answer_time && sessionData.hangup_source !== 'agent' &&
         (['', 'failed', 'initiated', 'call_cancelled'].includes(cause) ||
-          (['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(cause) && !sessionData.failure_details))) {
+          (needsDetails(cause, sessionData) && !sessionData.failure_details))) {
       if (pendingOutcomeRoomsRef.current.has(room)) return;
       pendingOutcomeRoomsRef.current.add(room);
       const checkCarrierCause = async (attempt = 1) => {
@@ -910,7 +1003,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
         } catch (_error) {}
         const latestCause = (latest.hangup_cause || '').toLowerCase();
         if (!['', 'failed', 'initiated', 'call_cancelled'].includes(latestCause) &&
-            (!['setup_error', 'capacity_error', 'network_error', 'agent_dial_error'].includes(latestCause) || latest.failure_details)) {
+            (!needsDetails(latestCause, latest) || latest.failure_details)) {
           pendingOutcomeRoomsRef.current.delete(room);
           handleSessionTerminationAnnouncementRef.current?.(latest);
         } else if (attempt < 5) {
@@ -939,11 +1032,20 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
       return;
     }
 
+    if (cause === 'agent_unavailable' || cause === 'agent_dial_error') {
+      const latestRoom = optimisticCallRef.current?.roomName || activeSessionRef.current?.room_name || recentEndedSessionRef.current?.roomName;
+      if (room && latestRoom !== room) return;
+      if (pendingOutboundCallRef.current?.roomName === room) pendingOutboundCallRef.current = null;
+    }
     if (sessionData.failure_details?.message) {
       setErrorMessage(`${sessionData.failure_details.code}: ${sessionData.failure_details.message}`);
     }
 
     if (cause === 'agent_unavailable' || cause === 'agent_dial_error') {
+      if (sessionData.failure_details?.code === 'ENDPOINT_NOT_REGISTERED') {
+        // A real dial already failed. Restore registration only, never redial.
+        void connectionRecoveryRef.current?.recoverRegistration(true);
+      }
       triggerAnnouncement({
         type: 'failed',
         title: 'Agent Softphone Connect नहीं हुआ',
@@ -1306,6 +1408,8 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     let disposed = false;
     const incomingGuard = incomingGuardRef.current;
     if (!userId) return;
+    const releaseLogs = protectPlivoLogs();
+    let releaseSpeaker = () => {};
     const initPlivo = async () => {
       try {
         const PlivoModule = await import('plivo-browser-sdk');
@@ -1321,12 +1425,18 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
         const client = plivoObj.client;
         activeClient = client;
         plivoClientRef.current = client;
+        releaseSpeaker = protectSpeakerOutput(client, message => {
+          if (!disposed && plivoClientRef.current === client) setErrorMessage(message);
+        });
         // Let Plivo's real carrier media through. Local ringback can mask
         // switched-off or busy announcements during outbound dialing.
         if (typeof client.setRingTone === 'function') client.setRingTone(false);
         if (typeof client.setRingToneBack === 'function') client.setRingToneBack(false);
 
         recovery = createSoftphoneConnectionRecovery({ client,
+          busy: () => !!(incomingGuard.current() ||
+            (pendingOutboundCallRef.current && pendingOutboundCallRef.current.roomName === optimisticCallRef.current?.roomName) ||
+            (activeSessionRef.current && activeSessionRef.current.room_name !== recentEndedSessionRef.current?.roomName)),
           schedule: setTimeout, cancel: clearTimeout,
           online: () => typeof navigator === 'undefined' || navigator.onLine !== false,
           authenticate: isCurrent => connectSoftphone(client, { isCurrent }),
@@ -1353,8 +1463,12 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
         window.addEventListener?.('online', resume);
         window.addEventListener?.('offline', offline);
         window.addEventListener?.('focus', resume);
+        window.addEventListener?.('pageshow', resume);
+        const check = window.setInterval?.(() => recovery.checkConnection(), 15000);
         if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', visible);
         detachRecovery = () => {
+          window.clearInterval?.(check);
+          window.removeEventListener?.('pageshow', resume);
           window.removeEventListener?.('online', resume); window.removeEventListener?.('offline', offline);
           window.removeEventListener?.('focus', resume);
           if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', visible);
@@ -1405,8 +1519,9 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
             guard.act(client, callInfo, 'reject');
             return;
           }
-          const isFreshPending = pending && activeRoom === pending.roomName && (Date.now() - pending.startedAt < 18000);
-          const matchesOutbound = shouldAutoAnswerOutbound(pending, activeRoom, extraHeaders, resolvedCaller) || (isFreshPending && (extraHeaders?.['X-PH-CrmRoom'] || extraHeaders?.['x-ph-crmroom'] || resolvedCaller.startsWith('CRM') || isFreshPending));
+          // An unrelated incoming invitation during the registration check must
+          // never be answered as the outbound agent leg.
+          const matchesOutbound = shouldAutoAnswerOutbound(pending, activeRoom, extraHeaders, resolvedCaller);
           if (matchesOutbound) {
             pendingOutboundCallRef.current = null;
             try {
@@ -1420,6 +1535,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
             return;
           }
           if (pending && Date.now() - pending.startedAt >= 20000) pendingOutboundCallRef.current = null;
+          recovery.cancelWait();
 
           let leadName = '';
           let leadCompany = '';
@@ -1570,11 +1686,14 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
       detachRecovery();
       recovery?.destroy();
       if (connectionRecoveryRef.current === recovery) connectionRecoveryRef.current = null;
-      if (activeClient) {
-        incomingGuard.clear(activeClient);
-        if (plivoClientRef.current === activeClient) plivoClientRef.current = null;
-        activeClient.logout();
-      }
+      releaseSpeaker();
+      try {
+        if (activeClient) {
+          incomingGuard.clear(activeClient);
+          if (plivoClientRef.current === activeClient) plivoClientRef.current = null;
+          activeClient.logout();
+        }
+      } finally { releaseLogs(); }
     };
   }, [userId, connectSoftphone, stopRingingAudio]);
 
@@ -1752,7 +1871,7 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
       setErrorMessage('Valid agent mobile landing number required.');
       return;
     }
-    if (selectedMode === 'browser_webrtc' && connectionState !== 'online') {
+    if (selectedMode === 'browser_webrtc' && !['online', 'connecting'].includes(connectionState)) {
       alert('Browser softphone connect hone ke baad call karein.');
       return;
     }
@@ -1796,15 +1915,11 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
     setOptimisticCall(optimisticState);
     optimisticCallRef.current = optimisticState;
 
-    if (selectedMode === 'browser_webrtc') {
-      pendingOutboundCallRef.current = {
-        roomName: clientRoomName,
-        startedAt: Date.now()
-      };
-    }
-
     try {
-      const res = await fetch('/api/plivo/start-call', {
+      const recovery = connectionRecoveryRef.current;
+      const agentId = agentDataRef.current?.id;
+      const browser = selectedMode === 'browser_webrtc';
+      const request = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1814,25 +1929,48 @@ export default function GlobalSoftphoneWidget({ userId, launcherPlacement = 'flo
           agentEndpoint: agentData?.plivo_sip_uri,
           agentMobile: selectedMode === 'mobile' ? landingNumber : undefined
         })
-      });
-      const contentType = res.headers.get('content-type') || '';
-      if (!res.ok || !contentType.includes('application/json')) {
-        let errText = `Call failed (${res.status})`;
-        try {
-          if (contentType.includes('application/json')) {
-            const errJson = await res.json();
-            errText = errJson.error || errJson.message || errText;
-          }
-        } catch (_) {}
-        pendingOutboundCallRef.current = null;
+      };
+      const stopBeforeDial = message => {
+        if (optimisticCallRef.current?.roomName !== clientRoomName) return;
         stopRingingAudio(clientRoomName);
         setOptimisticCall(null);
         optimisticCallRef.current = null;
-        setErrorMessage(errText);
-        alert(`Failed to start call: ${errText}`);
+        setErrorMessage(message);
+      };
+      let result, rejected = false, recovered = false;
+      for (;;) {
+        if (browser && (rejected || !recovery?.readyForCall())) {
+          // Keep the original click claimed while reconnecting. Drop it after
+          // cancellation, a new invitation, a long sleep or a workspace change.
+          const ok = await recovery?.recoverRegistration(rejected);
+          if (cancelledOutboundRoomsRef.current.has(clientRoomName)) return;
+          if (!ok || !recovery.readyForCall() || Date.now() - optimisticState.startTime > 16000 ||
+              connectionRecoveryRef.current !== recovery || agentDataRef.current?.id !== agentId ||
+              dialScopeRef.current?.scope !== directChoiceScope || dialScopeRef.current?.branch !== adminCompanyFilter ||
+              incomingGuardRef.current.current() || activeSessionRef.current ||
+              optimisticCallRef.current?.roomName !== clientRoomName) {
+            stopBeforeDial('Call not placed. Check Softphone registration and try again.');
+            return;
+          }
+          recovered = true;
+        }
+        if (browser) pendingOutboundCallRef.current = { roomName: clientRoomName, startedAt: Date.now() };
+        const res = await fetch('/api/plivo/start-call', request);
+        const json = res.headers.get('content-type')?.includes('application/json');
+        result = json ? await res.json() : null;
+        if (res.ok && result) break;
+        pendingOutboundCallRef.current = null;
+        if (cancelledOutboundRoomsRef.current.has(clientRoomName)) return;
+        // Retry ONLY this explicit pre-session rejection. Never replay a
+        // provider request, a timeout, a generic conflict or a dropped response.
+        rejected = browser && res.status === 409 && result?.code === 'ENDPOINT_NOT_REGISTERED' && result.dialStarted === false;
+        if (rejected && recovery === connectionRecoveryRef.current && optimisticCallRef.current?.roomName === clientRoomName) {
+          if (!recovered) continue;
+          recovery.registrationFailed();
+        }
+        stopBeforeDial(result?.error || result?.message || `Call failed (${res.status})`);
         return;
       }
-      const result = await res.json();
       if (cancelledOutboundRoomsRef.current.has(clientRoomName)) {
         for (let attempt = 0; attempt < 2; attempt++) {
           try {

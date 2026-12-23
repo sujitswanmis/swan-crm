@@ -1,0 +1,1024 @@
+{
+  "schema_version": 1,
+  "snapshot": "CRM Softphone v2.27 locked source",
+  "softphone_version": "v2.27",
+  "crm_version_reference": "2.5.1808",
+  "crm_git_head_version_reference": "2.5.1806",
+  "created_at_ist": "2026-12-23T22:56:43+05:30",
+  "timezone": "Asia/Kolkata",
+  "source_workspace": "E:\\SPC-SuPujaCreations Workspace",
+  "git_head": "21140ed81419ae03db29498558767a36c33e3225",
+  "source_state": "captured_local_working_tree_with_v227_lock",
+  "file_count": 126,
+  "uncompressed_bytes": 10205461,
+  "files": [
+    {
+      "source_path": "AGENTS.md",
+      "archive_path": "source/AGENTS.md",
+      "category": "workspace_reference_only",
+      "bytes": 90805,
+      "sha256": "5ec6578c74d8cd2d6aff05490b11bf9078f5020772325cbf8dd6085229c61545",
+      "modified_at_ist": "2026-12-23T22:56:25+05:30"
+    },
+    {
+      "source_path": "eslint.config.mjs",
+      "archive_path": "source/eslint.config.mjs",
+      "category": "workspace_reference_only",
+      "bytes": 400,
+      "sha256": "d1257bff0b0aa0cb73034a730f33405d4de7d440678564d0183c5ca1244bb639",
+      "modified_at_ist": "2026-05-27T10:06:43+05:30"
+    },
+    {
+      "source_path": "jsconfig.json",
+      "archive_path": "source/jsconfig.json",
+      "category": "workspace_reference_only",
+      "bytes": 77,
+      "sha256": "56123956b551c203af11a2a5a985e82bcfdf6d4e619acbdd0a5e2bf1e79aba58",
+      "modified_at_ist": "2026-05-27T10:07:03+05:30"
+    },
+    {
+      "source_path": "migrations/07_08_phase_7_8_party_master_handoff.sql",
+      "archive_path": "source/migrations/07_08_phase_7_8_party_master_handoff.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 9539,
+      "sha256": "51fffae4a5acb93a7cc2798736dd6cf6102072bb69f20f7d318901c4a0d4cd28",
+      "modified_at_ist": "2026-07-29T12:42:53+05:30"
+    },
+    {
+      "source_path": "migrations/20261130_call_center_contacts.sql",
+      "archive_path": "source/migrations/20261130_call_center_contacts.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 27067,
+      "sha256": "0bd3ba8a707b41a814e833c564a513acf97c25e55c6bfeb115e520a3d7c91ac2",
+      "modified_at_ist": "2026-11-30T23:29:37+05:30"
+    },
+    {
+      "source_path": "migrations/20261130_call_contact_party_directory.sql",
+      "archive_path": "source/migrations/20261130_call_contact_party_directory.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 4993,
+      "sha256": "0a88a41ee5ad1ca566d6ec9586bcaa413f5bb04c198cb9d40a1b1d9ee9cc9b71",
+      "modified_at_ist": "2026-11-30T23:50:42+05:30"
+    },
+    {
+      "source_path": "migrations/20261201_call_contact_column_filters.sql",
+      "archive_path": "source/migrations/20261201_call_contact_column_filters.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 18207,
+      "sha256": "5d166aef3e3331b10055a8aeec64bc4bb9064f8ce1dc4fe859ac1a5ec86e6f61",
+      "modified_at_ist": "2026-12-01T00:16:34+05:30"
+    },
+    {
+      "source_path": "migrations/20261201_call_contact_party_details.sql",
+      "archive_path": "source/migrations/20261201_call_contact_party_details.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 8410,
+      "sha256": "cd7fa12cf2618bfb366b0e78ae0b00537e891305980efe4e4508d49e2534d08a",
+      "modified_at_ist": "2026-12-01T00:10:57+05:30"
+    },
+    {
+      "source_path": "migrations/25_client_management_hierarchy_and_operations.sql",
+      "archive_path": "source/migrations/25_client_management_hierarchy_and_operations.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 13086,
+      "sha256": "5f8e73f7d70a42e829ecec46d61f699238ff277a2494acdfd63334077f7d07bc",
+      "modified_at_ist": "2026-09-17T23:42:19+05:30"
+    },
+    {
+      "source_path": "migrations/33_call_consultations.sql",
+      "archive_path": "source/migrations/33_call_consultations.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 1454,
+      "sha256": "99ba4b532946da6c9169d8fb64b03045e57214908e2582ad4a5423499015e25a",
+      "modified_at_ist": "2026-10-20T18:57:32+05:30"
+    },
+    {
+      "source_path": "migrations/34_call_agent_outgoing_caller_id.sql",
+      "archive_path": "source/migrations/34_call_agent_outgoing_caller_id.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 961,
+      "sha256": "67fe28b41472cbd4f2bdde17d4cd3570281840b390654d227a5ca347743914a5",
+      "modified_at_ist": "2026-10-22T20:35:59+05:30"
+    },
+    {
+      "source_path": "migrations/35_call_incoming_routing.sql",
+      "archive_path": "source/migrations/35_call_incoming_routing.sql",
+      "category": "schema_reference_only_do_not_execute",
+      "bytes": 1762,
+      "sha256": "fb140803c08a2d6abd3c8a81ab1e7ca7c2597eb9e765ba81977e0a2ab3ec6caa",
+      "modified_at_ist": "2026-10-24T00:22:12+05:30"
+    },
+    {
+      "source_path": "next.config.mjs",
+      "archive_path": "source/next.config.mjs",
+      "category": "workspace_reference_only",
+      "bytes": 1169,
+      "sha256": "7368a0eaad3c3bc974e5f688c637c235709365e34259725e5b95996164872fe9",
+      "modified_at_ist": "2026-12-15T12:19:59+05:30"
+    },
+    {
+      "source_path": "package-lock.json",
+      "archive_path": "source/package-lock.json",
+      "category": "workspace_reference_only",
+      "bytes": 602579,
+      "sha256": "9045f7871b9b9a27b05b619eda12dc48b637b139fcb2b1c20a7da1835d11c315",
+      "modified_at_ist": "2026-12-17T01:30:26+05:30"
+    },
+    {
+      "source_path": "package.json",
+      "archive_path": "source/package.json",
+      "category": "workspace_reference_only",
+      "bytes": 3493,
+      "sha256": "e310812f408e45723ce89c8ed7d99e98d2a499011b3adf3d2f16bb6944a34230",
+      "modified_at_ist": "2026-12-23T22:53:40+05:30"
+    },
+    {
+      "source_path": "postcss.config.mjs",
+      "archive_path": "source/postcss.config.mjs",
+      "category": "workspace_reference_only",
+      "bytes": 86,
+      "sha256": "80f35dc050cc6ec541eefd7c4695652a4eb4aa870297c8dc0fc43fe16fa11a66",
+      "modified_at_ist": "2026-11-07T15:18:25+05:30"
+    },
+    {
+      "source_path": "public/hold.mp3",
+      "archive_path": "source/public/hold.mp3",
+      "category": "protected_telephony_audio",
+      "bytes": 5907008,
+      "sha256": "ca549204dbe6ef374ee690d52826ad81d3ae279cf1333c26c0fa65faaa3343ab",
+      "modified_at_ist": "2026-06-05T11:51:42+05:30"
+    },
+    {
+      "source_path": "public/plivo-hold-tone.wav",
+      "archive_path": "source/public/plivo-hold-tone.wav",
+      "category": "protected_telephony_audio",
+      "bytes": 64044,
+      "sha256": "919c6cc3fa0a4e452074948be2b3c4c2aea258a6989db9d39435cf00cf02ed90",
+      "modified_at_ist": "2026-10-20T23:50:22+05:30"
+    },
+    {
+      "source_path": "public/ringback.mp3",
+      "archive_path": "source/public/ringback.mp3",
+      "category": "protected_telephony_audio",
+      "bytes": 264644,
+      "sha256": "74b2fbb494e3d9941cce16de59e1ba99c215759481d30ef08e46e128487f341e",
+      "modified_at_ist": "2026-09-06T01:18:54+05:30"
+    },
+    {
+      "source_path": "public/ringback.wav",
+      "archive_path": "source/public/ringback.wav",
+      "category": "protected_telephony_audio",
+      "bytes": 264644,
+      "sha256": "74b2fbb494e3d9941cce16de59e1ba99c215759481d30ef08e46e128487f341e",
+      "modified_at_ist": "2026-09-06T01:18:54+05:30"
+    },
+    {
+      "source_path": "src/app/actions/team.js",
+      "archive_path": "source/src/app/actions/team.js",
+      "category": "workspace_reference_only",
+      "bytes": 117425,
+      "sha256": "d9aca98b8901318db64faffe058c47922d2e61c41eb55983a35e3e227ca11241",
+      "modified_at_ist": "2026-12-22T23:32:07+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/admin/call-logs/route.js",
+      "archive_path": "source/src/app/api/plivo/admin/call-logs/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1193,
+      "sha256": "addf3c23cb5b2c72c64a045fd1544d26adbab849d4bf0aca87df85d8c1a5a206",
+      "modified_at_ist": "2026-12-18T11:32:52+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/admin/data/route.js",
+      "archive_path": "source/src/app/api/plivo/admin/data/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1774,
+      "sha256": "a05812e3fcaf768813132246a32120169a175271004166b1f8190fbe44cb0735",
+      "modified_at_ist": "2026-10-26T11:26:42+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/admin/endpoints/route.js",
+      "archive_path": "source/src/app/api/plivo/admin/endpoints/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 21831,
+      "sha256": "6e8ae5d010a1cacc5f9fb16ff0aaa29cd74f6aa07f6f9972610ec40e4ad4cd6e",
+      "modified_at_ist": "2026-10-26T11:37:33+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/admin/numbers/route.js",
+      "archive_path": "source/src/app/api/plivo/admin/numbers/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 4682,
+      "sha256": "08e37df44ca6672a1f49c897a20e188ea1e6af44ab04e596902700ec21a4c21e",
+      "modified_at_ist": "2026-12-07T18:50:34+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/admin/settings/route.js",
+      "archive_path": "source/src/app/api/plivo/admin/settings/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 17318,
+      "sha256": "5b6930060c5341d9cda168fce49826e6b3aecfd2cb5f85626f6da87ddba579ba",
+      "modified_at_ist": "2026-12-07T18:50:34+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/agent-endpoint-id/route.js",
+      "archive_path": "source/src/app/api/plivo/agent-endpoint-id/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 827,
+      "sha256": "a337666f0ad2ace2c62020d30f3b913d255deae855127380c94e074c1d267cf3",
+      "modified_at_ist": "2026-10-23T19:38:24+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/agent-profile/route.js",
+      "archive_path": "source/src/app/api/plivo/agent-profile/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 743,
+      "sha256": "0f6ac038f708ee33244ce49716cc4aa7b7e560fc17de3dbe14d6bc238e4b55b5",
+      "modified_at_ist": "2026-10-23T19:38:24+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/answer/route.js",
+      "archive_path": "source/src/app/api/plivo/answer/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 3865,
+      "sha256": "c7910b50fcdf0290ceef2a59c939797fcd4a693d8942b9408995ab49c30d57b6",
+      "modified_at_ist": "2026-10-01T14:13:52+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/call-contacts/route.js",
+      "archive_path": "source/src/app/api/plivo/call-contacts/route.js",
+      "category": "telephony_runtime",
+      "bytes": 2636,
+      "sha256": "c46a003795a7a50dd8571eed460aa73e3c08aa644c318e4306d9f33eaeddd9d5",
+      "modified_at_ist": "2026-12-01T00:21:54+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/conference-callback/route.js",
+      "archive_path": "source/src/app/api/plivo/conference-callback/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 14513,
+      "sha256": "999434ebe43ea72eb0b51d756626ac54ae5aed3410b41edb8c74779551eb2dbe",
+      "modified_at_ist": "2026-09-27T02:08:53+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/consultation-webhook/route.js",
+      "archive_path": "source/src/app/api/plivo/consultation-webhook/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 2411,
+      "sha256": "1559148f15b6578e215cf2d931af20f5a0d03aaaaaa8d46d5197ebb70e167258",
+      "modified_at_ist": "2026-10-20T23:49:45+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/consultation/route.js",
+      "archive_path": "source/src/app/api/plivo/consultation/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 2040,
+      "sha256": "f2c66aedc6527ead9ee8adbe051d0163f0d9c85030ff5b6b3452e5ecace3a02f",
+      "modified_at_ist": "2026-11-30T23:23:37+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/contact-name/route.js",
+      "archive_path": "source/src/app/api/plivo/contact-name/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 13949,
+      "sha256": "8cd41dd4be58543ec2dead45f6c1adf4e48461e768578cc592a52141d85c4de5",
+      "modified_at_ist": "2026-10-23T20:31:15+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/controls/add-participant/route.js",
+      "archive_path": "source/src/app/api/plivo/controls/add-participant/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 3845,
+      "sha256": "ff27c94bd9095f9a62f4fad58d1d02db0639e615cac2443e8926314d9526d389",
+      "modified_at_ist": "2026-12-07T18:50:34+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/controls/hangup-conference/route.js",
+      "archive_path": "source/src/app/api/plivo/controls/hangup-conference/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 4583,
+      "sha256": "fb1a0337caed3f5a8154568a0382dea307f30bd49dc5da95b6c8db131dcc0620",
+      "modified_at_ist": "2026-12-07T23:51:13+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/controls/hold/route.js",
+      "archive_path": "source/src/app/api/plivo/controls/hold/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1569,
+      "sha256": "b791840ca68bd2ff0a216d6a7b7e486f6af07aeed3c2bf3d79983eace356b879",
+      "modified_at_ist": "2026-12-07T18:50:34+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/controls/kick/route.js",
+      "archive_path": "source/src/app/api/plivo/controls/kick/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 927,
+      "sha256": "45cf00de7e6797076645e7c99368dd44ba48aac65118406b3df9f06abd4c31c8",
+      "modified_at_ist": "2026-12-07T18:50:34+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/controls/members/route.js",
+      "archive_path": "source/src/app/api/plivo/controls/members/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 3636,
+      "sha256": "4d114df3723137785ecb6d8bbe92344c92bed55c26d4224337337fc67e659a89",
+      "modified_at_ist": "2026-12-07T18:50:34+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/controls/mute/route.js",
+      "archive_path": "source/src/app/api/plivo/controls/mute/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1084,
+      "sha256": "b311fa7e8ff127c69b57310789259033fe7bfed8e4858ab73af97469ce18a9b9",
+      "modified_at_ist": "2026-12-07T18:50:34+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/desk-data/route.js",
+      "archive_path": "source/src/app/api/plivo/desk-data/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1555,
+      "sha256": "4316d03a62ce4452528556f141ca214ef5b9dffa594f06223001be6e8937c3d6",
+      "modified_at_ist": "2026-10-26T11:26:42+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/dial-action/route.js",
+      "archive_path": "source/src/app/api/plivo/dial-action/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 6167,
+      "sha256": "87bef7c3aa890562cfc049424e237ff7664a3c98995964ac74f16078b491be5a",
+      "modified_at_ist": "2026-10-20T19:06:20+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/dial-callback/route.js",
+      "archive_path": "source/src/app/api/plivo/dial-callback/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 2516,
+      "sha256": "69b5f44a8db535dcb43d69f6b6476a8599cf722ef8048e53e7c575e2a601688a",
+      "modified_at_ist": "2026-10-01T14:15:43+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/hangup/route.js",
+      "archive_path": "source/src/app/api/plivo/hangup/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 2085,
+      "sha256": "bf713fb55cccd9a917c921fda111421e5f8d844d86632b9338c21c4d959850ce",
+      "modified_at_ist": "2026-09-06T01:10:10+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/incoming-control/route.js",
+      "archive_path": "source/src/app/api/plivo/incoming-control/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 952,
+      "sha256": "b78cef56057f50b3a9e7323f3b0ce9198120d80d11a09c3ce324fb3d24e39058",
+      "modified_at_ist": "2026-10-24T00:25:52+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/incoming-fallback/route.js",
+      "archive_path": "source/src/app/api/plivo/incoming-fallback/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 3698,
+      "sha256": "ca9570d8e46ad21df916fba02e064bc5e8ebb48df02f82e33fdbd745834a30c8",
+      "modified_at_ist": "2026-10-24T00:26:22+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/incoming-route/route.js",
+      "archive_path": "source/src/app/api/plivo/incoming-route/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 855,
+      "sha256": "886c95b894fbf999449435b28a1f541927c5a1b15bf968b095c09d5ad46a023a",
+      "modified_at_ist": "2026-10-24T00:25:52+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/incoming/route.js",
+      "archive_path": "source/src/app/api/plivo/incoming/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 9781,
+      "sha256": "1eb10b46cbfb1a145e32eed3ef96aa86ad264f1439832f261e9445036f1437d0",
+      "modified_at_ist": "2026-10-24T00:28:47+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/missed-call-handler/route.js",
+      "archive_path": "source/src/app/api/plivo/missed-call-handler/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1961,
+      "sha256": "97dcb8fbf2ee568c0e6857017438215e748280c03388fcbff978002b5fc8aa24",
+      "modified_at_ist": "2026-10-31T22:48:15+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/outbound-dial-xml.js",
+      "archive_path": "source/src/app/api/plivo/outbound-dial-xml.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1358,
+      "sha256": "21435fc85a2071f4e094ce3cac492b36baeaf5f9eababf09f2428804bbea96b2",
+      "modified_at_ist": "2026-09-27T02:11:27+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/outbound-dial/route.js",
+      "archive_path": "source/src/app/api/plivo/outbound-dial/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 4555,
+      "sha256": "91e925c6be6c0dc939c718295f52a692664e07dc845ca11d7981ef21fa2ace9d",
+      "modified_at_ist": "2026-10-22T20:37:55+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/outbound-intent.js",
+      "archive_path": "source/src/app/api/plivo/outbound-intent.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 788,
+      "sha256": "8e830fddf19a7f636c60db896d5603405bc4f5129fbda57ffa3f4527cf162129",
+      "modified_at_ist": "2026-09-27T00:53:53+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/phone-number.js",
+      "archive_path": "source/src/app/api/plivo/phone-number.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 740,
+      "sha256": "45b69b4ea54a5d06eb82aaa133de1d5086153721f6141337a30af9093e4b2dd2",
+      "modified_at_ist": "2026-09-27T00:41:35+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/recording-callback/route.js",
+      "archive_path": "source/src/app/api/plivo/recording-callback/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 2067,
+      "sha256": "58a3b123d4b6226796ec2c02ebdd8ab999db90edaa3edc8abd00ef0bf62e9feb",
+      "modified_at_ist": "2026-09-27T02:10:09+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/ring-callback/route.js",
+      "archive_path": "source/src/app/api/plivo/ring-callback/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 11094,
+      "sha256": "745e205c4e7c218f4d3873f2e12b990294c70476bbe73c8114fc2e132e53385f",
+      "modified_at_ist": "2026-10-20T18:59:15+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/session-status/route.js",
+      "archive_path": "source/src/app/api/plivo/session-status/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 20026,
+      "sha256": "450d58d82a065b12ed26d6d4ffabc1f6e3c8445eb66867e8fefbfdbf40eb6bdb",
+      "modified_at_ist": "2026-12-23T17:19:00+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/start-call/route.js",
+      "archive_path": "source/src/app/api/plivo/start-call/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 13080,
+      "sha256": "745d92ad88a383fd9a0642ba0a80ea25cbef6544f9dd4176e4a9fae0269afa3c",
+      "modified_at_ist": "2026-12-23T17:18:49+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/token/route.js",
+      "archive_path": "source/src/app/api/plivo/token/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 2033,
+      "sha256": "07b2626c2198cf1140798d7544ac990cfd0d7142b1ff74e506eddd3fff84d593",
+      "modified_at_ist": "2026-10-22T20:37:55+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/transfer-to-conference.js",
+      "archive_path": "source/src/app/api/plivo/transfer-to-conference.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 1565,
+      "sha256": "fc8287c9275a1c191868f3031cd133eba0314e779dbbb2155607d0ac05c81cce",
+      "modified_at_ist": "2026-10-01T14:15:03+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/utils.js",
+      "archive_path": "source/src/app/api/plivo/utils.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 5859,
+      "sha256": "d44fdfcee78b1040df28f44d88cd04cf820be9c704630c8598a5601290b8491c",
+      "modified_at_ist": "2026-10-21T22:26:53+05:30"
+    },
+    {
+      "source_path": "src/app/api/plivo/wait-silence/route.js",
+      "archive_path": "source/src/app/api/plivo/wait-silence/route.js",
+      "category": "telephony_route_or_helper_review_required",
+      "bytes": 491,
+      "sha256": "84703c8ce3958e2a923d9e668aea5602976eb1e3313441494f251021da18505b",
+      "modified_at_ist": "2026-09-27T01:25:33+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/ActiveCallPanel.jsx",
+      "archive_path": "source/src/components/CallCenter/ActiveCallPanel.jsx",
+      "category": "protected_softphone_source",
+      "bytes": 30534,
+      "sha256": "2b8510cd009733f523d61e6deaee794a7dc24589dfd8ec6fca2707081bec5051",
+      "modified_at_ist": "2026-11-30T23:24:12+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/BrowserSoftphone.jsx",
+      "archive_path": "source/src/components/CallCenter/BrowserSoftphone.jsx",
+      "category": "call_center_context_review_required",
+      "bytes": 15053,
+      "sha256": "5d7d2f5cadae5a5b6bbb9b4aa6230ee3bd72a0888a901b1bb42de27462b6c09f",
+      "modified_at_ist": "2026-10-01T11:19:18+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/CallAdminAgents.module.css",
+      "archive_path": "source/src/components/CallCenter/CallAdminAgents.module.css",
+      "category": "call_center_context_review_required",
+      "bytes": 11916,
+      "sha256": "24f99292a60655549720785cb6f9e3448db88390cdb6254a5aaffa5274dc1754",
+      "modified_at_ist": "2026-12-18T01:27:49+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/CallAdminModule.jsx",
+      "archive_path": "source/src/components/CallCenter/CallAdminModule.jsx",
+      "category": "call_center_context_review_required",
+      "bytes": 200811,
+      "sha256": "a41630330ab9f3e6110bce8cff07b096cff4b31737eb4aeabf6c18b97e09d7ca",
+      "modified_at_ist": "2026-12-23T12:11:37+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/CallCenterModule.jsx",
+      "archive_path": "source/src/components/CallCenter/CallCenterModule.jsx",
+      "category": "call_center_context_review_required",
+      "bytes": 31203,
+      "sha256": "640231da1231fa1f0605f82f83811942cd4e2ebfe0f7b980ad9baa6f24023ca5",
+      "modified_at_ist": "2026-12-23T12:11:37+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/CallCenterPagination.jsx",
+      "archive_path": "source/src/components/CallCenter/CallCenterPagination.jsx",
+      "category": "call_center_context_review_required",
+      "bytes": 1177,
+      "sha256": "3c190b545a0dcf85d422f312acc3e034028be06f4058446243bdd85a92bba802",
+      "modified_at_ist": "2026-11-15T20:47:53+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/callCenterViewCache.js",
+      "archive_path": "source/src/components/CallCenter/callCenterViewCache.js",
+      "category": "call_center_context_review_required",
+      "bytes": 4093,
+      "sha256": "4cd5c2806e03dedb9b362777436c070226b93ce54ef7697c6145401616eeca22",
+      "modified_at_ist": "2026-11-15T20:19:47+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/CallContacts.module.css",
+      "archive_path": "source/src/components/CallCenter/CallContacts.module.css",
+      "category": "protected_call_contacts_source",
+      "bytes": 11055,
+      "sha256": "e639433f6988d00e99e68b6d1dec858d5db01ff7dcce3d85728e7a7af8b908e1",
+      "modified_at_ist": "2026-12-22T21:51:26+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/CallContactsModule.jsx",
+      "archive_path": "source/src/components/CallCenter/CallContactsModule.jsx",
+      "category": "protected_call_contacts_source",
+      "bytes": 59144,
+      "sha256": "386f91729cac84f2230d47d5bbb1e003cfaec9bdd9fc633fd81d5e266c472e37",
+      "modified_at_ist": "2026-12-22T22:29:26+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/GlobalRecordingDownloader.jsx",
+      "archive_path": "source/src/components/CallCenter/GlobalRecordingDownloader.jsx",
+      "category": "call_center_context_review_required",
+      "bytes": 14086,
+      "sha256": "da1f7f67d94a0ff3d6c9708ec3c08b048fd10cd03221ed8a40725048ea1d91db",
+      "modified_at_ist": "2026-12-22T11:56:53+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/GlobalSoftphoneWidget.jsx",
+      "archive_path": "source/src/components/CallCenter/GlobalSoftphoneWidget.jsx",
+      "category": "protected_softphone_source",
+      "bytes": 123871,
+      "sha256": "8beef7182cf1f3ff7ed384424b9da490f1a1fd2542d3d35b868a81eb0e220b95",
+      "modified_at_ist": "2026-12-23T17:23:32+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/Softphone.module.css",
+      "archive_path": "source/src/components/CallCenter/Softphone.module.css",
+      "category": "protected_softphone_source",
+      "bytes": 23413,
+      "sha256": "7cbafea7dc6da76d6c2228020feeb046281b143fac0a782bcea47551dccfe705",
+      "modified_at_ist": "2026-12-01T19:17:59+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/SoftphoneContactPicker.jsx",
+      "archive_path": "source/src/components/CallCenter/SoftphoneContactPicker.jsx",
+      "category": "softphone_runtime",
+      "bytes": 5798,
+      "sha256": "ed63fdd2a023ec1d7993ce31e2f521ca866390d00f2fc1bd0daa13fba4ddaf0f",
+      "modified_at_ist": "2026-12-01T19:17:59+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/useIncomingRingtone.js",
+      "archive_path": "source/src/components/CallCenter/useIncomingRingtone.js",
+      "category": "protected_softphone_source",
+      "bytes": 6024,
+      "sha256": "06acd0721c970f299f94cd46455af9d0258de30309c1216ce16c5b67c429b69f",
+      "modified_at_ist": "2026-10-24T00:00:21+05:30"
+    },
+    {
+      "source_path": "src/components/CallCenter/useSoftphoneContacts.js",
+      "archive_path": "source/src/components/CallCenter/useSoftphoneContacts.js",
+      "category": "protected_softphone_source",
+      "bytes": 3148,
+      "sha256": "adc44d8ca7b8ae790b39ba621de62c54bc818af20befbcbe6fa223848dbe5235",
+      "modified_at_ist": "2026-10-23T20:16:07+05:30"
+    },
+    {
+      "source_path": "src/components/common/MaskedPhoneDisplay.jsx",
+      "archive_path": "source/src/components/common/MaskedPhoneDisplay.jsx",
+      "category": "shared_lead_call_wiring_review_required",
+      "bytes": 8543,
+      "sha256": "94bca85ca83cb29d35fe0c5d281da5576100d4a5e5374205f40e68cb1da68991",
+      "modified_at_ist": "2026-12-21T16:02:19+05:30"
+    },
+    {
+      "source_path": "src/components/common/MobileTableView.jsx",
+      "archive_path": "source/src/components/common/MobileTableView.jsx",
+      "category": "workspace_reference_only",
+      "bytes": 20501,
+      "sha256": "f66830c136ef761f5ab28b32eb68eb4804c35b73456efd7868ddd30c852aa383",
+      "modified_at_ist": "2026-12-21T15:59:59+05:30"
+    },
+    {
+      "source_path": "src/components/common/StandardTablePagination.jsx",
+      "archive_path": "source/src/components/common/StandardTablePagination.jsx",
+      "category": "workspace_reference_only",
+      "bytes": 8815,
+      "sha256": "abb9c23f0c90c592ad41be75c61ef67327f4efa1b4268b147493b1bfdab16347",
+      "modified_at_ist": "2026-12-21T17:04:08+05:30"
+    },
+    {
+      "source_path": "src/components/common/UniversalBranchSelect.jsx",
+      "archive_path": "source/src/components/common/UniversalBranchSelect.jsx",
+      "category": "workspace_reference_only",
+      "bytes": 21790,
+      "sha256": "bc20e079f1e6c48b41316d4fa6bd5162e750c2be837632d9e76be94181fe825b",
+      "modified_at_ist": "2026-12-22T22:39:02+05:30"
+    },
+    {
+      "source_path": "src/components/CRMContainer.jsx",
+      "archive_path": "source/src/components/CRMContainer.jsx",
+      "category": "workspace_reference_only",
+      "bytes": 675816,
+      "sha256": "5dd096431a2945990b12371473fc885af618fd3e4537dbe3f1f7b3291fcfc604",
+      "modified_at_ist": "2026-12-23T11:04:49+05:30"
+    },
+    {
+      "source_path": "src/components/LeadProfilePanel.jsx",
+      "archive_path": "source/src/components/LeadProfilePanel.jsx",
+      "category": "shared_lead_call_wiring_review_required",
+      "bytes": 236636,
+      "sha256": "a74f4ef3aff3bfdae5fad078ee0745bfa5e0cc84d5c6a10f2985cc2c4d569e78",
+      "modified_at_ist": "2026-12-23T11:56:47+05:30"
+    },
+    {
+      "source_path": "src/components/LeadTable.jsx",
+      "archive_path": "source/src/components/LeadTable.jsx",
+      "category": "shared_lead_call_wiring_review_required",
+      "bytes": 239464,
+      "sha256": "5b98987a0184d851aa4b0a246ac394ff9229cbd3b0845c4c35ed16330219a26d",
+      "modified_at_ist": "2026-12-22T22:29:25+05:30"
+    },
+    {
+      "source_path": "src/components/PremiumProgressLoader.jsx",
+      "archive_path": "source/src/components/PremiumProgressLoader.jsx",
+      "category": "workspace_reference_only",
+      "bytes": 3262,
+      "sha256": "c495ec29caf75cc47d39c1da7955ea73e85378290765de4f5924050ee9ae2c90",
+      "modified_at_ist": "2026-12-21T16:00:08+05:30"
+    },
+    {
+      "source_path": "src/components/TableControls/MultiColumnFilterModal.jsx",
+      "archive_path": "source/src/components/TableControls/MultiColumnFilterModal.jsx",
+      "category": "workspace_reference_only",
+      "bytes": 16217,
+      "sha256": "836aeb64b5a5f60dbb682f5521d285294230e9d14bc29336e1e5a5def05563b7",
+      "modified_at_ist": "2026-12-21T16:03:14+05:30"
+    },
+    {
+      "source_path": "src/components/UserManagement/utils/rolePresets.js",
+      "archive_path": "source/src/components/UserManagement/utils/rolePresets.js",
+      "category": "workspace_reference_only",
+      "bytes": 46469,
+      "sha256": "4852da4ef45f26c4efd03d9107c4aa75e081b0b1a38ad57f12461aef94fce8ca",
+      "modified_at_ist": "2026-12-14T18:41:34+05:30"
+    },
+    {
+      "source_path": "src/config/integrationsConfig.js",
+      "archive_path": "source/src/config/integrationsConfig.js",
+      "category": "workspace_reference_only",
+      "bytes": 5185,
+      "sha256": "a1dce79d3f143261c700a6280f47a0b157dce84e8431455e0923a18613622511",
+      "modified_at_ist": "2026-11-01T00:12:49+05:30"
+    },
+    {
+      "source_path": "src/config/modulesConfig.jsx",
+      "archive_path": "source/src/config/modulesConfig.jsx",
+      "category": "workspace_reference_only",
+      "bytes": 27691,
+      "sha256": "4db04385ec60b7d07d00157e97baf08e8eb7a464c2b0dc04f1127801a7ea1daa",
+      "modified_at_ist": "2026-12-23T00:15:50+05:30"
+    },
+    {
+      "source_path": "src/config/whatsappMessageLogsConfig.js",
+      "archive_path": "source/src/config/whatsappMessageLogsConfig.js",
+      "category": "workspace_reference_only",
+      "bytes": 676,
+      "sha256": "699dd33927a8143c371eff91c2542fe379dd791daf84707ff445e7e2a8dc9f5f",
+      "modified_at_ist": "2026-11-06T22:24:12+05:30"
+    },
+    {
+      "source_path": "src/lib/callCenterContacts.js",
+      "archive_path": "source/src/lib/callCenterContacts.js",
+      "category": "protected_call_contacts_source",
+      "bytes": 51592,
+      "sha256": "00005f0ee2c8cae13a406502cc7bd9323c39331bb9f969613e3d8aef171dc593",
+      "modified_at_ist": "2026-12-02T12:08:22+05:30"
+    },
+    {
+      "source_path": "src/lib/callCenterPageData.js",
+      "archive_path": "source/src/lib/callCenterPageData.js",
+      "category": "shared_telephony_source_review_required",
+      "bytes": 14472,
+      "sha256": "c455c951815eeacc78348be628de7dfff54ecbaae1afbf3ea077002eb87c4a22",
+      "modified_at_ist": "2026-12-23T12:15:51+05:30"
+    },
+    {
+      "source_path": "src/lib/callContactAdminParties.js",
+      "archive_path": "source/src/lib/callContactAdminParties.js",
+      "category": "protected_call_contacts_source",
+      "bytes": 11707,
+      "sha256": "cfbf4ce5117a2c3ca7687b31f20c3ad1f90147bdbf4708d08fa2bddcd3c541f4",
+      "modified_at_ist": "2026-12-02T12:07:59+05:30"
+    },
+    {
+      "source_path": "src/lib/plivoConsultation.js",
+      "archive_path": "source/src/lib/plivoConsultation.js",
+      "category": "protected_softphone_source",
+      "bytes": 39614,
+      "sha256": "9145eb723de6aa84ddfbaa2820eca7fbfd71b395eed78a45e252a40a5f7841bb",
+      "modified_at_ist": "2026-11-30T23:23:37+05:30"
+    },
+    {
+      "source_path": "src/lib/plivoIncomingRouting.js",
+      "archive_path": "source/src/lib/plivoIncomingRouting.js",
+      "category": "protected_softphone_source",
+      "bytes": 30360,
+      "sha256": "151f5da2ada3528022e2141d0b6bc4fe0a7ff7ebd0fc27724f489efa54613bc2",
+      "modified_at_ist": "2026-11-30T16:48:38+05:30"
+    },
+    {
+      "source_path": "src/lib/saasSeatLimits.js",
+      "archive_path": "source/src/lib/saasSeatLimits.js",
+      "category": "workspace_reference_only",
+      "bytes": 12302,
+      "sha256": "0aeb6b942c240d93263b206e472b9a040d1bc344c8383730e25169c1bc4bb85a",
+      "modified_at_ist": "2026-11-28T00:26:22+05:30"
+    },
+    {
+      "source_path": "src/lib/serverAuthGuard.js",
+      "archive_path": "source/src/lib/serverAuthGuard.js",
+      "category": "shared_telephony_source_review_required",
+      "bytes": 20315,
+      "sha256": "16289484934b3635744afbe59ceca86b686fdd38af623985c2e3dabba08339be",
+      "modified_at_ist": "2026-12-08T20:49:40+05:30"
+    },
+    {
+      "source_path": "src/lib/softphoneConnectionRecovery.js",
+      "archive_path": "source/src/lib/softphoneConnectionRecovery.js",
+      "category": "protected_softphone_source",
+      "bytes": 7563,
+      "sha256": "b33e0549f7a1cbcf1807e704a29840510568dba749ab0ed1009039c9f1940147",
+      "modified_at_ist": "2026-12-23T17:23:22+05:30"
+    },
+    {
+      "source_path": "src/lib/softphoneIncomingCall.js",
+      "archive_path": "source/src/lib/softphoneIncomingCall.js",
+      "category": "protected_softphone_source",
+      "bytes": 2303,
+      "sha256": "7938f127f99e58fe1e6c28fe51e97e4797227936814745737c21162b37d35543",
+      "modified_at_ist": "2026-10-20T23:33:12+05:30"
+    },
+    {
+      "source_path": "src/utils/branchAccess.js",
+      "archive_path": "source/src/utils/branchAccess.js",
+      "category": "workspace_reference_only",
+      "bytes": 22673,
+      "sha256": "04f8d773e6a3cba55734538b000852afaf2e0cb5c634e9114237162a47648aa9",
+      "modified_at_ist": "2026-12-22T22:24:20+05:30"
+    },
+    {
+      "source_path": "src/utils/callContactsLocalDb.js",
+      "archive_path": "source/src/utils/callContactsLocalDb.js",
+      "category": "protected_call_contacts_source",
+      "bytes": 3668,
+      "sha256": "e7e3ccfa8980ed7f4ffedd661ab358aa499dcab2c809e7389df0d109374635c1",
+      "modified_at_ist": "2026-11-30T23:24:58+05:30"
+    },
+    {
+      "source_path": "src/utils/offlineSync.js",
+      "archive_path": "source/src/utils/offlineSync.js",
+      "category": "workspace_reference_only",
+      "bytes": 86244,
+      "sha256": "b35993a0695f872a6b0830617ae0595b06bc08dda8bd29915a9ebd7ba7096f4a",
+      "modified_at_ist": "2026-12-23T11:45:54+05:30"
+    },
+    {
+      "source_path": "src/utils/permissionUtils.js",
+      "archive_path": "source/src/utils/permissionUtils.js",
+      "category": "workspace_reference_only",
+      "bytes": 29359,
+      "sha256": "3e029a5c0150354ee3660b508907c5948c5930c64ce79330672dfd254e9086a1",
+      "modified_at_ist": "2026-12-17T00:01:52+05:30"
+    },
+    {
+      "source_path": "src/utils/platformDetection.js",
+      "archive_path": "source/src/utils/platformDetection.js",
+      "category": "workspace_reference_only",
+      "bytes": 12577,
+      "sha256": "d3e5c5adbf82567892e84a6f5184d31caf31336232e102a29bcafc2227bcf994",
+      "modified_at_ist": "2026-11-10T13:19:57+05:30"
+    },
+    {
+      "source_path": "src/utils/saasEntitlements.js",
+      "archive_path": "source/src/utils/saasEntitlements.js",
+      "category": "workspace_reference_only",
+      "bytes": 11871,
+      "sha256": "9e8882265f08033d4c70e7a8f279bd1abf924ff6b209bf33df726e0de6086358",
+      "modified_at_ist": "2026-12-14T17:56:10+05:30"
+    },
+    {
+      "source_path": "src/utils/supabase/adminClient.js",
+      "archive_path": "source/src/utils/supabase/adminClient.js",
+      "category": "workspace_reference_only",
+      "bytes": 236,
+      "sha256": "cc95bab4a72a34a9312263496ffc79e93477200e592c956935c053126e4b07fc",
+      "modified_at_ist": "2026-08-28T13:57:28+05:30"
+    },
+    {
+      "source_path": "src/utils/supabase/client.js",
+      "archive_path": "source/src/utils/supabase/client.js",
+      "category": "workspace_reference_only",
+      "bytes": 212,
+      "sha256": "5e1b695e36eb4414f855d0750103f911b0626650c5a75588046bc64a99823bb3",
+      "modified_at_ist": "2026-05-27T11:44:59+05:30"
+    },
+    {
+      "source_path": "src/utils/supabase/middleware.js",
+      "archive_path": "source/src/utils/supabase/middleware.js",
+      "category": "workspace_reference_only",
+      "bytes": 3937,
+      "sha256": "66b0dbf26dce9f06b6965f8893ed2dafe84a9d825c5037e960be1c8be9e4bf7c",
+      "modified_at_ist": "2026-12-15T16:38:09+05:30"
+    },
+    {
+      "source_path": "src/utils/supabase/server.js",
+      "archive_path": "source/src/utils/supabase/server.js",
+      "category": "workspace_reference_only",
+      "bytes": 806,
+      "sha256": "f66ac7b427c93884ceb9b9b95f5402f39bcddf9668c717f5c6cb77e32a10ba8f",
+      "modified_at_ist": "2026-05-27T11:56:42+05:30"
+    },
+    {
+      "source_path": "src/utils/tableColumnResize.js",
+      "archive_path": "source/src/utils/tableColumnResize.js",
+      "category": "workspace_reference_only",
+      "bytes": 6561,
+      "sha256": "1252ceba29036e8800054299d5d1d570cd3db0705edac4a728a2f26928f8ded1",
+      "modified_at_ist": "2026-10-05T23:09:16+05:30"
+    },
+    {
+      "source_path": "src/utils/telephonyConfig.js",
+      "archive_path": "source/src/utils/telephonyConfig.js",
+      "category": "shared_telephony_source_review_required",
+      "bytes": 6883,
+      "sha256": "940181d8de79b95237ced437368a4b3884710cee0ac40f4612dd82ddb7eb370b",
+      "modified_at_ist": "2026-10-22T20:37:55+05:30"
+    },
+    {
+      "source_path": "tests/call-admin-agents.test.mjs",
+      "archive_path": "source/tests/call-admin-agents.test.mjs",
+      "category": "regression_test",
+      "bytes": 42709,
+      "sha256": "8aafb170defdb0fc790ba5a8858e2df5b1e5a528f9ba7bcba83e6f203457bb68",
+      "modified_at_ist": "2026-10-26T11:46:36+05:30"
+    },
+    {
+      "source_path": "tests/call-admin-endpoints.test.mjs",
+      "archive_path": "source/tests/call-admin-endpoints.test.mjs",
+      "category": "regression_test",
+      "bytes": 8697,
+      "sha256": "434bc43b8a2c7d62dbf41bd69a5a3fd509131bf4d9ee61629337f85c2f69877a",
+      "modified_at_ist": "2026-10-26T11:37:57+05:30"
+    },
+    {
+      "source_path": "tests/call-center-contacts.test.mjs",
+      "archive_path": "source/tests/call-center-contacts.test.mjs",
+      "category": "regression_test",
+      "bytes": 23772,
+      "sha256": "66ebf647cef5cb9693ce50738e15c66a90aa7faae1c0b2f16be3dc9bdf677e1b",
+      "modified_at_ist": "2026-12-02T12:09:08+05:30"
+    },
+    {
+      "source_path": "tests/call-center-pages.test.mjs",
+      "archive_path": "source/tests/call-center-pages.test.mjs",
+      "category": "regression_test",
+      "bytes": 20152,
+      "sha256": "ec06093d072d404dc2f97cf216c63ef6131f1a81ebbde6499c3da4878bc99d56",
+      "modified_at_ist": "2026-11-15T21:06:35+05:30"
+    },
+    {
+      "source_path": "tests/lead-profile-direct-call.test.mjs",
+      "archive_path": "source/tests/lead-profile-direct-call.test.mjs",
+      "category": "regression_test",
+      "bytes": 10640,
+      "sha256": "09b656e3a31cf97480ee8a14d47cc29b5cd30e6db197546ddd17cbcf7157a2b8",
+      "modified_at_ist": "2026-12-16T17:52:26+05:30"
+    },
+    {
+      "source_path": "tests/plivo-consultation.test.mjs",
+      "archive_path": "source/tests/plivo-consultation.test.mjs",
+      "category": "regression_test",
+      "bytes": 67839,
+      "sha256": "45e999ce7fb8fdf6047f09127313232366e17230f9759401666b70b8c4a1c5ee",
+      "modified_at_ist": "2026-11-30T23:32:14+05:30"
+    },
+    {
+      "source_path": "tests/plivo-incoming-routing.test.mjs",
+      "archive_path": "source/tests/plivo-incoming-routing.test.mjs",
+      "category": "regression_test",
+      "bytes": 29929,
+      "sha256": "4ae8c91cef38f1a3814d0f2f0ed8a579f1dfaea73744f19507def83877a5d9ef",
+      "modified_at_ist": "2026-11-30T16:29:11+05:30"
+    },
+    {
+      "source_path": "tests/plivo-outbound-dial.test.mjs",
+      "archive_path": "source/tests/plivo-outbound-dial.test.mjs",
+      "category": "regression_test",
+      "bytes": 6884,
+      "sha256": "fb18bbe4bcc26551255684f29d1874b09497f933f38bff35f0163bb3dd15dfbd",
+      "modified_at_ist": "2026-10-21T22:26:53+05:30"
+    },
+    {
+      "source_path": "tests/plivo-outcomes.test.mjs",
+      "archive_path": "source/tests/plivo-outcomes.test.mjs",
+      "category": "regression_test",
+      "bytes": 9837,
+      "sha256": "aee205998742d9619d9cbc0e3008bd4383b7bb428daf2c955e8746f37e368558",
+      "modified_at_ist": "2026-12-23T17:21:04+05:30"
+    },
+    {
+      "source_path": "tests/plivo-start-call.test.mjs",
+      "archive_path": "source/tests/plivo-start-call.test.mjs",
+      "category": "regression_test",
+      "bytes": 14497,
+      "sha256": "0fe8d08276fa0a73ee2efcbfd5727d3ef39868cd32116644a72c60e750b221c6",
+      "modified_at_ist": "2026-12-23T17:20:53+05:30"
+    },
+    {
+      "source_path": "tests/softphone-connection-recovery.test.mjs",
+      "archive_path": "source/tests/softphone-connection-recovery.test.mjs",
+      "category": "regression_test",
+      "bytes": 8735,
+      "sha256": "03d2e2d8ebd3735097f3090b067f55759c24f4ce2c01d73092b14871c9e737cb",
+      "modified_at_ist": "2026-12-23T17:21:29+05:30"
+    },
+    {
+      "source_path": "tests/softphone-contact-lookup.test.mjs",
+      "archive_path": "source/tests/softphone-contact-lookup.test.mjs",
+      "category": "regression_test",
+      "bytes": 19244,
+      "sha256": "96ad4c1784252bedd432c5cc54ad3b318503be7cb27c748195e2e768c482283e",
+      "modified_at_ist": "2026-10-23T20:31:15+05:30"
+    },
+    {
+      "source_path": "tests/softphone-contact-picker.test.mjs",
+      "archive_path": "source/tests/softphone-contact-picker.test.mjs",
+      "category": "regression_test",
+      "bytes": 31000,
+      "sha256": "69807f9aaf36bfa73d5f8772691e84b702cd1a448afaa38603cd6e6e7b2b63d0",
+      "modified_at_ist": "2026-12-02T12:09:14+05:30"
+    },
+    {
+      "source_path": "tests/softphone-incoming-call.test.mjs",
+      "archive_path": "source/tests/softphone-incoming-call.test.mjs",
+      "category": "regression_test",
+      "bytes": 6251,
+      "sha256": "a841f004800c0234dec251e6f02a98156f2483445d11ad684f57130740d59df0",
+      "modified_at_ist": "2026-10-20T23:32:56+05:30"
+    },
+    {
+      "source_path": "tests/softphone-incoming-ringtone.test.mjs",
+      "archive_path": "source/tests/softphone-incoming-ringtone.test.mjs",
+      "category": "regression_test",
+      "bytes": 34323,
+      "sha256": "28e4989b4ca73b31ed62eb1c4af698da13023cc5e1aec5be7b87abc35078d9c6",
+      "modified_at_ist": "2026-11-30T16:43:39+05:30"
+    },
+    {
+      "source_path": "tests/softphone-widget-effects.test.mjs",
+      "archive_path": "source/tests/softphone-widget-effects.test.mjs",
+      "category": "regression_test",
+      "bytes": 44801,
+      "sha256": "f65c2181560b9a150b8ce8c5e2c71be7834bc665f4424aedf229624a73f57bd4",
+      "modified_at_ist": "2026-12-23T17:23:44+05:30"
+    }
+  ]
+}

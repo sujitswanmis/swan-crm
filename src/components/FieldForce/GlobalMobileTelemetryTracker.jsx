@@ -11,6 +11,7 @@ import { getTodayUserAttendanceStatus } from '@/app/actions/fieldTasks';
 import { detectClientPlatform, PLATFORM_LABELS } from '@/utils/platformDetection';
 import { flushOfflineVault, queueOfflineGpsPing } from '@/utils/offlineLocationVault';
 import { initAttendanceReminderScheduler } from '@/utils/attendanceReminderScheduler';
+import { saveLastRealGpsFix } from '@/utils/geoAttendance';
 
 function calculateHaversineMeters(lat1, lon1, lat2, lon2) {
   if (!lat1 || !lon1 || !lat2 || !lon2) return 0;
@@ -507,7 +508,8 @@ export default function GlobalMobileTelemetryTracker({
 
       setGpsAlert(null);
 
-      // Broadcast accurate GPS coordinates to active UI views (e.g. FieldMobileDashboard)
+      // Broadcast accurate GPS coordinates to active UI views & persist warm fix for instant punch
+      saveLastRealGpsFix({ lat, lng, accuracy, timestamp: pos.timestamp || Date.now() });
       try {
         window.dispatchEvent(new CustomEvent('spc_mobile_gps_fix', { detail: { lat, lng, accuracy } }));
       } catch {

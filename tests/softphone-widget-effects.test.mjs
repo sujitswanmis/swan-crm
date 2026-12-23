@@ -5,12 +5,14 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import React from 'react';
 import { createIncomingCallGuard, incomingCallUuid } from '../src/lib/softphoneIncomingCall.js';
+import { createSoftphoneConnectionRecovery } from '../src/lib/softphoneConnectionRecovery.js';
 import { normalizeIndianPhoneNumber } from '../src/app/api/plivo/phone-number.js';
 
 const require = createRequire(import.meta.url);
 const swc = require('next/dist/build/swc');
 await swc.loadBindings();
-const widgetCode = swc.transformSync(fs.readFileSync(new URL('../src/components/CallCenter/GlobalSoftphoneWidget.jsx', import.meta.url), 'utf8'), {
+const widgetCode = swc.transformSync(fs.readFileSync(new URL('../src/components/CallCenter/GlobalSoftphoneWidget.jsx', import.meta.url), 'utf8') +
+  '\nexport { protectPlivoLogs, protectSpeakerOutput };', {
   filename: 'GlobalSoftphoneWidget.jsx',
   jsc: { parser: { syntax: 'ecmascript', jsx: true }, target: 'es2022', transform: { react: { runtime: 'classic' } } },
   module: { type: 'commonjs' }
@@ -98,7 +100,7 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
   };
   const loaded = { exports: {} };
   vm.runInNewContext(widgetCode, {
-    module: loaded, exports: loaded.exports, window, localStorage, Date: ClockDate, CustomEvent,
+    module: loaded, exports: loaded.exports, window, document: { querySelectorAll: () => window.speakers || [] }, localStorage, Date: ClockDate, CustomEvent,
     alert: message => errors.push(message),
     setTimeout: (fn, delay) => schedule('timeout', fn, delay), clearTimeout: cancel,
     setInterval: (fn, delay) => schedule('interval', fn, delay), clearInterval: cancel,
@@ -120,7 +122,7 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     ringing: /if \(hasActiveSession/,
     launcher: /LAUNCHER_(?:STATE|REQUEST|RETRY)_EVENT/,
     visibility: /window.addEventListener\(['"]open-softphone/,
-    chooser: /handleMakeCallEvent|if \(!directCallChoice\)|if \(!directChoiceNumber\)/
+    chooser: /handleMakeCallEvent|if \(!directCallChoice\)|if \(!directChoiceNumber\)|dialScopeRef.current =/
   };
   // The SDK lifecycle is exercised separately. Its nested callbacks also
   // assign refs, but must not be mistaken for the small ref-sync effects.
@@ -128,7 +130,7 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     (/(?:activeSession|optimisticCall|agentData)Ref\.current =/.test(String(fn)) ||
       /handleStartCallRef.current =/.test(String(fn)) || effects.some(name => effectPatterns[name].test(String(fn))));
   let tree = [];
-  const h = { state, requests, errors, tasks, storage, props, refs, bus: { listeners, events },
+  const h = { state, requests, errors, tasks, storage, props, refs, window, helpers: loaded.exports, bus: { listeners, events },
     emit(type, detail) { window.dispatchEvent(new CustomEvent(type, { detail })); },
     directCall(number, options) { window.__crm_direct_call(number, options); },
     sessionUpdate(payload) { sessionListener(payload); },
@@ -163,8 +165,132 @@ function fixture({ effects = [], session = null, activeCall = null, optimisticCa
     unmount() { for (const effect of registeredEffects) effect.cleanup?.(); }
   };
   h.render();
+  if (component === 'widget') refs[2].current = { readyForCall: () => true, cancelWait() {} };
   return h;
 }
+
+test('Plivo log guard bounds valid JSON, handles corrupt and full storage and leaves other keys alone', () => {
+  const h = fixture();
+  class Storage {
+    data = new Map();
+    setItem(k, v) { if (this.full) throw new DOMException('Full', 'QuotaExceededError'); this.data.set(k, v); }
+    getItem(k) { return this.data.get(k) ?? null; }
+    removeItem(k) { this.data.delete(k); }
+  }
+  const storage = new Storage(), other = new Storage(), original = Storage.prototype.setItem;
+  const key = 'PlivoLogStorage';
+  storage.setItem(key, 'malformed'); storage.setItem('session', 'keep');
+  h.window.localStorage = storage;
+  const release = h.helpers.protectPlivoLogs(), releaseSecond = h.helpers.protectPlivoLogs();
+  assert.equal(storage.getItem(key), null);
+  storage.setItem(key, JSON.stringify('\n'.repeat(90000) + 'newest'));
+  assert.ok(storage.getItem(key).length <= 65536);
+  assert.ok(JSON.parse(storage.getItem(key)).endsWith('newest'));
+  release();
+  storage.full = other.full = true;
+  assert.doesNotThrow(() => storage.setItem(key, '"test"'));
+  assert.equal(storage.getItem('session'), 'keep');
+  assert.throws(() => storage.setItem('session', 'replace'), /Full/);
+  assert.throws(() => other.setItem(key, '"test"'), /Full/);
+  releaseSecond();
+  assert.equal(Storage.prototype.setItem, original);
+});
+
+test('missing speaker falls back to system output, valid device works and cleanup restores SDK methods', async () => {
+  const h = fixture(), selected = [], sinks = [], messages = [];
+  let changed, available = true;
+  h.window.navigator.mediaDevices = {
+    enumerateDevices: async () => available ? [{ kind: 'audiooutput', deviceId: 'usb' }] : [],
+    addEventListener(name, fn) { if (name === 'devicechange') changed = fn; },
+    removeEventListener(name, fn) { if (fn === changed) changed = null; },
+  };
+  h.window.speakers = [{ sinkId: 'usb', async setSinkId(id) { this.sinkId = id; sinks.push(id); } }];
+  const speakers = { set(id) { selected.push(id); return true; } };
+  const client = { audio: { speakerDevices: speakers } };
+  const release = h.helpers.protectSpeakerOutput(client, msg => messages.push(msg));
+  await flush();
+  client.audio.speakerDevices.set('usb');
+  available = false; await changed();
+  for (const id of ['usb', ' ', 'default']) client.audio.speakerDevices.set(id);
+  assert.deepEqual(selected, ['usb']);
+  assert.deepEqual(sinks, ['']);
+  assert.equal(messages.length, 1);
+  release();
+  assert.equal(changed, null);
+  assert.equal(client.audio.speakerDevices, speakers);
+});
+
+const reply = (status, data) => ({ ok: status === 200, status, headers: { get: () => 'application/json' }, json: async () => data });
+const unregistered = () => reply(409, { code: 'ENDPOINT_NOT_REGISTERED', dialStarted: false });
+
+test('only a definite pre-dial rejection is retried once, using the original room and number', async () => {
+  let resume, attempts = 0, dials = 0;
+  const h = fixture({ effects: ['chooser'], fetcher: async () => {
+    if (!attempts++) return unregistered();
+    dials++;
+    return reply(200, { session: connectedSession() });
+  } });
+  h.refs[2].current = { readyForCall: () => true, recoverRegistration(force) {
+    assert.equal(force, true); return new Promise(resolve => { resume = resolve; });
+  } };
+  h.directCall('9876543210', { source: 'lead-data' }); await flush();
+  h.directCall('9123456789', { source: 'lead-data' });
+  assert.equal(attempts, 1); assert.equal(dials, 0);
+  resume(true); await flush();
+  assert.equal(dials, 1);
+  assert.equal(h.requests[0].init.body, h.requests[1].init.body);
+  h.unmount();
+});
+
+test('ambiguous responses, provider failures and dropped requests are never replayed', async () => {
+  for (const fetcher of [async () => reply(409, { code: 'ENDPOINT_NOT_REGISTERED' }),
+    async () => reply(502, { error: 'failed' }), async () => { throw new Error('dropped'); }]) {
+    const h = fixture({ effects: ['chooser'], fetcher });
+    h.directCall('9876543210', { source: 'lead-data' }); await flush();
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.state[slots.optimisticCall], null);
+    h.unmount();
+  }
+});
+
+test('a stale SDK recovers once and a second server rejection leaves the widget disconnected', async () => {
+  const h = fixture({ effects: ['chooser'], fetcher: async () => unregistered() });
+  let registered = true, logouts = 0, signins = 0, retry;
+  const recovery = createSoftphoneConnectionRecovery({
+    client: { isConnected: () => registered, isRegistered: () => registered,
+      logout() { logouts++; registered = false; recovery.loggedOut(); } },
+    onState: state => { h.state[3] = state.status; },
+    authenticate: async () => { signins++; registered = true; recovery.registered(); return { accepted: true }; },
+    schedule(fn, ms) { if (ms === 2000) retry = fn; return ms; }, cancel() {}
+  });
+  h.refs[2].current = recovery;
+  recovery.registered();
+  h.directCall('9876543210', { source: 'lead-data' }); await flush();
+  assert.equal(h.state[3], 'connecting');
+  assert.equal(logouts, 1);
+  retry(); await flush();
+  assert.equal(signins, 1);
+  assert.equal(h.requests.length, 2);
+  assert.equal(h.state[3], 'error');
+  assert.equal(recovery.readyForCall(), false);
+  assert.equal(h.state[slots.optimisticCall], null);
+  recovery.destroy(); h.unmount();
+});
+
+test('a changed branch or expired click cannot start a delayed browser call', async () => {
+  for (const reason of ['branch', 'expired']) {
+    const h = fixture({ effects: ['chooser'], fetcher: async () => unregistered() });
+    let resume;
+    h.refs[2].current = { readyForCall: () => true, recoverRegistration: () => new Promise(resolve => { resume = resolve; }) };
+    h.directCall('9876543210', { source: 'lead-data' }); await flush();
+    if (reason === 'branch') { h.props.adminCompanyFilter = 'Another branch'; h.render(); }
+    else h.advance(18000);
+    resume(true); await flush();
+    assert.equal(h.requests.length, 1);
+    assert.equal(h.state[slots.optimisticCall], null);
+    h.unmount();
+  }
+});
 
 test('direct call opens a scoped chooser, cancellation places no call, and confirmation sends exactly one selected method', async () => {
   let finish;
@@ -696,8 +822,8 @@ test('header feedback is user-scoped and ignores late updates after unmount', ()
 test('CRM opts into one header launcher and its styles do not create a fixed footer overlay', () => {
   const crm = fs.readFileSync(new URL('../src/components/CRMContainer.jsx', import.meta.url), 'utf8');
   assert.equal((crm.match(/<SoftphoneHeaderLauncher\b/g) || []).length, 1);
-  assert.match(crm, /isCallingEntitled && \(\s*<SoftphoneHeaderLauncher userId=\{userId\} \/>/);
-  assert.match(crm, /isCallingEntitled && <GlobalSoftphoneWidget userId=\{userId\} launcherPlacement="header" tenantId=\{effectiveTenantId\} adminCompanyFilter=\{adminCompanyFilter\} \/>/);
+  assert.match(crm, /isCallingEntitled && !isThemePreview && \(\s*<SoftphoneHeaderLauncher userId=\{userId\} \/>/);
+  assert.match(crm, /isCallingEntitled && !isThemePreview && <GlobalSoftphoneWidget userId=\{userId\} launcherPlacement="header" tenantId=\{effectiveTenantId\} adminCompanyFilter=\{adminCompanyFilter\} \/>/);
   const css = fs.readFileSync(new URL('../src/components/CallCenter/Softphone.module.css', import.meta.url), 'utf8');
   assert.match(css, /\.launcherRoot\.headerLauncher\s*\{[^}]*position:\s*relative;[^}]*inset:\s*auto;[^}]*z-index:\s*auto;/);
   assert.match(css, /\.launcherButton\.headerLauncherButton\s*\{[^}]*width:\s*36px;[^}]*height:\s*36px;/);
