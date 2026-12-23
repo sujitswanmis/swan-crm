@@ -13,6 +13,13 @@ import { sendLeadToParty } from '@/app/actions/partyHandoff';
 import { getFieldHistoryForLead, createFieldTask, updateFieldTask, getLeadFieldAssignmentSummaries } from '@/app/actions/fieldTasks';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
+import { getTenantProducts } from '@/app/actions/tenantProducts';
+import {
+  resolveCanonicalProductTenant,
+  isProductActiveFlag,
+  getCachedActiveProductsSync,
+  syncTenantProductsDelta
+} from '@/utils/tenantProductsLocalDb';
 import LeadWorkSessionBar, { LeadWorkSessionsHistoryList, isAdminOrSuperAdminRole } from './LeadWorkSessionBar';
 
 // Standard 7 CRM Stages Fallback Definition
@@ -64,6 +71,92 @@ const DEFAULT_BUSINESS_TYPES = [
   'Service Provider',
   'Other'
 ];
+
+const CALLING_STATUS_OPTIONS = [
+  'Pending Confirmation',
+  'Call Allowed',
+  'Do Not Call'
+];
+
+const PRODUCT_CATEGORY_OPTIONS = [
+  'Implements',
+  'Sparepart',
+  'Both'
+];
+
+function normalizeInterestedProducts(raw) {
+  if (!raw) return [];
+  let list = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        list = Array.isArray(parsed) ? parsed : [trimmed];
+      } catch {
+        list = trimmed.split(',').map(v => v.trim());
+      }
+    } else {
+      list = trimmed.split(',').map(v => v.trim());
+    }
+  }
+  const seen = new Set();
+  const result = [];
+  for (const item of list) {
+    const label = typeof item === 'object' && item !== null
+      ? String(item.name || item.label || '').trim()
+      : String(item || '').trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(label);
+  }
+  return result;
+}
+
+function classifyProductBucket(product) {
+  const cat = String(product?.category || '').trim().toLowerCase();
+  if (!cat) return 'Other';
+  if (cat.includes('spare')) return 'Sparepart';
+  if (cat.includes('implement') || cat.includes('primary') || cat.includes('secondary')) return 'Implements';
+  return 'Other';
+}
+
+function filterActiveProductsByCategory(products = [], category = '') {
+  if (!category) return [];
+  const seenNames = new Set();
+  const filtered = [];
+  for (const p of products) {
+    if (!isProductActiveFlag(p)) continue;
+    const name = String(p?.name || '').trim();
+    if (!name) continue;
+    const bucket = classifyProductBucket(p);
+    const matches = category === 'Both'
+      ? (bucket === 'Implements' || bucket === 'Sparepart')
+      : bucket === category;
+    if (!matches) continue;
+    const dedupeKey = name.toLowerCase();
+    if (seenNames.has(dedupeKey)) continue;
+    seenNames.add(dedupeKey);
+    filtered.push({
+      id: p.id || name,
+      name,
+      sku: String(p.sku || '').trim(),
+      category: String(p.category || '').trim(),
+      sub_category: String(p.sub_category || '').trim(),
+      bucket
+    });
+  }
+  filtered.sort((a, b) => {
+    if (a.bucket !== b.bucket) return a.bucket.localeCompare(b.bucket);
+    return a.name.localeCompare(b.name);
+  });
+  return filtered;
+}
 
 const stagePrefix = /^S?0?([1-8])(?:\s*[-–—:]\s*|$)/i;
 const statusKey = text => text.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -981,6 +1074,22 @@ export default function LeadProfilePanel({
   const [currentRequirement, setCurrentRequirement] = useState(lead?.requirement || '');
   const [currentInvestment, setCurrentInvestment] = useState(lead?.investment || '');
   const [currentBuyingTimeline, setCurrentBuyingTimeline] = useState(lead?.buying_timeline || '');
+  const [currentCallingStatus, setCurrentCallingStatus] = useState(lead?.calling_status || 'Pending Confirmation');
+  const [currentProductCategory, setCurrentProductCategory] = useState(lead?.product_category || '');
+  const [currentInterestedProducts, setCurrentInterestedProducts] = useState(() => normalizeInterestedProducts(lead?.interested_products));
+  const [isProductDropdownOpen, setIsProductDropdownOpen] = useState(false);
+  const [productSearch, setProductSearch] = useState('');
+  const [catalogProducts, setCatalogProducts] = useState(
+    () => getCachedActiveProductsSync(lead?.tenant_id || lead?.our_company || company || '') || []
+  );
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
+  const [productsLoadError, setProductsLoadError] = useState('');
+  const productDropdownRef = useRef(null);
+  const productFetchSeqRef = useRef(0);
+  const productSaveTimerRef = useRef(null);
+  const pendingProductsSaveRef = useRef(null);
+  const flushProductsSaveRef = useRef(null);
+  const activeLeadIdRef = useRef(lead?.id || null);
   const [savingField, setSavingField] = useState(null);
   const [savedFieldSuccess, setSavedFieldSuccess] = useState(null);
   const [clientStatuses, setClientStatuses] = useState(DEFAULT_CLIENT_STATUSES);
@@ -1090,8 +1199,126 @@ export default function LeadProfilePanel({
       setCurrentRequirement(l.requirement || '');
       setCurrentInvestment(l.investment || '');
       setCurrentBuyingTimeline(l.buying_timeline || '');
+      setCurrentCallingStatus(l.calling_status || 'Pending Confirmation');
+      setCurrentProductCategory(l.product_category || '');
+      setCurrentInterestedProducts(normalizeInterestedProducts(l.interested_products));
     }
-  }, [lead?.id, activeLead?.status, activeLead?.client_status, activeLead?.clientStatus, activeLead?.priority, activeLead?.business_type, activeLead?.requirement, activeLead?.investment, activeLead?.buying_timeline, stages]);
+  }, [lead?.id, activeLead?.status, activeLead?.client_status, activeLead?.clientStatus, activeLead?.priority, activeLead?.business_type, activeLead?.requirement, activeLead?.investment, activeLead?.buying_timeline, activeLead?.calling_status, activeLead?.product_category, activeLead?.interested_products, stages]);
+
+  useEffect(() => {
+    activeLeadIdRef.current = lead?.id || null;
+  }, [lead?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (productSaveTimerRef.current) {
+        clearTimeout(productSaveTimerRef.current);
+        productSaveTimerRef.current = null;
+      }
+      if (pendingProductsSaveRef.current) {
+        flushProductsSaveRef.current?.();
+      }
+    };
+  }, []);
+
+  // Canonical tenant key ensures NSMLR, NSTLP, and tenant UUID all share ONE LocalDB cache entry
+  const rawProductTenantInput = String(activeLead?.tenant_id || lead?.tenant_id || activeLead?.our_company || lead?.our_company || company || '').trim();
+  const canonicalProductTenant = useMemo(() => resolveCanonicalProductTenant(rawProductTenantInput), [rawProductTenantInput]);
+  const productTenantKey = canonicalProductTenant.key;
+  const productTenantId = canonicalProductTenant.tenantId;
+
+  const loadActiveCatalogProducts = useCallback(async (forceRefresh = false) => {
+    if (!productTenantKey) return;
+    const seq = ++productFetchSeqRef.current;
+    const syncCached = getCachedActiveProductsSync(productTenantId || productTenantKey);
+    const hasSyncCache = Array.isArray(syncCached) && syncCached.length > 0;
+    if (hasSyncCache) {
+      setCatalogProducts(syncCached);
+      setProductsLoadError('');
+    }
+    if (forceRefresh || !hasSyncCache) {
+      setIsLoadingProducts(true);
+    }
+    setProductsLoadError('');
+    try {
+      const outcome = await syncTenantProductsDelta({
+        supabase,
+        tenantInput: productTenantId || productTenantKey,
+        forceFull: forceRefresh,
+        fallbackLoader: (meta) => getTenantProducts(meta.tenantId || meta.key, 'ALL'),
+        onCached: (activeCached) => {
+          if (seq === productFetchSeqRef.current && Array.isArray(activeCached) && activeCached.length > 0) {
+            setCatalogProducts(activeCached);
+            setProductsLoadError('');
+            if (!forceRefresh) setIsLoadingProducts(false);
+          }
+        }
+      });
+      if (seq !== productFetchSeqRef.current) return;
+      if (outcome?.success) {
+        setCatalogProducts(Array.isArray(outcome.products) ? outcome.products : []);
+        setProductsLoadError('');
+      } else {
+        setProductsLoadError(outcome?.error || 'Could not load active product list.');
+      }
+    } catch (err) {
+      if (seq === productFetchSeqRef.current) {
+        setProductsLoadError(err?.message || 'Could not load active product list.');
+      }
+    } finally {
+      if (seq === productFetchSeqRef.current) setIsLoadingProducts(false);
+    }
+  }, [productTenantKey, productTenantId, supabase]);
+
+  useEffect(() => {
+    if (!isOpen || !productTenantKey) return;
+    loadActiveCatalogProducts(false);
+  }, [isOpen, productTenantKey, loadActiveCatalogProducts]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isOpen) return;
+    const onProductsUpdated = () => { loadActiveCatalogProducts(true); };
+    window.addEventListener('crm_products_updated', onProductsUpdated);
+    return () => window.removeEventListener('crm_products_updated', onProductsUpdated);
+  }, [isOpen, loadActiveCatalogProducts]);
+
+  useEffect(() => {
+    if (!isProductDropdownOpen) return;
+    const handleOutside = (e) => {
+      if (productDropdownRef.current && !productDropdownRef.current.contains(e.target)) {
+        if (pendingProductsSaveRef.current) flushProductsSaveRef.current?.();
+        setIsProductDropdownOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        if (pendingProductsSaveRef.current) flushProductsSaveRef.current?.();
+        setIsProductDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isProductDropdownOpen]);
+
+  const categoryActiveProducts = useMemo(
+    () => filterActiveProductsByCategory(catalogProducts, currentProductCategory),
+    [catalogProducts, currentProductCategory]
+  );
+
+  const visibleProductOptions = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return categoryActiveProducts;
+    return categoryActiveProducts.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      p.sku.toLowerCase().includes(q) ||
+      p.sub_category.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q)
+    );
+  }, [categoryActiveProducts, productSearch]);
 
   useEffect(() => {
     if (propStages && propStages.length > 0) {
@@ -1532,6 +1759,288 @@ export default function LeadProfilePanel({
     }
   };
 
+  // Atomic updater for Calling Status & Product Category (+ auto-clear incompatible products)
+  const saveLeadAttributesPatch = async (patchObj, spinnerKey, displayLabel, noteTextOverride) => {
+    if (!currentLead || !currentLead.id || !patchObj || Object.keys(patchObj).length === 0) return false;
+    if (savingField === spinnerKey) return false;
+    if (!requireWorkCheckIn(displayLabel || 'Lead Detail अपडेट')) return false;
+    workSessionBarRef.current?.recordAction?.('field_updated');
+
+    const prevCallingStatus = currentCallingStatus;
+    const prevCategory = currentProductCategory;
+    const prevProducts = currentInterestedProducts;
+
+    if (patchObj.calling_status !== undefined) setCurrentCallingStatus(patchObj.calling_status || 'Pending Confirmation');
+    if (patchObj.product_category !== undefined) setCurrentProductCategory(patchObj.product_category || '');
+    if (patchObj.interested_products !== undefined) setCurrentInterestedProducts(normalizeInterestedProducts(patchObj.interested_products));
+
+    const nowIso = new Date().toISOString();
+    const actor = normalizeEmployeeName(userName || 'Agent');
+    const label = displayLabel || spinnerKey;
+    const noteText = noteTextOverride || `${label} updated`;
+
+    const newLocalNote = {
+      id: `local_attr_${Date.now()}`,
+      lead_id: currentLead.id,
+      note_text: noteText,
+      created_by: actor,
+      created_at: nowIso
+    };
+    setNotes(prev => [newLocalNote, ...prev]);
+
+    const updatedLeadObj = {
+      ...currentLead,
+      ...patchObj,
+      updated_at: nowIso,
+      last_timestamp: nowIso,
+      is_offline_pending: false
+    };
+    notifyLeadUpdate(updatedLeadObj);
+
+    setSavingField(spinnerKey);
+    try {
+      const { error: updateError } = await supabase.from('leads').update(patchObj).eq('id', lead.id);
+      if (updateError) {
+        if (updateError.code === 'PGRST204') {
+          if (patchObj.calling_status !== undefined) setCurrentCallingStatus(prevCallingStatus);
+          if (patchObj.product_category !== undefined) setCurrentProductCategory(prevCategory);
+          if (patchObj.interested_products !== undefined) setCurrentInterestedProducts(prevProducts);
+          setNotes(prev => prev.filter(n => n.id !== newLocalNote.id));
+          notifyLeadUpdate({ ...currentLead });
+          showSyncToast('⚠️ Database columns missing. Please run migrations/20261219_leads_calling_and_product_fields.sql in Supabase SQL Editor.', 'warning', 7000);
+          return false;
+        }
+        throw updateError;
+      }
+
+      const { data: insertedNote, error: noteError } = await supabase.from('lead_notes').insert([{
+        lead_id: lead.id,
+        note_text: noteText,
+        created_by: actor
+      }]).select().single();
+
+      if (!noteError && insertedNote) {
+        setNotes(prev => prev.map(n => n.id === newLocalNote.id ? insertedNote : n));
+      }
+
+      Promise.resolve(
+        logAuditAction('Update Lead', `${noteText} for lead "${lead.company || lead.name || lead.lead_ref_id || lead.id}" via History Panel`)
+      ).catch(() => {});
+
+      setSavedFieldSuccess(spinnerKey);
+      showSyncToast(`✅ ${noteText}`, 'success', 3500);
+      setTimeout(() => setSavedFieldSuccess(null), 2000);
+      return true;
+    } catch (err) {
+      console.error(`${spinnerKey} update failed, enqueueing offline fallback:`, err?.message || err?.details || JSON.stringify(err));
+      try {
+        const check = canPerformOfflineAction('profileEdit');
+        if (check.allowed) {
+          await enqueueOfflineAction('update', 'lead', { id: lead.id, ...patchObj });
+          await enqueueOfflineAction('create', 'lead_note', { lead_id: lead.id, note_text: noteText, created_by: actor });
+          showSyncToast(`⚠️ Cloud save failed (${err?.message || 'Network issue'}). Saved in Offline Sync Center & auto-syncing!`, 'warning', 6000);
+          return true;
+        }
+        showSyncToast(check.reason, 'error', 6000);
+        return false;
+      } catch (queueErr) {
+        console.warn('Offline fallback queue error:', queueErr);
+        showSyncToast(`❌ Error saving ${label}: ${err?.message || 'Unknown error'}`, 'error', 6000);
+        return false;
+      }
+    } finally {
+      setSavingField(null);
+    }
+  };
+
+  const handleCallingStatusChange = async (nextVal) => {
+    const cleanVal = String(nextVal || 'Pending Confirmation').trim();
+    const stored = String(currentLead?.calling_status || 'Pending Confirmation').trim();
+    if (cleanVal === stored && currentCallingStatus === cleanVal) return;
+    await saveLeadAttributesPatch(
+      { calling_status: cleanVal },
+      'calling_status',
+      'Calling Status',
+      `Calling Status updated to: ${cleanVal}`
+    );
+  };
+
+  const handleProductCategoryChange = async (nextCat) => {
+    const cleanCat = String(nextCat || '').trim();
+    if (cleanCat === String(currentProductCategory || '').trim()) return;
+
+    if (productSaveTimerRef.current) {
+      clearTimeout(productSaveTimerRef.current);
+      productSaveTimerRef.current = null;
+    }
+    const baseSelected = pendingProductsSaveRef.current?.leadId === currentLead?.id
+      ? pendingProductsSaveRef.current.nextList
+      : currentInterestedProducts;
+    pendingProductsSaveRef.current = null;
+
+    const patch = { product_category: cleanCat || null };
+    let noteText = `Product Category updated to: ${cleanCat || 'None'}`;
+
+    if (baseSelected.length > 0) {
+      if (!cleanCat) {
+        patch.interested_products = [];
+        noteText += ` (Cleared ${baseSelected.length} selected product${baseSelected.length > 1 ? 's' : ''})`;
+      } else if (catalogProducts.length > 0) {
+        const validSet = new Set(filterActiveProductsByCategory(catalogProducts, cleanCat).map(p => p.name.toLowerCase()));
+        const kept = baseSelected.filter(name => validSet.has(name.toLowerCase()));
+        if (kept.length !== baseSelected.length) {
+          patch.interested_products = kept;
+          const removedCount = baseSelected.length - kept.length;
+          noteText += ` (Removed ${removedCount} incompatible product${removedCount > 1 ? 's' : ''})`;
+        } else if (baseSelected !== currentInterestedProducts) {
+          patch.interested_products = baseSelected;
+        }
+      }
+    }
+
+    setProductSearch('');
+    setIsProductDropdownOpen(false);
+    await saveLeadAttributesPatch(patch, 'product_category', 'Product Category', noteText);
+  };
+
+  const flushPendingProductsSave = async () => {
+    if (productSaveTimerRef.current) {
+      clearTimeout(productSaveTimerRef.current);
+      productSaveTimerRef.current = null;
+    }
+    const pending = pendingProductsSaveRef.current;
+    pendingProductsSaveRef.current = null;
+    if (!pending || !pending.leadId) return true;
+
+    const { leadId: targetLeadId, category: targetCategory, nextList, leadSnapshot, prevSavedList } = pending;
+    const cleanNext = normalizeInterestedProducts(nextList);
+    const prevKey = normalizeInterestedProducts(prevSavedList).slice().sort().join('||').toLowerCase();
+    const nextKey = cleanNext.slice().sort().join('||').toLowerCase();
+    if (prevKey === nextKey) return true;
+
+    const isSameLeadOpen = activeLeadIdRef.current === targetLeadId;
+    const nowIso = new Date().toISOString();
+    const actor = normalizeEmployeeName(userName || 'Agent');
+    const preview = cleanNext.length === 0
+      ? 'None'
+      : (cleanNext.length <= 3 ? cleanNext.join(', ') : `${cleanNext.slice(0, 3).join(', ')} (+${cleanNext.length - 3} more)`);
+    const noteText = `Product List (${targetCategory || 'All'}) updated (${cleanNext.length}): ${preview}`;
+
+    const localNoteId = `local_prod_${Date.now()}`;
+    const updatedLeadObj = {
+      ...(leadSnapshot || {}),
+      id: targetLeadId,
+      interested_products: cleanNext,
+      updated_at: nowIso,
+      last_timestamp: nowIso,
+      is_offline_pending: false
+    };
+
+    if (isSameLeadOpen) {
+      setNotes(prev => [{ id: localNoteId, lead_id: targetLeadId, note_text: noteText, created_by: actor, created_at: nowIso }, ...prev]);
+      notifyLeadUpdate(updatedLeadObj);
+      setSavingField('interested_products');
+    } else if (typeof onLeadUpdate === 'function') {
+      onLeadUpdate(updatedLeadObj);
+    }
+
+    try {
+      const { error: updateError } = await supabase
+        .from('leads')
+        .update({ interested_products: cleanNext })
+        .eq('id', targetLeadId);
+      if (updateError) {
+        if (updateError.code === 'PGRST204') {
+          if (isSameLeadOpen) {
+            setCurrentInterestedProducts(normalizeInterestedProducts(prevSavedList));
+            setNotes(prev => prev.filter(n => n.id !== localNoteId));
+          }
+          showSyncToast('⚠️ Database columns missing. Please run migrations/20261219_leads_calling_and_product_fields.sql in Supabase SQL Editor.', 'warning', 7000);
+          return false;
+        }
+        throw updateError;
+      }
+
+      const { data: insertedNote, error: noteError } = await supabase
+        .from('lead_notes')
+        .insert([{ lead_id: targetLeadId, note_text: noteText, created_by: actor }])
+        .select()
+        .single();
+      if (!noteError && insertedNote && activeLeadIdRef.current === targetLeadId) {
+        setNotes(prev => prev.map(n => n.id === localNoteId ? insertedNote : n));
+      }
+
+      Promise.resolve(
+        logAuditAction('Update Lead', `${noteText} for lead "${leadSnapshot?.company || leadSnapshot?.name || leadSnapshot?.lead_ref_id || targetLeadId}" via History Panel`)
+      ).catch(() => {});
+
+      if (activeLeadIdRef.current === targetLeadId) {
+        setSavedFieldSuccess('interested_products');
+        showSyncToast(`✅ ${noteText}`, 'success', 3000);
+        setTimeout(() => setSavedFieldSuccess(null), 1800);
+      }
+      return true;
+    } catch (err) {
+      console.error('interested_products update failed, enqueueing offline fallback:', err?.message || err?.details || JSON.stringify(err));
+      try {
+        const check = canPerformOfflineAction('profileEdit');
+        if (check.allowed) {
+          await enqueueOfflineAction('update', 'lead', { id: targetLeadId, interested_products: cleanNext });
+          await enqueueOfflineAction('create', 'lead_note', { lead_id: targetLeadId, note_text: noteText, created_by: actor });
+          showSyncToast(`⚠️ Cloud save failed (${err?.message || 'Network issue'}). Saved in Offline Sync Center & auto-syncing!`, 'warning', 6000);
+          return true;
+        }
+        showSyncToast(check.reason, 'error', 6000);
+        return false;
+      } catch (queueErr) {
+        console.warn('Offline fallback queue error:', queueErr);
+        showSyncToast(`❌ Error saving Product List: ${err?.message || 'Unknown error'}`, 'error', 6000);
+        return false;
+      }
+    } finally {
+      if (activeLeadIdRef.current === targetLeadId) {
+        setSavingField(null);
+      }
+    }
+  };
+
+  useEffect(() => {
+    flushProductsSaveRef.current = flushPendingProductsSave;
+  });
+
+  const scheduleProductsAutoSave = (nextList, immediate = false) => {
+    if (!currentLead?.id) return;
+    if (!requireWorkCheckIn('Interested Products अपडेट')) return;
+    workSessionBarRef.current?.recordAction?.('field_updated');
+
+    const cleanNext = normalizeInterestedProducts(nextList);
+    const prevSaved = pendingProductsSaveRef.current?.leadId === currentLead.id
+      ? pendingProductsSaveRef.current.prevSavedList
+      : normalizeInterestedProducts(currentLead?.interested_products);
+
+    setCurrentInterestedProducts(cleanNext);
+    pendingProductsSaveRef.current = {
+      leadId: currentLead.id,
+      category: currentProductCategory,
+      nextList: cleanNext,
+      prevSavedList: prevSaved,
+      leadSnapshot: currentLead
+    };
+
+    if (productSaveTimerRef.current) {
+      clearTimeout(productSaveTimerRef.current);
+      productSaveTimerRef.current = null;
+    }
+    if (immediate) {
+      flushPendingProductsSave();
+    } else {
+      productSaveTimerRef.current = setTimeout(() => {
+        productSaveTimerRef.current = null;
+        flushPendingProductsSave();
+      }, 600);
+    }
+  };
+
   const callFetchSeqRef = useRef(0);
   const followUpTimerRef = useRef(null);
 
@@ -1625,8 +2134,16 @@ export default function LeadProfilePanel({
     setCurrentPriority(lead.priority || 'LP00: None');
     setCurrentBusinessType(lead.business_type || '');
     setCurrentRequirement(lead.requirement || '');
+    if (pendingProductsSaveRef.current && pendingProductsSaveRef.current.leadId !== lead.id) {
+      flushProductsSaveRef.current?.();
+    }
     setCurrentInvestment(lead.investment || '');
     setCurrentBuyingTimeline(lead.buying_timeline || '');
+    setCurrentCallingStatus(lead.calling_status || 'Pending Confirmation');
+    setCurrentProductCategory(lead.product_category || '');
+    setCurrentInterestedProducts(normalizeInterestedProducts(lead.interested_products));
+    setIsProductDropdownOpen(false);
+    setProductSearch('');
     setSavingField(null);
     setSavedFieldSuccess(null);
     setNewNote(restoredProfileDraft?.note ?? '');
@@ -1693,6 +2210,9 @@ export default function LeadProfilePanel({
           if (data.requirement !== undefined) setCurrentRequirement(data.requirement || '');
           if (data.investment !== undefined) setCurrentInvestment(data.investment || '');
           if (data.buying_timeline !== undefined) setCurrentBuyingTimeline(data.buying_timeline || '');
+          if (data.calling_status !== undefined) setCurrentCallingStatus(data.calling_status || 'Pending Confirmation');
+          if (data.product_category !== undefined) setCurrentProductCategory(data.product_category || '');
+          if (data.interested_products !== undefined) setCurrentInterestedProducts(normalizeInterestedProducts(data.interested_products));
           setFollowUpDate(data.follow_up_date ? formatIsoToDatetimeLocalIST(data.follow_up_date) : '');
           fetchCalls(data);
           setEditForm(prev => ({
@@ -3315,6 +3835,254 @@ export default function LeadProfilePanel({
                   <option key={`tm-${tm}`} value={tm}>{tm}</option>
                 ))}
               </select>
+            </div>
+
+            {/* 7. Calling Status */}
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
+                📞 Calling Status:
+                {savingField === 'calling_status' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'calling_status' && <Check size={12} className="text-emerald-500" title="Saved!" />}
+              </span>
+              <select
+                value={currentCallingStatus || 'Pending Confirmation'}
+                disabled={isWorkLocked || savingField === 'calling_status'}
+                onChange={(e) => handleCallingStatusChange(e.target.value)}
+                className={`w-full truncate rounded-md border border-solid px-2 py-1.5 text-[0.76rem] outline-none transition-colors ${
+                  currentCallingStatus === 'Do Not Call'
+                    ? 'border-red-500 bg-red-500/10 font-bold text-red-700 dark:text-red-300'
+                    : currentCallingStatus === 'Call Allowed'
+                      ? 'border-emerald-500 bg-emerald-500/10 font-semibold text-emerald-700 dark:text-emerald-300'
+                      : 'border-amber-500/70 bg-amber-500/10 font-semibold text-amber-800 dark:text-amber-300'
+                } ${
+                  isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : savingField === 'calling_status' ? 'cursor-wait' : 'cursor-pointer'
+                }`}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : (currentCallingStatus || 'Pending Confirmation')}
+              >
+                {!CALLING_STATUS_OPTIONS.includes(currentCallingStatus) && currentCallingStatus && (
+                  <option value={currentCallingStatus}>{currentCallingStatus}</option>
+                )}
+                {CALLING_STATUS_OPTIONS.map((opt) => (
+                  <option key={`callst-${opt}`} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 8. Product Category */}
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
+                📦 Product Category:
+                {savingField === 'product_category' && <Loader2 size={11} className="animate-spin" />}
+                {savedFieldSuccess === 'product_category' && <Check size={12} className="text-emerald-500" title="Saved!" />}
+              </span>
+              <select
+                value={currentProductCategory}
+                disabled={isWorkLocked || savingField === 'product_category'}
+                onChange={(e) => handleProductCategoryChange(e.target.value)}
+                className={`w-full truncate rounded-md border border-solid border-line px-2 py-1.5 text-[0.76rem] font-medium text-ink outline-none transition-colors ${
+                  isWorkLocked ? 'cursor-not-allowed bg-canvas opacity-65' : savingField === 'product_category' ? 'cursor-wait bg-surface opacity-100' : 'cursor-pointer bg-surface opacity-100 hover:border-line-strong focus:border-accent'
+                }`}
+                title={isWorkLocked ? 'Read-Only — Check-In to Work दबाकर अनलॉक करें' : currentProductCategory}
+              >
+                <option value="">Select Category...</option>
+                {!PRODUCT_CATEGORY_OPTIONS.includes(currentProductCategory) && currentProductCategory && (
+                  <option value={currentProductCategory}>{currentProductCategory}</option>
+                )}
+                {PRODUCT_CATEGORY_OPTIONS.map((cat) => (
+                  <option key={`pcat-${cat}`} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* 9. Dependent Active Product List (LocalDB + Delta Sync from Settings > Sales & CRM Setup > Product List) */}
+            <div ref={productDropdownRef} className="relative col-span-2 flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-muted">
+                  🛠️ Product List (Active):
+                  {currentProductCategory && !isLoadingProducts && (
+                    <span className="rounded-full bg-raised px-1.5 py-0.5 text-[0.67rem] font-bold text-muted tabular-nums">
+                      {categoryActiveProducts.length} active
+                    </span>
+                  )}
+                  {(savingField === 'interested_products' || isLoadingProducts) && <Loader2 size={11} className="animate-spin" />}
+                  {savedFieldSuccess === 'interested_products' && <Check size={12} className="text-emerald-500" title="Saved!" />}
+                </span>
+                <button
+                  type="button"
+                  disabled={isLoadingProducts || !productTenantKey}
+                  onClick={() => loadActiveCatalogProducts(true)}
+                  title="Refresh active products from Settings > Sales & CRM Setup > Product List"
+                  className={`inline-flex items-center gap-1 border-0 bg-transparent px-1 py-0.5 text-[0.68rem] font-semibold text-muted hover:text-ink ${
+                    isLoadingProducts ? 'cursor-wait' : 'cursor-pointer'
+                  }`}
+                >
+                  <RotateCw size={11} /> Sync
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={isWorkLocked || !currentProductCategory || savingField === 'interested_products'}
+                onClick={() => {
+                  if (isProductDropdownOpen) {
+                    if (pendingProductsSaveRef.current) flushPendingProductsSave();
+                    setIsProductDropdownOpen(false);
+                  } else {
+                    setProductSearch('');
+                    if (catalogProducts.length === 0 && !isLoadingProducts) loadActiveCatalogProducts(false);
+                    setIsProductDropdownOpen(true);
+                  }
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-md border border-solid px-2.5 py-1.5 text-left text-[0.76rem] font-medium transition-colors ${
+                  isProductDropdownOpen ? 'border-accent' : 'border-line'
+                } ${
+                  (isWorkLocked || !currentProductCategory)
+                    ? 'cursor-not-allowed bg-canvas text-muted opacity-65'
+                    : 'cursor-pointer bg-surface text-ink hover:border-line-strong'
+                }`}
+              >
+                <span className="truncate">
+                  {!currentProductCategory
+                    ? 'Pehle Product Category select karein...'
+                    : currentInterestedProducts.length > 0
+                      ? `${currentInterestedProducts.length} product${currentInterestedProducts.length > 1 ? 's' : ''} selected`
+                      : `Select active ${currentProductCategory} product(s)...`}
+                </span>
+                <ChevronDown size={14} className="shrink-0 opacity-75" />
+              </button>
+
+              {productsLoadError && (
+                <span className="text-[0.68rem] text-red-600 dark:text-red-400">{productsLoadError}</span>
+              )}
+
+              {currentInterestedProducts.length > 0 && (
+                <div className="mt-0.5 flex flex-wrap gap-1.5">
+                  {currentInterestedProducts.map((prodName) => {
+                    const isStillActive = categoryActiveProducts.some(p => p.name.toLowerCase() === prodName.toLowerCase());
+                    return (
+                      <span
+                        key={`sel-prod-${prodName}`}
+                        title={isStillActive ? prodName : `${prodName} (Saved — currently inactive or outside selected category)`}
+                        className={`inline-flex max-w-full items-center gap-1 rounded-full border border-solid px-2 py-0.5 text-[0.69rem] font-semibold ${
+                          isStillActive
+                            ? 'border-blue-500/35 bg-blue-500/10 text-blue-800 dark:text-blue-200'
+                            : 'border-amber-500/45 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        <span className="max-w-[220px] truncate">
+                          {prodName}{!isStillActive ? ' (inactive)' : ''}
+                        </span>
+                        {!isWorkLocked && (
+                          <button
+                            type="button"
+                            disabled={savingField === 'interested_products'}
+                            onClick={() => scheduleProductsAutoSave(currentInterestedProducts.filter(n => n !== prodName), true)}
+                            aria-label={`Remove ${prodName}`}
+                            className="inline-flex cursor-pointer items-center border-0 bg-transparent p-0 text-inherit hover:opacity-75"
+                          >
+                            <X size={11} />
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              {isProductDropdownOpen && currentProductCategory && (
+                <div className="absolute top-full right-0 left-0 z-[60] mt-1 flex flex-col gap-1.5 rounded-lg border border-solid border-line bg-surface p-2 text-ink shadow-xl">
+                  <div className="flex items-center justify-between gap-1.5 border-0 border-b border-solid border-line pb-1.5">
+                    <span className="text-[0.71rem] font-semibold text-muted">
+                      {savingField === 'interested_products'
+                        ? 'Saving...'
+                        : `${currentInterestedProducts.length} selected (auto-saves)`}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {currentInterestedProducts.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => scheduleProductsAutoSave([], false)}
+                          className="cursor-pointer border-0 bg-transparent px-1 py-0.5 text-[0.72rem] font-semibold text-red-600 hover:underline dark:text-red-400"
+                        >
+                          Clear
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pendingProductsSaveRef.current) flushPendingProductsSave();
+                          setIsProductDropdownOpen(false);
+                        }}
+                        className="cursor-pointer rounded-md border-0 bg-accent px-2.5 py-1 text-[0.72rem] font-semibold text-white hover:opacity-90"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="relative flex items-center">
+                    <Search size={13} className="pointer-events-none absolute left-2 text-muted" />
+                    <input
+                      type="text"
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      placeholder={`Search ${categoryActiveProducts.length} active products (name, SKU)...`}
+                      className="box-border w-full rounded-md border border-solid border-line bg-canvas py-1.5 pr-2 pl-7 text-[0.75rem] text-ink outline-none focus:border-accent"
+                    />
+                  </div>
+
+                  <div className="flex max-h-[165px] flex-col gap-0.5 overflow-y-auto">
+                    {isLoadingProducts ? (
+                      <div className="p-3 text-center text-[0.75rem] text-muted">
+                        Loading active products...
+                      </div>
+                    ) : visibleProductOptions.length === 0 ? (
+                      <div className="p-3 text-center text-[0.75rem] text-muted">
+                        {categoryActiveProducts.length === 0
+                          ? `No active products found for "${currentProductCategory}".`
+                          : 'No matching products found.'}
+                      </div>
+                    ) : (
+                      <>
+                        {visibleProductOptions.slice(0, 120).map((item) => {
+                          const checked = currentInterestedProducts.some(n => n.toLowerCase() === item.name.toLowerCase());
+                          return (
+                            <label
+                              key={`opt-prod-${item.id}`}
+                              className={`flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 text-[0.74rem] text-ink transition-colors ${
+                                checked ? 'bg-blue-500/10' : 'hover:bg-raised'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  const next = currentInterestedProducts.some(n => n.toLowerCase() === item.name.toLowerCase())
+                                    ? currentInterestedProducts.filter(n => n.toLowerCase() !== item.name.toLowerCase())
+                                    : [...currentInterestedProducts, item.name];
+                                  scheduleProductsAutoSave(next, false);
+                                }}
+                                className="mt-0.5 shrink-0 cursor-pointer"
+                              />
+                              <span className="flex min-w-0 flex-col leading-tight">
+                                <span className={`break-words ${checked ? 'font-semibold' : 'font-medium'}`}>{item.name}</span>
+                                <span className="text-[0.65rem] text-muted">
+                                  {[item.bucket, item.sub_category, item.sku].filter(Boolean).join(' • ')}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                        {visibleProductOptions.length > 120 && (
+                          <div className="px-1.5 py-1 text-center text-[0.68rem] text-muted">
+                            Showing first 120 of {visibleProductOptions.length} — type in search to narrow down.
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
