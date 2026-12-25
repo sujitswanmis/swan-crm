@@ -2,6 +2,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source('../');
+@custom-variant dark (&:where([data-crm-custom-theme="dark"], [data-crm-custom-theme="dark"] *, :root:not([data-crm-custom-theme="light"]):is(.theme-dark, .theme-m3-dark, .theme-stylish-1, .theme-stylish-2, .theme-stylish-3, .theme-stylish-4, .theme-premium-1, .theme-premium-3, .theme-premium-4, .theme-aurora, .theme-forest, .theme-carbon, .theme-sunset, .theme-spc-midnight), :root:not([data-crm-custom-theme="light"]):is(.theme-dark, .theme-m3-dark, .theme-stylish-1, .theme-stylish-2, .theme-stylish-3, .theme-stylish-4, .theme-premium-1, .theme-premium-3, .theme-premium-4, .theme-aurora, .theme-forest, .theme-carbon, .theme-sunset, .theme-spc-midnight) *));
 
 @theme inline {
   --color-canvas: var(--bg-primary);
