@@ -1,7 +1,41 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback, useId } from 'react';
-import { Phone, Eye, EyeOff, Copy, Check } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useCallback, useId, useRef } from 'react';
+import { Phone, Eye, EyeOff, Copy, Check, CircleAlert } from 'lucide-react';
+
+function copySelection(value) {
+  const previousFocus = document.activeElement;
+  const field = document.createElement('textarea');
+  field.value = value;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  try {
+    document.body.appendChild(field);
+    field.focus({ preventScroll: true });
+    field.select();
+    return document.activeElement === field && document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+    previousFocus?.focus?.({ preventScroll: true });
+  }
+}
+
+async function copyPhoneNumber(value) {
+  // SPC Windows can deny clipboard.writeText. Use the click gesture before any await.
+  const windowsApp = window.desktopApp?.isDesktop && window.desktopApp.platform === 'win32';
+  if (windowsApp && copySelection(value)) return true;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // Some clients expose the Clipboard API but reject the write.
+  }
+  return !windowsApp && copySelection(value);
+}
 
 /**
  * Global Exclusive Unmask Store
@@ -69,7 +103,9 @@ export default function MaskedPhoneDisplay({
   const instanceId = customId || generatedId;
 
   const [isRevealed, setIsRevealed] = useState(() => globalRevealedInstanceId === instanceId);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('idle');
+  const copyTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
 
   // Subscribe to global unmask updates so that revealing another number re-masks this one
   useEffect(() => {
@@ -153,25 +189,15 @@ export default function MaskedPhoneDisplay({
   const handleCopy = async (e) => {
     e.stopPropagation();
     e.preventDefault();
-    try {
-      const copyVal = cleanDigits || singleNumber;
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(copyVal);
-      } else {
-        const textArea = document.createElement('textarea');
-        textArea.value = copyVal;
-        document.body.appendChild(textArea);
-        textArea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
-      }
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.warn('Copy failed:', err);
-    }
+    const success = await copyPhoneNumber(cleanDigits || singleNumber);
+    clearTimeout(copyTimer.current);
+    setCopyStatus(success ? 'copied' : 'failed');
+    copyTimer.current = setTimeout(() => setCopyStatus('idle'), 2000);
   };
 
+  const copied = copyStatus === 'copied';
+  const copyFailed = copyStatus === 'failed';
+  const copyLabel = copied ? 'Copied to clipboard!' : copyFailed ? 'Copy failed. Try again.' : 'Copy full number';
   const isSmall = size === 'sm';
   const btnSizeClass = isSmall ? 'h-5 w-5' : 'h-[22px] w-[22px]';
   const textSizeClass = isSmall ? 'text-[0.74rem]' : 'text-[0.82rem]';
@@ -224,14 +250,17 @@ export default function MaskedPhoneDisplay({
       <button
         type="button"
         onClick={handleCopy}
-        title={copied ? "Copied to clipboard!" : "Copy full number"}
+        title={copyLabel}
+        aria-label={copyLabel}
         className={`inline-flex shrink-0 items-center justify-center rounded border border-solid p-0 transition-all duration-150 cursor-pointer ${btnSizeClass} ${
           copied
             ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-500'
             : 'border-transparent bg-transparent text-muted hover:bg-emerald-500/12 hover:text-emerald-500'
         }`}
       >
-        {copied ? <Check size={isSmall ? 10 : 11} strokeWidth={3} /> : <Copy size={isSmall ? 10 : 11} />}
+        {copied ? <Check size={isSmall ? 10 : 11} strokeWidth={3} />
+          : copyFailed ? <CircleAlert size={isSmall ? 10 : 11} className="text-red-500" />
+          : <Copy size={isSmall ? 10 : 11} />}
       </button>
     </div>
   );
