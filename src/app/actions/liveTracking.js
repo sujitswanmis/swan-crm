@@ -44,6 +44,104 @@ function normalizeChargingType(val) {
   return ['ac', 'usb', 'wireless', 'dock', 'none'].includes(clean) ? clean : null;
 }
 
+function isMissingTelemetryEventsError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  return code === '42P01' || code === 'PGRST205' || /employee_telemetry_events/i.test(msg) && /does not exist|not found/i.test(msg);
+}
+
+async function logTelemetryStateChanges(admin, { previous = null, next = null, source = 'heartbeat' } = {}) {
+  if (!admin || !next || !isUuid(next.user_id)) return;
+  try {
+    const prev = previous && typeof previous === 'object' ? previous : {};
+    const events = [];
+    const recordedAt = next.last_checked_at || new Date().toISOString();
+    const base = {
+      user_id: String(next.user_id).trim(),
+      company: String(next.company || 'TNT00001').trim(),
+      branch_code: next.branch_code || null,
+      battery_pct: clampBoundedInt(next.battery_pct, 0, 100, null),
+      network_type: normalizeNetworkType(next.network_type),
+      signal_bars: clampBoundedInt(next.signal_bars, 0, 4, null),
+      source: String(source || 'heartbeat').slice(0, 32),
+      recorded_at: recordedAt
+    };
+
+    const push = (eventType, prevVal, newVal) => {
+      events.push({
+        ...base,
+        event_type: eventType,
+        prev_value: prevVal == null ? null : String(prevVal).slice(0, 80),
+        new_value: newVal == null ? null : String(newVal).slice(0, 80)
+      });
+    };
+
+    if (typeof next.gps_provider_enabled === 'boolean' && prev.gps_provider_enabled !== next.gps_provider_enabled) {
+      push(next.gps_provider_enabled ? 'GPS_ON' : 'GPS_OFF', prev.gps_provider_enabled, next.gps_provider_enabled);
+    }
+    if (next.location_mode && prev.location_mode && prev.location_mode !== next.location_mode) {
+      const m = String(next.location_mode);
+      const evtType = m === 'denied' ? 'PERM_DENIED' : m === 'while_using' ? 'PERM_WHILE_USING' : m === 'all_the_time' ? 'PERM_ALL_TIME' : null;
+      if (evtType) push(evtType, prev.location_mode, m);
+    }
+    const nextNet = normalizeNetworkType(next.network_type);
+    const prevNet = normalizeNetworkType(prev.network_type);
+    if (nextNet && prevNet !== nextNet) {
+      const netEvt = nextNet === 'wifi' ? 'NET_WIFI' : nextNet === 'mobile' ? 'NET_MOBILE' : nextNet === 'ethernet' ? 'NET_ETHERNET' : nextNet === 'offline' ? 'NET_OFFLINE' : null;
+      if (netEvt) push(netEvt, prevNet, nextNet);
+    }
+    if (typeof next.is_power_save_mode === 'boolean' && prev.is_power_save_mode !== next.is_power_save_mode) {
+      push(next.is_power_save_mode ? 'POWER_SAVER_ON' : 'POWER_SAVER_OFF', prev.is_power_save_mode, next.is_power_save_mode);
+    }
+    if (typeof next.is_charging === 'boolean' && prev.is_charging !== next.is_charging) {
+      push(next.is_charging ? 'CHARGING_ON' : 'CHARGING_OFF', prev.is_charging, next.is_charging);
+    }
+    const nextBatt = clampBoundedInt(next.battery_pct, 0, 100, null);
+    const prevBatt = clampBoundedInt(prev.battery_pct, 0, 100, null);
+    if (nextBatt != null && nextBatt <= 15 && (prevBatt == null || prevBatt > 15)) {
+      push('BATTERY_LOW', prevBatt, nextBatt);
+    }
+    if (typeof next.service_running === 'boolean' && prev.service_running !== next.service_running && typeof prev.service_running === 'boolean') {
+      push(next.service_running ? 'SERVICE_STARTED' : 'SERVICE_STOPPED', prev.service_running, next.service_running);
+    }
+
+    if (events.length === 0) return;
+    const { error } = await admin.from('employee_telemetry_events').insert(events);
+    if (error && !isMissingTelemetryEventsError(error)) {
+      // Non-blocking audit log
+    }
+  } catch {
+    // Must never affect live pings or heartbeats
+  }
+}
+
+async function logMockGpsEventsFromPings(admin, formattedPings = []) {
+  if (!admin || !Array.isArray(formattedPings) || formattedPings.length === 0) return;
+  try {
+    const mocks = formattedPings.filter((p) => p?.is_mock_gps === true && isUuid(p.user_id)).slice(0, 10);
+    if (mocks.length === 0) return;
+    const rows = mocks.map((p) => ({
+      user_id: p.user_id,
+      company: p.company || 'TNT00001',
+      branch_code: p.branch_code || null,
+      event_type: 'MOCK_GPS_DETECTED',
+      prev_value: null,
+      new_value: `${p.latitude},${p.longitude}`,
+      battery_pct: clampBoundedInt(p.battery_pct, 0, 100, null),
+      network_type: normalizeNetworkType(p.network_type),
+      signal_bars: clampBoundedInt(p.signal_bars, 0, 4, null),
+      source: 'ping',
+      recorded_at: p.recorded_at || new Date().toISOString()
+    }));
+    const { error } = await admin.from('employee_telemetry_events').insert(rows);
+    if (error && !isMissingTelemetryEventsError(error)) {
+      // Non-blocking audit log
+    }
+  } catch {
+    // Must never affect ping ingestion
+  }
+}
+
 function normalizeSignalDbm(val) {
   if (val == null || val === '') return null;
   const n = Number(val);
@@ -137,6 +235,7 @@ export async function recordLocationPingBatch(pings) {
       return { success: false, error: error.message };
     }
 
+    void logMockGpsEventsFromPings(supabase, formatted);
     return { success: true, count: formatted.length };
   } catch (err) {
     console.error('Exception in recordLocationPingBatch:', err);
@@ -1844,6 +1943,8 @@ export async function reportEmployeeDeviceHealth(snapshot = {}) {
       }
       if (error && !isMissingHealthRelationError(error)) {
         console.warn('[reportEmployeeDeviceHealth] Supabase upsert warning:', error.message);
+      } else if (!error) {
+        void logTelemetryStateChanges(admin, { previous: existingRecord, next: dbPayload, source: 'foreground' });
       }
 
       // Realtime alert broadcast if on-duty field employee turns OFF GPS
@@ -1971,6 +2072,9 @@ export async function reportFieldDeviceHeartbeat(token, snapshot = {}) {
           error = retry.error;
         }
         persisted = !error;
+        if (persisted) {
+          void logTelemetryStateChanges(admin, { previous, next: record, source: 'heartbeat' });
+        }
 
         // Realtime alert broadcast if on-duty field employee turns OFF GPS
         if (record.gps_provider_enabled === false || record.location_mode === 'denied') {

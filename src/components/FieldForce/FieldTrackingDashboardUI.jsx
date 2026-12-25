@@ -175,7 +175,7 @@ export const TrackingHeader = memo(function TrackingHeader({
   fleetToolbarRef, fleetSummaryRef, children, stateClusters = {}, selectedState = 'ALL', onStateChange, voucherSearch, voucherExport,
 }) {
   const context = tab === '360_PLAYBACK' ? (mode === 'latest' ? 'Latest location' : 'Route playback')
-    : tab === 'CONVEYANCE_VOUCHERS' ? 'Daily vouchers' : tab === 'ALL_INDIA_RADAR' ? 'State distribution' : 'Fleet Live GPS';
+    : tab === 'CONVEYANCE_VOUCHERS' ? 'Daily vouchers' : tab === 'COMPLIANCE_REPORT' ? 'Compliance report' : tab === 'ALL_INDIA_RADAR' ? 'State distribution' : 'Fleet Live GPS';
   return <header className={styles.header}>
     <div className={styles.headerMain}>
       <h1 className={styles.srOnly}>Field Force 360° Radar</h1>
@@ -184,7 +184,8 @@ export const TrackingHeader = memo(function TrackingHeader({
           ['LIVE_TRACKING', Radio, 'Live Tracking'],
           ['360_PLAYBACK', Route, '360° Route & Playback'],
           ['ALL_INDIA_RADAR', Layers, 'All-India Cluster Radar'],
-          ['CONVEYANCE_VOUCHERS', Flag, 'Daily TA/DA Vouchers']
+          ['CONVEYANCE_VOUCHERS', Flag, 'Daily TA/DA Vouchers'],
+          ['COMPLIANCE_REPORT', ShieldCheck, 'Compliance Report']
         ].map(([id, Icon, label]) => (
           <button
             key={id}
@@ -207,6 +208,7 @@ export const TrackingHeader = memo(function TrackingHeader({
       </div>
     </div>
     {tab === 'LIVE_TRACKING' ? <div className={styles.fleetSummary} ref={fleetSummaryRef} /> : children}
+    {tab !== 'COMPLIANCE_REPORT' && (
     <div className={styles.headerFilters} role="group" aria-label="Tracking filters and actions">
         {tab === 'LIVE_TRACKING' ? <div className={styles.filterFields} ref={fleetToolbarRef} /> : (
           <div className={styles.filterFields}>
@@ -232,6 +234,7 @@ export const TrackingHeader = memo(function TrackingHeader({
           </div>
         )}
     </div>
+    )}
   </header>;
 });
 // These are ages of observed reports. A silent device cannot tell us when a switch was turned off.

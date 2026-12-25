@@ -26,6 +26,7 @@ import {
 } from '@/components/FieldForce/FieldTrackingDashboardUI';
 import trackingStyles from '@/components/FieldForce/LiveTrackingDashboard.module.css';
 import LiveFleetTrackingTab, { resolveDisplayBranchName } from '@/components/FieldForce/LiveFleetTrackingTab';
+import FieldComplianceReportTab from '@/components/FieldForce/FieldComplianceReportTab';
 import { deriveTrackingDeviceStatus } from '@/components/FieldForce/trackingDeviceStatus';
 import {
   resolveTrackingDateRange, enumerateTrackingDates, fetchTrackingDay, peekTrackingDay,
@@ -610,7 +611,8 @@ const RADAR_TAB_KEYS = {
   LIVE_TRACKING: 'live_tracking',
   '360_PLAYBACK': '360_playback',
   ALL_INDIA_RADAR: 'all_india_radar',
-  CONVEYANCE_VOUCHERS: 'conveyance_vouchers'
+  CONVEYANCE_VOUCHERS: 'conveyance_vouchers',
+  COMPLIANCE_REPORT: 'compliance_report'
 };
 
 function parseRadarTabFromUrl() {
@@ -623,11 +625,13 @@ function parseRadarTabFromUrl() {
       if (['360_playback', 'playback', 'route', 'route_playback', '360'].includes(view)) return '360_PLAYBACK';
       if (['all_india_radar', 'cluster_radar', 'radar', 'all_india', 'clusters'].includes(view)) return 'ALL_INDIA_RADAR';
       if (['conveyance_vouchers', 'vouchers', 'tada', 'daily_vouchers'].includes(view)) return 'CONVEYANCE_VOUCHERS';
+      if (['compliance_report', 'compliance', 'audit_report', 'gps_report'].includes(view)) return 'COMPLIANCE_REPORT';
     }
     const tabParam = (params.get('tab') || '').toLowerCase().trim();
     if (['playback', '360_playback', 'route'].includes(tabParam)) return '360_PLAYBACK';
     if (['cluster_radar', 'all_india_radar'].includes(tabParam)) return 'ALL_INDIA_RADAR';
     if (['vouchers', 'conveyance_vouchers', 'tada'].includes(tabParam)) return 'CONVEYANCE_VOUCHERS';
+    if (['compliance_report', 'compliance'].includes(tabParam)) return 'COMPLIANCE_REPORT';
     if (['live_tracking', 'live_fleet'].includes(tabParam)) return 'LIVE_TRACKING';
   } catch {}
   return 'LIVE_TRACKING';
@@ -2968,6 +2972,27 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             <Award size={13} />
             Daily TA/DA Vouchers
           </button>
+
+          <button
+            onClick={() => handlePresentationMainTab('COMPLIANCE_REPORT')}
+            style={{
+              padding: '6px 14px',
+              fontSize: 12,
+              fontWeight: 700,
+              borderRadius: 6,
+              border: 'none',
+              background: activeMainTab === 'COMPLIANCE_REPORT' ? '#ffffff' : 'transparent',
+              color: activeMainTab === 'COMPLIANCE_REPORT' ? '#2563eb' : '#64748b',
+              boxShadow: activeMainTab === 'COMPLIANCE_REPORT' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6
+            }}
+          >
+            <ShieldCheck size={13} />
+            Compliance Report
+          </button>
         </div>
 
         {/* Date & Filter controls */}
@@ -4466,6 +4491,10 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             />
           </div>
         </div>
+      )}
+
+      {activeMainTab === 'COMPLIANCE_REPORT' && (
+        <FieldComplianceReportTab company={company} branchCode={branchCode} />
       )}
     </div>
   );
