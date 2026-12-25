@@ -405,6 +405,9 @@ export default function FieldDeviceHealthAudit({
       if (row.gpsProviderEnabled === false) {
         steps.push('4. Phone ka GPS / Location toggle ON karein.');
       }
+      if (/xiaomi|redmi|poco|vivo|iqoo|oppo|realme|oneplus/i.test(String(row.deviceName || ''))) {
+        steps.push('5. OEM Setting: App Info > Autostart ON karein aur Battery "No Restrictions" rakhein.');
+      }
       if (steps.length === 0) {
         steps.push(`Sab settings OK hain (APK v${row.appVersionCode || policy?.latest_version_code || 10}).`);
       }
@@ -594,7 +597,7 @@ export default function FieldDeviceHealthAudit({
               placeholder={`Release notes for ${policyPlatform.toUpperCase()} (shown to outdated app users)...`}
               value={policyForm.release_notes}
               onChange={(e) => setPolicyForm((p) => ({ ...p, release_notes: e.target.value }))}
-              className="crm-saas-input flex-1 min-w-[260px] px-2.5 py-1.5 rounded-md border border-solid border-line text-xs bg-surface text-ink"
+              className="crm-saas-input flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] px-2.5 py-1.5 rounded-md border border-solid border-line text-xs bg-surface text-ink"
             />
             <div className="flex gap-2">
               <button
@@ -725,7 +728,7 @@ export default function FieldDeviceHealthAudit({
             </select>
           ) : (
             <div
-              className="inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid border-line bg-canvas text-xs font-bold text-ink min-w-[210px]"
+              className="inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid border-line bg-canvas text-xs font-bold text-ink min-w-0 w-full sm:w-auto sm:min-w-[210px]"
               title="Locked to your Tenant Workspace"
             >
               <Building2 size={14} className="text-blue-500 shrink-0" />
@@ -737,7 +740,7 @@ export default function FieldDeviceHealthAudit({
             </div>
           )}
 
-          <div className="min-w-[200px] flex-[1_1_220px]">
+          <div className="min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:flex-[1_1_220px]">
             <UniversalBranchSelect
               mode="filter"
               valueField="branch_code"
@@ -978,6 +981,18 @@ export default function FieldDeviceHealthAudit({
                       ) : (
                         <span className="text-[11px] text-muted">Unknown</span>
                       )}
+                      {(row.batteryPct != null || row.isCharging || row.isPowerSaveMode) && (
+                        <div className="text-[10.5px] mt-1 tabular-nums flex flex-wrap items-center gap-1">
+                          {row.batteryPct != null && (
+                            <span className={row.isCharging ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-ink font-semibold'}>
+                              {row.isCharging ? '⚡ ' : ''}{row.batteryPct}%{row.isCharging ? ' Charging' : ''}
+                            </span>
+                          )}
+                          {row.isPowerSaveMode && (
+                            <span className="text-amber-600 dark:text-amber-400 font-bold">· Power Saver ON</span>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     <td className="px-2 py-[7px] text-[11px]">
@@ -994,6 +1009,13 @@ export default function FieldDeviceHealthAudit({
                         {row.gpsProviderEnabled === false ? '🔴 Phone GPS OFF' : row.gpsProviderEnabled === true ? '🛰️ Phone GPS ON' : 'GPS Unknown'}
                         {row.pendingQueueCount > 0 ? ` • Queue: ${row.pendingQueueCount}` : ''}
                       </div>
+                      {row.networkType && (
+                        <div className="text-[10.5px] text-muted mt-0.5 tabular-nums">
+                          {row.networkType === 'wifi' ? 'Wi-Fi' : row.networkType === 'mobile' ? 'Mobile Data' : row.networkType === 'ethernet' ? 'Ethernet' : row.networkType === 'offline' ? 'Offline' : row.networkType}
+                          {row.signalBars != null && row.networkType !== 'offline' ? ` · ${row.signalBars}/4 bars` : ''}
+                          {row.signalDbm != null ? ` (${row.signalDbm} dBm)` : ''}
+                        </div>
+                      )}
                     </td>
 
                     <td className="px-2 py-[7px]">

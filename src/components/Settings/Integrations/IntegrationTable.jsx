@@ -54,14 +54,14 @@ export default function IntegrationTable({columns,resource,type,loadRows,refresh
           aria-label="Search integration records"
           placeholder="Search records…"
           value={search}
-          className={`${filterInputClass} w-[250px] max-w-full`}
+          className={`${filterInputClass} w-full sm:w-[250px] max-w-full`}
           onChange={event=>{const value=event.target.value;setSearch(value);clearTimeout(timer.current);timer.current=setTimeout(()=>update({search:value}),300);}}
         />
         {statuses.length>0&&(
           <select
             aria-label="Filter status"
             value={query.status}
-            className={`${filterInputClass} w-[170px] cursor-pointer`}
+            className={`${filterInputClass} w-full sm:w-[170px] cursor-pointer`}
             onChange={event=>update({status:event.target.value})}
           >
             <option value="">All statuses</option>

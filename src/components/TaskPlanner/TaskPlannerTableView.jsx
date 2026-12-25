@@ -6,6 +6,7 @@ import {
   RotateCcw, Trash2, Edit3, Flame, Search, Filter, Shield
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import MobileTableView from '@/components/common/MobileTableView';
 import styles from './TaskPlanner.module.css';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 
@@ -96,7 +97,7 @@ export default function TaskPlannerTableView({
       {/* Top Filter Bar */}
       <div className="px-4 sm:px-5 py-3.5 border-0 border-b border-solid border-line flex items-center justify-between flex-wrap gap-3 bg-raised">
         {/* Search Input */}
-        <div className="relative flex-1 min-w-[min(100%,220px)] max-w-[360px]">
+        <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[min(100%,220px)] sm:max-w-[360px]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
@@ -137,6 +138,7 @@ export default function TaskPlannerTableView({
 
       {/* Frozen Sticky Header Table Container */}
       <div className={styles.viewport}>
+        <MobileTableView id="TaskPlanner/TableView-1" hideToggle={false}>
         <table
           data-column-resize-managed="true"
           className={`${styles.table} table-fixed w-full border-collapse text-left text-[13.5px]`}
@@ -341,6 +343,7 @@ export default function TaskPlannerTableView({
             )}
           </tbody>
         </table>
+        </MobileTableView>
       </div>
 
       {/* Standard Table Pagination */}

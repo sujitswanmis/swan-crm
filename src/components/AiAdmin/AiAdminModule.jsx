@@ -900,7 +900,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       key={p.id}
                       type="button"
                       onClick={() => setAiConfig(prev => ({ ...prev, active_provider: p.id }))}
-                      className={`flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl cursor-pointer text-left transition ${
+                      className={`flex-1 min-w-0 sm:min-w-[200px] px-3.5 py-2.5 rounded-xl cursor-pointer text-left transition ${
                         isSelected
                           ? 'border-2 border-solid border-accent bg-blue-500/10'
                           : 'border border-solid border-line bg-surface hover:bg-raised'
@@ -1430,7 +1430,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
       <div id="ai-admin-users-panel" role="tabpanel" aria-labelledby="ai-admin-users-tab" hidden={activeSection !== 'users' || !visibleTabs.some(vt => vt.id === 'users')}>
       {/* User Search Bar Container */}
       <div className="flex justify-between items-center mb-3 flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[240px] max-w-[380px]">
+        <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px] sm:max-w-[380px]">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted z-[5] pointer-events-none" />
           <input 
             type="text" 

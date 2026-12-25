@@ -229,7 +229,7 @@ export default function OrgHierarchyTab({
 
       {/* Single-Row Command Bar: Search + Branch + Dept + Reset (Left) | Expand / Collapse (Right) */}
       <div className="crm-saas-card px-3 py-2 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px] sm:max-w-[300px]">
+        <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[300px]">
           <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
@@ -251,7 +251,7 @@ export default function OrgHierarchyTab({
           )}
         </div>
 
-        <div className="w-[180px]">
+        <div className="w-full sm:w-[180px]">
           <UniversalBranchSelect
             mode="filter"
             valueField="name"
@@ -274,7 +274,7 @@ export default function OrgHierarchyTab({
           onChange={e => setSelectedDept(e.target.value)}
           aria-label="Filter Hierarchy by Department"
           title="Filter by Department"
-          className={`h-8 py-0 rounded-lg border border-solid px-2.5 text-[12px] font-semibold cursor-pointer outline-none transition max-w-[200px] ${
+          className={`h-8 py-0 rounded-lg border border-solid px-2.5 text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[200px] ${
             selectedDept !== 'All'
               ? 'border-accent bg-accent/10 text-accent'
               : 'border-line bg-canvas text-ink'

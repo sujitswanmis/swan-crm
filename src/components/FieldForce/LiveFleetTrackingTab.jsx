@@ -278,6 +278,9 @@ export default function LiveFleetTrackingTab({
         speed_kmh: speed,
         is_moving: isMoving,
         battery_pct: live?.battery_pct != null ? Number(live.battery_pct) : emp.battery_pct,
+        is_charging: live?.is_charging === true,
+        network_type: live?.network_type || null,
+        signal_bars: live?.signal_bars != null ? Number(live.signal_bars) : null,
         accuracy_meters: live?.accuracy_meters != null ? Number(live.accuracy_meters) : null,
         status: live?.status || 'ACTIVE'
       };
@@ -1178,18 +1181,30 @@ export default function LiveFleetTrackingTab({
                     </div>
 
                     <div>
-                      <div className="text-[9.5px] text-muted font-semibold uppercase">BATTERY</div>
+                      <div className="text-[9.5px] text-muted font-semibold uppercase">BATTERY / NET</div>
                       <div
                         className={`text-[11px] font-bold tabular-nums ${
-                          selectedEmployee.battery_pct <= 20
-                            ? 'text-red-600 dark:text-red-400'
-                            : 'text-emerald-600 dark:text-emerald-400'
+                          selectedEmployee.is_charging
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : selectedEmployee.battery_pct <= 20
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
                         }`}
                       >
-                        🔋 {selectedEmployee.battery_pct != null ? `${selectedEmployee.battery_pct}%` : 'Unavailable'}
+                        {selectedEmployee.is_charging ? '⚡ ' : '🔋 '}
+                        {selectedEmployee.battery_pct != null ? `${selectedEmployee.battery_pct}%` : 'Unavailable'}
+                        {selectedEmployee.is_charging ? ' Charging' : ''}
                       </div>
-                      <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                        GPS Active
+                      <div className={`text-[9px] font-semibold ${
+                        selectedEmployee.network_type === 'offline'
+                          ? 'text-red-600 dark:text-red-400'
+                          : selectedEmployee.signal_bars != null && selectedEmployee.signal_bars <= 1
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                      }`}>
+                        {selectedEmployee.network_type
+                          ? `${selectedEmployee.network_type === 'wifi' ? 'Wi-Fi' : selectedEmployee.network_type === 'mobile' ? 'Mobile Data' : selectedEmployee.network_type === 'offline' ? 'Offline' : selectedEmployee.network_type}${selectedEmployee.signal_bars != null && selectedEmployee.network_type !== 'offline' ? ` · ${selectedEmployee.signal_bars}/4` : ''}`
+                          : 'GPS Active'}
                       </div>
                     </div>
                   </div>

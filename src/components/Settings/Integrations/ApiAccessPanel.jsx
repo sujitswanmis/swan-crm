@@ -92,12 +92,12 @@ export default function ApiAccessPanel({scope,scopeKey,bootstrap,canManage,onAct
           <li>Copy the secret shown once and add it to that system&apos;s Authorization header.</li>
         </ol>
         <p className="m-0 mb-4 text-[0.82rem] text-ink">This key will access <strong>{scope.tenantCode} / {scope.branchCode || 'All Branches'}</strong>.</p>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
           <Field label="Key name" help="Type a name, for example: Website leads or ERP lead sync."><input value={name} maxLength={120} onChange={event=>setName(event.target.value)} placeholder="Example: ERP lead sync" className={inputClass}/></Field>
           <Field label="Expiration" help="Never expires stays valid until revoked, replaced, or blocked by Master Admin."><select value={neverExpires?'never':'days'} onChange={event=>setNeverExpires(event.target.value==='never')} className={inputClass}><option value="days">After a number of days</option><option value="never">Never expires</option></select></Field>
           {!neverExpires&&<Field label="Validity (days)" help="Choose 1–365 days. The key stops working after expiry."><input type="number" min={1} max={365} value={days} onChange={event=>setDays(Number(event.target.value))} className={`${inputClass} tabular-nums`}/></Field>}
         </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 my-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 my-4">
           {API_SCOPES.map(scope=>{
             const allowed=allowedScopes.includes(scope),[label,description]=scopeLabels[scope];
             return (
@@ -143,7 +143,7 @@ export default function ApiAccessPanel({scope,scopeKey,bootstrap,canManage,onAct
           <strong>{confirm.command==='rotate_key'?'Replace key':'Revoke'} “{confirm.row.name}”?</strong> Its current key will stop working immediately.{' '}
           {confirm.command==='rotate_key'&&<>
             <p className="m-0 my-2">A replacement generates a new full key to copy.</p>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
               <Field label="Replacement expiration"><select value={confirm.neverExpires?'never':'days'} onChange={event=>setConfirm(previous=>({...previous,neverExpires:event.target.value==='never'}))} className={inputClass}><option value="days">After a number of days</option><option value="never">Never expires</option></select></Field>
               {!confirm.neverExpires&&<Field label="Replacement validity (days)"><input type="number" min={1} max={365} value={confirm.days} onChange={event=>setConfirm(previous=>({...previous,days:Number(event.target.value)}))} className={`${inputClass} tabular-nums`}/></Field>}
             </div>

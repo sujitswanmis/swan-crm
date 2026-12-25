@@ -334,7 +334,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
           )}
 
           {/* Branch / Plant Selector */}
-          <div className="min-w-[220px] max-w-[300px]">
+          <div className="min-w-0 w-full sm:w-auto sm:min-w-[220px] sm:max-w-[300px]">
             <UniversalBranchSelect
               mode="filter"
               value={selectedBranch}

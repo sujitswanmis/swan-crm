@@ -520,7 +520,7 @@ export default function AuditLogsConfig() {
         <div className="flex gap-4 flex-wrap items-center">
           
           {/* Search Box */}
-          <div className="crm-saas-input flex items-center gap-2 bg-canvas px-3.5 py-2 rounded-xl border border-solid border-view-border flex-1 min-w-[260px]">
+          <div className="crm-saas-input flex items-center gap-2 bg-canvas px-3.5 py-2 rounded-xl border border-solid border-view-border flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px]">
             <Search size={18} className="text-view-muted shrink-0" />
             <input
               type="text"
@@ -667,7 +667,7 @@ export default function AuditLogsConfig() {
                 setIsEmployeeDropdownOpen(prev => !prev);
                 setEmployeeSearchInput('');
               }}
-              className={`crm-saas-input inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[0.8rem] outline-none cursor-pointer min-w-[180px] max-w-[260px] text-left border border-solid ${
+              className={`crm-saas-input inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[0.8rem] outline-none cursor-pointer w-full sm:w-auto min-w-0 sm:min-w-[180px] sm:max-w-[260px] text-left border border-solid ${
                 selectedUser !== 'all'
                   ? 'bg-[var(--spc-view-info-bg)] border-[var(--spc-view-info-border)] text-[var(--spc-view-info)] font-semibold'
                   : 'bg-canvas border-view-border text-view-text font-normal'
@@ -691,7 +691,7 @@ export default function AuditLogsConfig() {
 
             {/* Dropdown Menu */}
             {isEmployeeDropdownOpen && (
-              <div className="absolute top-[calc(100%+6px)] left-0 z-50 w-[320px] bg-view-surface border border-solid border-view-border rounded-xl shadow-modal overflow-hidden flex flex-col">
+              <div className="absolute top-[calc(100%+6px)] left-0 z-50 w-[min(calc(100vw-24px),320px)] sm:w-[320px] bg-view-surface border border-solid border-view-border rounded-xl shadow-modal overflow-hidden flex flex-col">
                 {/* Search Header */}
                 <div className="px-3 py-2.5 border-0 border-b border-solid border-view-border bg-canvas flex items-center gap-2">
                   <Search size={14} className="text-view-muted shrink-0" />

@@ -884,7 +884,7 @@ export default function LeadFormModal({
                 <div className={sectionHeadingClass}>
                   🏢 <span>Scope & Assignment</span>
                 </div>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3.5">
                   <div className="min-w-0">
                     <UniversalBranchSelect
                       label="Our Company / Branch"
@@ -927,7 +927,7 @@ export default function LeadFormModal({
                 <div className={sectionHeadingClass}>
                   📌 <span>Lead Source & Status</span>
                 </div>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3.5">
                   <div className="min-w-0">
                     <label className={labelClass}>Lead Source</label>
                     <select name="source" value={formData.source} onChange={handleChange} className={inputClass}>
@@ -990,7 +990,7 @@ export default function LeadFormModal({
                 <div className={sectionHeadingClass}>
                   👤 <span>Contact Person Information</span>
                 </div>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3.5">
                   <div className="min-w-0">
                     <label className={labelClass}>
                       Contact Person Name <span className="text-red-500">*</span>
@@ -1044,7 +1044,7 @@ export default function LeadFormModal({
                 <div className={sectionHeadingClass}>
                   💼 <span>Business / Organization Details</span>
                 </div>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3.5">
                   <div className="min-w-0">
                     <label className={labelClass}>Business Name</label>
                     <input
@@ -1114,7 +1114,7 @@ export default function LeadFormModal({
                 <div className={sectionHeadingClass}>
                   📍 <span>Location Details</span>
                 </div>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3.5">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3.5">
                   <div className="min-w-0">
                     <label className={labelClass}>State / UT</label>
                     <select

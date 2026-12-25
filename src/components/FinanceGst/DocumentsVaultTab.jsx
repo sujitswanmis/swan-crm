@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import MobileTableView from '@/components/common/MobileTableView';
 import { FolderOpen, Upload, ExternalLink, FileText, Search } from 'lucide-react';
 import { formatISTDate } from '@/lib/financeGst';
 import { uploadFinanceAttachment, getFinanceAttachmentSignedUrl } from '@/app/actions/financeGst';
@@ -157,7 +158,7 @@ export default function DocumentsVaultTab({
 
       {/* Search & Filter */}
       <div className="flex flex-wrap gap-2.5 items-center">
-        <div className="relative flex-[1_1_240px] max-w-[360px]">
+        <div className="relative w-full sm:w-auto sm:flex-[1_1_240px] sm:max-w-[360px]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             placeholder="Search bill, receipt, filename..."
@@ -180,6 +181,7 @@ export default function DocumentsVaultTab({
 
       {/* Vault List */}
       <div className="crm-saas-card overflow-x-auto">
+        <MobileTableView id="FinanceGst/DocumentsVault-1" hideToggle={false}>
         <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-raised border-b border-solid border-line text-left">
@@ -240,6 +242,7 @@ export default function DocumentsVaultTab({
             )}
           </tbody>
         </table>
+        </MobileTableView>
       </div>
     </div>
   );

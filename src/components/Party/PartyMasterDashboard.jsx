@@ -295,7 +295,7 @@ export default function PartyMasterDashboard({
 
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Company Filter Selector */}
-          <div className="min-w-[220px] max-w-[320px]">
+          <div className="min-w-0 w-full sm:w-auto sm:min-w-[220px] sm:max-w-[320px]">
             <UniversalBranchSelect
               mode="filter"
               value={companyFilter}

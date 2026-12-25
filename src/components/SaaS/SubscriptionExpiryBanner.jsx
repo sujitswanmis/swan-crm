@@ -114,11 +114,11 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
   const pad2 = (n) => String(n).padStart(2, '0');
-  const flipUnits = [
-    { label: 'DAYS', value: pad2(days) },
-    { label: 'HRS', value: pad2(hours) },
-    { label: 'MIN', value: pad2(minutes) },
-    { label: 'SEC', value: pad2(seconds) }
+  const timerUnits = [
+    { unit: 'd', label: 'days', value: pad2(days) },
+    { unit: 'h', label: 'hours', value: pad2(hours) },
+    { unit: 'm', label: 'minutes', value: pad2(minutes) },
+    { unit: 's', label: 'seconds', value: pad2(seconds) }
   ];
 
   return (
@@ -128,74 +128,68 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
         borderBottomColor: theme.border,
         color: theme.color
       }}
-      className="border-0 border-b border-solid px-3 sm:px-5 py-1.5 text-xs sm:text-[13px] w-full shrink-0 flex items-center justify-between flex-wrap gap-2 sm:gap-3 relative z-20 shadow-xs"
+      className="border-0 border-b border-solid px-2.5 sm:px-4 py-1.5 text-xs w-full shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 lg:gap-2 relative z-20 shadow-xs"
     >
-      <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+      <div className="flex items-center justify-center lg:justify-start gap-1.5 sm:gap-2 flex-nowrap w-full lg:w-auto min-w-0">
         {theme.urgentIcon ? (
-          <ShieldAlert size={18} style={{ color: theme.accent }} className="shrink-0" />
+          <ShieldAlert size={15} style={{ color: theme.accent }} className="shrink-0" />
         ) : (
-          <AlertTriangle size={18} style={{ color: theme.accent }} className="shrink-0" />
+          <AlertTriangle size={15} style={{ color: theme.accent }} className="shrink-0" />
         )}
-        <span className="inline-flex items-center gap-2 flex-wrap">
-          <span>
-            <strong>Subscription Alert:</strong> Your Workplace subscription expires in
+        <span className="inline-flex items-center justify-center lg:justify-start gap-1.5 flex-wrap sm:flex-nowrap min-w-0">
+          <span className="whitespace-nowrap text-[11.5px] sm:text-xs">
+            <strong><span className="hidden sm:inline">Subscription expires in</span><span className="sm:hidden">Expires in</span></strong>
           </span>
           <span
             role="timer"
             aria-label={`${days} days ${hours} hours ${minutes} minutes ${seconds} seconds`}
-            className="inline-flex items-center gap-1 align-middle"
+            style={{
+              background: 'rgba(15, 23, 42, 0.9)',
+              boxShadow: '0 1px 4px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12)'
+            }}
+            className="inline-flex items-center gap-[2px] px-1 py-[2px] rounded-md border border-solid border-white/15 align-middle select-none shrink-0"
           >
-            {flipUnits.map((unit) => (
-              <span key={unit.label} className="inline-flex flex-col items-center">
+            {timerUnits.map((item, idx) => (
+              <React.Fragment key={item.unit}>
                 <span
-                  style={{
-                    background: 'linear-gradient(180deg, #3a3a3f 0%, #222226 48%, #101012 50%, #1c1c20 52%, #18181b 100%)',
-                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.24), inset 0 -1px 0 rgba(0,0,0,0.65), 0 2px 5px rgba(0,0,0,0.35)',
-                    border: '1px solid rgba(255,255,255,0.14)'
-                  }}
-                  className="relative inline-flex items-center justify-center min-w-[24px] sm:min-w-[26px] h-[21px] sm:h-[23px] px-1 rounded-[4px] overflow-hidden select-none"
+                  title={item.label}
+                  className="inline-flex items-baseline justify-center gap-[1px] min-w-[24px] h-[17px] px-1 rounded-[3px] bg-white/10"
                 >
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/10 to-transparent" />
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-[1px] bg-black/80 shadow-[0_1px_0_rgba(255,255,255,0.12)] z-10" />
-                  <span
-                    key={unit.value}
-                    className="relative z-[5] font-black text-[12px] sm:text-[13px] leading-none tracking-tight text-[#f1f5f9] tabular-nums drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]"
-                  >
-                    {unit.value}
+                  <span className="font-bold text-[10.5px] leading-none tracking-[-0.01em] text-white tabular-nums self-center">
+                    {item.value}
+                  </span>
+                  <span className="font-semibold text-[7.5px] leading-none text-white/65 lowercase self-center">
+                    {item.unit}
                   </span>
                 </span>
-                <span
-                  style={{ color: theme.accent }}
-                  className="text-[6.5px] sm:text-[7px] font-extrabold tracking-[0.04em] leading-none uppercase mt-[2px]"
-                >
-                  {unit.label}
-                </span>
-              </span>
+                {idx < timerUnits.length - 1 && (
+                  <span aria-hidden="true" className="text-[9px] font-bold leading-none text-white/45">
+                    :
+                  </span>
+                )}
+              </React.Fragment>
             ))}
           </span>
-          <span>
-            Renew
-            {diffMs <= DAY_MS && (
-              <>
-                {' '}by <strong className="tabular-nums">{expiryDateFormatter.format(expiryMs)} at {expiryTimeFormatter.format(expiryMs).toUpperCase()} IST</strong>
-              </>
-            )}{' '}
-            to continue using Workplace.
-          </span>
+          {diffMs <= DAY_MS && (
+            <span className="text-[11px] opacity-90 whitespace-nowrap tabular-nums">
+              (by <strong>{expiryDateFormatter.format(expiryMs)}, {expiryTimeFormatter.format(expiryMs).toUpperCase()} IST</strong>)
+            </span>
+          )}
         </span>
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center justify-center lg:justify-end gap-1.5 flex-wrap sm:flex-nowrap w-full lg:w-auto shrink-0">
         {canManageBilling ? (
           <>
             {subscription?.tenant_id && (
               <CashfreeCheckoutButton
                 tenantId={subscription.tenant_id}
                 purpose="RENEWAL"
-                label="Pay & Renew Online"
+                label="Renew Online"
                 size="sm"
                 variant="emerald"
                 reloadOnSuccess={true}
+                style={{ height: '28px', padding: '0 10px', fontSize: '12px', fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap' }}
               />
             )}
 
@@ -208,9 +202,9 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
                 color: theme.color,
                 borderColor: theme.color
               }}
-              className="bg-transparent border border-solid rounded-md px-2.5 py-1.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
+              className="h-[28px] bg-transparent border border-solid rounded-md px-2.5 text-xs font-semibold leading-none whitespace-nowrap cursor-pointer inline-flex items-center gap-1 hover:opacity-85 transition"
             >
-              <UserPlus size={13} /> <span>Add Seats / Add-ons</span>
+              <UserPlus size={12} /> <span>Add Seats</span>
             </button>
 
             <button
@@ -222,13 +216,13 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
                 backgroundColor: theme.accent,
                 color: theme.ctaText || '#ffffff'
               }}
-              className="border-0 rounded-md px-3 py-1.5 text-[13px] font-bold cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
+              className="h-[28px] border-0 rounded-md px-2.5 text-xs font-semibold leading-none whitespace-nowrap cursor-pointer inline-flex items-center gap-1 hover:opacity-90 transition"
             >
-              <span>View Plan / Billing</span> <ArrowRight size={13} />
+              <span>Billing</span> <ArrowRight size={12} />
             </button>
           </>
         ) : (
-          <span className="text-xs font-bold">
+          <span className="text-xs font-semibold whitespace-nowrap">
             Contact Workspace Admin to renew
           </span>
         )}
@@ -238,11 +232,11 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
             type="button"
             onClick={() => setDismissed(true)}
             style={{ color: theme.color }}
-            className="bg-transparent border-0 cursor-pointer p-1 flex items-center opacity-75 hover:opacity-100 transition"
+            className="bg-transparent border-0 cursor-pointer p-1 flex items-center opacity-75 hover:opacity-100 transition shrink-0"
             title="Dismiss for this session"
             aria-label="Dismiss subscription banner"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         )}
       </div>

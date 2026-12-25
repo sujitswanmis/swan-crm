@@ -453,7 +453,7 @@ export default function RecruiterPipelineConfig({
       {/* Scope Selectors: Company & Branch */}
       <div className="crm-saas-card bg-view-surface p-4 sm:p-5 mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
         {/* Company / Tenant Scope (Standardized Tenant Code) */}
-        <div className="min-w-[220px]">
+        <div className="min-w-0 w-full sm:w-auto sm:min-w-[220px]">
           <label className="text-xs font-bold text-view-muted block mb-1.5">
             🏢 Company / Tenant Scope
           </label>
@@ -482,7 +482,7 @@ export default function RecruiterPipelineConfig({
         </div>
 
         {/* Branch Scope (Mandatory UniversalBranchSelect) */}
-        <div className="min-w-[260px] max-w-[340px]">
+        <div className="min-w-0 w-full sm:w-auto sm:min-w-[260px] sm:max-w-[340px]">
           <label className="text-xs font-bold text-view-muted block mb-1.5">
             📍 Branch Scope
           </label>
@@ -502,7 +502,7 @@ export default function RecruiterPipelineConfig({
         </div>
 
         {/* TAT SLA Calculation Mode */}
-        <div className="min-w-[260px] flex-1">
+        <div className="min-w-0 w-full sm:w-auto sm:min-w-[260px] flex-1">
           <label className="text-xs font-bold text-view-muted block mb-1.5">
             ⏱️ TAT SLA &amp; Planning Mode
           </label>

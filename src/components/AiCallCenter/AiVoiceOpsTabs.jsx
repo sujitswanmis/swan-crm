@@ -567,7 +567,7 @@ function CallRecordingPlayer({ call, tenantId, activePlayingId, onActivatePlay, 
   const sliderMax = Math.max(1, Number.isFinite(duration) && duration > 0 ? duration : 1);
 
   return (
-    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-solid border-view-border bg-view-canvas min-w-[265px] max-w-[320px]">
+    <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-solid border-view-border bg-view-canvas min-w-0 w-full sm:w-auto sm:min-w-[265px] sm:max-w-[320px]">
       <audio
         ref={audioRef}
         preload="none"

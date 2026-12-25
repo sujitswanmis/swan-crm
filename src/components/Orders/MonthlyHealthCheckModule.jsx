@@ -1,6 +1,7 @@
 'use client';
 
 import styles from '@/components/Sales/SalesWorkspace.module.css';
+import MobileTableView from '@/components/common/MobileTableView';
 import { initialPageSize } from '@/components/Sales/SalesDataTable';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -1446,7 +1447,7 @@ export default function MonthlyHealthCheckModule({
 
       {/* Filter and Period Selection Bar */}
       <div className={`crm-saas-card ${styles.filters}`}>
-        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[460px]">
+        <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] sm:max-w-[460px]">
           <div className="relative w-full">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
@@ -1541,7 +1542,7 @@ export default function MonthlyHealthCheckModule({
           <select
             aria-label="Billing hub" value={hubFilter}
             onChange={e => setHubFilter(e.target.value)}
-            className={`${FILTER_SELECT_CLASS} max-w-[210px]`}
+            className={`${FILTER_SELECT_CLASS} w-full sm:w-auto sm:max-w-[210px]`}
             title="Filter by Billing Hub"
           >
             <option value="ALL">All Hubs ({availableHubs.length})</option>
@@ -1604,6 +1605,7 @@ export default function MonthlyHealthCheckModule({
       {/* Table with Resizable Columns and Sticky Header */}
       <div className="crm-saas-card min-w-0 flex flex-col overflow-hidden">
         <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-310px))]`}>
+          <MobileTableView id="Orders/MonthlyHealthCheck-1" hideToggle={false}>
           <table
             data-column-resize-managed="true"
             style={{ minWidth: `${tableMinWidth}px` }}
@@ -1897,6 +1899,7 @@ export default function MonthlyHealthCheckModule({
               )}
             </tbody>
           </table>
+          </MobileTableView>
         </div>
 
         {/* Standard Table Pagination Footer */}

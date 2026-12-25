@@ -2430,7 +2430,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 {activeCockpitTab === 'users' && (
                   <div>
                     <div className="flex justify-between items-center flex-wrap gap-2 mb-3">
-                      <div className="relative flex-[1_1_240px] max-w-[340px]">
+                      <div className="relative w-full sm:w-auto sm:flex-[1_1_240px] sm:max-w-[340px]">
                         <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                         <input
                           type="text"
@@ -2551,7 +2551,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="relative min-w-[240px]">
+              <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[240px]">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
@@ -3087,7 +3087,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           {/* Search & Filter Bar */}
           <div className={`crm-saas-card min-w-0 ${styles.compact} p-5 mb-6`}>
             <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
-              <div className="relative flex-1 min-w-[260px]">
+              <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px]">
                 <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"

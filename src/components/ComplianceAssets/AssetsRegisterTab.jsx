@@ -470,12 +470,12 @@ export default function AssetsRegisterTab({
             </h3>
           </div>
           <div className="flex gap-2 flex-wrap items-center">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tag, serial, assignee..." className={`${inputClass} w-[205px]`} />
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-[165px]`}>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tag, serial, assignee..." className={`${inputClass} w-full sm:w-[205px]`} />
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[165px]`}>
               <option value="ALL">All Categories</option>
               {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[160px]`}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px]`}>
               <option value="ALL">All Statuses</option>
               {exitAlertByAssetId.size > 0 && (
                 <option value="EXIT_CLEARANCE">Exit Recovery Due ({exitAlertByAssetId.size})</option>
@@ -484,7 +484,7 @@ export default function AssetsRegisterTab({
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" className={`${inputClass} w-[150px]`}>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" className={`${inputClass} w-full sm:w-[150px]`}>
               <option value="tag_desc">Asset Tag ↓</option>
               <option value="updated_desc">Recently Updated ↓</option>
             </select>

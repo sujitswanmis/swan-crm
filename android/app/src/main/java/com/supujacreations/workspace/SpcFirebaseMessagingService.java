@@ -23,12 +23,26 @@ public class SpcFirebaseMessagingService extends FirebaseMessagingService {
     public static final String CHANNEL_ID = "spc_workspace_alerts";
     public static final String PREF_FCM_TOKEN = "fcm_device_token";
 
+    public interface TokenListener {
+        void onTokenUpdated(String token);
+    }
+
+    private static volatile TokenListener tokenListener;
+
+    public static void setTokenListener(TokenListener listener) {
+        tokenListener = listener;
+    }
+
     @Override
     public void onNewToken(@NonNull String token) {
         super.onNewToken(token);
         try {
             SharedPreferences prefs = getSharedPreferences(FieldTrackingService.PREFS_NAME, Context.MODE_PRIVATE);
             prefs.edit().putString(PREF_FCM_TOKEN, token).apply();
+            TokenListener listener = tokenListener;
+            if (listener != null) {
+                listener.onTokenUpdated(token);
+            }
         } catch (Exception ignored) {}
     }
 

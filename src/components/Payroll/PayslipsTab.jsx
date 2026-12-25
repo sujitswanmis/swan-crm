@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import MobileTableView from '@/components/common/MobileTableView';
 import { FileText, Printer, CheckCircle2, UserCheck } from 'lucide-react';
 import { formatINR, formatISTDate, getMonthLabel } from '@/lib/payrollCalculations';
 import { getPayrollRunDetails, markPayslipItemPaid } from '@/app/actions/payroll';
@@ -212,6 +213,7 @@ export default function PayslipsTab({
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
+              <MobileTableView id="Payroll/Payslips-1" hideToggle={false}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
@@ -265,6 +267,7 @@ export default function PayslipsTab({
                   ))}
                 </tbody>
               </table>
+              </MobileTableView>
             </div>
           )}
         </div>

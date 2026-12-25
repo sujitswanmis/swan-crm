@@ -23,6 +23,33 @@ function clampBoundedInt(val, min, max, fallback = null) {
   return Math.max(min, Math.min(max, Math.round(num)));
 }
 
+const EXTENDED_PING_SELECT = 'latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_offline_synced, recorded_at, network_type, signal_bars, signal_dbm, location_provider';
+const LEGACY_PING_SELECT = 'latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_offline_synced, recorded_at';
+const EXTENDED_RADAR_SELECT = 'user_id, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, recorded_at, branch_code, company, network_type, signal_bars, signal_dbm, location_provider';
+const LEGACY_RADAR_SELECT = 'user_id, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_moving, recorded_at, branch_code, company';
+
+function isMissingColumnError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  return code === '42703' || code === 'PGRST204' || /column .* does not exist/i.test(msg) || /could not find the .* column/i.test(msg);
+}
+
+function normalizeNetworkType(val) {
+  const clean = String(val || '').trim().toLowerCase();
+  return ['wifi', 'mobile', 'ethernet', 'vpn', 'other', 'offline'].includes(clean) ? clean : null;
+}
+
+function normalizeChargingType(val) {
+  const clean = String(val || '').trim().toLowerCase();
+  return ['ac', 'usb', 'wireless', 'dock', 'none'].includes(clean) ? clean : null;
+}
+
+function normalizeSignalDbm(val) {
+  if (val == null || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) && n >= -150 && n <= 0 ? Math.round(n) : null;
+}
+
 /**
  * Fetches all rows across Supabase PostgREST's 1,000-row per-request limit using `.range()`.
  * Preserves full-day GPS routes even when stationary heartbeats exceed 1,000 pings/day.
@@ -81,6 +108,12 @@ export async function recordLocationPingBatch(pings) {
           is_moving: Boolean(p.is_moving),
           is_mock_gps: Boolean(p.is_mock_gps),
           is_offline_synced: Boolean(p.is_offline_synced),
+          network_type: normalizeNetworkType(p.network_type ?? p.networkType),
+          signal_bars: clampBoundedInt(p.signal_bars ?? p.signalBars, 0, 4, null),
+          signal_dbm: normalizeSignalDbm(p.signal_dbm ?? p.signalDbm),
+          location_provider: typeof (p.location_provider ?? p.locationProvider) === 'string'
+            ? String(p.location_provider ?? p.locationProvider).trim().toLowerCase().slice(0, 32)
+            : null,
           recorded_at: p.recorded_at || new Date().toISOString()
         };
       });
@@ -89,9 +122,15 @@ export async function recordLocationPingBatch(pings) {
       return { success: true, count: 0, skippedLowAccuracy: pings.length };
     }
 
-    const { error } = await supabase
+    let { error } = await supabase
       .from('employee_live_locations')
       .insert(formatted);
+
+    if (error && isMissingColumnError(error)) {
+      const legacyFormatted = formatted.map(({ network_type: _nt, signal_bars: _sb, signal_dbm: _sd, location_provider: _lp, ...rest }) => rest);
+      const retry = await supabase.from('employee_live_locations').insert(legacyFormatted);
+      error = retry.error;
+    }
 
     if (error) {
       console.error('Error inserting location pings batch:', error);
@@ -248,12 +287,22 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       fetchPaginatedQuery(() =>
         supabase
           .from('employee_live_locations')
-          .select('latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_offline_synced, recorded_at')
+          .select(EXTENDED_PING_SELECT)
           .eq('user_id', userId)
           .gte('recorded_at', startOfDay)
           .lte('recorded_at', endOfDay)
           .order('recorded_at', { ascending: true })
-      ),
+      ).then((res) => (res?.error && isMissingColumnError(res.error)
+        ? fetchPaginatedQuery(() =>
+            supabase
+              .from('employee_live_locations')
+              .select(LEGACY_PING_SELECT)
+              .eq('user_id', userId)
+              .gte('recorded_at', startOfDay)
+              .lte('recorded_at', endOfDay)
+              .order('recorded_at', { ascending: true })
+          )
+        : res)),
       supabase
         .from('field_form_submissions')
         .select('*')
@@ -1035,10 +1084,10 @@ export async function getNationwideRadarData(company = 'TNT00001', branchCode = 
       if (u.company) aliasSet.add(String(u.company).toLowerCase().trim());
     }
 
-    const buildRadarQuery = () => {
+    const buildRadarQuery = (selectCols = EXTENDED_RADAR_SELECT) => {
       return supabase
         .from('employee_live_locations')
-        .select('user_id, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_moving, recorded_at, branch_code, company')
+        .select(selectCols)
         .gte('recorded_at', recentThreshold)
         .order('recorded_at', { ascending: false });
     };
@@ -1055,7 +1104,11 @@ export async function getNationwideRadarData(company = 'TNT00001', branchCode = 
     }
 
     const [{ data: rawPings, error }, { data: activeAttendance }] = await Promise.all([
-      fetchPaginatedQuery(buildRadarQuery, { maxRows: 10000 }),
+      fetchPaginatedQuery(() => buildRadarQuery(EXTENDED_RADAR_SELECT), { maxRows: 10000 }).then((res) =>
+        res?.error && isMissingColumnError(res.error)
+          ? fetchPaginatedQuery(() => buildRadarQuery(LEGACY_RADAR_SELECT), { maxRows: 10000 })
+          : res
+      ),
       attQuery
     ]);
 
@@ -1672,6 +1725,29 @@ export async function reportEmployeeDeviceHealth(snapshot = {}) {
           : snapshot?.battery_unrestricted !== undefined
             ? Boolean(snapshot.battery_unrestricted)
             : null,
+      is_power_save_mode:
+        typeof snapshot?.isPowerSaveMode === 'boolean'
+          ? snapshot.isPowerSaveMode
+          : typeof snapshot?.is_power_save_mode === 'boolean'
+            ? snapshot.is_power_save_mode
+            : null,
+      network_type: normalizeNetworkType(snapshot?.networkType ?? snapshot?.network_type),
+      signal_bars: clampBoundedInt(snapshot?.signalBars ?? snapshot?.signal_bars, 0, 4, null),
+      signal_dbm: normalizeSignalDbm(snapshot?.signalDbm ?? snapshot?.signal_dbm),
+      battery_pct: clampBoundedInt(snapshot?.batteryPct ?? snapshot?.battery_pct, 0, 100, null),
+      is_charging:
+        typeof snapshot?.isCharging === 'boolean'
+          ? snapshot.isCharging
+          : typeof snapshot?.is_charging === 'boolean'
+            ? snapshot.is_charging
+            : null,
+      charging_type: normalizeChargingType(snapshot?.chargingType ?? snapshot?.charging_type),
+      internet_validated:
+        typeof snapshot?.internetValidated === 'boolean'
+          ? snapshot.internetValidated
+          : typeof snapshot?.internet_validated === 'boolean'
+            ? snapshot.internet_validated
+            : null,
       notifications_enabled:
         snapshot?.notificationsEnabled !== undefined
           ? Boolean(snapshot.notificationsEnabled)
@@ -1748,9 +1824,24 @@ export async function reportEmployeeDeviceHealth(snapshot = {}) {
     await writeJsonFileSafe(paths.primary, paths.tmp, store);
 
     if (admin) {
-      const { error } = await admin
+      let { error } = await admin
         .from('employee_device_health')
         .upsert(dbPayload, { onConflict: 'user_id,company' });
+      if (error && isMissingColumnError(error)) {
+        const {
+          is_power_save_mode: _omitPowerSave,
+          network_type: _omitNetType,
+          signal_bars: _omitSigBars,
+          signal_dbm: _omitSigDbm,
+          battery_pct: _omitBattPct,
+          is_charging: _omitCharging,
+          charging_type: _omitChargeType,
+          internet_validated: _omitNetVal,
+          ...legacyPayload
+        } = dbPayload;
+        const retry = await admin.from('employee_device_health').upsert(legacyPayload, { onConflict: 'user_id,company' });
+        error = retry.error;
+      }
       if (error && !isMissingHealthRelationError(error)) {
         console.warn('[reportEmployeeDeviceHealth] Supabase upsert warning:', error.message);
       }
@@ -1845,6 +1936,13 @@ export async function reportFieldDeviceHeartbeat(token, snapshot = {}) {
       pending_queue_count: clampBoundedInt(snapshot.pendingCount, 0, 1000000, previous.pending_queue_count ?? 0),
       is_power_save_mode: snapshot.isPowerSaveMode === true,
       battery_unrestricted: snapshot.batteryUnrestricted === true,
+      network_type: normalizeNetworkType(snapshot.networkType) ?? previous.network_type ?? null,
+      signal_bars: clampBoundedInt(snapshot.signalBars, 0, 4, previous.signal_bars ?? null),
+      signal_dbm: normalizeSignalDbm(snapshot.signalDbm) ?? previous.signal_dbm ?? null,
+      battery_pct: clampBoundedInt(snapshot.batteryPct, 0, 100, previous.battery_pct ?? null),
+      is_charging: typeof snapshot.isCharging === 'boolean' ? snapshot.isCharging : (previous.is_charging ?? null),
+      charging_type: normalizeChargingType(snapshot.chargingType) ?? previous.charging_type ?? null,
+      internet_validated: typeof snapshot.internetValidated === 'boolean' ? snapshot.internetValidated : (previous.internet_validated ?? null),
       app_version_code: clampBoundedInt(snapshot.appVersionCode, 1, 1000000, previous.app_version_code ?? null),
       app_version_name: typeof snapshot.appVersionName === 'string' ? snapshot.appVersionName.slice(0, 80) : previous.app_version_name ?? null,
       last_checked_at: nowIso,
@@ -1856,8 +1954,22 @@ export async function reportFieldDeviceHeartbeat(token, snapshot = {}) {
     let persisted = false;
     if (admin) {
       try {
-        const { is_power_save_mode: _omitPowerSaveMode, ...dbRecord } = record;
-        const { error } = await admin.from('employee_device_health').upsert(dbRecord, { onConflict: 'user_id,company' });
+        let { error } = await admin.from('employee_device_health').upsert(record, { onConflict: 'user_id,company' });
+        if (error && isMissingColumnError(error)) {
+          const {
+            is_power_save_mode: _omitPowerSaveMode,
+            network_type: _omitNetType,
+            signal_bars: _omitSigBars,
+            signal_dbm: _omitSigDbm,
+            battery_pct: _omitBattPct,
+            is_charging: _omitCharging,
+            charging_type: _omitChargeType,
+            internet_validated: _omitNetVal,
+            ...legacyDbRecord
+          } = record;
+          const retry = await admin.from('employee_device_health').upsert(legacyDbRecord, { onConflict: 'user_id,company' });
+          error = retry.error;
+        }
         persisted = !error;
 
         // Realtime alert broadcast if on-duty field employee turns OFF GPS
@@ -1983,6 +2095,14 @@ export async function getEmployeeDeviceHealthSummary(userId, company = 'TNT00001
         hasForegroundLocation: latestRecord?.has_foreground_location ?? null,
         hasBackgroundLocation: latestRecord?.has_background_location ?? null,
         batteryUnrestricted: latestRecord?.battery_unrestricted ?? null,
+        isPowerSaveMode: typeof latestRecord?.is_power_save_mode === 'boolean' ? latestRecord.is_power_save_mode : null,
+        networkType: normalizeNetworkType(latestRecord?.network_type),
+        signalBars: latestRecord?.signal_bars != null ? Number(latestRecord.signal_bars) : null,
+        signalDbm: normalizeSignalDbm(latestRecord?.signal_dbm),
+        internetValidated: typeof latestRecord?.internet_validated === 'boolean' ? latestRecord.internet_validated : null,
+        batteryPct: latestRecord?.battery_pct != null ? Number(latestRecord.battery_pct) : null,
+        isCharging: typeof latestRecord?.is_charging === 'boolean' ? latestRecord.is_charging : null,
+        chargingType: normalizeChargingType(latestRecord?.charging_type),
         gpsProviderEnabled: latestRecord?.gps_provider_enabled ?? null,
         notificationsEnabled: latestRecord?.notifications_enabled ?? null,
         serviceRunning: Boolean(latestRecord?.service_running),
@@ -2427,6 +2547,14 @@ export async function getDeviceHealthFleetReport(company = 'ALL', branchCode = n
         deviceName: [healthRecord?.device_manufacturer, healthRecord?.device_model].filter(Boolean).join(' ') || null,
         locationMode: evaluation.locationMode,
         batteryUnrestricted: healthRecord?.battery_unrestricted ?? null,
+        isPowerSaveMode: typeof healthRecord?.is_power_save_mode === 'boolean' ? healthRecord.is_power_save_mode : null,
+        networkType: normalizeNetworkType(healthRecord?.network_type),
+        signalBars: healthRecord?.signal_bars != null ? Number(healthRecord.signal_bars) : null,
+        signalDbm: normalizeSignalDbm(healthRecord?.signal_dbm),
+        batteryPct: healthRecord?.battery_pct != null ? Number(healthRecord.battery_pct) : null,
+        isCharging: typeof healthRecord?.is_charging === 'boolean' ? healthRecord.is_charging : null,
+        chargingType: normalizeChargingType(healthRecord?.charging_type),
+        internetValidated: typeof healthRecord?.internet_validated === 'boolean' ? healthRecord.internet_validated : null,
         notificationsEnabled: healthRecord?.notifications_enabled ?? null,
         gpsProviderEnabled: healthRecord?.gps_provider_enabled ?? null,
         serviceRunning: Boolean(healthRecord?.service_running),

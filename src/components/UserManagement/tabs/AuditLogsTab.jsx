@@ -274,7 +274,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
 
         {/* Bottom Filter Bar (Left -> Right): Search -> Date -> Branch -> Module -> Platform | Reset */}
         <div className="px-3 py-2 bg-canvas/40 flex items-center gap-2 flex-wrap rounded-b-2xl">
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5 m-0 flex-1 min-w-[200px] sm:max-w-[320px]">
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5 m-0 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[320px]">
             <div className="relative flex-1 min-w-0">
               <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input

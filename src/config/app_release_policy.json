@@ -1,22 +1,22 @@
 {
   "platform": "android",
-  "latest_version_code": 1301,
-  "latest_version_name": "v13.1 (2.5.1506)",
+  "latest_version_code": 1302,
+  "latest_version_name": "v13.2 (2.5.1824)",
   "min_supported_version_code": 1301,
-  "download_url": "https://app.supujacreations.com/apps/spcworkspacev13.1.apk",
-  "release_notes": "v13.1: Startup/boot notification channel pre-creation, monochrome status-bar icon, non-collapsing alert tags, and full Delegation/Checklist/Complaint/Recruiter/Lead push delivery fixes.",
+  "download_url": "https://app.supujacreations.com/apps/spcworkspacev13.2.apk",
+  "release_notes": "v13.2: Google FusedLocation + Passive tracking (Xiaomi/Doze fix), strict 45s freshness with real sample timestamps, Wi-Fi/Mobile Data + 0-4 signal bars, battery/charging/power-saver heartbeat, native getCurrentLocation, openExternalUrl, OEM Autostart & Notification settings bridges, safe Android 14/15 boot recovery, non-destructive SQLite upgrade, monochrome tracking icon, FCM token rotation sync, and release WebView hardening.",
   "updated_by": "admin@newswangroup.com",
-  "updated_at": "2026-12-04T13:12:54.046Z",
+  "updated_at": "2026-12-25T08:26:00.000Z",
   "platforms": {
     "android": {
       "platform": "android",
-      "latest_version_code": 1301,
-      "latest_version_name": "v13.1 (2.5.1506)",
+      "latest_version_code": 1302,
+      "latest_version_name": "v13.2 (2.5.1824)",
       "min_supported_version_code": 1301,
-      "download_url": "https://app.supujacreations.com/apps/spcworkspacev13.1.apk",
-      "release_notes": "v13.1: Startup/boot notification channel pre-creation, monochrome status-bar icon, non-collapsing alert tags, and full Delegation/Checklist/Complaint/Recruiter/Lead push delivery fixes.",
+      "download_url": "https://app.supujacreations.com/apps/spcworkspacev13.2.apk",
+      "release_notes": "v13.2: Google FusedLocation + Passive tracking (Xiaomi/Doze fix), strict 45s freshness with real sample timestamps, Wi-Fi/Mobile Data + 0-4 signal bars, battery/charging/power-saver heartbeat, native getCurrentLocation, openExternalUrl, OEM Autostart & Notification settings bridges, safe Android 14/15 boot recovery, non-destructive SQLite upgrade, monochrome tracking icon, FCM token rotation sync, and release WebView hardening.",
       "updated_by": "admin@newswangroup.com",
-      "updated_at": "2026-12-04T13:12:54.046Z"
+      "updated_at": "2026-12-25T08:26:00.000Z"
     },
     "windows": {
       "platform": "windows",

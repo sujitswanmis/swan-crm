@@ -498,7 +498,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
 
       {/* Unified Left-to-Right Toolbar: Search + Date + Branch + All Toggle (Left) | Session Rules (Right) */}
       <div className="crm-saas-card px-3 py-2 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px] sm:max-w-[300px]">
+        <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[300px]">
           <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
@@ -540,7 +540,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           }}
         />
 
-        <div className="w-[175px]">
+        <div className="w-full sm:w-[175px]">
           <UniversalBranchSelect
             mode="filter"
             valueField="name"

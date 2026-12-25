@@ -3,7 +3,6 @@
 import { cookies, headers } from 'next/headers';
 import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
-import { resolveKnownTenant } from '@/app/actions/tenantBranches';
 import { tenantDirectory } from '@/lib/integrations/access';
 import { checkIsAdminRole, checkIsMasterAdmin, getModulePermissions, getSubItemPermissions } from '@/utils/permissionUtils';
 import { CLIENT_PLATFORM_COOKIE, resolvePlatformFromRequest } from '@/utils/platformDetection';
@@ -20,7 +19,7 @@ const REPORTS = {
   complaints: { table: 'party_complaints', columns: 'id,created_at,party_id,customer_id,category,assigned_department,ticket_number,ticket_status,stage_id,sla_deadline,assigned_employee_id', owner: 'assigned_employee_id' },
   party_master: {
     table: 'party_master',
-    columns: 'id,created_at,party_status,onboarding_stage,business_nature,source_lead_id,created_by,party_roles(role_type,status)',
+    columns: 'id,created_at,firm_name,party_universal_code,party_status,onboarding_stage,business_nature,source_lead_id,created_by,party_roles(role_type,status)',
     owner: 'created_by',
     moduleId: 'party',
     moduleTab: 'dashboard',
@@ -68,9 +67,70 @@ function canReadWorkspace(role, isAdmin) {
   return !['inactive', 'terminated', 'suspended'].includes(status);
 }
 
+const KNOWN_TENANTS = [
+  {
+    tenantCode: 'TNT00001',
+    companyName: 'SuPuja Creations',
+    tenantId: '0a37b8e8-1c28-4e19-8891-951fc3f8f8af',
+    aliases: new Set([
+      '0a37b8e8-1c28-4e19-8891-951fc3f8f8af',
+      'e7d483b2-3fcb-4eb2-9d39-e932b7bb5ff4',
+      'supuja_creations',
+      'supuja creations',
+      'supuja creation',
+      'tnt00001',
+    ]),
+  },
+  {
+    tenantCode: 'TNT00002',
+    companyName: 'New Swan Group',
+    tenantId: '00000000-0000-0000-0000-000000000001',
+    aliases: new Set([
+      '00000000-0000-0000-0000-000000000001',
+      'new_swan_group',
+      'new swan',
+      'new swan group',
+      'nsg',
+      'nstl',
+      'nstlp',
+      'nsmlr',
+      'swan agro',
+      'tnt00002',
+    ]),
+  },
+  {
+    tenantCode: 'TNT00003',
+    companyName: 'Testing New Swan Group',
+    tenantId: '922d3e72-6588-457f-a562-4f1bdbf10d98',
+    aliases: new Set([
+      '922d3e72-6588-457f-a562-4f1bdbf10d98',
+      'testing_new_swan_group',
+      'testing new swan group',
+      'tnt00003',
+    ]),
+  },
+];
+
+function resolveKnownTenantLocal(companyOrTenantId = 'Default') {
+  const rawKey = String(companyOrTenantId || 'Default').trim();
+  const lower = rawKey.toLowerCase();
+  const matched = KNOWN_TENANTS.find(entry => entry.aliases.has(lower));
+  if (matched) {
+    return {
+      tenantCode: matched.tenantCode,
+      companyName: matched.companyName,
+      tenantId: matched.tenantId,
+    };
+  }
+  if (/^TNT(\d+)$/i.test(rawKey)) {
+    return { tenantCode: rawKey.toUpperCase(), companyName: rawKey, tenantId: null };
+  }
+  return { tenantCode: null, companyName: rawKey, tenantId: null };
+}
+
 async function resolveRoleTenant(db, role) {
   const key = String(role.tenant_id || role.module_access?._tenantId || role.company || '').trim();
-  const known = await resolveKnownTenant(key);
+  const known = resolveKnownTenantLocal(key);
   if (known.tenantId || UUID.test(key)) return known.tenantId || key;
   if (!/^TNT\d{5,}$/i.test(key)) return null;
   const row = checked(await db.from('tenants').select('id').eq('tenant_code', key.toUpperCase()).maybeSingle());
@@ -464,9 +524,11 @@ async function loadOrderDesk(db, scope, filters, range, now) {
   }
   const callbackCounts = { overdue: 0, today: 0, upcoming: 0 };
   for (const row of openCallbacks) callbackCounts[row.bucket]++;
+  const records = filtered.slice().reverse().slice(0, 500).map(record);
   return {
     success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable: !attribution,
     ...result,
+    records,
     calling: {
       callbacks: callbacks ? callbackCounts : null,
       callbackPreview: openCallbacks.slice(0, 3).map(record),
@@ -625,7 +687,74 @@ export async function getChannelAnalytics(input) {
       ? [scope.viewerId]
       : employees.filter(employee => requestedEmployees.has(employee.id)).map(employee => employee.id));
     const filtered = workScope === 'all' ? activity : activity.filter((_, index) => selected.has(owners[index]));
-    return { success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable, ...assembleReport(page, filtered, range, now) };
+    const latestRows = filtered.slice().reverse().slice(0, 500);
+    let records = [];
+    if (page === 'party_master') {
+      records = latestRows.map(row => {
+        const meta = partyMetadata(row);
+        const statusRaw = String(meta.activation_status || row.party_status || 'Draft').trim();
+        const stageRaw = String(row.onboarding_stage || '').slice(0, 3).toUpperCase();
+        const company = partyCompany(row);
+        const branches = company ? scope.branches.filter(b => matchesCompanyToken(company, b.aliases)) : [];
+        return {
+          id: row.id,
+          name: readableName(row.firm_name) || 'Unnamed Partner',
+          code: readableName(row.party_universal_code) || '',
+          tier: getPartyTier(row, meta),
+          stage: /^S0[0-8]$/.test(stageRaw) ? stageRaw : '—',
+          status: statusRaw || 'Draft',
+          branch: branches.length === 1 ? formatBranchStandard(branches[0]) : (company || scope.branchLabel),
+          createdAt: row.created_at,
+        };
+      });
+    } else if (page === 'order_pipeline') {
+      const partyIds = [...new Set(latestRows.map(r => r.party_id).filter(id => UUID.test(id || '')))];
+      const partyRows = partyIds.length ? await lookup(db, 'party_master', 'id,firm_name,party_universal_code', partyIds, [scope.tenant.id]) : [];
+      const partyMap = new Map(partyRows.map(p => [p.id, p]));
+      records = latestRows.map(row => {
+        const stKey = stageFor(row);
+        const p = partyMap.get(row.party_id);
+        return {
+          id: row.id,
+          orderNumber: readableName(row.order_number) || '—',
+          party: readableName(p?.firm_name) || 'Partner unavailable',
+          partyCode: readableName(p?.party_universal_code) || '',
+          stageKey: stKey,
+          stage: STAGES[stKey] ? (stKey === 'CANCELLED' || stKey === 'OTHER' ? STAGES[stKey] : stKey + ' · ' + STAGES[stKey]) : stKey,
+          amount: Number(row.total_amount) || 0,
+          status: String(row.order_status || 'PENDING').trim(),
+          createdAt: row.created_at,
+        };
+      });
+    } else if (page === 'complaints') {
+      const partyIds = [...new Set(latestRows.map(r => r.party_id).filter(id => UUID.test(id || '')))];
+      const custIds = [...new Set(latestRows.filter(r => !r.party_id).map(r => r.customer_id).filter(Boolean))];
+      const [partyRows, custRows] = await Promise.all([
+        partyIds.length ? lookup(db, 'party_master', 'id,firm_name,party_universal_code', partyIds, [scope.tenant.id]) : [],
+        custIds.length ? lookup(db, 'end_customers', 'id,full_name', custIds, [scope.tenant.code, scope.tenant.id]) : [],
+      ]);
+      const partyMap = new Map(partyRows.map(p => [p.id, p]));
+      const custMap = new Map(custRows.map(c => [c.id, c]));
+      records = latestRows.map(row => {
+        const status = getComplaintStatus(row);
+        const breached = status === 'PENDING' && Boolean(row.sla_deadline && new Date(row.sla_deadline).getTime() < now.getTime());
+        const p = partyMap.get(row.party_id);
+        const c = !row.party_id ? custMap.get(row.customer_id) : null;
+        return {
+          id: row.id,
+          ticketNumber: readableName(row.ticket_number) || '—',
+          party: readableName(p?.firm_name) || readableName(c?.full_name) || 'Customer / Partner',
+          partyCode: readableName(p?.party_universal_code) || '',
+          category: Object.hasOwn(CATEGORIES, row.category) ? CATEGORIES[row.category] : (row.category || 'Other'),
+          department: Object.hasOwn(DEPARTMENTS, row.assigned_department) ? DEPARTMENTS[row.assigned_department] : (row.assigned_department || '—'),
+          stage: String(row.stage_id || 'C01').toUpperCase(),
+          status,
+          breached,
+          createdAt: row.created_at,
+        };
+      });
+    }
+    return { success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable, records, ...assembleReport(page, filtered, range, now) };
   } catch (error) {
     console.error('Channel analytics read failed:', error?.code || 'report_load_failed');
     return { success: false, error: 'The report could not be loaded. Try refreshing.' };

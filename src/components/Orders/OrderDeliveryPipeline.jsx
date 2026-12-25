@@ -625,7 +625,7 @@ export default function OrderDeliveryPipeline({
 
       {/* Compact Filter and Search Bar (Search FIRST) */}
       <div className="crm-saas-card px-2.5 py-1.5 flex justify-between items-center flex-wrap gap-2">
-        <div className="flex items-center gap-2 flex-1 min-w-[200px] max-w-[380px]">
+        <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[380px]">
           <div className="relative w-full">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input

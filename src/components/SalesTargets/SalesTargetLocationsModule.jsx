@@ -1041,7 +1041,7 @@ export default function SalesTargetLocationsModule({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search Location Name, Salesperson, District..."
-              className="py-1.5 pr-3 pl-8 rounded-lg border border-solid border-line text-[13px] min-w-[230px] bg-canvas text-ink outline-none focus:border-accent transition box-border"
+              className="py-1.5 pr-3 pl-8 rounded-lg border border-solid border-line text-[13px] w-full sm:w-auto min-w-0 sm:min-w-[230px] bg-canvas text-ink outline-none focus:border-accent transition box-border"
             />
           </div>
 
@@ -1682,7 +1682,7 @@ export default function SalesTargetLocationsModule({
                         className="w-full py-1.5 pl-8 pr-2.5 rounded-md border border-solid border-line bg-surface text-ink text-[0.8rem] box-border outline-none focus:border-accent"
                       />
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                       <select
                         value={assignLocState}
                         onChange={e => { setAssignLocState(e.target.value); setAssignLocDistrict('ALL'); setAssignLocZone('ALL'); }}

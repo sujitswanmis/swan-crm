@@ -1938,9 +1938,9 @@ export default function ChecklistModule({
           borderColor: 'var(--crm-config-banner-badge-border, transparent)',
           boxShadow: 'var(--crm-config-banner-shadow, 0 4px 14px rgba(15,23,42,0.1))'
         }}
-        className="border border-solid px-5 py-4 rounded-2xl flex flex-wrap justify-between items-center gap-4"
+        className="border border-solid px-3 py-2.5 sm:px-5 sm:py-4 rounded-xl sm:rounded-2xl flex flex-wrap justify-between items-center gap-2.5 sm:gap-4"
       >
-        <div className="flex-1 min-w-[240px]">
+        <div className="flex-1 min-w-0 sm:min-w-[240px]">
           <div className="flex items-center gap-2.5 mb-1 flex-wrap">
             <div
               style={{
@@ -2063,7 +2063,7 @@ export default function ChecklistModule({
       {activeTab === 'dashboard' && (
         <div className="flex flex-col gap-4">
           {/* Top Filter & Scope Header */}
-          <div className="crm-saas-card p-5 flex justify-between items-center flex-wrap gap-4">
+          <div className="crm-saas-card p-3 sm:p-5 flex justify-between items-center flex-wrap gap-2.5 sm:gap-4">
             <div className="flex items-start gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-accent/10 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0">
                 <TrendingUp size={20} />
@@ -2081,7 +2081,7 @@ export default function ChecklistModule({
             </div>
 
             {/* Controls: Scope Switcher & Timeframe Selector */}
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
               {/* Scope Switcher (for Admin/Manager) */}
               {isManager && (
                 <div className="crm-saas-pill-track">
@@ -2142,7 +2142,7 @@ export default function ChecklistModule({
                 <select
                   value={dashboardDeptFilter}
                   onChange={(e) => setDashboardDeptFilter(e.target.value)}
-                  className="crm-saas-input px-3 py-2 text-xs font-semibold cursor-pointer"
+                  className="crm-saas-input w-full sm:w-auto px-3 py-2 text-xs font-semibold cursor-pointer"
                 >
                   <option value="ALL">All Departments</option>
                   {availableDepartments.map(d => (

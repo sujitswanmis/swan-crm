@@ -526,7 +526,7 @@ export default function BusinessProfile({ userCompany = '' }) {
         <div>
           {/* Top Control Bar */}
           <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-3 mb-5">
-            <div className="flex items-center gap-2.5 flex-1 min-w-[260px] flex-wrap">
+            <div className="flex items-center gap-2.5 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] flex-wrap">
               <div className="relative w-full max-w-[340px]">
                 <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
@@ -1029,7 +1029,7 @@ export default function BusinessProfile({ userCompany = '' }) {
                 />
               </div>
 
-              <div data-form-grid="" className="grid grid-cols-3 gap-3">
+              <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[0.78rem] font-bold text-view-text mb-1.5">
                     City
@@ -1098,7 +1098,7 @@ export default function BusinessProfile({ userCompany = '' }) {
                 </div>
               </div>
 
-              <div data-form-grid="" className="grid grid-cols-2 gap-3">
+              <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[0.78rem] font-bold text-view-text mb-1.5">
                     Phone / Mobile

@@ -108,7 +108,7 @@ export default function TeamCapacityPlannerView({
                 onClick={() => toggleExpand(member.employee_email)}
               >
                 {/* Left: Avatar + Name + Department */}
-                <div className="flex items-center gap-3 min-w-[220px]">
+                <div className="flex items-center gap-3 min-w-0 sm:min-w-[220px]">
                   <div
                     className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 bg-[var(--task-accent-bg)] text-[var(--task-accent)]"
                   >
@@ -125,7 +125,7 @@ export default function TeamCapacityPlannerView({
                 </div>
 
                 {/* Middle: Workload Capacity Bar */}
-                <div className="flex-1 min-w-[200px] max-w-[300px]">
+                <div className="flex-1 min-w-0 sm:min-w-[200px] sm:max-w-[300px]">
                   <div className="flex justify-between text-xs mb-1 tabular-nums">
                     <span className="font-semibold text-ink">{estHours} hrs planned</span>
                     <span className="text-muted">{pctOf8Hours}% of 8h day</span>

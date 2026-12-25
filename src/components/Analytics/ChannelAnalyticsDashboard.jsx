@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Building2, ChartNoAxesColumnIncreasing, ChevronDown, Clock, Database, IndianRupee, Package, Phone, RefreshCw, Search, ShieldAlert, TrendingUp, Truck, User, Users, X } from 'lucide-react';
+import { ArrowUpRight, Building2, ChartNoAxesColumnIncreasing, ChevronDown, Clock, Database, IndianRupee, Package, Phone, RefreshCw, Search, ShieldAlert, Truck, User, Users, X } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { getChannelAnalytics } from '@/app/actions/channelAnalytics';
+import { getMemoryChannelAnalytics, readChannelAnalyticsCache, writeChannelAnalyticsCache } from '@/utils/channelAnalyticsCache';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { COMPLAINT_DATE_PRESETS, getComplaintDateRange } from '@/utils/complaintFilters';
@@ -13,7 +14,7 @@ import styles from './ChannelAnalyticsDashboard.module.css';
 const PICKER_PRESETS = COMPLAINT_DATE_PRESETS
   .filter(([id]) => !['last_7_days', 'last_30_days', 'custom'].includes(id))
   .map(([id, label]) => ({ id, label }));
-const DB_STATUS_LABELS = { active: 'Local DB Active', syncing: 'Delta Syncing…', unavailable: 'Local DB Inactive' };
+const DB_STATUS_LABELS = { active: 'Local DB', syncing: 'Syncing…', live: 'Live', unavailable: 'DB Offline' };
 
 const REPORTS = {
   party_master: {
@@ -156,6 +157,197 @@ function formatTimestamp(value) {
   return Number.isFinite(timestamp) ? dateTime.format(timestamp) : '—';
 }
 
+const LIVE_TABLE_META = {
+  party_master: { title: 'Partners in Period', searchPlaceholder: 'Search firm, code, branch...', filterLabel: 'All Stages', getFilter: r => r.stage },
+  order_followup: { title: 'Calling Activity Log', searchPlaceholder: 'Search partner, code, caller, order #...', filterLabel: 'All Outcomes', getFilter: r => r.outcome },
+  order_pipeline: { title: 'Sales Orders Pipeline', searchPlaceholder: 'Search order #, partner, code...', filterLabel: 'All Stages', getFilter: r => r.stageKey },
+  complaints: { title: 'Complaint Tickets', searchPlaceholder: 'Search ticket #, partner, category...', filterLabel: 'All Stages', getFilter: r => r.stage },
+};
+
+function LiveAnalyticsRecordsTable({ page, records = [], onOpenOperations }) {
+  const meta = LIVE_TABLE_META[page];
+  const [query, setQuery] = useState('');
+  const [filterVal, setFilterVal] = useState('ALL');
+  const [tablePage, setTablePage] = useState(1);
+  const [pageSize, setPageSize] = useState(reportPageSize);
+
+  const filterOptions = useMemo(() => {
+    if (!meta) return [];
+    const seen = new Set();
+    for (const r of records) {
+      const val = meta.getFilter(r);
+      if (val && val !== '—') seen.add(val);
+    }
+    return [...seen].sort();
+  }, [records, meta]);
+
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return records.filter(row => {
+      if (filterVal !== 'ALL' && meta.getFilter(row) !== filterVal) return false;
+      if (!term) return true;
+      return Object.values(row).some(v => v != null && String(v).toLowerCase().includes(term));
+    });
+  }, [records, query, filterVal, meta]);
+
+  const safePage = Math.min(tablePage, Math.max(1, Math.ceil(filtered.length / (pageSize === 100000 ? (filtered.length || 1) : pageSize))));
+  const slice = pageSize === 100000 ? filtered : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  if (!meta) return null;
+
+  return (
+    <section className={styles.liveTableCard} aria-label={meta.title}>
+      <div className={styles.liveTableHeader}>
+        <div className={styles.liveTableTitle}>
+          <h2>{meta.title} <span className={styles.liveTableCount}>({filtered.length})</span></h2>
+        </div>
+        <div className={styles.liveTableControls}>
+          <div className={styles.liveSearchWrap}>
+            <Search size={13} aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={e => { setQuery(e.target.value); setTablePage(1); }}
+              placeholder={meta.searchPlaceholder}
+              aria-label={meta.searchPlaceholder}
+            />
+            {query && (
+              <button type="button" className={styles.liveSearchClear} onClick={() => { setQuery(''); setTablePage(1); }} aria-label="Clear search">
+                <X size={12} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {filterOptions.length > 1 && (
+            <select
+              value={filterVal}
+              onChange={e => { setFilterVal(e.target.value); setTablePage(1); }}
+              aria-label={meta.filterLabel}
+              className={styles.liveSelect}
+            >
+              <option value="ALL">{meta.filterLabel} ({records.length})</option>
+              {filterOptions.map(opt => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          )}
+          <button type="button" className={styles.liveManageBtn} onClick={onOpenOperations}>
+            Manage <ArrowUpRight size={13} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.recordsScroll} role="region" aria-label={meta.title + ' table'} tabIndex={0}>
+        <table className={styles.liveTable}>
+          <thead>
+            {page === 'party_master' && (
+              <tr>
+                <th>Partner &amp; Code</th>
+                <th>Tier</th>
+                <th>Stage</th>
+                <th>Status</th>
+                <th>Branch</th>
+                <th>Created (IST)</th>
+              </tr>
+            )}
+            {page === 'order_followup' && (
+              <tr>
+                <th>Call Time (IST)</th>
+                <th>Partner &amp; Code</th>
+                <th>Caller</th>
+                <th>Outcome</th>
+                <th>Order #</th>
+                <th>Branch</th>
+              </tr>
+            )}
+            {page === 'order_pipeline' && (
+              <tr>
+                <th>Order #</th>
+                <th>Partner &amp; Code</th>
+                <th>Stage</th>
+                <th>Value</th>
+                <th>Status</th>
+                <th>Created (IST)</th>
+              </tr>
+            )}
+            {page === 'complaints' && (
+              <tr>
+                <th>Ticket #</th>
+                <th>Partner / Customer</th>
+                <th>Category &amp; Dept</th>
+                <th>Stage</th>
+                <th>Status &amp; SLA</th>
+                <th>Created (IST)</th>
+              </tr>
+            )}
+          </thead>
+          <tbody>
+            {slice.length === 0 ? (
+              <tr>
+                <td colSpan={6} className={styles.liveEmpty}>No matching records in selected period.</td>
+              </tr>
+            ) : slice.map(row => (
+              <tr key={row.id}>
+                {page === 'party_master' && (
+                  <>
+                    <td><strong>{row.name}</strong>{row.code && <small>{row.code}</small>}</td>
+                    <td><span className={styles.liveBadge}>{row.tier}</span></td>
+                    <td><span className={styles.liveBadge}>{row.stage}</span></td>
+                    <td><span className={styles.liveBadge} data-tone={String(row.status).toLowerCase() === 'active' ? 'success' : 'neutral'}>{row.status}</span></td>
+                    <td>{row.branch}</td>
+                    <td className={styles.liveNum}>{formatTimestamp(row.createdAt)}</td>
+                  </>
+                )}
+                {page === 'order_followup' && (
+                  <>
+                    <td className={styles.liveNum}>{formatTimestamp(row.loggedAt)}</td>
+                    <td><strong>{row.party}</strong>{row.partyCode && <small>{row.partyCode}</small>}</td>
+                    <td>{row.caller}</td>
+                    <td><span className={styles.liveBadge} data-tone={row.outcome === 'Order placed' ? 'success' : row.outcome === 'Unreachable' ? 'danger' : 'neutral'}>{row.outcome}</span></td>
+                    <td className={styles.liveNum}>{row.orderNumber || '—'}</td>
+                    <td>{row.branch}</td>
+                  </>
+                )}
+                {page === 'order_pipeline' && (
+                  <>
+                    <td className={styles.liveNum}><strong>{row.orderNumber}</strong></td>
+                    <td><strong>{row.party}</strong>{row.partyCode && <small>{row.partyCode}</small>}</td>
+                    <td><span className={styles.liveBadge}>{row.stage}</span></td>
+                    <td className={styles.liveNum}><strong>{valueFormats.currency.format(row.amount || 0)}</strong></td>
+                    <td><span className={styles.liveBadge} data-tone={row.stageKey === 'S13' ? 'success' : row.stageKey === 'CANCELLED' ? 'danger' : 'neutral'}>{row.status}</span></td>
+                    <td className={styles.liveNum}>{formatTimestamp(row.createdAt)}</td>
+                  </>
+                )}
+                {page === 'complaints' && (
+                  <>
+                    <td className={styles.liveNum}><strong>{row.ticketNumber}</strong></td>
+                    <td><strong>{row.party}</strong>{row.partyCode && <small>{row.partyCode}</small>}</td>
+                    <td><strong>{row.category}</strong><small>{row.department}</small></td>
+                    <td><span className={styles.liveBadge}>{row.stage}</span></td>
+                    <td>
+                      <span className={styles.liveBadge} data-tone={row.status === 'COMPLETED' ? 'success' : row.breached ? 'danger' : 'warning'}>
+                        {row.status === 'COMPLETED' ? 'Closed' : row.breached ? 'SLA Breached' : 'Open'}
+                      </span>
+                    </td>
+                    <td className={styles.liveNum}>{formatTimestamp(row.createdAt)}</td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <StandardTablePagination
+        currentPage={safePage}
+        totalRecords={filtered.length}
+        pageSize={pageSize}
+        onPageChange={setTablePage}
+        onPageSizeChange={size => { setPageSize(size); setTablePage(1); }}
+      />
+    </section>
+  );
+}
+
 function formatCallback(row) {
   return row.dueTime ? formatTimestamp(row.dueTime) : formatDate(row.dueDay, fullDate) + ' · Time not set';
 }
@@ -263,7 +455,7 @@ function CallComparison({ comparison, current }) {
   );
 }
 
-function OrderDeskDashboard({ report, data, request }) {
+function OrderDeskDashboard({ report, data, request, onOpenOperations }) {
   const [detail, setDetail] = useState(null);
   const activeButton = useRef(null);
   const { kpis, calling, total, trend, breakdowns } = data;
@@ -283,10 +475,14 @@ function OrderDeskDashboard({ report, data, request }) {
         {report.metrics.map(([key, label, Icon, format = 'count']) => {
           const outcome = outcomeKeys[key];
           const contents = <>
-            <span className={styles.metricIcon}><Icon size={19} aria-hidden="true" /></span>
-            <span className={styles.callMetricLabel}>{label}</span>
-            <strong className={styles.callMetricValue}>{kpis[key] == null ? '—' : valueFormats[format].format(kpis[key])}</strong>
-            {key === 'unreachable' && unreachableRate && <span className={styles.metricShare}>{unreachableRate}</span>}
+            <span className={styles.metricIcon}><Icon size={16} aria-hidden="true" /></span>
+            <span className={styles.metricBody}>
+              <span className={styles.callMetricLabel}>{label}</span>
+              <span className={styles.metricValueRow}>
+                <strong className={styles.callMetricValue}>{kpis[key] == null ? '—' : valueFormats[format].format(kpis[key])}</strong>
+                {key === 'unreachable' && unreachableRate && <span className={styles.metricShare}>{unreachableRate}</span>}
+              </span>
+            </span>
           </>;
           return outcome ? (
             <button key={key} type="button" className={styles.callMetricButton} data-metric={key}
@@ -335,6 +531,7 @@ function OrderDeskDashboard({ report, data, request }) {
       {total > 0 && <div className={styles.callGroups}>
         {calling.groups.map(group => <Breakdown key={group.title} group={group} total={total} />)}
       </div>}
+      <LiveAnalyticsRecordsTable page="order_followup" records={data.records || []} onOpenOperations={onOpenOperations} />
     </>
   );
 }
@@ -422,21 +619,42 @@ function EmployeeFilter({ employees, selected, onChange, loading, unavailable, p
 
 export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, branch, localDbStatus = 'unavailable', onOpenOperations }) {
   const report = REPORTS[page];
-  const [{ preset, startDate, endDate }, setDateFilter] = useState({ preset: 'today', startDate: '', endDate: '' });
+  const [{ preset, startDate, endDate }, setDateFilter] = useState(() => ({
+    preset: page === 'complaints' ? 'all' : 'this_month',
+    startDate: '',
+    endDate: '',
+  }));
   const [selection, setSelection] = useState(null);
   const [refreshCount, setRefreshCount] = useState(0);
   const [result, setResult] = useState(null);
+  const [idbSnapshot, setIdbSnapshot] = useState(null);
+  const [cacheReady, setCacheReady] = useState(false);
+  const [timedOutKey, setTimedOutKey] = useState(null);
+  const lastFetchedAtRef = useRef(0);
   const context = JSON.stringify([page, tenantId, viewer, branch]);
   const { workScope = 'all', employees: selectedEmployees = [] } = selection?.context === context ? selection : {};
   const employeeKey = selectedEmployees.map(employee => employee.id).sort().join(',');
   const periodKey = JSON.stringify([preset, startDate, endDate]);
-  const requestKey = JSON.stringify([context, periodKey, workScope, employeeKey, refreshCount]);
+  const cacheKey = JSON.stringify([context, periodKey, workScope, employeeKey]);
+  const requestKey = JSON.stringify([cacheKey, refreshCount]);
   const request = useMemo(() => ({
     page, tenantId, viewer, branch, preset, startDate, endDate, workScope,
     employeeIds: employeeKey ? employeeKey.split(',') : [],
   }), [page, tenantId, viewer, branch, preset, startDate, endDate, workScope, employeeKey]);
-  const current = result?.key === requestKey ? result.data : null;
-  const periodEmployees = result?.context === context && result.periodKey === periodKey ? result.data.employees || [] : [];
+  const freshResult = result?.key === requestKey ? result : null;
+  const memEntry = getMemoryChannelAnalytics(cacheKey);
+  const idbEntry = idbSnapshot?.cacheKey === cacheKey ? idbSnapshot : null;
+  const activeEntry = freshResult
+    || (memEntry ? { key: requestKey, context, periodKey, data: memEntry.data } : null)
+    || (idbEntry ? { key: requestKey, context, periodKey, data: idbEntry.data } : null);
+  const fallbackEntry = !activeEntry && result?.context === context && result?.data?.success ? result : null;
+  const current = activeEntry?.data || fallbackEntry?.data || null;
+  const isLoading = !freshResult;
+  const isTimedOut = isLoading && timedOutKey === requestKey;
+  const effectiveDbStatus = isLoading ? 'syncing' : (cacheReady || memEntry || idbEntry) ? 'active' : (current?.success ? 'live' : localDbStatus);
+  const periodEmployees = (activeEntry?.periodKey === periodKey ? activeEntry.data.employees : null)
+    || (result?.context === context && result.periodKey === periodKey ? result.data.employees : null)
+    || [];
   const range = current?.success ? current.range : getComplaintDateRange(preset, startDate, endDate);
   const viewingLabel = workScope === 'mine' ? 'My Work' : employeeSelectionLabel(selectedEmployees, 'All Team Members');
   const periodLabel = preset === 'custom' ? 'Custom Date Range' : PICKER_PRESETS.find(option => option.id === preset)?.label;
@@ -444,120 +662,194 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
     ? formatDate(range.startDate, fullDate) +
       (range.startDate === range.endDate ? '' : ' – ' + formatDate(range.endDate, fullDate))
     : undefined;
+  const scopeTooltip = `${report.title} · ${viewingLabel} · ${periodLabel || ''}${current?.success && current.branchLabel ? ' · ' + current.branchLabel : ''}${displayRange ? ' (' + displayRange + ')' : ''}`;
+  const dbTooltip = effectiveDbStatus === 'active'
+    ? 'Channel Analytics Local DB (IndexedDB) active · auto-syncing with server'
+    : effectiveDbStatus === 'syncing'
+      ? 'Syncing latest channel analytics with server…'
+      : effectiveDbStatus === 'live'
+        ? 'Loaded live from server (IndexedDB unavailable)'
+        : scopeTooltip;
+
+  function handleRefresh() {
+    setTimedOutKey(null);
+    setRefreshCount(count => count + 1);
+  }
+
+  useEffect(() => {
+    let active = true;
+    readChannelAnalyticsCache(cacheKey).then(entry => {
+      if (!active || !entry) return;
+      setCacheReady(true);
+      setIdbSnapshot({ cacheKey, context, periodKey, data: entry.data, savedAt: entry.savedAt });
+    });
+    return () => { active = false; };
+  }, [cacheKey, context, periodKey]);
+
+  useEffect(() => {
+    let debounceTimer = null;
+    const scheduleRefresh = () => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        setTimedOutKey(null);
+        setRefreshCount(count => count + 1);
+      }, 400);
+    };
+    const onFocus = () => {
+      if (Date.now() - lastFetchedAtRef.current > 60_000) {
+        scheduleRefresh();
+      }
+    };
+    window.addEventListener('crm_trigger_delta_sync', scheduleRefresh);
+    window.addEventListener('party_workspace_updated', scheduleRefresh);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      window.removeEventListener('crm_trigger_delta_sync', scheduleRefresh);
+      window.removeEventListener('party_workspace_updated', scheduleRefresh);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
 
   useEffect(() => {
     let currentRequest = true;
+    const timer = window.setTimeout(() => {
+      if (currentRequest) setTimedOutKey(requestKey);
+    }, 15000);
     getChannelAnalytics(request).then(data => {
-      if (currentRequest) setResult({ key: requestKey, context, periodKey, data });
+      if (!currentRequest) return;
+      window.clearTimeout(timer);
+      setTimedOutKey(null);
+      if (data?.success) {
+        lastFetchedAtRef.current = Date.now();
+        writeChannelAnalyticsCache(cacheKey, data).then(ok => {
+          if (currentRequest && ok) setCacheReady(true);
+        });
+      }
+      setResult({ key: requestKey, context, periodKey, data });
     }).catch(() => {
-      if (currentRequest) setResult({ key: requestKey, data: { success: false, error: 'The report could not be loaded. Try refreshing.' } });
+      if (!currentRequest) return;
+      window.clearTimeout(timer);
+      setTimedOutKey(null);
+      setResult({ key: requestKey, context, periodKey, data: { success: false, error: 'The report could not be loaded. Try refreshing.' } });
     });
-    return () => { currentRequest = false; };
-  }, [request, requestKey, context, periodKey]);
+    return () => {
+      currentRequest = false;
+      window.clearTimeout(timer);
+    };
+  }, [request, requestKey, cacheKey, context, periodKey]);
 
   function changeScope(scope, employees = []) {
     setSelection({ context, workScope: scope, employees });
   }
 
   return (
-    <div data-spc-module-theme className={styles.dashboard} aria-busy={!current}>
-      <header className={styles.header}>
-        <div className={styles.headerSummary}>
-          <p className={styles.headerTitle}>
-            <TrendingUp size={20} aria-hidden="true" /> Performance &amp; Analytics Dashboard
-          </p>
-          <p className={styles.scope}>
-            Viewing: <strong>{viewingLabel}</strong>
-            {' · '}<span title={displayRange}>{periodLabel}</span>
-            {current?.success && <>{' · '}{current.branchLabel}</>}
-          </p>
-        </div>
-
+    <div data-spc-module-theme className={styles.dashboard} aria-busy={isLoading}>
+      <h1 className={styles.srOnly}>{report.title}</h1>
+      <header className={styles.header} title={scopeTooltip}>
         <div className={styles.toolbar} role="group" aria-label="Analytics quick tools">
-          <div className={styles.workScope} role="group" aria-label="Work scope">
-            <button type="button" aria-pressed={workScope === 'mine'} onClick={() => changeScope('mine')}>
-              <User size={15} aria-hidden="true" /> My Work
-            </button>
-            <button type="button" aria-pressed={workScope === 'all'} onClick={() => changeScope('all')}>
-              <Users size={15} aria-hidden="true" /> All Team
-            </button>
-          </div>
-          <EmployeeFilter
-            key={context}
-            employees={periodEmployees}
-            selected={selectedEmployees}
-            onChange={employees => changeScope(employees.length ? 'employees' : 'all', employees)}
-            loading={!current}
-            unavailable={current?.employeeFilterUnavailable || current?.success === false}
-            placeholder={workScope === 'mine' ? 'Filter by team member' : 'All Team Members (Click to filter)'}
-          />
-          <div className={styles.datePicker}>
-            <DateRangePicker
-              preset={preset}
-              startDate={range.startDate}
-              endDate={range.endDate}
-              allowAllTime
-              presetOptions={PICKER_PRESETS}
-              rangeResolver={getComplaintDateRange}
-              title="Select Performance Period (IST)"
-              onChange={next => setDateFilter(next.preset === 'custom'
-                ? { preset: next.preset, startDate: next.startDate, endDate: next.endDate }
-                : { preset: next.preset, startDate: '', endDate: '' })}
+          <div className={styles.toolbarLeft}>
+            <div className={styles.workScope} role="group" aria-label="Work scope">
+              <button type="button" aria-pressed={workScope === 'mine'} onClick={() => changeScope('mine')}>
+                <User size={13} aria-hidden="true" /> My Work
+              </button>
+              <button type="button" aria-pressed={workScope === 'all'} onClick={() => changeScope('all')}>
+                <Users size={13} aria-hidden="true" /> All Team
+              </button>
+            </div>
+            <EmployeeFilter
+              key={context}
+              employees={periodEmployees}
+              selected={selectedEmployees}
+              onChange={employees => changeScope(employees.length ? 'employees' : 'all', employees)}
+              loading={isLoading && !current}
+              unavailable={current?.employeeFilterUnavailable || current?.success === false}
+              placeholder={workScope === 'mine' ? 'Team member' : 'All Team Members'}
             />
+            <div className={styles.datePicker}>
+              <DateRangePicker
+                preset={preset}
+                startDate={range.startDate}
+                endDate={range.endDate}
+                allowAllTime
+                presetOptions={PICKER_PRESETS}
+                rangeResolver={getComplaintDateRange}
+                title="Select Performance Period (IST)"
+                onChange={next => setDateFilter(next.preset === 'custom'
+                  ? { preset: next.preset, startDate: next.startDate, endDate: next.endDate }
+                  : { preset: next.preset, startDate: '', endDate: '' })}
+              />
+            </div>
           </div>
-          <span className={styles.dbStatus} data-status={localDbStatus} role="status" title="Workspace local database status">
-            {localDbStatus === 'syncing' ? <RefreshCw size={14} aria-hidden="true" /> : <Database size={14} aria-hidden="true" />}
-            {DB_STATUS_LABELS[localDbStatus]}
-          </span>
-          <button type="button" className={styles.refresh} aria-label="Refresh report" title="Refresh report" disabled={!current} onClick={() => setRefreshCount(count => count + 1)}>
-            <RefreshCw size={16} aria-hidden="true" />
-          </button>
+
+          <div className={styles.toolbarRight}>
+            <span className={styles.dbStatus} data-status={effectiveDbStatus === 'live' ? 'active' : effectiveDbStatus} role="status" title={dbTooltip}>
+              {effectiveDbStatus === 'syncing' ? <RefreshCw size={12} className={styles.spin} aria-hidden="true" /> : <Database size={12} aria-hidden="true" />}
+              {DB_STATUS_LABELS[effectiveDbStatus]}
+            </span>
+            <button type="button" className={styles.refresh} aria-label="Refresh report" title="Refresh report" onClick={handleRefresh}>
+              <RefreshCw size={14} className={isLoading ? styles.spin : undefined} aria-hidden="true" />
+            </button>
+            <button type="button" className={styles.openOperations} onClick={onOpenOperations} title={report.description}>
+              Open Operations <ArrowUpRight size={14} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className={styles.reportHeader}>
-        <div className={styles.heading}>
-          <span className={styles.headingIcon}><ChartNoAxesColumnIncreasing size={20} aria-hidden="true" /></span>
-          <div>
-            <h1>{report.title}</h1>
-            <p>{report.description}</p>
-          </div>
-        </div>
-        <button type="button" className={styles.openOperations} onClick={onOpenOperations}>
-          Open Operations <ArrowUpRight size={16} aria-hidden="true" />
-        </button>
-      </div>
-
       {!current ? (
-        <div className={styles.status} role="status">Loading dashboard…</div>
+        isTimedOut ? (
+          <div className={styles.status + ' ' + styles.statusRow} role="alert">
+            <span>Taking longer than expected to load this dashboard.</span>
+            <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
+          </div>
+        ) : (
+          <div className={styles.status} role="status">Loading dashboard…</div>
+        )
       ) : !current.success ? (
-        <div className={styles.status} role="alert">{current.error}</div>
-      ) : page === 'order_followup' ? (
-        <OrderDeskDashboard key={requestKey} data={current} report={report} request={request} />
+        <div className={styles.status + ' ' + styles.statusRow} role="alert">
+          <span>{current.error}</span>
+          <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
+        </div>
       ) : (
-        <>
-          <dl className={styles.kpis}>
-            {report.metrics.map(([key, label, Icon, format = 'count']) => (
-              <div className={styles.metric} key={key}>
-                <span className={styles.metricIcon}><Icon size={19} aria-hidden="true" /></span>
-                <dt>{label}</dt>
-                <dd>{current.kpis[key] == null ? '—' : valueFormats[format].format(current.kpis[key])}</dd>
-              </div>
-            ))}
-          </dl>
-
-          {current.total === 0 ? (
-            <div className={styles.status} role="status">No activity matches the current filters.</div>
-          ) : (
-            <div className={styles.reports}>
-              <ActivityChart report={report} rows={current.trend} />
-              <div className={styles.breakdowns}>
-                {current.breakdowns.map(group => <Breakdown key={group.title} group={group} />)}
-              </div>
+        <div className={isLoading ? styles.contentRefreshing : undefined}>
+          {isTimedOut && (
+            <div className={styles.staleNotice} role="status">
+              <span>Refresh is taking longer than expected. Showing last loaded data.</span>
+              <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
             </div>
           )}
-          {report.note && <p className={styles.note}>{report.note}</p>}
-        </>
+          {page === 'order_followup' ? (
+            <OrderDeskDashboard key={cacheKey} data={current} report={report} request={request} onOpenOperations={onOpenOperations} />
+          ) : (
+            <>
+              <dl className={styles.kpis}>
+                {report.metrics.map(([key, label, Icon, format = 'count']) => (
+                  <div className={styles.metric} key={key}>
+                    <span className={styles.metricIcon}><Icon size={16} aria-hidden="true" /></span>
+                    <div className={styles.metricBody}>
+                      <dt>{label}</dt>
+                      <dd>{current.kpis[key] == null ? '—' : valueFormats[format].format(current.kpis[key])}</dd>
+                    </div>
+                  </div>
+                ))}
+              </dl>
+
+              {current.total === 0 ? (
+                <div className={styles.status} role="status">No activity matches the current filters.</div>
+              ) : (
+                <div className={styles.reports}>
+                  <ActivityChart report={report} rows={current.trend} />
+                  <div className={styles.breakdowns}>
+                    {current.breakdowns.map(group => <Breakdown key={group.title} group={group} />)}
+                  </div>
+                </div>
+              )}
+              <LiveAnalyticsRecordsTable page={page} records={current.records || []} onOpenOperations={onOpenOperations} />
+              {report.note && <p className={styles.note}>{report.note}</p>}
+            </>
+          )}
+        </div>
       )}
     </div>
   );

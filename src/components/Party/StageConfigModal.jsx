@@ -2237,7 +2237,7 @@ export default function StageConfigModal({
                               setS05SelectedProducts(prev => prev.includes('SPARE_PARTS') ? prev : [...prev, 'SPARE_PARTS']);
                             }
                           }}
-                          className={`${inputCls} max-w-[320px] border-[1.5px] border-cyan-600 font-bold text-sm cursor-pointer`}
+                          className={`${inputCls} w-full sm:max-w-[320px] border-[1.5px] border-cyan-600 font-bold text-sm cursor-pointer`}
                         >
                           <option value="Implement">Implement</option>
                           <option value="Spare Part">Spare Part</option>
@@ -2271,7 +2271,7 @@ export default function StageConfigModal({
 
                       <div className="flex items-center gap-2 flex-wrap">
                         {/* Filter Search */}
-                        <div className="relative w-[210px]">
+                        <div className="relative w-full sm:w-[210px]">
                           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                           <input
                             type="text"

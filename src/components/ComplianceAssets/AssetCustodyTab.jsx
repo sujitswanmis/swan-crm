@@ -639,7 +639,7 @@ export default function AssetCustodyTab({
                 value={mySearch}
                 onChange={(e) => setMySearch(e.target.value)}
                 placeholder="Search my assets..."
-                className={`${inputClass} w-[205px]`}
+                className={`${inputClass} w-full sm:w-[205px]`}
               />
               {pendingMyCount > 1 && (
                 <button
@@ -732,7 +732,7 @@ export default function AssetCustodyTab({
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="Search Emp ID, name, dept, or asset tag..."
-                className={`${inputClass} w-[240px]`}
+                className={`${inputClass} w-full sm:w-[240px]`}
               />
               {holderPag.visibleRows.length > 0 && (() => {
                 const defaultExp = holderPag.visibleRows.length <= 5;
@@ -977,9 +977,9 @@ export default function AssetCustodyTab({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search asset tag, name, employee..."
-                  className={`${inputClass} w-[220px]`}
+                  className={`${inputClass} w-full sm:w-[220px]`}
                 />
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[155px]`}>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[155px]`}>
                   <option value="ALL">All Statuses</option>
                   {ASSET_STATUS_OPTIONS.filter((opt) => !['RETIRED', 'DEREGISTERED'].includes(opt.value)).map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1098,9 +1098,9 @@ export default function AssetCustodyTab({
                   value={trailSearch}
                   onChange={(e) => setTrailSearch(e.target.value)}
                   placeholder="Search asset, Emp ID, remarks..."
-                  className={`${inputClass} w-[215px]`}
+                  className={`${inputClass} w-full sm:w-[215px]`}
                 />
-                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} className={`${inputClass} w-[150px]`}>
+                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px]`}>
                   <option value="ALL">All Actions</option>
                   <option value="ISSUE">ISSUE</option>
                   <option value="TRANSFER">TRANSFER</option>
@@ -1349,7 +1349,7 @@ export default function AssetCustodyTab({
 
                   {showCustodySign && (
                     <div className="mt-3 flex flex-col gap-3">
-                      <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
                         <SignaturePadBox
                           key={`modal_emp:${actionModal.asset.id}:${actionModal.actionType}`}
                           label={actionModal.actionType === 'RETURN'
@@ -1430,7 +1430,7 @@ export default function AssetCustodyTab({
               Items: <strong className="text-[var(--spc-view-text,#0f172a)] font-mono">{bulkReturnGroup.assets.map((a) => a.asset_tag).join(', ')}</strong>
             </div>
             <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Post-Return Status</label>
                   <select value={returnStatus} onChange={(e) => setReturnStatus(e.target.value)} className={fullInputClass}>
@@ -1468,7 +1468,7 @@ export default function AssetCustodyTab({
                 </div>
                 {showCustodySign && (
                   <div className="mt-3 flex flex-col gap-3">
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
                       <SignaturePadBox
                         key={`bulk_ret_emp:${bulkReturnGroup.emp_code || bulkReturnGroup.emp_name}`}
                         label={`Returned By (${bulkReturnGroup.emp_name})`}
@@ -1524,7 +1524,7 @@ export default function AssetCustodyTab({
               <button type="button" onClick={() => setBulkIssueModal(false)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
             </div>
 
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5 mb-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3.5 mb-4">
               <div className="col-span-full">
                 <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Select Employee (Emp ID / Name) *</label>
                 <EmployeeSearchPicker
@@ -1562,7 +1562,7 @@ export default function AssetCustodyTab({
                   value={bulkAssetSearch}
                   onChange={(e) => setBulkAssetSearch(e.target.value)}
                   placeholder="Search available assets by tag, name, category, serial..."
-                  className={`${inputClass} w-[290px]`}
+                  className={`${inputClass} w-full sm:w-[290px]`}
                 />
                 <div className="flex gap-1.5">
                   <button

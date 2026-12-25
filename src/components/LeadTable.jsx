@@ -4471,7 +4471,7 @@ export default function LeadTable({
                   )}
 
                   {/* Grid details: Assigned To / Last Status, Lead Source / Source Name, Investment Size / Buying Timeline */}
-                  <div className="my-0.5 grid grid-cols-2 gap-x-3 gap-y-2 border-y border-solid border-line py-2.5 text-[0.8rem] text-muted">
+                  <div className="my-0.5 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2 border-0 border-y border-solid border-line py-2.5 text-[0.8rem] text-muted">
                     <div>
                       <span className="block text-[0.74rem] text-muted">Assigned To</span>
                       <LeadAssigneeDisplayCell info={{ getValue: () => lead.assigned_to, row: { original: lead }, table }} />

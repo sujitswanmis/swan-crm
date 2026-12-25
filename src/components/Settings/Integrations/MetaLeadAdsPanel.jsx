@@ -43,7 +43,7 @@ export default function MetaLeadAdsPanel({scope,scopeKey,bootstrap,canManage,onA
           {selected&&<Button secondary onClick={()=>{setSelected(null);setForm(empty());setAssets({pages:[],forms:[]});}}>New connection</Button>}
         </div>
         <p className="m-0 mb-4 text-[0.82rem] text-muted">Create a paused connection, connect Meta, select authorized Page/forms, then enable it. Each form has one active routing destination.</p>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
           <Field label="Connection name"><input required maxLength={120} value={form.name} onChange={event=>update('name',event.target.value)} className={inputClass}/></Field>
           <Field label="Status"><select value={form.status} onChange={event=>update('status',event.target.value)} className={inputClass}><option value="paused">Paused</option><option value="enabled" disabled={!selected?.has_credentials||!bootstrap.setup.enabled}>Enabled</option></select></Field>
           <Field label="Catch-up interval (minutes)"><input type="number" min={15} max={1440} value={form.sync_interval_minutes} onChange={event=>update('sync_interval_minutes',Number(event.target.value))} className={`${inputClass} tabular-nums`}/></Field>
@@ -61,7 +61,7 @@ export default function MetaLeadAdsPanel({scope,scopeKey,bootstrap,canManage,onA
           </div>
         )}
         {assets.pages.length>0&&(
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 my-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 my-4">
             <Field label="Facebook Page">
               <select value={form.page_id} className={inputClass} onChange={event=>{const id=event.target.value;update('page_id',id);update('form_ids',[]);setAssets(previous=>({...previous,forms:[]}));if(id)loadAssets(id);}}>
                 <option value="">Select Page</option>
@@ -83,7 +83,7 @@ export default function MetaLeadAdsPanel({scope,scopeKey,bootstrap,canManage,onA
           </div>
         )}
         {selected&&!assets.pages.length&&<p className="m-0 my-3 text-xs text-muted tabular-nums">Saved Page: {form.page_id || 'Not selected'} · {form.form_ids.length} selected form(s)</p>}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 my-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 my-4">
           <Field label="Default lead stage"><select value={form.defaults.status || ''} onChange={event=>update('defaults',{...form.defaults,status:event.target.value})} className={inputClass}><option value="">First active tenant stage</option>{bootstrap.lookups.stages.map(stage=><option key={stage.code} value={stage.code}>{stage.label}</option>)}</select></Field>
           <Field label="Default employee"><select value={form.defaults.assigned_to || ''} onChange={event=>update('defaults',{...form.defaults,assigned_to:event.target.value})} className={inputClass}><option value="">Unassigned</option>{bootstrap.lookups.employees.map(employee=><option key={employee.name} value={employee.name}>{employee.code} — {employee.name}</option>)}</select></Field>
           <Field label="Default source"><input value={form.defaults.source || ''} onChange={event=>update('defaults',{...form.defaults,source:event.target.value})} placeholder="Facebook" className={inputClass}/></Field>

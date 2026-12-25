@@ -2126,6 +2126,33 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
         .swan-ai-table-card .ai-table-scroll {
           max-height: 420px;
           overflow: auto;
+          margin: 0 !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+        }
+        @media (max-width: 639px) {
+          .swan-ai-table-card {
+            margin: 0.5rem 0;
+            border-radius: 10px;
+          }
+          .swan-ai-table-toolbar {
+            padding: 0.45rem 0.55rem;
+            gap: 0.375rem;
+          }
+          .swan-ai-card-actions {
+            width: 100%;
+            gap: 0.35rem;
+          }
+          .swan-ai-mini-btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.72rem;
+          }
+          .swan-ai-table-card th,
+          .swan-ai-table-card td {
+            white-space: normal !important;
+            padding: 0.45rem 0.55rem;
+            font-size: 0.8rem;
+          }
         }
         .swan-ai-table-card table {
           width: 100%;
@@ -2475,7 +2502,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
         )}
         
         {/* Header */}
-        <div className="ai-mobile-header px-4 py-3 flex items-center justify-between border-b border-solid border-line bg-surface flex-wrap gap-2">
+        <div className="ai-mobile-header px-2.5 py-2 sm:px-4 sm:py-3 flex items-center justify-between border-0 border-b border-solid border-line bg-surface flex-wrap gap-2">
           <div className="flex items-center gap-3">
             <button 
               type="button"
@@ -2558,9 +2585,9 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
         {/* Messages */}
         <div 
           ref={messagesContainerRef}
-          className="flex-1 overflow-y-auto px-3 pt-6 pb-[140px] w-full min-w-0"
+          className="flex-1 overflow-y-auto px-2 sm:px-3 pt-3 sm:pt-6 pb-[165px] sm:pb-[140px] w-full min-w-0"
         >
-          <div className="max-w-[850px] mx-auto flex flex-col gap-5 w-full min-w-0">
+          <div className="max-w-[850px] mx-auto flex flex-col gap-3.5 sm:gap-5 w-full min-w-0">
             {messages.length === 1 && messages[0].role === 'ai' && (
                <div className="text-center pt-10 pb-6 text-muted">
                   <Sparkles size={44} className="opacity-25 mx-auto mb-3.5 text-accent" />
@@ -2568,7 +2595,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                   <p className="text-sm text-muted m-0 mb-6">
                     Connected to Leads, Orders, Complaints, Field Force, Attendance, Checklists, Delegation, Party Master & Knowledge Base
                   </p>
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2.5 max-w-[760px] mx-auto text-left">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2 sm:gap-2.5 max-w-[760px] mx-auto text-left">
                     {[
                       { label: '📊 Aaj ka Team Work Summary', prompt: 'Aaj ka team work summary aur stage breakdown batao' },
                       { label: '✅ Aaj ka Checklist & Missing Status', prompt: 'Aaj ka checklist summary aur missing checklists employee wise dikhao' },
@@ -2596,17 +2623,17 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
             )}
             
             {messages.map((msg, index) => (
-              <div key={index} className={`flex gap-4 w-full min-w-0 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-white mt-1 ${
-                  msg.role === 'user' ? 'bg-accent' : 'bg-violet-500'
+              <div key={index} className={`flex gap-2 sm:gap-4 w-full min-w-0 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
+                <div className={`w-8 h-8 rounded-full items-center justify-center shrink-0 text-white mt-1 ${
+                  msg.role === 'user' ? 'flex bg-accent' : 'hidden sm:flex bg-violet-500'
                 }`}>
                   {msg.role === 'user' ? <MessageSquare size={16} /> : <Bot size={18} />}
                 </div>
                 
-                <div className={`min-w-0 text-[15px] leading-relaxed text-ink relative ${
+                <div className={`min-w-0 text-[14.5px] sm:text-[15px] leading-relaxed text-ink relative ${
                   msg.role === 'ai'
-                    ? 'max-w-full bg-transparent border-0 py-1 px-0 rounded-none rounded-br-2xl'
-                    : 'max-w-[85%] bg-raised border border-solid border-line px-4 py-3.5 rounded-2xl rounded-br-md'
+                    ? 'flex-1 w-full max-w-full bg-transparent border-0 py-0.5 sm:py-1 px-0 rounded-none rounded-br-2xl'
+                    : 'max-w-[88%] sm:max-w-[85%] bg-raised border border-solid border-line px-3 py-2.5 sm:px-4 sm:py-3.5 rounded-2xl rounded-br-md'
                 }`}>
                   {msg.role === 'ai' ? (
                     (() => {
@@ -2799,7 +2826,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
         </div>
 
         {/* Floating Input Area */}
-        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-surface from-88% to-transparent pt-4 px-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] max-w-full">
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-surface from-90% to-transparent pt-3 px-2 sm:px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] max-w-full">
           <div className="max-w-[850px] mx-auto relative w-full">
             
             {/* Attachments Preview */}
@@ -2839,14 +2866,14 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                 }}>{isVoiceSession && voiceIssue.resumeMic ? 'Resume listening' : 'Dismiss'}</button>
               </div>
             )}
-            {/* Input Pill */}
+            {/* Input Pill (2-row native-app layout on mobile, single-row on desktop) */}
             <form 
               onSubmit={handleSubmit} 
-              className="bg-canvas rounded-3xl px-2.5 py-1.5 flex items-end gap-1.5 border border-solid border-line focus-within:border-accent shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition-colors w-full relative"
+              className="bg-canvas rounded-2xl sm:rounded-3xl px-2.5 py-2 sm:py-1.5 flex flex-wrap sm:flex-nowrap items-end justify-between gap-1.5 border border-solid border-line focus-within:border-accent shadow-[0_4px_16px_rgba(15,23,42,0.06)] transition-colors w-full relative"
             >
               
               {/* Left Tools */}
-              <div ref={screenshotMenuRef} className="flex gap-0.5 pb-1 pl-0.5 relative">
+              <div ref={screenshotMenuRef} className="flex gap-0.5 pb-0.5 sm:pb-1 pl-0.5 relative order-2 sm:order-none">
                 <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileUpload} accept="image/*,.txt,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" />
                 <button 
                   type="button" onClick={() => fileInputRef.current?.click()}
@@ -2871,7 +2898,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
 
                 {/* Dual-Mode Screenshot Picker Popover */}
                 {showScreenshotMenu && (
-                  <div className="crm-saas-modal absolute bottom-[calc(100%+12px)] left-0 w-[285px] p-2.5 z-[120] flex flex-col gap-2">
+                  <div className="crm-saas-modal absolute bottom-[calc(100%+12px)] left-0 w-[min(calc(100vw-24px),285px)] sm:w-[285px] p-2.5 z-[120] flex flex-col gap-2">
                     <div className="text-xs font-bold text-muted px-1">
                       Capture Screenshot
                     </div>
@@ -2936,7 +2963,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                 onPaste={handlePaste}
                 placeholder={!isVoiceSession ? "Message AI Chatbot..." : isTyping ? "Thinking..." :
                   speakingIndex !== null ? "Playing voice reply..." : isListening ? "Listening... Speak now" : "Mic paused"}
-                className="flex-1 py-2.5 px-1.5 bg-transparent border-0 outline-none text-[15px] text-ink resize-none min-h-[40px] max-h-[150px] overflow-y-hidden font-inherit leading-snug"
+                className="order-1 sm:order-none basis-full sm:basis-auto w-full sm:w-auto sm:flex-1 py-1.5 sm:py-2.5 px-1.5 bg-transparent border-0 outline-none text-[15px] text-ink resize-none min-h-[38px] sm:min-h-[40px] max-h-[150px] overflow-y-hidden font-inherit leading-snug"
                 rows={1}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmit(e); }
@@ -2944,7 +2971,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
               />
               
               {/* Right Tools: Mic + Voice Mode Icon + Send */}
-              <div className="flex items-center gap-1 pb-1 pr-0.5 shrink-0">
+              <div className="flex items-center gap-1 pb-0.5 sm:pb-1 pr-0.5 shrink-0 order-3 sm:order-none">
                 <button 
                   type="button"
                   onClick={() => toggleListening(null)}

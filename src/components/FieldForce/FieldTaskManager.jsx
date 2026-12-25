@@ -1505,7 +1505,7 @@ export default function FieldTaskManager({
                 </button>
               </div>
               {additionalFields.map((field, idx) => (
-                <div key={idx} className="grid grid-cols-2 gap-3 mb-2">
+                <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2">
                   <input
                     type="text"
                     placeholder="Field Name"
@@ -1666,7 +1666,7 @@ export default function FieldTaskManager({
               aria-label="Task type"
               value={purposeFilter}
               onChange={(e) => setPurposeFilter(e.target.value)}
-              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink max-w-[185px]"
+              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink w-full sm:w-auto sm:max-w-[185px]"
             >
               <option value="ALL">All Task Types</option>
               {availablePurposes.map((p) => (
@@ -1678,7 +1678,7 @@ export default function FieldTaskManager({
               aria-label="Field executive"
               value={execFilter}
               onChange={(e) => setExecFilter(e.target.value)}
-              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink max-w-[185px]"
+              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink w-full sm:w-auto sm:max-w-[185px]"
             >
               <option value="ALL">All Field Executives</option>
               {availableExecutives.map((ex) => (

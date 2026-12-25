@@ -212,9 +212,9 @@ export default function MaintenanceLogsTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search asset tag, vendor, inv..."
-              className={`${inputClass} w-[210px]`}
+              className={`${inputClass} w-full sm:w-[210px]`}
             />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${inputClass} w-[160px]`}>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px]`}>
               <option value="ALL">All Service Types</option>
               <option value="PREVENTIVE">Preventive</option>
               <option value="REPAIR">Repair</option>
@@ -392,7 +392,7 @@ export default function MaintenanceLogsTab({
                   {assets.map((a) => <option key={a.id} value={a.id}>{a.asset_tag} · {a.asset_name}</option>)}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Service Type</label>
                   <select value={form.service_type} onChange={(e) => setForm((p) => ({ ...p, service_type: e.target.value }))} className={fullInputClass}>
@@ -413,7 +413,7 @@ export default function MaintenanceLogsTab({
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Service Date</label>
                   <input type="date" value={form.service_date} onChange={(e) => setForm((p) => ({ ...p, service_date: e.target.value }))} className={fullInputClass} />
@@ -423,7 +423,7 @@ export default function MaintenanceLogsTab({
                   <input type="date" value={form.next_due_date} onChange={(e) => setForm((p) => ({ ...p, next_due_date: e.target.value }))} className={fullInputClass} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Vendor / Workshop</label>
                   <input value={form.vendor_name} onChange={(e) => setForm((p) => ({ ...p, vendor_name: e.target.value }))} className={fullInputClass} />
@@ -433,7 +433,7 @@ export default function MaintenanceLogsTab({
                   <input type="number" min="0" value={form.cost_amount} onChange={(e) => setForm((p) => ({ ...p, cost_amount: Number(e.target.value || 0) }))} className={fullInputClass} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Invoice / Bill Ref</label>
                   <input type="file" aria-label="Invoice attachment" accept=".pdf,.png,.jpeg,.jpg,.webp" onChange={e => setInvoiceFile(e.target.files?.[0] || null)} className="text-[11px] mb-1.5 block w-full" />

@@ -1074,7 +1074,7 @@ export default function AddEditUserModal({
             {/* Step 1: Personal & Contact */}
             {activeStep === 'personal' && (
               <div className="flex flex-col gap-5">
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
                   <div>
                     <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Full Name *
@@ -1195,7 +1195,7 @@ export default function AddEditUserModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
                   <div>
                     <label className="block text-[0.78rem] font-semibold mb-1.5 text-ink">
                       Employee Code / ID
@@ -1644,7 +1644,7 @@ export default function AddEditUserModal({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2 mb-2.5">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 mb-2.5">
                       <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border-[1.5px] border-solid cursor-pointer text-[0.78rem] font-semibold transition-all ${
                         formData.tracking_policy === 'ATTENDANCE_ONLY'
                           ? 'border-indigo-500 bg-indigo-500/10 text-ink'

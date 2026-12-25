@@ -644,9 +644,9 @@ export default function MonthlyBillingTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Invoice ID, Billable ID, UTR..."
-              className={`${inputClass} w-[230px]`}
+              className={`${inputClass} w-full sm:w-[230px]`}
             />
-            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className={`${inputClass} w-[190px]`}>
+            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className={`${inputClass} w-full sm:w-[190px]`}>
               <option value="ALL">All Billing Accounts</option>
               {billingAccounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.account_name} ({a.billable_id})</option>
@@ -1132,7 +1132,7 @@ export default function MonthlyBillingTab({
               <div className="mt-1 text-slate-700">Outstanding: <strong className="text-red-600 tabular-nums">{formatINR(payModal.invoice.outstanding_amount, 2)}</strong></div>
             </div>
             <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Paid Amount Now (₹) *</label>
                   <input type="number" min={0.01} max={payModal.invoice.outstanding_amount} step="0.01" required value={payModal.paidAmountNow} onChange={(e) => setPayModal((p) => ({ ...p, paidAmountNow: e.target.value }))} className={fullInputClass} />
@@ -1142,7 +1142,7 @@ export default function MonthlyBillingTab({
                   <input type="date" required value={payModal.payment_date} onChange={(e) => setPayModal((p) => ({ ...p, payment_date: e.target.value }))} className={fullInputClass} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Payment Mode</label>
                   <select value={payModal.payment_mode} onChange={(e) => setPayModal((p) => ({ ...p, payment_mode: e.target.value }))} className={fullInputClass}>

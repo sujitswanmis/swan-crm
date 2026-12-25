@@ -3657,7 +3657,7 @@ export default function PartyMasterModule({
                   </button>
 
                   {showColumnSelector && (
-                    <div className="absolute right-0 top-[calc(100%+6px)] bg-surface border-[1.5px] border-solid border-line-strong rounded-xl shadow-2xl px-3 py-2.5 min-w-[min(100%,320px)] max-w-[380px] z-100 flex flex-col gap-2.5">
+                    <div className="absolute right-0 top-[calc(100%+6px)] bg-surface border-[1.5px] border-solid border-line-strong rounded-xl shadow-2xl px-3 py-2.5 min-w-0 sm:min-w-[min(100%,320px)] w-[min(calc(100vw-24px),380px)] sm:w-auto max-w-[calc(100vw-24px)] sm:max-w-[380px] z-100 flex flex-col gap-2.5">
                       <div className="flex items-center justify-between border-0 border-b border-solid border-line pb-2">
                         <span className="text-[12px] font-extrabold text-muted uppercase tracking-wide">
                           Select Visible Columns
@@ -3775,7 +3775,7 @@ export default function PartyMasterModule({
             {/* Bottom Row: Filters Grid */}
             <div className="flex gap-2.5 flex-wrap items-center">
               {/* Company Filter */}
-              <div className="min-w-[175px]">
+              <div className="min-w-0 w-full sm:w-auto sm:min-w-[175px]">
                 <UniversalBranchSelect
                   mode="filter"
                   compact

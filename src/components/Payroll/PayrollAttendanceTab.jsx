@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import MobileTableView from '@/components/common/MobileTableView';
 import {
   CalendarCheck,
   CheckCircle2,
@@ -339,6 +340,7 @@ export default function PayrollAttendanceTab({
           </div>
 
           <div style={{ overflowX: 'auto' }}>
+            <MobileTableView id="Payroll/Attendance-1" hideToggle={false}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', color: 'var(--spc-view-muted, #64748b)' }}>
@@ -405,6 +407,7 @@ export default function PayrollAttendanceTab({
                 ))}
               </tbody>
             </table>
+            </MobileTableView>
           </div>
         </div>
       )}

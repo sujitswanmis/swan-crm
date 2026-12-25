@@ -7,6 +7,7 @@ import { bulkImportEndCustomers, getEndCustomerTransferContext } from '@/app/act
 import { downloadEndCustomerFile, parseEndCustomerFile, validateEndCustomerRows, IMPORT_BATCH_SIZE, MAX_IMPORT_ROWS } from '@/utils/endCustomerTransfer';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import MobileTableView from '@/components/common/MobileTableView';
 
 const WIDTHS = { row: 65, status: 110, name: 180, mobile: 145, dealer: 230, product: 220, messages: 320 };
 const COLUMNS = [['row', 'File Row'], ['status', 'Status'], ['name', 'Full Name'], ['mobile', 'Mobile 1'], ['dealer', 'Dealer'], ['product', 'Product Model'], ['messages', 'Validation / Result']];
@@ -137,7 +138,7 @@ export default function ImportEndCustomersModal({ salesView = false, format, ten
           <button type="button" onClick={downloadTemplate} disabled={loading || busy || importing || !context} className={btnCls}><Download size={15} />Download {format === 'xlsx' ? 'Excel' : 'CSV'} Template</button>
           <label className={`${btnCls} ${loading || busy || importing || !context?.canImport ? 'opacity-50 cursor-not-allowed' : ''}`}>
             <Upload size={15} />Choose {format === 'xlsx' ? 'Excel (.xlsx)' : 'CSV'} File
-            <input aria-label={`Upload ${format === 'xlsx' ? 'Excel' : 'CSV'} file`} type="file" accept={format === 'xlsx' ? '.xlsx' : '.csv'} onChange={readFile} disabled={loading || busy || importing || !context?.canImport} className="max-w-[230px] border-0 bg-transparent text-xs" />
+            <input aria-label={`Upload ${format === 'xlsx' ? 'Excel' : 'CSV'} file`} type="file" accept={format === 'xlsx' ? '.xlsx' : '.csv'} onChange={readFile} disabled={loading || busy || importing || !context?.canImport} className="w-full sm:max-w-[230px] border-0 bg-transparent text-xs" />
           </label>
           {fileName && <span className="text-[0.8rem] break-words text-ink">{fileName}</span>}
         </div>
@@ -158,7 +159,8 @@ export default function ImportEndCustomersModal({ salesView = false, format, ten
               {['all', 'ready', 'invalid', 'duplicate', 'imported', 'failed'].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
             </select></label>
           </div>
-          <div className={salesView ? styles.viewport : 'overflow-auto max-h-[calc(100vh-430px)] min-h-[380px] border border-solid border-line rounded-lg'}>
+          <div className={salesView ? styles.viewport : 'overflow-auto max-h-[calc(100vh-430px)] min-h-[260px] sm:min-h-[380px] border border-solid border-line rounded-lg'}>
+            <MobileTableView id="Orders/ImportEndCustomers-1" hideToggle={false}>
             <table data-column-resize-managed={salesView ? "true" : undefined} className="w-full table-fixed border-separate border-spacing-0 text-left text-[0.8rem]" style={{ minWidth: Object.values(colWidths).reduce((sum, width) => sum + width, 0) }}>
               <thead className={stickyHeaderCls}><tr>{COLUMNS.map(([key, label], index) => <th key={key} className={`${stickyHeaderCls} p-2.5 text-muted font-semibold`} style={{ width: salesView && index === COLUMNS.length - 1 ? undefined : colWidths[key], minWidth: salesView ? 60 : undefined }}>
                 {label}{(!salesView || index < COLUMNS.length - 1) && <ColumnResizer colKey={key} onResizeStart={handleResizeStart} onReset={resetWidth} isResizing={resizingCol === key} />}
@@ -170,6 +172,7 @@ export default function ImportEndCustomersModal({ salesView = false, format, ten
                 ].map((value, i) => <td key={COLUMNS[i][0]} className={`p-2.5 border-0 border-b border-solid border-line align-top break-words ${i === 0 || i === 3 ? 'tabular-nums' : ''} ${i === 1 && ['invalid', 'failed'].includes(row.status) ? 'text-red-500 font-semibold' : 'text-ink'}`}>{value}</td>)}
               </tr>)}{!pageRows.length && <tr><td colSpan={COLUMNS.length} className="p-8 text-center text-muted">No rows match this filter.</td></tr>}</tbody>
             </table>
+            </MobileTableView>
           </div>
           <StandardTablePagination
             currentPage={currentPage}

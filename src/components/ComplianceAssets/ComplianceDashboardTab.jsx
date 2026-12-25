@@ -299,7 +299,7 @@ export default function ComplianceDashboardTab({
             <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Quick Owner Controls</h3>
             <p className="m-0 text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">Jump directly to compliance registers, asset custody, or bulk spreadsheets</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {availableTabs.includes('compliance_vault') && (
               <button type="button" onClick={() => onGoTab('compliance_vault')} className="p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-teal-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
                 <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 inline-flex items-center justify-center"><FileText size={16} /></span>

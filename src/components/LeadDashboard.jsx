@@ -2131,7 +2131,7 @@ export default function LeadDashboard({
                   placeholder="Search member..."
                   value={tableSearch}
                   onChange={(e) => setTableSearch(e.target.value)}
-                  className="crm-saas-input py-1.5 pr-2.5 pl-7 text-xs w-[170px]"
+                  className="crm-saas-input py-1.5 pr-2.5 pl-7 text-xs w-full sm:w-[170px]"
                 />
               </div>
               <TableViewToggle view={summaryView} onChange={setSummaryView} />
@@ -2614,7 +2614,7 @@ export default function LeadDashboard({
                     placeholder="Search member..."
                     value={hourlyTableSearch}
                     onChange={(e) => setHourlyTableSearch(e.target.value)}
-                    className="crm-saas-input py-1.5 pr-2.5 pl-7 text-xs w-[160px]"
+                    className="crm-saas-input py-1.5 pr-2.5 pl-7 text-xs w-full sm:w-[160px]"
                   />
                 </div>
                 <TableViewToggle view={hourlyLayout} onChange={setHourlyLayout} />
@@ -3272,7 +3272,7 @@ export default function LeadDashboard({
               </div>
 
               {/* In-Modal Search Box */}
-              <div className="relative w-[260px] max-w-full">
+              <div className="relative w-full sm:w-[260px] max-w-full">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"

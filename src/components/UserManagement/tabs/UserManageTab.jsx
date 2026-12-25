@@ -1295,7 +1295,7 @@ export default function UserManageTab({
       <div className="crm-saas-card overflow-visible">
         {/* Row 1: Search + Branch / Dept / Sub-Dept + Icon Filter & Columns + Import / Export / Add User */}
         <div className="px-3 py-2 flex flex-wrap items-center gap-2 border-b border-solid border-line">
-          <div className="relative flex-1 min-w-[180px] sm:max-w-[250px]">
+          <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[180px] sm:max-w-[250px]">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"

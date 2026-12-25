@@ -130,13 +130,13 @@ export default function StandardTablePagination({
 
   return (
     <div
-      className={`flex items-center flex-wrap border-t border-solid border-line bg-canvas text-muted [[data-crm-tables]_&]:px-2.5 [[data-crm-tables]_&]:py-1.5 [[data-crm-tables]_&]:gap-1.5 ${
-        isMobile ? 'justify-center px-2.5 py-2 text-xs gap-2' : 'justify-between px-4 py-2.5 text-[13px] gap-2.5'
+      className={`flex items-center flex-wrap border-0 border-t border-solid border-line bg-canvas text-muted [[data-crm-tables]_&]:px-2.5 [[data-crm-tables]_&]:py-1.5 [[data-crm-tables]_&]:gap-1.5 ${
+        isMobile ? 'flex-col justify-center px-2.5 py-2 text-xs gap-2' : 'justify-between px-4 py-2.5 text-[13px] gap-2.5'
       } ${className}`.trim()}
       style={style}
     >
       {/* Left: Record Range Summary & Page Size Selector */}
-      <div className={`flex items-center flex-wrap ${isMobile ? 'justify-center gap-2' : 'justify-start gap-3'}`}>
+      <div className={`flex items-center flex-wrap ${isMobile ? 'w-full justify-between gap-2' : 'justify-start gap-3'}`}>
         <span className="tabular-nums">
           {isMobile ? (
             <><strong className="text-ink font-semibold">{startRecord}–{endRecord}</strong> of <strong className="text-ink font-semibold">{totalRecords}</strong></>

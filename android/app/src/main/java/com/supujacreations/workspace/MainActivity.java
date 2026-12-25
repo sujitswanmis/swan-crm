@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
         });
         super.onCreate(savedInstanceState);
         SpcFirebaseMessagingService.ensureAlertChannel(this);
+        SpcFirebaseMessagingService.setTokenListener(this::dispatchFcmTokenToWebView);
         handleNotificationIntent(getIntent(), false);
         // Hardware & feature permissions are requested on-demand by the web CRM's
         // ModulePermissionPromptModal via FieldTrackerPlugin so users are only prompted
@@ -166,7 +167,7 @@ public class MainActivity extends BridgeActivity {
                     } catch (Exception ignored) {}
                 });
                 // Inject native versionCode & dynamic capability flag for web CRM bridge
-                long vCode = 1301L;
+                long vCode = 1302L;
                 try {
                     android.content.pm.PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
                     vCode = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(pInfo);
@@ -178,5 +179,17 @@ public class MainActivity extends BridgeActivity {
                 dispatchPendingRouteToWebView();
             }
         } catch (Exception ignored) {}
+    }
+
+    private void dispatchFcmTokenToWebView(String token) {
+        if (token == null || token.trim().isEmpty()) return;
+        runOnUiThread(() -> {
+            try {
+                if (getBridge() == null || getBridge().getWebView() == null) return;
+                String quoted = JSONObject.quote(token.trim());
+                String js = "try { window.dispatchEvent(new CustomEvent('spc_fcm_token_updated', { detail: { token: " + quoted + " } })); } catch(e){}";
+                getBridge().getWebView().evaluateJavascript(js, null);
+            } catch (Exception ignored) {}
+        });
     }
 }

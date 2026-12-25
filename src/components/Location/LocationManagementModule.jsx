@@ -2018,7 +2018,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
           ) : (
             pendingRequests.map(r => (
               <div key={r.id} className="location-master__request">
-                <div className="flex-1 min-w-[220px]">
+                <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
                   <div className="text-[0.98rem] font-bold text-[var(--spc-view-info,#2563eb)]">
                     {r.proposed_name} <span className="text-[0.74rem] font-semibold px-2 py-0.5 rounded bg-canvas border border-solid border-line text-ink ml-1">{r.requested_location_type}</span>
                     <span className="text-[0.72rem] font-bold px-2 py-0.5 rounded bg-[var(--spc-view-warning-bg,#fef9c3)] text-[var(--spc-view-warning,#a16207)] ml-1">{r.request_status}</span>
@@ -2280,7 +2280,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     setImportModalError('');
                     if (file) handleValidatePreview(file);
                   }}
-                  className="flex-1 min-w-[220px] p-2 bg-surface border border-solid border-line rounded-lg text-ink text-[0.84rem] box-border"
+                  className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px] p-2 bg-surface border border-solid border-line rounded-lg text-ink text-[0.84rem] box-border"
                 />
                 {importFile && (
                   <button

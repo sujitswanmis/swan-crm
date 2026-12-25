@@ -1792,29 +1792,17 @@ export default function AnalyticsDashboard({
       data-spc-module-theme={useReportTheme || undefined}
       data-analytics-report-theme={useReportTheme ? activeTab : undefined}
       data-analytics-phase31={phase31 ? activeTab : undefined}
-      className="flex flex-col gap-5 min-w-0"
+      className="flex flex-col gap-3 min-w-0"
     >
 
       {/* ========================================================================= */}
-      {/* FIXED / STICKY TOP CONTROL BAR + EXECUTIVE TABS                           */}
+      {/* FIXED / STICKY COMPACT TOP CONTROL BAR                                    */}
       {/* ========================================================================= */}
-      <div className={`${phase31 ? 'an-phase-toolbar ' : ''}sticky top-0 z-30 flex flex-col gap-3.5 rounded-xl border border-line bg-surface px-3.5 py-3 sm:px-5 sm:py-3.5 shadow-sm`}>
-        {/* Row 1: Header title, Scope switch, Employee select, Date preset, Refresh */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="m-0 flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-ink">
-              <TrendingUp size={20} className="shrink-0 text-accent" />
-              <span className="truncate">Performance & Analytics Dashboard</span>
-            </h2>
-            <div className="mt-0.5 text-xs text-muted">
-              Viewing: <strong className="text-accent">{viewingLabel}</strong>
-              {' · '}{dateFilterLabel}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+      <div className={`${phase31 ? 'an-phase-toolbar ' : ''}sticky top-0 z-30 rounded-xl border border-solid border-line bg-surface px-2.5 py-1.5 shadow-xs`} title={`Viewing: ${viewingLabel} · ${dateFilterLabel}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
             {/* My Work / All Team switch */}
-            <div className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-surface-subtle p-0.5">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-solid border-line bg-surface-subtle p-0.5 shrink-0">
               {myTeamMember && (
                 <button
                   type="button"
@@ -1822,30 +1810,30 @@ export default function AnalyticsDashboard({
                     const myEmail = myTeamMember.email || userEmail;
                     if (myEmail) setSelectedEmployeeEmails([myEmail]);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer transition-colors ${
                     isMyWorkSelected
-                      ? 'border border-accent/40 bg-blue-500/12 text-accent'
-                      : 'border border-transparent bg-transparent text-ink hover:bg-surface/60'
+                      ? 'border border-solid border-accent/40 bg-blue-500/12 text-accent'
+                      : 'border border-solid border-transparent bg-transparent text-ink hover:bg-surface/60'
                   }`}
                 >
-                  <User size={13} /> My Work
+                  <User size={12} /> My Work
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setSelectedEmployeeEmails([])}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold cursor-pointer transition-colors ${
                   selectedEmployeeEmails.length === 0
-                    ? 'border border-accent/40 bg-blue-500/12 text-accent'
-                    : 'border border-transparent bg-transparent text-ink hover:bg-surface/60'
+                    ? 'border border-solid border-accent/40 bg-blue-500/12 text-accent'
+                    : 'border border-solid border-transparent bg-transparent text-ink hover:bg-surface/60'
                 }`}
               >
-                <Users size={13} /> All Team
+                <Users size={12} /> All Team
               </button>
             </div>
 
             {/* Searchable Employee Selector (Supports Single & Multi-Employee Selection) */}
-            <div className="w-full sm:w-auto sm:min-w-[240px] sm:max-w-[360px]">
+            <div className="w-full sm:w-auto sm:min-w-[200px] sm:max-w-[280px]">
               <SearchableEmployeeSelect
                 employees={formattedEmployees}
                 isMulti={true}
@@ -1853,7 +1841,7 @@ export default function AnalyticsDashboard({
                 onMultiSelect={(selectedObjs, selectedEmailList) => {
                   setSelectedEmployeeEmails(selectedEmailList || []);
                 }}
-                placeholder="All Team Members (Click to filter)"
+                placeholder="All Team Members"
               />
             </div>
 
@@ -1867,23 +1855,25 @@ export default function AnalyticsDashboard({
                 setDatePreset(preset); setStartDate(startDate); setEndDate(endDate);
               }}
             />
+          </div>
 
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* Local DB / Delta Sync Status Badge */}
             {isSyncing ? (
               <span
                 title="Delta Sync in progress: Checking and merging recent changes..."
-                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-accent"
+                className="inline-flex items-center gap-1 rounded-lg border border-solid border-blue-500/25 bg-blue-500/10 px-2 py-1 text-[11px] font-semibold text-accent whitespace-nowrap"
               >
-                <RefreshCw size={12} className="animate-spin" />
-                <span>Delta Syncing…</span>
+                <RefreshCw size={11} className="animate-spin" />
+                <span>Syncing…</span>
               </span>
             ) : (
               <span
                 title="Analytics is fully synced with Local DB (IndexedDB) for instant 0ms analytics with zero network lag"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-600"
+                className="inline-flex items-center gap-1 rounded-lg border border-solid border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-600 whitespace-nowrap"
               >
-                <Database size={12} />
-                <span>Local DB Active</span>
+                <Database size={11} />
+                <span>Local DB</span>
               </span>
             )}
 
@@ -1892,9 +1882,9 @@ export default function AnalyticsDashboard({
               onClick={handleRefreshAll}
               aria-label="Refresh analytics metrics"
               title={isSyncing ? "Syncing delta with database..." : "Refresh all metrics and sync delta"}
-              className="inline-flex items-center justify-center rounded-lg border border-line bg-surface p-2 text-ink cursor-pointer hover:border-accent hover:text-accent transition-colors"
+              className="inline-flex items-center justify-center rounded-lg border border-solid border-line bg-surface p-1.5 text-ink cursor-pointer hover:border-accent hover:text-accent transition-colors"
             >
-              <RefreshCw size={15} className={(loadingAssignedWork || loadingSummaries || isSyncing) ? 'animate-spin' : ''} />
+              <RefreshCw size={14} className={(loadingAssignedWork || loadingSummaries || isSyncing) ? 'animate-spin' : ''} />
             </button>
           </div>
         </div>

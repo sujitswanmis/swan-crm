@@ -2792,7 +2792,7 @@ export default function LeadProfilePanel({
             ) : historyHeader ? (
               <div className="lead-history-identity">{referenceBadge}</div>
             ) : (
-              <div className="flex min-w-[220px] flex-auto flex-col gap-1">
+              <div className="flex min-w-0 sm:min-w-[220px] flex-auto flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="m-0 text-[1.15rem] font-bold text-ink [overflow-wrap:anywhere]">
                     {heading}
@@ -3410,7 +3410,7 @@ export default function LeadProfilePanel({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-muted">
                       Field Executive *
@@ -3450,7 +3450,7 @@ export default function LeadProfilePanel({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-muted">
                       Visit Purpose / Task Type *
@@ -3639,7 +3639,7 @@ export default function LeadProfilePanel({
           <div className="lead-modal-body flex flex-1 overflow-hidden">
             
             {/* LEFT COLUMN: Parameters & Requirements */}
-            <div className="lead-modal-left flex w-[45%] min-w-[320px] max-w-[440px] flex-col gap-3 overflow-y-auto border-r border-solid border-line bg-canvas p-5 text-[0.85rem]">
+            <div className="lead-modal-left flex w-full md:w-[45%] min-w-0 md:min-w-[320px] md:max-w-[440px] flex-col gap-3 overflow-y-auto border-0 md:border-r border-b md:border-b-0 border-solid border-line bg-canvas p-3 sm:p-5 text-[0.85rem]">
           
           {historyHeader ? (
             <section className="lead-history-summary" aria-label="Business and contact details">
@@ -3667,7 +3667,7 @@ export default function LeadProfilePanel({
               🔒 Read-Only Mode — Status / Details अपडेट करने के लिए ऊपर &quot;Check-In to Work&quot; दबाएँ
             </div>
           )}
-          <div className="mb-2.5 grid grid-cols-2 gap-2.5">
+          <div className="mb-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             
             {/* 1. Lead Status (CRM Stage with Stage & Sub-number) */}
             <div className="flex flex-col gap-1">
@@ -4266,7 +4266,7 @@ export default function LeadProfilePanel({
 
           {/* Secondary Metadata Row (Deal Value, Source, Company) or Edit Inputs */}
           {isEditing ? (
-            <div className="grid grid-cols-3 gap-2 border-t border-dashed border-line pt-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 border-0 border-t border-dashed border-line pt-2">
               <div className="flex flex-col">
                 <span className="mb-1 text-[0.72rem] text-muted">Value (₹):</span>
                 <input type="number" name="deal_value" value={editForm.deal_value} onChange={handleEditChange} className="crm-saas-input rounded p-1 text-[0.76rem] tabular-nums" />

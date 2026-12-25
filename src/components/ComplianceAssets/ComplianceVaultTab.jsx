@@ -409,10 +409,10 @@ export default function ComplianceVaultTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, ref, branch..."
-              className={`${inputClass} w-[210px]`}
+              className={`${inputClass} w-full sm:w-[210px]`}
             />
             {isContracts && (
-              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className={`${inputClass} w-[150px]`}>
+              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px]`}>
                 <option value="ALL">All Types</option>
                 <option value="CONTRACT">Contract</option>
                 <option value="RENT_LEASE">Rent / Lease</option>
@@ -421,11 +421,11 @@ export default function ComplianceVaultTab({
                 <option value="SUBSCRIPTION">Subscription</option>
               </select>
             )}
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-[170px]`}>
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[170px]`}>
               <option value="ALL">All Categories</option>
               {filterCategories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`${inputClass} w-[150px]`}>
+            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px]`}>
               <option value="ALL">All Statuses</option>
               <option value="EXPIRED">Expired</option>
               <option value="CRITICAL">Critical (≤ 15d)</option>
@@ -1018,7 +1018,7 @@ export default function ComplianceVaultTab({
                 <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">New Expiry Date *</label>
                 <input required type="date" value={renewModal.newExpiryDate} onChange={(e) => setRenewModal((p) => ({ ...p, newExpiryDate: e.target.value }))} className={fullInputClass} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Renewal Cost (₹)</label>
                   <input type="number" min="0" value={renewModal.renewalCost} onChange={(e) => setRenewModal((p) => ({ ...p, renewalCost: e.target.value }))} className={fullInputClass} />

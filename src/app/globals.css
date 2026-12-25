@@ -2639,6 +2639,38 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   white-space: nowrap;
 }
 
+@media (max-width: 639px) {
+  .swan-ai-table-card .ai-table-scroll {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .swan-ai-table-card .ai-table-scroll table {
+    width: 100%;
+    min-width: 100%;
+  }
+  .swan-ai-table-card .ai-table-scroll th,
+  .swan-ai-table-card .ai-table-scroll td {
+    white-space: normal;
+  }
+  .markdown-body h1 { font-size: 1.25rem !important; }
+  .markdown-body h2 { font-size: 1.12rem !important; }
+  .markdown-body h3 { font-size: 1.02rem !important; }
+  .markdown-body ul,
+  .markdown-body ol {
+    padding-left: 1.2rem !important;
+  }
+  .markdown-body th,
+  .markdown-body td {
+    padding: 0.45rem 0.55rem;
+    font-size: 0.82rem;
+  }
+  .markdown-body pre {
+    padding: 0.75rem;
+    font-size: 0.8rem;
+  }
+}
+
 /* Theme Helper Classes for Navigation, Modals & Action Buttons */
 .sub-tab-btn {
   padding: 0.6rem 1.2rem;
@@ -3235,6 +3267,105 @@ input.search-input-field:not([type="checkbox"]):not([type="radio"]),
   --crm-menu-active: var(--crm-theme-table-header);
   --crm-menu-outline: color-mix(in srgb, var(--crm-theme-accent) 45%, var(--crm-theme-border));
   --crm-menu-focus: color-mix(in srgb, var(--crm-theme-accent) 25%, transparent);
+}
+
+/* ============================================================================
+   Phase 1 Mobile UI/UX Foundation: Single-Side Border Reset (No Preflight)
+   Fixes 369+ single-side Tailwind border-b/t/l/r + border-solid utilities
+   rendering bogus 4-sided borders when preflight.css is intentionally omitted.
+   Placed in @layer base so .border, .border-2, .crm-saas-*, inline styles,
+   and all component/utility rules always win cleanly.
+   ============================================================================ */
+@layer base {
+  :is(
+    [class~="border-t"], [class~="border-r"], [class~="border-b"], [class~="border-l"],
+    [class~="border-x"], [class~="border-y"],
+    [class~="border-t-2"], [class~="border-r-2"], [class~="border-b-2"], [class~="border-l-2"],
+    [class~="border-x-2"], [class~="border-y-2"],
+    [class~="border-t-4"], [class~="border-r-4"], [class~="border-b-4"], [class~="border-l-4"],
+    [class~="border-x-4"], [class~="border-y-4"],
+    [class~="border-t-8"], [class~="border-r-8"], [class~="border-b-8"], [class~="border-l-8"]
+  ) {
+    border-width: 0;
+  }
+}
+
+/* ============================================================================
+   Phase 1 Mobile UI/UX Global Responsive Safeguards (<= 768px only)
+   Desktop (> 768px) layout remains 100% untouched.
+   ============================================================================ */
+@media (max-width: 768px) {
+  .page-content {
+    padding: 0.25rem !important;
+  }
+
+  .page-content > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Remove redundant outer module horizontal padding so cards span edge-to-edge on phones */
+  .page-content > [class*="workspace"],
+  .page-content > div > [class*="workspace"],
+  .page-content [class*="Workspace_workspace"],
+  .page-content [class*="Module_workspace"],
+  .page-content [class*="planner"] {
+    padding-inline: 0 !important;
+  }
+
+  .page-content .crm-saas-card.p-5,
+  .page-content .crm-saas-card.p-6,
+  .page-content .crm-saas-card.p-7 {
+    padding: 0.625rem 0.5rem;
+  }
+
+  .page-content .crm-saas-card.p-3,
+  .page-content .crm-saas-card.p-4 {
+    padding: 0.5rem;
+  }
+
+  .page-content .crm-saas-card .crm-saas-card {
+    padding: 0.5rem;
+  }
+
+  .page-content .crm-saas-card.rounded-2xl {
+    border-radius: 0.75rem;
+  }
+
+  .crm-saas-modal-backdrop {
+    padding: 0.5rem;
+  }
+
+  .crm-saas-modal {
+    max-width: calc(100vw - 16px);
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .top-header .spc-header-title {
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 639px) {
+  .page-content input[placeholder*="Search" i] {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .page-content div:has(> input[placeholder*="Search" i]) {
+    flex: 1 1 100%;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .page-content input[placeholder*="Search" i][class*="w-[1"],
+  .page-content input[placeholder*="Search" i][class*="w-[2"],
+  .page-content input[placeholder*="Search" i][class*="w-[3"] {
+    width: 100% !important;
+  }
 }
 
 /* ============================================================================

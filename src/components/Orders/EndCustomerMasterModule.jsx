@@ -1,6 +1,7 @@
 'use client';
 
 import styles from '@/components/Sales/SalesWorkspace.module.css';
+import MobileTableView from '@/components/common/MobileTableView';
 import { usePathname, useSearchParams } from 'next/navigation';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -317,7 +318,7 @@ export default function EndCustomerMasterModule({
       {/* Search & Filter Toolbar */}
       <div className={salesView ? `crm-saas-card ${styles.filters}` : "crm-saas-card px-4 py-3.5 flex justify-between items-center flex-wrap gap-3"}>
         {/* Search */}
-        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] max-w-[380px]">
+        <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] sm:max-w-[380px]">
           <div className="relative w-full">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
@@ -357,7 +358,7 @@ export default function EndCustomerMasterModule({
               aria-label={salesView ? 'Dealer' : undefined}
               value={dealerFilter}
               onChange={e => setDealerFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs max-w-[190px] outline-none focus:border-accent transition"
+              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs w-full sm:w-auto sm:max-w-[190px] outline-none focus:border-accent transition"
             >
               <option value="ALL">All Channel Dealers</option>
               {parties.map(p => (
@@ -390,7 +391,8 @@ export default function EndCustomerMasterModule({
 
       {/* Grid Container with Sticky Header & Column Resizing */}
       <div className="crm-saas-card min-w-0 overflow-hidden flex flex-col">
-        <div className={salesView ? `${styles.viewport} overflow-auto max-h-[calc(100vh-340px)] min-h-[380px]` : 'overflow-auto max-h-[calc(100vh-340px)] min-h-[380px]'}>
+        <div className={salesView ? `${styles.viewport} overflow-auto max-h-[calc(100vh-340px)] min-h-[280px] sm:min-h-[380px]` : 'overflow-auto max-h-[calc(100vh-340px)] min-h-[280px] sm:min-h-[380px]'}>
+          <MobileTableView id="Orders/EndCustomerMaster-1" hideToggle={false}>
           <table
             data-column-resize-managed={salesView ? "true" : undefined}
             style={salesView ? { minWidth: minTableWidth } : undefined}
@@ -642,6 +644,7 @@ export default function EndCustomerMasterModule({
               )}
             </tbody>
           </table>
+          </MobileTableView>
         </div>
 
         {/* Unified Standard Bottom Page Navigation */}

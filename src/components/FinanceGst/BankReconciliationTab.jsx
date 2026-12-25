@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Papa from 'papaparse';
+import MobileTableView from '@/components/common/MobileTableView';
 import { Landmark, Upload, CheckCircle2, XCircle, Plus, RefreshCw, Link2 } from 'lucide-react';
 import { formatINR, formatISTDate } from '@/lib/financeGst';
 import {
@@ -162,7 +163,7 @@ export default function BankReconciliationTab({
           <select
             value={activeBankId}
             onChange={(e) => setSelectedBankId(e.target.value)}
-            className="crm-saas-input border border-solid border-line-strong px-3 py-2 text-[13px] min-w-[230px] text-ink bg-surface"
+            className="crm-saas-input border border-solid border-line-strong px-3 py-2 text-[13px] w-full sm:w-auto min-w-0 sm:min-w-[230px] text-ink bg-surface"
           >
             {bankAccounts.length === 0 && <option value="">No Bank Account Added Yet</option>}
             {bankAccounts.map((b) => (
@@ -302,6 +303,7 @@ export default function BankReconciliationTab({
 
       {/* Statement Table */}
       <div className="crm-saas-card overflow-x-auto">
+        <MobileTableView id="FinanceGst/BankRecon-1" hideToggle={false}>
         <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-raised border-b border-solid border-line text-left">
@@ -374,7 +376,7 @@ export default function BankReconciliationTab({
                             <select
                               value={selectedPaymentId}
                               onChange={(e) => setSelectedPaymentId(e.target.value)}
-                              className="crm-saas-input border border-solid border-line-strong px-2 py-1 text-xs max-w-[200px] rounded-lg"
+                              className="crm-saas-input border border-solid border-line-strong px-2 py-1 text-xs w-full sm:w-auto sm:max-w-[200px] rounded-lg"
                             >
                               <option value="">Match without payment link</option>
                               {(suggestedPayments.length > 0 ? suggestedPayments : payments.filter((p) => p.status !== 'REVERSED')).map((p) => (
@@ -441,6 +443,7 @@ export default function BankReconciliationTab({
             )}
           </tbody>
         </table>
+        </MobileTableView>
       </div>
     </div>
   );

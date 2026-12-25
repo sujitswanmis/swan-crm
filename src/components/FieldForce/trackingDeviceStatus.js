@@ -14,6 +14,15 @@ function timestamp(value) {
 const fresh = (ms, now) => ms != null && now - ms >= -30000 && now - ms <= FRESH_MS;
 const state = (code, label, tone, detail = '') => ({ code, label, tone, detail, ...tones[tone], isOff: tone === 'critical' || tone === 'warning' });
 
+function formatNetworkLabel(type, validated) {
+  if (type === 'wifi') return validated === false ? 'Wi-Fi (No Internet)' : 'Wi-Fi';
+  if (type === 'mobile') return validated === false ? 'Mobile Data (No Net)' : 'Mobile Data';
+  if (type === 'ethernet') return 'Ethernet';
+  if (type === 'vpn') return 'VPN';
+  if (type === 'offline') return 'Offline';
+  return 'Online';
+}
+
 // Field Force presentation only. GPS absence is never evidence that internet
 // was switched off, and an old permission report is never a current diagnosis.
 export function deriveTrackingDeviceStatus(base, route, health, nowMs = Date.now()) {
@@ -26,8 +35,36 @@ export function deriveTrackingDeviceStatus(base, route, health, nowMs = Date.now
   const livePing = !route?.lastPing?.is_offline_synced && fresh(pingMs, nowMs);
   const connected = healthFresh || fresh(sessionMs, nowMs) || livePing;
   const lastContact = Math.max(healthMs || 0, sessionMs || 0) || null;
-  const network = connected ? state('ONLINE', 'Online', 'healthy', 'Recent mobile heartbeat received independently of GPS')
-    : state('UNKNOWN', 'Connection unconfirmed', 'muted', lastContact ? `Last mobile heartbeat: ${clock.format(new Date(lastContact))} IST` : 'No recent mobile heartbeat');
+  const rawNetType = (healthFresh && health?.networkType) || route?.lastPing?.network_type || health?.networkType || null;
+  const rawBars = healthFresh && health?.signalBars != null ? Number(health.signalBars)
+    : route?.lastPing?.signal_bars != null ? Number(route.lastPing.signal_bars)
+    : health?.signalBars != null ? Number(health.signalBars) : null;
+  const rawDbm = healthFresh && health?.signalDbm != null ? Number(health.signalDbm)
+    : route?.lastPing?.signal_dbm != null ? Number(route.lastPing.signal_dbm)
+    : health?.signalDbm != null ? Number(health.signalDbm) : null;
+  const netLabelBase = rawNetType ? formatNetworkLabel(rawNetType, healthFresh ? health?.internetValidated : undefined) : 'Online';
+  const netLabel = rawNetType && rawNetType !== 'offline' && rawBars != null && rawBars >= 0
+    ? `${netLabelBase} · ${rawBars}/4`
+    : netLabelBase;
+  const netTone = rawNetType === 'offline' ? 'warning' : 'healthy';
+  const sigDetail = rawDbm != null && Number.isFinite(rawDbm) ? ` (${rawDbm} dBm)` : '';
+  const network = connected
+    ? {
+        ...state('ONLINE', netLabel, netTone, `${netLabelBase}${sigDetail} · Recent mobile heartbeat`),
+        networkType: rawNetType,
+        signalBars: rawBars,
+        signalDbm: rawDbm
+      }
+    : {
+        ...state('UNKNOWN', 'Connection unconfirmed', 'muted', lastContact ? `Last mobile heartbeat: ${clock.format(new Date(lastContact))} IST` : 'No recent mobile heartbeat'),
+        networkType: rawNetType,
+        signalBars: rawBars,
+        signalDbm: rawDbm
+      };
+  const battPct = (healthFresh && health?.batteryPct != null) ? Number(health.batteryPct) : base.battPct;
+  const isCharging = (healthFresh && typeof health?.isCharging === 'boolean') ? health.isCharging : base.isCharging;
+  const chargingType = (healthFresh && health?.chargingType) || health?.chargingType || null;
+  const isPowerSaveMode = (healthFresh && typeof health?.isPowerSaveMode === 'boolean') ? health.isPowerSaveMode : (typeof health?.isPowerSaveMode === 'boolean' ? health.isPowerSaveMode : null);
   let gps;
   if (healthFresh && (health.hasForegroundLocation === false || health.locationMode === 'denied')) {
     gps = state('PERMISSION_DENIED', 'Location permission denied', 'critical');
@@ -46,7 +83,7 @@ export function deriveTrackingDeviceStatus(base, route, health, nowMs = Date.now
   const healthDetail = healthMs != null && healthMs <= nowMs + 30000
     ? `Last device report: ${clock.format(new Date(healthMs))} IST. Current permissions unconfirmed.`
     : 'No current mobile device report. Current permissions unconfirmed.';
-  return { ...base, independentTelemetry: true, mobileDataState: network, gpsStatusState: gps,
+  return { ...base, battPct, isCharging, chargingType, isPowerSaveMode, independentTelemetry: true, mobileDataState: network, gpsStatusState: gps,
     deviceHealthFresh: healthFresh, deviceHealthReportedAt: healthMs, deviceHealthDetail: healthDetail,
     headerBadge: { label: gps.label, color: gps.color, dot: gps.color } };
 }

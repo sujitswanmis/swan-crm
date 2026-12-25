@@ -1133,7 +1133,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 1: DASHBOARD ================= */}
       {activeTab === 'dashboard' && (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
             {[
               {
                 label: `Sales (${monthKey})`,
@@ -1168,10 +1168,10 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             ))}
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3.5">
             <div className="crm-saas-card p-4">
               <h3 className="m-0 mb-2.5 text-[15px] font-bold text-ink">Quick Daily Actions</h3>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => openDocCreator('SALES_INVOICE')}
@@ -1205,7 +1205,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
 
             <div className="crm-saas-card p-4">
               <h3 className="m-0 mb-2.5 text-[15px] font-bold text-ink">GST Breakdown ({monthKey})</h3>
-              <div className="grid grid-cols-2 gap-2.5 text-[13px] tabular-nums">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[13px] tabular-nums">
                 <div className="bg-raised border border-solid border-line p-3 rounded-xl flex flex-col gap-0.5 text-ink">
                   <div className="text-[11px] font-bold text-muted uppercase tracking-wide mb-1">OUTPUT GST (SALES)</div>
                   <div>CGST: <strong>{formatINR(summary.monthOutputCgst)}</strong></div>
@@ -1236,7 +1236,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search invoice no or customer..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} max-w-[320px]`}
+              className={`${INPUT_CLS} w-full sm:max-w-[320px]`}
             />
             {canWrite && (
               <button
@@ -1260,7 +1260,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search credit/debit note..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} max-w-[300px]`}
+              className={`${INPUT_CLS} w-full sm:max-w-[300px]`}
             />
             {canWrite && (
               <div className="flex gap-2 flex-wrap">
@@ -1300,7 +1300,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search vendor bill or supplier..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} max-w-[320px]`}
+              className={`${INPUT_CLS} w-full sm:max-w-[320px]`}
             />
             {canWrite && (
               <button
@@ -1324,7 +1324,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search expense category or payee..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} max-w-[320px]`}
+              className={`${INPUT_CLS} w-full sm:max-w-[320px]`}
             />
             {canWrite && (
               <button
@@ -1458,7 +1458,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                 placeholder="Search name, GSTIN, mobile..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                className="crm-saas-input border border-solid border-line-strong px-2.5 py-2 text-[13px] w-[240px]"
+                className="crm-saas-input border border-solid border-line-strong px-2.5 py-2 text-[13px] w-full sm:w-[240px]"
               />
               <div className="crm-saas-pill-track">
                 {['ALL', 'CUSTOMER', 'VENDOR'].map((f) => {
@@ -1650,7 +1650,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             </div>
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
             <div className="crm-saas-card p-4">
               <div className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
                 GSTR-1 PREP (OUTWARD SALES)
@@ -1700,10 +1700,10 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
 
       {/* ================= TAB 11: GST & BANK SETUP ================= */}
       {activeTab === 'setup' && profileForm && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(360px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-4">
           <form onSubmit={handleSaveProfile} className="crm-saas-card p-4 flex flex-col gap-3">
             <h3 className="m-0 text-base font-extrabold text-ink">Company GSTIN, Address &amp; Bank Details</h3>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-xs font-semibold text-muted mb-1">Legal Business Name *</label>
                 <input
@@ -1946,7 +1946,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             </div>
 
             <div className="p-5 overflow-y-auto flex flex-col gap-3.5">
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2.5">
                 <div className="col-span-2">
                   <label className="block text-xs font-semibold text-muted mb-1">
                     {DOC_TYPE_META[docModalType]?.side === 'SALES'
@@ -2310,7 +2310,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                 <option key={d.id} value={d.id}>{d.doc_number} • {d.counterparty_name_snapshot} (Due: {formatINR(d.balance_amount)})</option>
               ))}
             </select>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 required
                 type="date"
@@ -2405,7 +2405,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             <h3 className="m-0 mb-1 text-base font-extrabold text-ink">
               {partyModal.id ? 'Edit Customer / Vendor' : 'Add Customer / Vendor'}
             </h3>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 value={partyModal.counterparty_type}
                 onChange={(e) => setPartyModal({ ...partyModal, counterparty_type: e.target.value })}

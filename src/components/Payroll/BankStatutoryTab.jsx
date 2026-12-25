@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import MobileTableView from '@/components/common/MobileTableView';
 import { Landmark, FileSpreadsheet, Download, Building2 } from 'lucide-react';
 import { formatINR, getMonthLabel } from '@/lib/payrollCalculations';
 import { getPayrollRunDetails } from '@/app/actions/payroll';
@@ -160,6 +161,7 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
+            <MobileTableView id="Payroll/BankStatutory-1" hideToggle={false}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
@@ -184,6 +186,7 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
                 ))}
               </tbody>
             </table>
+            </MobileTableView>
           </div>
         )}
       </div>

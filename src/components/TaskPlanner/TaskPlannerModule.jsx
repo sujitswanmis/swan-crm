@@ -961,7 +961,7 @@ export default function TaskPlannerModule({
         {activeTab !== 'trash' && (
           <div data-tools className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-0 border-t border-solid border-line">
             {/* Search first */}
-            <div className="relative flex items-center flex-1 min-w-[200px] max-w-[360px]">
+            <div className="relative flex items-center flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[360px]">
               <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
                 type="text"

@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import MobileTableView from '@/components/common/MobileTableView';
 import styles from '@/components/Sales/SalesWorkspace.module.css';
-import SalesDataTable, { SalesTableHead } from '@/components/Sales/SalesDataTable';
-import useTableColumnResize from '@/utils/tableColumnResize';
+import SalesDataTable from '@/components/Sales/SalesDataTable';
+import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { getImportBatches, getImportBatchDetails } from '@/app/actions/dataImport';
 import {
   History,
@@ -813,8 +814,31 @@ export default function BulkUploadHistoryView({
       {/* Frozen Header Resizable Table */}
       <div className="crm-saas-card min-w-0 overflow-hidden">
         <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-320px))]`}>
+          <MobileTableView id="BulkUploadHistory-1" hideToggle={false}>
           <table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: totalTableWidth }}>
-            <SalesTableHead columns={columns} resize={resizing} minimums={MIN_WIDTHS} />
+            <thead>
+              <tr>
+                {columns.map(([key, label], index) => {
+                  const last = index === columns.length - 1;
+                  return (
+                    <th key={key} scope="col" style={{
+                      width: last ? undefined : resizing.colWidths[key],
+                      minWidth: MIN_WIDTHS[key] ?? 70
+                    }}>
+                      {label}
+                      {!last && (
+                        <ColumnResizer
+                          colKey={key}
+                          isResizing={resizing.resizingCol === key}
+                          onResizeStart={resizing.handleResizeStart}
+                          onReset={resizing.resetColWidth}
+                        />
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
             <tbody>
               {visibleBatches.length === 0 ? (
                 <tr>
@@ -935,6 +959,7 @@ export default function BulkUploadHistoryView({
               )}
             </tbody>
           </table>
+          </MobileTableView>
         </div>
 
         <StandardTablePagination

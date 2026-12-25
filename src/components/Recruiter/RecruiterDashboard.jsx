@@ -673,7 +673,7 @@ function InteractiveSkillTagInput({ value, onChange }) {
           </span>
         ))}
 
-        <div className="flex-1 min-w-[160px] flex items-center relative">
+        <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[160px] flex items-center relative">
           <input
             type="text"
             value={inputVal}
@@ -2798,7 +2798,7 @@ export default function RecruiterDashboard({
             <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5 items-end">
 
               {/* Date Period Preset */}
-              <div className="flex flex-col gap-1 min-w-[180px]">
+              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
                 <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Calendar size={12} /> Date Range (IST)
                 </label>
@@ -2817,7 +2817,7 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Branch / Plant Filter */}
-              <div className="flex flex-col gap-1 min-w-[180px]">
+              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
                 <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Building2 size={12} /> Branch / Plant
                 </label>
@@ -2965,7 +2965,7 @@ export default function RecruiterDashboard({
           {dashboardSubTab === 'overview' && (
             <div className="flex flex-col gap-6">
               {/* 6 Executive Reporting KPI Cards */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
 
                 {/* Card 1: S00 Requirements */}
                 <div
@@ -3106,7 +3106,7 @@ export default function RecruiterDashboard({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
                   {recruiterMetrics.map(rec => {
                     const isSelected = dashRecruiterFilter.toLowerCase() === rec.name.toLowerCase() || (rec.email && dashRecruiterFilter.toLowerCase() === rec.email.toLowerCase());
                     return (
@@ -3151,7 +3151,7 @@ export default function RecruiterDashboard({
                         </div>
 
                         {/* Middle: 3 Stat Columns */}
-                        <div className="grid grid-cols-3 gap-1.5 p-2.5 bg-canvas rounded-lg text-center tabular-nums">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2.5 bg-canvas rounded-lg text-center tabular-nums">
                           <div>
                             <div className="text-[11px] text-muted font-semibold">Positions</div>
                             <div className="text-base font-extrabold text-ink mt-0.5">
@@ -3213,7 +3213,7 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Pipeline Breakdown, Scoring & Conversion Grid */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(360px,1fr))] gap-6">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-6">
 
                 {/* Column 1: Funnel & Stage Conversion Rates */}
                 <div className="flex flex-col gap-6">
@@ -3465,7 +3465,7 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Quick Summary / Recent Entries */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(360px,1fr))] gap-6">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-6">
 
                 {/* Recent Requirements */}
                 <div className="crm-saas-card p-6 flex flex-col gap-4">
@@ -3641,7 +3641,7 @@ export default function RecruiterDashboard({
               </div>
 
               {/* 5 Daily Operational Counters */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
 
                 {/* 1. Sourced */}
                 <div className="crm-saas-card p-4.5 border-l-4 border-l-blue-500 flex items-center gap-4">
@@ -3752,7 +3752,7 @@ export default function RecruiterDashboard({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-1.5 text-center text-xs bg-surface p-2 rounded-lg border border-solid border-line tabular-nums">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-center text-xs bg-surface p-2 rounded-lg border border-solid border-line tabular-nums">
                         <div>
                           <div className="text-muted text-[10px] font-medium">Today's Actions</div>
                           <div className="font-extrabold text-accent text-[15px]">{rec.todayActionCount}</div>
@@ -3852,7 +3852,7 @@ export default function RecruiterDashboard({
             <div className="flex flex-col gap-6">
 
               {/* 4 Executive Requirement KPI Summary Cards */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
 
                 {/* 1. Total Job Requirements */}
                 <div className="crm-saas-card p-5 border-l-4 border-l-indigo-500 flex items-center gap-4">
@@ -3940,7 +3940,7 @@ export default function RecruiterDashboard({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
                   {recruiterMetrics.map(rec => {
                     const recPositions = positionScoringData.allScoredPositions.filter(p => {
                       const pRec = (p.recruiter_assigned || '').trim().toLowerCase();
@@ -3976,7 +3976,7 @@ export default function RecruiterDashboard({
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-1.5 p-2.5 bg-canvas rounded-lg text-center tabular-nums">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-2.5 bg-canvas rounded-lg text-center tabular-nums">
                           <div>
                             <div className="text-[10px] text-muted font-medium">Openings Target</div>
                             <div className="text-base font-extrabold text-ink mt-0.5">
@@ -4045,7 +4045,7 @@ export default function RecruiterDashboard({
                         placeholder="Search requirement, role, dept..."
                         value={reqSearch}
                         onChange={(e) => setReqSearch(e.target.value)}
-                        className="crm-saas-input py-1.5 pr-2.5 pl-8 text-[13px] min-w-[200px] text-ink"
+                        className="crm-saas-input py-1.5 pr-2.5 pl-8 text-[13px] w-full sm:w-auto min-w-0 sm:min-w-[200px] text-ink"
                       />
                     </div>
 
@@ -4260,7 +4260,7 @@ export default function RecruiterDashboard({
 
             {/* Top Row: Search & Dropdowns */}
             <div className="flex gap-3 items-center flex-wrap">
-              <div className="relative flex-1 min-w-[220px]">
+              <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
                 <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
@@ -4281,7 +4281,7 @@ export default function RecruiterDashboard({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 min-w-[180px]">
+              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
                 <Filter size={15} className="text-muted shrink-0" />
                 <select
                   value={selectedPositionFilter}
@@ -4300,7 +4300,7 @@ export default function RecruiterDashboard({
                 </select>
               </div>
 
-              <div className="flex items-center gap-1.5 min-w-[170px]">
+              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[170px]">
                 <Users size={15} className="text-muted shrink-0" />
                 <select
                   value={selectedRecruiterFilter}
@@ -4993,7 +4993,7 @@ export default function RecruiterDashboard({
 
             {/* Top Row: Main Search & Dropdowns */}
             <div className="flex gap-3 items-center flex-wrap">
-              <div className="relative flex-1 min-w-[220px]">
+              <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
                 <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
@@ -5014,7 +5014,7 @@ export default function RecruiterDashboard({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 min-w-[180px]">
+              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
                 <Filter size={15} className="text-muted shrink-0" />
                 <select
                   value={selectedPositionFilter}
@@ -5033,7 +5033,7 @@ export default function RecruiterDashboard({
                 </select>
               </div>
 
-              <div className="flex items-center gap-1.5 min-w-[170px]">
+              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[170px]">
                 <Users size={15} className="text-muted shrink-0" />
                 <select
                   value={selectedRecruiterFilter}
@@ -5797,7 +5797,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 2: Department & Branch / Plant (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Department *</label>
                     <select required value={newPosition.department} onChange={e => setNewPosition(prev => ({ ...prev, department: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -5820,7 +5820,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 3: Job Type & Vacancy Reason (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Job Type / Employment Type *</label>
                     <select value={newPosition.job_type} onChange={e => setNewPosition(prev => ({ ...prev, job_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -5836,7 +5836,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 4: No. of Openings & Required Experience (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">No. of Openings *</label>
                     <input required type="number" min="1" value={newPosition.openings} onChange={e => setNewPosition(prev => ({ ...prev, openings: parseInt(e.target.value, 10) || 1 }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
@@ -5860,7 +5860,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 6: Salary Min & Salary Max (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Salary Range Min (₹/month)</label>
                     <input type="number" value={newPosition.salary_min} onChange={e => setNewPosition(prev => ({ ...prev, salary_min: e.target.value }))} placeholder="e.g. 35000" className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
@@ -5872,7 +5872,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 7: Hiring Urgency & Work Mode (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Hiring Urgency / Priority</label>
                     <select value={newPosition.urgency} onChange={e => setNewPosition(prev => ({ ...prev, urgency: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -5888,7 +5888,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 8: Shift Type & Gender Preference (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Shift Type</label>
                     <select value={newPosition.shift_type} onChange={e => setNewPosition(prev => ({ ...prev, shift_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -5904,7 +5904,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 9: Deadline Date & Interviewer Name (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Deadline Date</label>
                     <input type="date" value={newPosition.deadline_date || ''} onChange={e => setNewPosition(prev => ({ ...prev, deadline_date: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
@@ -6018,7 +6018,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 2: Department & Branch / Plant (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Department *</label>
                     <select value={editPositionForm.department} onChange={e => setEditPositionForm(prev => ({ ...prev, department: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -6041,7 +6041,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 3: Job Type & Vacancy Reason (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Job Type / Employment Type *</label>
                     <select value={editPositionForm.job_type || 'Full Time (Permanent)'} onChange={e => setEditPositionForm(prev => ({ ...prev, job_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -6057,7 +6057,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 4: No. of Openings & Required Experience (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">No. of Openings *</label>
                     <input type="number" min="1" value={editPositionForm.openings} onChange={e => setEditPositionForm(prev => ({ ...prev, openings: parseInt(e.target.value, 10) || 1 }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
@@ -6081,7 +6081,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 6: Salary Min & Salary Max (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Salary Range Min (₹/month)</label>
                     <input type="number" value={editPositionForm.salary_min || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, salary_min: e.target.value }))} placeholder="e.g. 35000" className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
@@ -6093,7 +6093,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 7: Hiring Urgency & Work Mode (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Hiring Urgency / Priority</label>
                     <select value={editPositionForm.urgency || '🟡 Medium Priority'} onChange={e => setEditPositionForm(prev => ({ ...prev, urgency: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -6109,7 +6109,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 8: Shift Type & Gender Preference (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Shift Type</label>
                     <select value={editPositionForm.shift_type || 'General Shift (Day)'} onChange={e => setEditPositionForm(prev => ({ ...prev, shift_type: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
@@ -6125,7 +6125,7 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* Row 9: Deadline Date & Interviewer Name (2-Column Grid) */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Deadline Date</label>
                     <input type="date" value={editPositionForm.deadline_date || ''} onChange={e => setEditPositionForm(prev => ({ ...prev, deadline_date: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink tabular-nums" />
@@ -6378,7 +6378,7 @@ export default function RecruiterDashboard({
                   />
                 </div>
 
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3 w-full">
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-muted">Primary Mobile Number *</label>
                     <input
@@ -6404,7 +6404,7 @@ export default function RecruiterDashboard({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3 w-full">
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-muted">Email Address</label>
                     <input
@@ -6457,7 +6457,7 @@ export default function RecruiterDashboard({
                   <Award size={14} /> Professional &amp; Educational Background
                 </h4>
 
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3 w-full">
                   {/* Total Experience */}
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-muted">Total Experience</label>
@@ -6493,7 +6493,7 @@ export default function RecruiterDashboard({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 w-full">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3 w-full">
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-muted">Current Monthly Salary (₹/month)</label>
                     <input

@@ -63,7 +63,7 @@ export function ConnectionEditor({type='external',scope,scopeKey,bootstrap,canMa
           {editing&&<Button secondary onClick={reset}>New connection</Button>}
         </div>
         {editing&&<p className="m-0 mb-4 text-xs text-muted tabular-nums">{editing.code} · {editing.branch_code || 'All Branches'}{editing.has_credentials?' · Credentials saved; leave credential fields blank to preserve them.':''}</p>}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
           <Field label="Connection name"><input required maxLength={120} value={form.name} onChange={event=>update('name',event.target.value)} className={inputClass}/></Field>
           <Field label="Status"><select value={form.status} onChange={event=>update('status',event.target.value)} className={inputClass}><option value="paused">Paused</option><option value="enabled" disabled={!bootstrap.setup.enabled}>Enabled</option></select></Field>
           {type!=='incoming'&&<Field label="Destination HTTPS URL"><input type="url" required value={form.url} onChange={event=>update('url',event.target.value)} className={inputClass} placeholder="https://example.com/api/leads"/></Field>}
@@ -77,7 +77,7 @@ export function ConnectionEditor({type='external',scope,scopeKey,bootstrap,canMa
           </>}
         </div>
         {type==='external'&&form.direction==='pull'&&(
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 mt-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 mt-4">
             <Field label="Records array path" help="Use an empty path when the response itself is an array."><input value={form.records_path} onChange={event=>update('records_path',event.target.value)} className={inputClass}/></Field>
             <Field label="Next cursor path (optional)"><input value={form.next_cursor_path} onChange={event=>update('next_cursor_path',event.target.value)} className={inputClass}/></Field>
             <Field label="Cursor query parameter"><input value={form.cursor_parameter} onChange={event=>update('cursor_parameter',event.target.value)} className={inputClass}/></Field>
@@ -94,13 +94,13 @@ export function ConnectionEditor({type='external',scope,scopeKey,bootstrap,canMa
           </div>
         )}
         {(type==='incoming'||type==='external'&&form.direction==='pull')&&(
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 my-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 my-4">
             <Field label="Default source"><input value={form.defaults.source || ''} onChange={event=>update('defaults',{...form.defaults,source:event.target.value})} className={inputClass}/></Field>
             <Field label="Default lead stage"><select value={form.defaults.status || ''} onChange={event=>update('defaults',{...form.defaults,status:event.target.value})} className={inputClass}><option value="">First active tenant stage</option>{bootstrap.lookups.stages.map(stage=><option key={stage.code} value={stage.code}>{stage.label}</option>)}</select></Field>
             <Field label="Default employee"><select value={form.defaults.assigned_to || ''} onChange={event=>update('defaults',{...form.defaults,assigned_to:event.target.value})} className={inputClass}><option value="">Unassigned</option>{bootstrap.lookups.employees.map(employee=><option key={employee.name} value={employee.name}>{employee.code} — {employee.name}</option>)}</select></Field>
           </div>
         )}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 mt-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 mt-4">
           {type==='external'&&form.direction==='push'?<MappingEditor label="Push mapping (JSON)" value={form.request_mapping} onChange={value=>update('request_mapping',value)} help={'External field → CRM field. Example: {"customer_name":"name"}. Empty mapping sends the public lead.'}/>:<MappingEditor value={form.mapping} onChange={value=>update('mapping',value)} help={type==='outgoing'?'External field → event path, e.g. {"customer_name":"data.name"}. Empty mapping sends the signed event envelope.':'CRM field → source path. Include external_id for stable source identity.'}/>}
           {type==='external'&&form.direction==='pull'&&<MappingEditor label="GET query parameters (JSON)" value={form.query} onChange={value=>update('query',value)} help={'Non-secret query parameters. Example: {"limit":50}. Credentials belong in headers.'}/>}
         </div>

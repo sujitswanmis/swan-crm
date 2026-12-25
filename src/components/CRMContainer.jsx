@@ -7011,7 +7011,7 @@ export default function CRMContainer({
   if (userRole === 'customer') {
     return (
       <div className="flex flex-col h-screen w-screen bg-gradient-to-br from-[#020617] via-[#0b1329] to-[#030712]">
-        <header className="h-16 border-b border-solid border-white/10 bg-slate-900/40 backdrop-blur-md flex items-center justify-between px-8 z-10">
+        <header className="h-16 border-0 border-b border-solid border-white/10 bg-slate-900/40 backdrop-blur-md flex items-center justify-between px-4 sm:px-8 z-10">
           <div className="flex items-center gap-3 text-blue-500 font-semibold">
             <div className="bg-blue-500/10 p-1.5 rounded-lg flex items-center justify-center">
               <Bot size={20} />
@@ -7154,7 +7154,7 @@ export default function CRMContainer({
         }}
       >
         {showCompactSidebarBar ? (
-          <div className="sidebar-sticky-home scrolled shrink-0 flex items-center justify-between gap-1 h-[44px] px-1.5 border-b border-solid border-line bg-[var(--spc-navigation,var(--bg-surface))] shadow-[0_3px_10px_rgba(0,0,0,0.06)]">
+          <div className="sidebar-sticky-home scrolled shrink-0 flex items-center justify-between gap-1 h-[44px] px-1.5 border-0 border-b border-solid border-line bg-[var(--spc-navigation,var(--bg-surface))] shadow-[0_3px_10px_rgba(0,0,0,0.06)]">
             <button
               type="button"
               data-flat="true"
@@ -7241,7 +7241,7 @@ export default function CRMContainer({
         ) : (
           <>
             <div
-              className={`sidebar-header ${shellStyles.sidebarHeader} relative border-b border-solid border-line ${isSidebarCollapsed && !isSidebarOpen ? 'justify-center' : 'justify-between'}`}
+              className={`sidebar-header ${shellStyles.sidebarHeader} relative border-0 border-b border-solid border-line ${isSidebarCollapsed && !isSidebarOpen ? 'justify-center' : 'justify-between'}`}
             >
               <button
                 type="button"
@@ -7326,7 +7326,7 @@ export default function CRMContainer({
               </div>
             </div>
             {canShowSidebarModule('home', true) && (
-              <div className={`shrink-0 flex px-[0.35rem] py-1 border-b border-solid border-line bg-[var(--spc-navigation,var(--bg-surface))] ${isSidebarCollapsed && !isSidebarOpen ? 'justify-center' : ''}`}>
+              <div className={`shrink-0 flex px-[0.35rem] py-1 border-0 border-b border-solid border-line bg-[var(--spc-navigation,var(--bg-surface))] ${isSidebarCollapsed && !isSidebarOpen ? 'justify-center' : ''}`}>
                 <button
                   type="button"
                   onClick={() => handleTabChange('home')}
@@ -9903,7 +9903,7 @@ export default function CRMContainer({
                   }}
                 >
                   {/* Header */}
-                  <div className="py-3 px-4 border-b border-solid border-line bg-canvas flex items-center justify-between shrink-0">
+                  <div className="py-3 px-4 border-0 border-b border-solid border-line bg-canvas flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-2.5">
                       <span className="font-extrabold text-[0.98rem] text-ink">
                         Notifications & Alerts
@@ -9936,7 +9936,7 @@ export default function CRMContainer({
 
                   {/* One-time Smart Permission Banner (Auto-dismisses on Allow or Dismiss) */}
                   {browserPermission !== 'granted' && !isDesktopPromptDismissed && (
-                    <div className="py-2 px-3.5 bg-blue-500/10 border-b border-solid border-blue-500/25 flex items-center justify-between gap-2 shrink-0">
+                    <div className="py-2 px-3.5 bg-blue-500/10 border-0 border-b border-solid border-blue-500/25 flex items-center justify-between gap-2 shrink-0">
                       <div className="flex items-center gap-2 text-[0.78rem] text-ink">
                         <Bell size={14} className="text-blue-500 shrink-0" />
                         <span>Get desktop popups even when CRM is minimized.</span>
@@ -9962,7 +9962,7 @@ export default function CRMContainer({
                   )}
 
                   {/* Main Category Tabs (All | Checklists | Delegated Tasks | Leads) */}
-                  <div className="flex flex-wrap items-center py-2 px-3 gap-1.5 bg-surface border-b border-solid border-line shrink-0">
+                  <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible items-center py-2 px-3 gap-1.5 bg-surface border-0 border-b border-solid border-line shrink-0">
                     {[
                       { id: 'all', label: 'All', Icon: Bell, count: (dueFollowUps?.length || 0) + (userChecklistSlots?.length || 0) + (userDelegationTasks?.length || 0) + (userRecruiterAlerts?.length || 0) + (userComplaintAlerts?.length || 0) + (userBroadcastAlerts?.length || 0) + (userTaskPlannerAlerts?.length || 0) + (userOrderDeskAlerts?.length || 0) + (userAttendanceApprovals?.length || 0) + (userOrderPipelineAlerts?.length || 0) + (userWorkflowSlaAlerts?.length || 0) + (userComplianceAlerts?.length || 0) },
                       { id: 'compliance', label: 'Compliance', Icon: Shield, count: userComplianceAlerts.length },
@@ -10133,7 +10133,7 @@ export default function CRMContainer({
                       </div>
 
                       {/* Filter Tabs Grid (Spacious 3x2 Layout with Yesterday) */}
-                      <div className="grid grid-cols-3 gap-1.5 pt-2 px-3.5 pb-2.5 border-b border-solid border-line bg-surface">
+                      <div className="grid grid-cols-3 gap-1.5 pt-2 px-3.5 pb-2.5 border-0 border-b border-solid border-line bg-surface">
                         {[
                           { id: 'all', label: 'All Tasks', count: categorizedFollowUps.all.length },
                           { id: 'yesterday', label: '🔴 Yesterday', count: categorizedFollowUps.yesterday.length },
@@ -10261,7 +10261,7 @@ export default function CRMContainer({
                       </div>
 
                       {/* Footer */}
-                      <div className="py-2.5 px-4 border-t border-solid border-line bg-canvas flex justify-between items-center text-[0.78rem]">
+                      <div className="py-2.5 px-4 border-0 border-t border-solid border-line bg-canvas flex justify-between items-center text-[0.78rem]">
                         <span className="text-muted font-medium tabular-nums">
                           Showing {filteredNotificationList.length} of {categorizedFollowUps[notifFilter]?.length || categorizedFollowUps.all.length} tasks
                         </span>
@@ -11282,7 +11282,7 @@ export default function CRMContainer({
 
               {showThemeMenu && (
                 <div className="absolute top-[calc(100%+8px)] right-0 w-[220px] max-w-[calc(100vw-32px)] bg-surface/95 backdrop-blur-lg border border-solid border-line rounded-xl shadow-xl z-[var(--z-modal,10000)] overflow-hidden">
-                  <div className="py-3 px-4 border-b border-solid border-line font-bold bg-canvas text-ink text-[0.86rem] tracking-tight">
+                  <div className="py-3 px-4 border-0 border-b border-solid border-line font-bold bg-canvas text-ink text-[0.86rem] tracking-tight">
                     🎨 Color Theme
                   </div>
                   <div className="flex flex-col max-h-[360px] overflow-y-auto">
@@ -11351,7 +11351,7 @@ export default function CRMContainer({
               {showProfileMenu && (
                 <div className="absolute top-[calc(100%+8px)] right-0 w-[280px] max-w-[calc(100vw-20px)] bg-surface/95 backdrop-blur-lg border border-solid border-line rounded-[14px] shadow-xl z-[var(--z-modal,10000)] overflow-hidden">
                   {/* Avatar Upload Card */}
-                  <div className="py-5 px-4 border-b border-solid border-line bg-canvas flex flex-col items-center text-center">
+                  <div className="py-5 px-4 border-0 border-b border-solid border-line bg-canvas flex flex-col items-center text-center">
                     <div className="relative w-16 h-16 mb-3">
                       <div className="w-full h-full rounded-full bg-accent text-white flex items-center justify-center text-2xl font-bold overflow-hidden shadow-md border-[3px] border-solid border-surface relative">
                         {userAvatar ? (
@@ -11438,7 +11438,7 @@ export default function CRMContainer({
                     )}
 
                     {/* Mobile Quick Theme Switcher */}
-                    <div className="mobile-only py-2 px-4 flex flex-col gap-1.5 border-t border-solid border-line">
+                    <div className="mobile-only py-2 px-4 flex flex-col gap-1.5 border-0 border-t border-solid border-line">
                       <div className="flex justify-between items-center text-[0.82rem]">
                         <span className="text-muted">Theme</span>
                         <select
@@ -11454,7 +11454,7 @@ export default function CRMContainer({
                       </div>
                     </div>
 
-                    <div className="border-t border-solid border-line mt-2 pt-1">
+                    <div className="border-0 border-t border-solid border-line mt-2 pt-1">
                       <button
                         type="button"
                         data-flat="true"
@@ -11953,7 +11953,7 @@ export default function CRMContainer({
                     role="navigation"
                     aria-label="Field Force System subpages"
                     data-spc-module-theme={['mobile_dashboard', 'task_manager', 'form_studio', 'device_health'].includes(fieldForceSubTab) ? true : undefined}
-                    className="flex shrink-0 min-h-[60px] items-center gap-2 py-2.5 px-5 bg-[var(--spc-view-surface,#ffffff)] border-b border-solid border-[var(--spc-view-border,#e2e8f0)] overflow-x-auto flex-nowrap shadow-xs"
+                    className="flex shrink-0 min-h-[52px] sm:min-h-[60px] items-center gap-2 py-2 sm:py-2.5 px-3 sm:px-5 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] overflow-x-auto flex-nowrap shadow-xs"
                   >
                     {[
                       { id: 'mobile_dashboard', label: '📱 Field Executive App' },

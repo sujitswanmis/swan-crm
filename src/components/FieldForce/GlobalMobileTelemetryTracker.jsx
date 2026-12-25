@@ -141,6 +141,14 @@ export default function GlobalMobileTelemetryTracker({
             deviceManufacturer: st?.deviceManufacturer || (resolvedNativeIsIos ? 'Apple' : undefined),
             deviceModel: st?.deviceModel,
             batteryUnrestricted: st?.batteryUnrestricted,
+            isPowerSaveMode: typeof st?.isPowerSaveMode === 'boolean' ? st.isPowerSaveMode : undefined,
+            networkType: st?.networkType,
+            signalBars: st?.signalBars,
+            signalDbm: st?.signalDbm,
+            internetValidated: typeof st?.internetValidated === 'boolean' ? st.internetValidated : undefined,
+            batteryPct: st?.batteryPct,
+            isCharging: typeof st?.isCharging === 'boolean' ? st.isCharging : undefined,
+            chargingType: st?.chargingType,
             notificationsEnabled: st?.notificationsEnabled,
             gpsProviderEnabled: st?.gpsProviderEnabled
           };
@@ -926,6 +934,29 @@ export default function GlobalMobileTelemetryTracker({
       window.removeEventListener('online', handleOnline);
     };
   }, [userId, company, branchCode, isFieldForce]);
+
+  // Immediate sync when Android Firebase rotates the FCM token while WebView is active
+  useEffect(() => {
+    if (!userId || typeof window === 'undefined') return;
+    const onFcmTokenUpdated = async (evt) => {
+      const fcmToken = evt?.detail?.token;
+      if (!fcmToken) return;
+      try {
+        const regRes = await fetch('/api/push/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fcmToken, company, platform: 'android' })
+        });
+        if (regRes.ok) {
+          try {
+            window.localStorage?.setItem(`spc_fcm_sync_v2_${userId}`, JSON.stringify({ sig: fcmToken, at: Date.now() }));
+          } catch {}
+        }
+      } catch {}
+    };
+    window.addEventListener('spc_fcm_token_updated', onFcmTokenUpdated);
+    return () => window.removeEventListener('spc_fcm_token_updated', onFcmTokenUpdated);
+  }, [userId, company]);
 
   const handleSelfHealClick = async (kind) => {
     try {

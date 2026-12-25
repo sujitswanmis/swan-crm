@@ -420,23 +420,52 @@
 }
 
 @media (max-width: 600px) {
+  .navigation,
+  .filterBar {
+    padding: 0.5rem;
+    gap: 0.5rem;
+  }
+
   .tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
     flex: 1 0 100%;
-    gap: 2px 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 4px;
+    padding-bottom: 2px;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tab {
-    justify-content: flex-start;
+    flex: 0 0 auto;
+    justify-content: center;
     min-inline-size: 0;
-    padding-inline: 6px;
-    text-align: start;
-    white-space: normal;
+    padding: 6px 10px;
+    white-space: nowrap;
   }
 
   .tab > svg {
     flex-shrink: 0;
+  }
+
+  .actions {
+    width: 100%;
+    justify-content: flex-start;
+    margin-inline-start: 0;
+    gap: 6px;
+  }
+
+  .actions .primaryAction {
+    flex: 1 1 100%;
+  }
+
+  .actions .refreshAction {
+    flex: 1 1 calc(50% - 3px);
   }
 
   .searchField {
@@ -450,7 +479,8 @@
 
   .departmentField,
   .categoryField {
-    flex-basis: 124px;
+    flex: 1 1 calc(50% - 4px);
+    max-inline-size: none;
   }
 
   .viewToggle {

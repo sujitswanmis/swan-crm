@@ -5,6 +5,8 @@ import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -12,10 +14,17 @@ import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.telephony.CellSignalStrength;
+import android.telephony.SignalStrength;
+import android.telephony.TelephonyManager;
+import java.util.List;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.pm.PackageInfoCompat;
 import androidx.core.location.LocationManagerCompat;
@@ -120,6 +129,160 @@ public final class FieldDeviceStatusReporter {
         } catch (Exception ignored) {}
     }
 
+    public static final class NetworkSnapshot {
+        public final boolean available;
+        public final boolean validated;
+        public final String type; // "wifi" | "mobile" | "ethernet" | "vpn" | "other" | "offline"
+        public final int signalBars; // 0..4, or -1 if unknown
+        public final int signalDbm;  // dBm, or Integer.MIN_VALUE if unknown
+
+        public NetworkSnapshot(boolean available, boolean validated, String type, int signalBars, int signalDbm) {
+            this.available = available;
+            this.validated = validated;
+            this.type = type;
+            this.signalBars = signalBars;
+            this.signalDbm = signalDbm;
+        }
+    }
+
+    public static final class BatterySnapshot {
+        public final int pct; // 0..100, or -1 if unknown
+        public final boolean isCharging;
+        public final String chargingType; // "ac" | "usb" | "wireless" | "dock" | "none"
+        public final boolean isPowerSave;
+
+        public BatterySnapshot(int pct, boolean isCharging, String chargingType, boolean isPowerSave) {
+            this.pct = pct;
+            this.isCharging = isCharging;
+            this.chargingType = chargingType;
+            this.isPowerSave = isPowerSave;
+        }
+    }
+
+    private static int rssiToBars(int dbm) {
+        if (dbm >= -55) return 4;
+        if (dbm >= -67) return 3;
+        if (dbm >= -76) return 2;
+        if (dbm >= -85) return 1;
+        return 0;
+    }
+
+    @SuppressWarnings("deprecation")
+    public static NetworkSnapshot readNetworkSnapshot(Context ctx) {
+        if (ctx == null) return new NetworkSnapshot(false, false, "offline", 0, Integer.MIN_VALUE);
+        try {
+            ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return new NetworkSnapshot(false, false, "offline", 0, Integer.MIN_VALUE);
+            Network net = cm.getActiveNetwork();
+            if (net == null) return new NetworkSnapshot(false, false, "offline", 0, Integer.MIN_VALUE);
+            NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+            if (caps == null) return new NetworkSnapshot(false, false, "offline", 0, Integer.MIN_VALUE);
+
+            boolean available = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            boolean validated = available && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            if (!available) return new NetworkSnapshot(false, false, "offline", 0, Integer.MIN_VALUE);
+
+            String type = "other";
+            int bars = -1;
+            int dbm = Integer.MIN_VALUE;
+
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                type = "wifi";
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    int capRssi = caps.getSignalStrength();
+                    if (capRssi != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED && capRssi < 0 && capRssi > -140) {
+                        dbm = capRssi;
+                        bars = rssiToBars(dbm);
+                    }
+                    if (dbm == Integer.MIN_VALUE && caps.getTransportInfo() instanceof WifiInfo) {
+                        int infoRssi = ((WifiInfo) caps.getTransportInfo()).getRssi();
+                        if (infoRssi < 0 && infoRssi > -140 && infoRssi != -127) {
+                            dbm = infoRssi;
+                            bars = rssiToBars(dbm);
+                        }
+                    }
+                }
+                if (dbm == Integer.MIN_VALUE) {
+                    try {
+                        WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                        if (wm != null) {
+                            WifiInfo wi = wm.getConnectionInfo();
+                            if (wi != null) {
+                                int infoRssi = wi.getRssi();
+                                if (infoRssi < 0 && infoRssi > -140 && infoRssi != -127) {
+                                    dbm = infoRssi;
+                                    bars = rssiToBars(dbm);
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                type = "mobile";
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    try {
+                        TelephonyManager tm = (TelephonyManager) ctx.getSystemService(Context.TELEPHONY_SERVICE);
+                        SignalStrength ss = tm != null ? tm.getSignalStrength() : null;
+                        if (ss != null) {
+                            int lvl = ss.getLevel();
+                            if (lvl >= 0 && lvl <= 4) bars = lvl;
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                List<CellSignalStrength> list = ss.getCellSignalStrengths();
+                                if (list != null) {
+                                    for (CellSignalStrength css : list) {
+                                        if (css == null) continue;
+                                        int cDbm = css.getDbm();
+                                        if (cDbm >= -145 && cDbm <= -30) {
+                                            dbm = cDbm;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                type = "ethernet";
+                bars = 4;
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                type = "vpn";
+            }
+
+            return new NetworkSnapshot(available, validated, type, bars, dbm);
+        } catch (Exception ignored) {
+            return new NetworkSnapshot(false, false, "offline", 0, Integer.MIN_VALUE);
+        }
+    }
+
+    public static BatterySnapshot readBatterySnapshot(Context ctx) {
+        int pct = -1;
+        boolean charging = false;
+        String chargingType = "none";
+        boolean powerSave = false;
+        if (ctx == null) return new BatterySnapshot(pct, charging, chargingType, powerSave);
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) powerSave = pm.isPowerSaveMode();
+        } catch (Exception ignored) {}
+        try {
+            Intent batIntent = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (batIntent != null) {
+                int level = batIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = batIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                if (level >= 0 && scale > 0) pct = Math.max(0, Math.min(100, Math.round((level * 100f) / scale)));
+                int status = batIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+                int plugged = batIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+                if (plugged == BatteryManager.BATTERY_PLUGGED_AC) chargingType = "ac";
+                else if (plugged == BatteryManager.BATTERY_PLUGGED_USB) chargingType = "usb";
+                else if (plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS) chargingType = "wireless";
+                else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && plugged == BatteryManager.BATTERY_PLUGGED_DOCK) chargingType = "dock";
+            }
+        } catch (Exception ignored) {}
+        return new BatterySnapshot(pct, charging, chargingType, powerSave);
+    }
+
     public JSONObject snapshot() throws Exception {
         boolean hasForeground = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -138,17 +301,27 @@ public final class FieldDeviceStatusReporter {
         status.put("appVersionCode", PackageInfoCompat.getLongVersionCode(info));
         status.put("appVersionName", info.versionName);
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-        boolean isPowerSave = pm != null && pm.isPowerSaveMode();
         boolean isUnrestricted = pm != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || pm.isIgnoringBatteryOptimizations(context.getPackageName()));
-        status.put("isPowerSaveMode", isPowerSave);
+        BatterySnapshot bat = readBatterySnapshot(context);
+        NetworkSnapshot net = readNetworkSnapshot(context);
+        status.put("isPowerSaveMode", bat.isPowerSave);
         status.put("batteryUnrestricted", isUnrestricted);
+        if (bat.pct >= 0) status.put("batteryPct", bat.pct);
+        status.put("isCharging", bat.isCharging);
+        status.put("chargingType", bat.chargingType);
+        status.put("networkType", net.type);
+        status.put("internetValidated", net.validated);
+        if (net.signalBars >= 0) status.put("signalBars", net.signalBars);
+        if (net.signalDbm != Integer.MIN_VALUE) status.put("signalDbm", net.signalDbm);
         return status;
     }
 
     private String signature(JSONObject status) {
         return status.optBoolean("hasForegroundLocation") + ":" + status.optBoolean("hasBackgroundLocation")
             + ":" + status.optBoolean("gpsProviderEnabled") + ":" + status.optBoolean("running")
-            + ":" + status.optBoolean("isPowerSaveMode") + ":" + status.optBoolean("batteryUnrestricted");
+            + ":" + status.optBoolean("isPowerSaveMode") + ":" + status.optBoolean("batteryUnrestricted")
+            + ":" + status.optString("networkType", "") + ":" + status.optInt("signalBars", -1)
+            + ":" + status.optBoolean("isCharging") + ":" + status.optBoolean("internetValidated");
     }
 
     public synchronized boolean statusDue(JSONObject status) {

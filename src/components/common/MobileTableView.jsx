@@ -23,7 +23,8 @@ const mobileCardViews = new Set([
   'CallCenter/CallCenterModule-1',
   'Checklist/ChecklistModule-1', 'Checklist/ChecklistModule-2',
   'Checklist/ChecklistModule-3', 'Checklist/ChecklistModule-4',
-  'ClientReport-1', 'Delegation/DelegationTaskModule-1',
+  'ClientRegistration-drafts',
+  'ClientReport-1', 'Delegation/DelegationTaskModule-1', 'Delegation/DelegationTaskModule-2',
   'EmailConfig-Automations-1', 'EmailConfig/EmailConfigModule-1',
   'LeadDashboard-1', 'LeadDashboard-2', 'LeadDashboard-3', 'LeadDashboard-4', 'LeadDashboard-5',
   'Location/LocationManagementModule-1', 'Location/LocationManagementModule-2',
@@ -96,7 +97,7 @@ export function TableViewToggle({ view, onChange, style }) {
           aria-label={`${label} view`}
           aria-pressed={view === mode}
           onClick={() => onChange(mode)}
-          className={`inline-flex items-center justify-center gap-1.5 border-0 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold cursor-pointer leading-tight whitespace-nowrap transition-all ${
+          className={`inline-flex items-center justify-center gap-1 border-0 rounded-lg px-2 py-1 text-xs sm:px-2.5 sm:py-1.5 sm:text-[13px] font-semibold cursor-pointer leading-tight whitespace-nowrap transition-all ${
             view === mode
               ? 'bg-surface text-ink shadow-xs'
               : 'bg-transparent text-muted hover:text-ink'
@@ -242,6 +243,21 @@ function TileFields({ fields, prefix = 'sum', emphasis }) {
   );
 }
 
+function isMeaningfulActionContent(children) {
+  return childNodes(children).some(child => {
+    if (child == null || typeof child === 'boolean') return false;
+    if (typeof child === 'string' || typeof child === 'number') {
+      const text = String(child).trim();
+      return text !== '' && !/^[-–—]+$/.test(text) && !/^n\/a$/i.test(text);
+    }
+    if (!React.isValidElement(child) || isResizer(child)) return false;
+    if (['button', 'input', 'select', 'textarea', 'a', 'img'].includes(child.type) || child.props.onClick || child.props.onChange) {
+      return true;
+    }
+    return isMeaningfulActionContent(child.props.children);
+  });
+}
+
 function interactionProps(props) {
   return Object.fromEntries(Object.entries(props).filter(([key]) =>
     /^on[A-Z]|^data-|^aria-/.test(key) || ['id', 'title', 'tabIndex', 'role'].includes(key)));
@@ -303,7 +319,10 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
             {tiles.slice(pageIndex * 25, (pageIndex + 1) * 25).map((tile, index) => {
               const { row } = tile;
               const sections = getTileSections(tile, summaryKeys);
-              const { actions, heading, status, summary, remaining } = mobileCards ? getMobileTileSections(sections) : sections;
+              const { actions: rawActions, heading, status, summary, remaining } = mobileCards ? getMobileTileSections(sections) : sections;
+              const actions = mobileCards
+                ? rawActions.filter(({ cell }) => isMeaningfulActionContent(cell.props.children))
+                : rawActions;
               const rowKey = `${id}:${row.key || pageIndex * 25 + index}`;
               const expanded = expandedRows.has(rowKey);
               const dynamicRowStyle = (
@@ -336,7 +355,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
                   {actions.length > 0 && (
                     <div
                       key="mobile-row-actions"
-                      className={`flex items-center justify-between gap-2 pb-1.5 mb-1 border-b border-solid border-line ${mobileCards ? styles.actions : ''}`.trim()}
+                      className={`flex items-center justify-between gap-2 pb-1.5 mb-1 border-0 border-b border-solid border-line ${mobileCards ? styles.actions : ''}`.trim()}
                     >
                       {actions.map(({ cell, index: cellIndex }) => (
                         <div {...interactionProps(cell.props)} key={`action-${cell.key || cellIndex}`}>

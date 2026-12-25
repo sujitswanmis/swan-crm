@@ -6,6 +6,7 @@ import {
   ListPlus, Pencil, Phone, Plus, Search, SlidersHorizontal, UsersRound, X,
 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
+import MobileTableView from '@/components/common/MobileTableView';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import { enqueueOfflineAction, syncPendingQueue } from '@/utils/offlineSync';
 import { cacheContactsPage, getContactsPage, getFastContactsPage, sealContactsDraft } from '@/utils/callContactsLocalDb';
@@ -842,6 +843,7 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
       <button type="button" onClick={signalContactsChange}>Retry</button></p>}
     {!online && <p className={styles.message} role="status">Offline. {source === 'private' ? 'Showing locally saved contact summaries.' : 'Group and party access will refresh when you reconnect.'}</p>}
     <div className={styles.tableScroll}>
+      <MobileTableView id="CallCenter/CallContacts-1" hideToggle={false}>
       <table className={styles.table} data-column-resize-managed="true" aria-busy={loading}
         style={{ tableLayout: 'fixed', width: '100%', minWidth: totalTableMinWidth, borderCollapse: 'collapse' }}>
         <thead><tr>{columns.map(([key, label], index) => {
@@ -920,6 +922,7 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
           </td></tr>}
         </tbody>
       </table>
+      </MobileTableView>
     </div>
     <StandardTablePagination className={styles.pagination} currentPage={page} pageSize={size} totalRecords={directory.total}
       onPageChange={next => setPageChoice({ key: queryKey, page: next })}

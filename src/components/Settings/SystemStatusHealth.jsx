@@ -2069,7 +2069,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                       issue.severity === 'CRITICAL' ? 'border-red-500/40' : 'border-amber-500/40'
                     }`}
                   >
-                    <div className="flex-1 min-w-[280px]">
+                    <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[280px]">
                       <div className="flex items-center flex-wrap gap-2 mb-0.5">
                         <span className={`px-2 py-0.5 rounded text-[0.7rem] font-extrabold text-white ${
                           issue.severity === 'CRITICAL' ? 'bg-red-500' : 'bg-amber-500'
@@ -2828,7 +2828,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   placeholder="Search page, tab, form, button or field..."
                   value={pageSearch}
                   onChange={(e) => setPageSearch(e.target.value)}
-                  className="border-0 bg-transparent text-[0.8rem] text-ink w-[260px] focus:outline-none"
+                  className="border-0 bg-transparent text-[0.8rem] text-ink w-full sm:w-[260px] focus:outline-none"
                 />
                 {pageSearch && (
                   <button
@@ -3024,7 +3024,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   placeholder="Search submit log by page, form, error..."
                   value={submitLogSearch}
                   onChange={(e) => setSubmitLogSearch(e.target.value)}
-                  className="border-0 bg-transparent text-[0.8rem] text-ink w-[240px] focus:outline-none"
+                  className="border-0 bg-transparent text-[0.8rem] text-ink w-full sm:w-[240px] focus:outline-none"
                 />
                 {submitLogSearch && (
                   <button

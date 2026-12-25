@@ -1330,7 +1330,7 @@ export default function PartyImportModal({
                         placeholder="Search firm, mobile, location name..."
                         value={searchQuery}
                         onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                        className="crm-saas-input py-1.5 pl-7 pr-6 bg-canvas border border-solid border-line-strong rounded-lg text-ink text-xs w-[220px]"
+                        className="crm-saas-input py-1.5 pl-7 pr-6 bg-canvas border border-solid border-line-strong rounded-lg text-ink text-xs w-full sm:w-[220px]"
                       />
                       <Search size={13} className="absolute left-2.5 text-muted pointer-events-none" />
                       {searchQuery && (

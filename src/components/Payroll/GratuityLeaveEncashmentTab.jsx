@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import MobileTableView from '@/components/common/MobileTableView';
 import { Award, Palmtree, RefreshCw, AlertTriangle, Plus, XCircle, X } from 'lucide-react';
 import {
   MONTH_NAMES,
@@ -248,6 +249,7 @@ export default function GratuityLeaveEncashmentTab({
           <div style={{ padding: 24, textAlign: 'center', color: '#64748b', fontSize: 13 }}>Calculating tenure & leave balances...</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
+            <MobileTableView id="Payroll/GratuityLeave-1" hideToggle={false}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
@@ -297,6 +299,7 @@ export default function GratuityLeaveEncashmentTab({
                 ))}
               </tbody>
             </table>
+            </MobileTableView>
           </div>
         )}
       </div>

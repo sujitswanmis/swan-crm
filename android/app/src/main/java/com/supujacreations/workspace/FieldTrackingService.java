@@ -19,7 +19,6 @@ import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -30,6 +29,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import com.google.android.gms.location.CurrentLocationRequest;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
+import com.google.android.gms.tasks.CancellationTokenSource;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -64,12 +71,15 @@ public class FieldTrackingService extends Service {
     public static volatile boolean isServiceRunning = false;
 
     private LocationManager locationManager;
+    private FusedLocationProviderClient fusedLocationClient;
+    private LocationCallback fusedLocationCallback;
     private OfflinePingDbHelper dbHelper;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
     private Handler mainHandler;
     private ExecutorService uploadExecutor;
     private PowerManager.WakeLock wakeLock;
+    private long lastNetCallbackStatusMs = 0L;
 
     private final Object stateLock = new Object();
     private boolean hasLastSaved = false;
@@ -138,6 +148,11 @@ public class FieldTrackingService extends Service {
         mainHandler = new Handler(Looper.getMainLooper());
         uploadExecutor = Executors.newSingleThreadExecutor();
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        try {
+            fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
+        } catch (Exception ignored) {
+            fusedLocationClient = null;
+        }
         connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         createNotificationChannel();
         FieldDeviceStatusReporter.get(this).ensureScheduled();
@@ -238,6 +253,11 @@ public class FieldTrackingService extends Service {
                 locationManager.removeUpdates(locationListener);
             } catch (Exception ignored) {}
         }
+        if (fusedLocationClient != null && fusedLocationCallback != null) {
+            try {
+                fusedLocationClient.removeLocationUpdates(fusedLocationCallback);
+            } catch (Exception ignored) {}
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE);
         } else {
@@ -252,7 +272,35 @@ public class FieldTrackingService extends Service {
     }
 
     private void startLocationListeners() {
-        if (locationManager == null || !hasForegroundLocationPermission()) return;
+        if (!hasForegroundLocationPermission()) return;
+
+        // 1. Primary: Google FusedLocationProviderClient (fuses GPS + Wi-Fi + Cell + Sensors; reliable on Xiaomi/MIUI/Oppo/Vivo)
+        if (fusedLocationClient != null) {
+            try {
+                if (fusedLocationCallback != null) {
+                    fusedLocationClient.removeLocationUpdates(fusedLocationCallback);
+                }
+                fusedLocationCallback = new LocationCallback() {
+                    @Override
+                    public void onLocationResult(@NonNull LocationResult result) {
+                        Location loc = result.getLastLocation();
+                        if (loc != null) {
+                            handleIncomingLocation(loc, false);
+                        }
+                    }
+                };
+                LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 15000L)
+                    .setMinUpdateIntervalMillis(10000L)
+                    .setMinUpdateDistanceMeters(MIN_DISTANCE_METERS)
+                    .setWaitForAccurateLocation(false)
+                    .build();
+                fusedLocationClient.requestLocationUpdates(req, fusedLocationCallback, Looper.getMainLooper());
+            } catch (SecurityException | IllegalArgumentException ignored) {
+            } catch (Exception ignored) {}
+        }
+
+        // 2. Hardware fallback & passive piggyback via LocationManager
+        if (locationManager == null) return;
         try {
             locationManager.removeUpdates(locationListener);
         } catch (Exception ignored) {}
@@ -280,10 +328,55 @@ public class FieldTrackingService extends Service {
                 );
             }
         } catch (SecurityException | IllegalArgumentException ignored) {}
+
+        try {
+            if (locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
+                locationManager.requestLocationUpdates(
+                    LocationManager.PASSIVE_PROVIDER,
+                    15000L,
+                    15.0f,
+                    locationListener,
+                    Looper.getMainLooper()
+                );
+            }
+        } catch (SecurityException | IllegalArgumentException ignored) {}
     }
 
     @SuppressWarnings("deprecation")
     private void pollSingleLocationFix(boolean forceSend) {
+        if (!hasForegroundLocationPermission()) return;
+
+        // Try Fused current location first with 8s cancellation timeout; fall back to LocationManager
+        if (fusedLocationClient != null) {
+            try {
+                CancellationTokenSource cts = new CancellationTokenSource();
+                if (mainHandler != null) {
+                    mainHandler.postDelayed(cts::cancel, 8000L);
+                }
+                CurrentLocationRequest req = new CurrentLocationRequest.Builder()
+                    .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                    .setMaxUpdateAgeMillis(20000L)
+                    .setDurationMillis(7500L)
+                    .build();
+                fusedLocationClient.getCurrentLocation(req, cts.getToken())
+                    .addOnSuccessListener(loc -> {
+                        if (loc != null) {
+                            handleIncomingLocation(loc, forceSend);
+                        } else {
+                            pollLocationManagerSingleFix(forceSend);
+                        }
+                    })
+                    .addOnFailureListener(err -> pollLocationManagerSingleFix(forceSend));
+                return;
+            } catch (SecurityException | IllegalArgumentException ignored) {
+            } catch (Exception ignored) {}
+        }
+
+        pollLocationManagerSingleFix(forceSend);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void pollLocationManagerSingleFix(boolean forceSend) {
         if (locationManager == null || !hasForegroundLocationPermission()) return;
         try {
             boolean gpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
@@ -342,11 +435,15 @@ public class FieldTrackingService extends Service {
         if (locationManager == null || !hasForegroundLocationPermission()) return;
         try {
             long now = System.currentTimeMillis();
+            // Strictly keep 45s freshness cap — never stamp stale fixes as live route positions.
             Location gps = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
                 ? locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 : null;
             Location net = locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
                 ? locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                : null;
+            Location passive = locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)
+                ? locationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
                 : null;
 
             Location best = null;
@@ -354,6 +451,8 @@ public class FieldTrackingService extends Service {
                 best = gps;
             } else if (net != null && (now - net.getTime() <= 45000L)) {
                 best = net;
+            } else if (passive != null && (now - passive.getTime() <= 45000L)) {
+                best = passive;
             }
             if (best != null) {
                 handleIncomingLocation(best, forceSend);
@@ -377,12 +476,12 @@ public class FieldTrackingService extends Service {
         String provider = location.getProvider() != null ? location.getProvider() : "";
 
         synchronized (stateLock) {
-            if (LocationManager.GPS_PROVIDER.equals(provider)) {
+            if (LocationManager.GPS_PROVIDER.equals(provider) || ("fused".equalsIgnoreCase(provider) && acc <= 30f)) {
                 lastGpsFixMs = now;
                 lastGpsAcc = acc;
-            } else if (LocationManager.NETWORK_PROVIDER.equals(provider)) {
-                // Reject coarse cell/Wi-Fi fixes whenever GPS had a crisp lock in the last 5 minutes,
-                // and block blurry >80m network jumps for 15 minutes after any GPS fix.
+            } else if (LocationManager.NETWORK_PROVIDER.equals(provider) || LocationManager.PASSIVE_PROVIDER.equals(provider) || ("fused".equalsIgnoreCase(provider) && acc > 30f)) {
+                // Reject coarse cell/Wi-Fi fixes whenever GPS/fused had a crisp lock in the last 5 minutes,
+                // and block blurry >80m network jumps for 15 minutes after any crisp GPS fix.
                 if ((now - lastGpsFixMs <= 300000L) && lastGpsAcc <= 35f && acc > 30f) {
                     return;
                 }
@@ -390,6 +489,12 @@ public class FieldTrackingService extends Service {
                     return;
                 }
             }
+
+            // Use the real hardware sample time when valid (prevents stamping delayed fixes at current clock).
+            long rawFixMs = location.getTime();
+            long sampleMs = (rawFixMs > 0L && rawFixMs <= now + 10000L && (now - rawFixMs <= 300000L))
+                ? rawFixMs
+                : now;
 
             float movedMeters = 0f;
             if (hasLastSaved) {
@@ -401,6 +506,7 @@ public class FieldTrackingService extends Service {
             boolean shouldRecord = forceSend
                 || !hasLastSaved
                 || movedMeters >= MIN_DISTANCE_METERS
+                || (sampleMs - lastSavedTimeMs >= MIN_TIME_THRESHOLD_MS)
                 || (now - lastSavedTimeMs >= MIN_TIME_THRESHOLD_MS);
 
             if (!shouldRecord) return;
@@ -408,25 +514,27 @@ public class FieldTrackingService extends Service {
             hasLastSaved = true;
             lastSavedLat = lat;
             lastSavedLng = lng;
-            lastSavedTimeMs = now;
+            lastSavedTimeMs = Math.max(lastSavedTimeMs, sampleMs);
 
-            persistPing(location, movedMeters, now);
+            persistPing(location, movedMeters, sampleMs);
         }
     }
 
-    private void persistPing(Location loc, float movedMeters, long nowMs) {
+    private void persistPing(Location loc, float movedMeters, long recordedMs) {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String userId = prefs.getString("userId", "");
         String company = prefs.getString("company", "TNT00001");
         String branchCode = prefs.getString("branchCode", "");
         if (userId == null || userId.isEmpty()) return;
 
-        boolean onlineAtCapture = isNetworkAvailable();
+        FieldDeviceStatusReporter.NetworkSnapshot net = FieldDeviceStatusReporter.readNetworkSnapshot(this);
+        FieldDeviceStatusReporter.BatterySnapshot bat = FieldDeviceStatusReporter.readBatterySnapshot(this);
+        boolean onlineAtCapture = net.available;
 
-        int[] battery = readBatteryState();
         int speedKmh = loc.hasSpeed() ? Math.min(Math.round(loc.getSpeed() * 3.6f), 999) : 0;
         Integer heading = loc.hasBearing() ? Math.min(Math.round(loc.getBearing()), 360) : null;
         int accMeters = loc.hasAccuracy() ? Math.min(Math.round(loc.getAccuracy()), 9999) : 35;
+        String providerName = loc.getProvider() != null ? loc.getProvider().toLowerCase(Locale.US) : "unknown";
 
         boolean isMock = false;
         try {
@@ -439,7 +547,7 @@ public class FieldTrackingService extends Service {
 
         SimpleDateFormat isoFmt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
         isoFmt.setTimeZone(TimeZone.getTimeZone("UTC"));
-        String recordedAtIso = isoFmt.format(new Date(nowMs));
+        String recordedAtIso = isoFmt.format(new Date(recordedMs));
 
         try {
             JSONObject obj = new JSONObject();
@@ -459,19 +567,23 @@ public class FieldTrackingService extends Service {
             } else {
                 obj.put("heading", JSONObject.NULL);
             }
-            if (battery[0] >= 0) {
-                obj.put("battery_pct", battery[0]);
+            if (bat.pct >= 0) {
+                obj.put("battery_pct", bat.pct);
             } else {
                 obj.put("battery_pct", JSONObject.NULL);
             }
-            obj.put("is_charging", battery[1] == 1);
-            obj.put("is_power_save_mode", battery.length > 2 && battery[2] == 1);
+            obj.put("is_charging", bat.isCharging);
+            obj.put("is_power_save_mode", bat.isPowerSave);
+            obj.put("network_type", net.type);
+            if (net.signalBars >= 0) obj.put("signal_bars", net.signalBars);
+            if (net.signalDbm != Integer.MIN_VALUE) obj.put("signal_dbm", net.signalDbm);
+            obj.put("location_provider", providerName);
             obj.put("is_moving", speedKmh > 2 || movedMeters >= 20f);
             obj.put("is_mock_gps", isMock);
             obj.put("is_offline_synced", !onlineAtCapture);
             obj.put("recorded_at", recordedAtIso);
 
-            dbHelper.insertPing(obj.toString(), nowMs, !onlineAtCapture);
+            dbHelper.insertPing(obj.toString(), recordedMs, !onlineAtCapture);
             if (onlineAtCapture) {
                 scheduleFlush(0L);
             }
@@ -483,43 +595,8 @@ public class FieldTrackingService extends Service {
         return loc.isFromMockProvider();
     }
 
-    private int[] readBatteryState() {
-        int pct = -1;
-        int charging = 0;
-        int powerSave = 0;
-        try {
-            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            if (pm != null && pm.isPowerSaveMode()) {
-                powerSave = 1;
-            }
-        } catch (Exception ignored) {}
-        try {
-            Intent batIntent = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (batIntent != null) {
-                int level = batIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-                int scale = batIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-                if (level >= 0 && scale > 0) {
-                    pct = Math.round((level * 100f) / scale);
-                }
-                int status = batIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-                if (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL) {
-                    charging = 1;
-                }
-            }
-        } catch (Exception ignored) {}
-        return new int[]{ pct, charging, powerSave };
-    }
-
     private boolean isNetworkAvailable() {
-        if (connectivityManager == null) return false;
-        try {
-            Network net = connectivityManager.getActiveNetwork();
-            if (net == null) return false;
-            NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(net);
-            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (Exception e) {
-            return false;
-        }
+        return FieldDeviceStatusReporter.readNetworkSnapshot(this).available;
     }
 
     private void registerConnectivityListener() {
@@ -533,6 +610,20 @@ public class FieldTrackingService extends Service {
                     if (mainHandler != null) {
                         mainHandler.postDelayed(() -> pollSingleLocationFix(true), 400L);
                     }
+                }
+
+                @Override
+                public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities caps) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastNetCallbackStatusMs >= 10000L) {
+                        lastNetCallbackStatusMs = now;
+                        scheduleStatusHeartbeat(false);
+                    }
+                }
+
+                @Override
+                public void onLost(@NonNull Network network) {
+                    lastNetCallbackStatusMs = System.currentTimeMillis();
                 }
             };
             connectivityManager.registerDefaultNetworkCallback(networkCallback);
@@ -703,12 +794,32 @@ public class FieldTrackingService extends Service {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(contentText)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_notification)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(pendingIntent)
             .build();
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            if (!prefs.getBoolean("enabled", false)) return;
+            FieldDeviceStatusReporter.get(this).ensureScheduled();
+            FieldDeviceStatusReporter.get(this).reportNow(true);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && hasForegroundLocationPermission()) {
+                Intent restart = new Intent(getApplicationContext(), FieldTrackingService.class);
+                restart.setAction(ACTION_START);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(restart);
+                } else {
+                    startService(restart);
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -725,6 +836,11 @@ public class FieldTrackingService extends Service {
         if (locationManager != null) {
             try {
                 locationManager.removeUpdates(locationListener);
+            } catch (Exception ignored) {}
+        }
+        if (fusedLocationClient != null && fusedLocationCallback != null) {
+            try {
+                fusedLocationClient.removeLocationUpdates(fusedLocationCallback);
             } catch (Exception ignored) {}
         }
         if (connectivityManager != null && networkCallback != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

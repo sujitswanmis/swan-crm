@@ -3,9 +3,10 @@
 import { useMemo, useState } from 'react';
 import { RotateCcw, Trash2, Loader2, X, AlertTriangle } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import MobileTableView from '@/components/common/MobileTableView';
 import styles from '@/components/Sales/SalesWorkspace.module.css';
-import { SalesTableHead, tableWidth } from '@/components/Sales/SalesDataTable';
-import useTableColumnResize from '@/utils/tableColumnResize';
+import { tableWidth } from '@/components/Sales/SalesDataTable';
+import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { restoreArchivedLeadsBatch, permanentlyDeleteArchivedLeadsBatch } from '@/app/actions/leadEngine';
 
 const widths = { select: 44, company: 280, contact: 230, location: 180, status: 220, actor: 180, date: 180, reason: 300, actions: 190 };
@@ -290,20 +291,42 @@ export default function RegistrationHistoryTable({
     {error && <p role="alert" className="m-0 mb-2 text-sm text-red-600 dark:text-red-400">{error} <button type="button" onClick={onRetry} className="crm-saas-btn-secondary cursor-pointer px-2 py-1 text-xs">Retry</button></p>}
     {loading && <p role="status" className="m-0 mb-2 text-sm text-muted">Updating records…</p>}
     <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-350px))]`}>
+      <MobileTableView id={`RegistrationHistory-${view}`} hideToggle={false}>
       <table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: tableWidth(columns, resizing.colWidths) }}>
-        <SalesTableHead columns={columns} resize={resizing} minimums={{ select: 44 }}
-          renderLabel={(key, label) => key === 'select' ? (
-            <input
-              type="checkbox"
-              aria-label="Select all deleted leads on this page"
-              checked={isAllPageSelected}
-              onChange={toggleSelectPage}
-              className="h-4 w-4 cursor-pointer accent-accent border-0"
-            />
-          ) : label}
-        />
+        <thead>
+          <tr>
+            {columns.map(([key, label], index) => {
+              const last = index === columns.length - 1;
+              return (
+                <th key={key} scope="col" style={{
+                  width: last ? undefined : resizing.colWidths[key],
+                  minWidth: key === 'select' ? 44 : 70
+                }}>
+                  {key === 'select' ? (
+                    <input
+                      type="checkbox"
+                      aria-label="Select all deleted leads on this page"
+                      checked={isAllPageSelected}
+                      onChange={toggleSelectPage}
+                      className="h-4 w-4 cursor-pointer accent-accent border-0"
+                    />
+                  ) : label}
+                  {!last && (
+                    <ColumnResizer
+                      colKey={key}
+                      isResizing={resizing.resizingCol === key}
+                      onResizeStart={resizing.handleResizeStart}
+                      onReset={resizing.resetColWidth}
+                    />
+                  )}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
         <tbody>{visible.map(row => <tr key={row.id} className="transition-colors hover:bg-raised">{columns.map(([key]) => <td key={key} className={cellClass}>{value(row, key)}</td>)}</tr>)}</tbody>
       </table>
+      </MobileTableView>
       {filtered.length === 0 && <p className="m-0 p-8 text-center text-muted">No {deleted ? 'deleted' : 'submitted'} leads found.</p>}
     </div>
     <StandardTablePagination currentPage={safePage} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1); }} />

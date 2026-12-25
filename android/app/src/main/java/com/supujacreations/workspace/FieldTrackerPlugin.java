@@ -5,14 +5,21 @@ import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentSender;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import androidx.core.app.ActivityCompat;
@@ -30,12 +37,22 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.android.gms.common.api.ResolvableApiException;
+import com.google.android.gms.location.CurrentLocationRequest;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.LocationSettingsRequest;
+import com.google.android.gms.location.Priority;
+import com.google.android.gms.location.SettingsClient;
+import com.google.android.gms.tasks.CancellationTokenSource;
 import com.google.firebase.messaging.FirebaseMessaging;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
-import org.json.JSONArray;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @CapacitorPlugin(
     name = "FieldTracker",
@@ -102,6 +119,7 @@ import org.json.JSONArray;
 public class FieldTrackerPlugin extends Plugin {
 
     private static final int BG_PERM_REQ_CODE = 1002;
+    private static final int HIGH_ACCURACY_REQ_CODE = 1003;
     private static final String[] SUPPORTED_PERMISSION_KEYS = new String[] {
         "camera",
         "microphone",
@@ -241,6 +259,17 @@ public class FieldTrackerPlugin extends Plugin {
             }
         } catch (Exception ignored) {}
         res.put("gpsProviderEnabled", gpsProviderEnabled);
+
+        FieldDeviceStatusReporter.BatterySnapshot bat = FieldDeviceStatusReporter.readBatterySnapshot(ctx);
+        FieldDeviceStatusReporter.NetworkSnapshot net = FieldDeviceStatusReporter.readNetworkSnapshot(ctx);
+        if (bat.pct >= 0) res.put("batteryPct", bat.pct);
+        res.put("isCharging", bat.isCharging);
+        res.put("chargingType", bat.chargingType);
+        res.put("isPowerSaveMode", bat.isPowerSave);
+        res.put("networkType", net.type);
+        res.put("internetValidated", net.validated);
+        if (net.signalBars >= 0) res.put("signalBars", net.signalBars);
+        if (net.signalDbm != Integer.MIN_VALUE) res.put("signalDbm", net.signalDbm);
     }
 
     private boolean openIntentSafely(Intent intent) {
@@ -336,10 +365,312 @@ public class FieldTrackerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        Context ctx = getContext();
+        boolean opened = false;
+        if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+            opened = openIntentSafely(intent);
+        }
+        if (!opened && ctx != null) {
+            opened = openIntentSafely(new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", ctx.getPackageName(), null)
+            ));
+        }
+        JSObject res = new JSObject();
+        res.put("opened", opened);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void openExternalUrl(PluginCall call) {
+        String raw = call.getString("url", "");
+        if (raw == null || raw.trim().isEmpty()) {
+            call.reject("url is required");
+            return;
+        }
+        String url = raw.trim();
+        String lower = url.toLowerCase(Locale.US);
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+            call.reject("Only http/https URLs are supported");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        boolean opened = openIntentSafely(intent);
+        JSObject res = new JSObject();
+        res.put("opened", opened);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void openOemAutostartSettings(PluginCall call) {
+        Context ctx = getContext();
+        String mfr = Build.MANUFACTURER != null ? Build.MANUFACTURER.toLowerCase(Locale.US) : "";
+        List<Intent> candidates = new ArrayList<>();
+        if (mfr.contains("xiaomi") || mfr.contains("redmi") || mfr.contains("poco")) {
+            candidates.add(new Intent().setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")));
+            candidates.add(new Intent().setComponent(new ComponentName("com.miui.securitycenter", "com.miui.powercenter.PowerSettings")));
+        } else if (mfr.contains("oppo") || mfr.contains("realme")) {
+            candidates.add(new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")));
+            candidates.add(new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")));
+            candidates.add(new Intent().setComponent(new ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity")));
+        } else if (mfr.contains("vivo") || mfr.contains("iqoo")) {
+            candidates.add(new Intent().setComponent(new ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")));
+            candidates.add(new Intent().setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")));
+        } else if (mfr.contains("oneplus")) {
+            candidates.add(new Intent().setComponent(new ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity")));
+        } else if (mfr.contains("huawei") || mfr.contains("honor")) {
+            candidates.add(new Intent().setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")));
+        } else if (mfr.contains("asus")) {
+            candidates.add(new Intent().setComponent(new ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity")));
+        }
+        boolean opened = false;
+        // Do NOT gate on resolveActivity(): Android 11+ package visibility returns null without <queries>.
+        for (Intent intent : candidates) {
+            opened = openIntentSafely(intent);
+            if (opened) break;
+        }
+        if (!opened && ctx != null) {
+            opened = openIntentSafely(new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", ctx.getPackageName(), null)
+            ));
+        }
+        JSObject res = new JSObject();
+        res.put("opened", opened);
+        res.put("manufacturer", mfr);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void promptHighAccuracyLocation(PluginCall call) {
+        Context ctx = getContext();
+        Activity act = getActivity();
+        if (ctx == null) {
+            JSObject res = new JSObject();
+            res.put("ok", false);
+            call.resolve(res);
+            return;
+        }
+        try {
+            LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 15000L).build();
+            LocationSettingsRequest settingsReq = new LocationSettingsRequest.Builder()
+                .addLocationRequest(req)
+                .setAlwaysShow(true)
+                .build();
+            SettingsClient client = LocationServices.getSettingsClient(ctx);
+            client.checkLocationSettings(settingsReq)
+                .addOnSuccessListener(resp -> {
+                    JSObject res = new JSObject();
+                    res.put("ok", true);
+                    res.put("alreadyEnabled", true);
+                    call.resolve(res);
+                })
+                .addOnFailureListener(err -> {
+                    if (err instanceof ResolvableApiException && act != null && !act.isFinishing()) {
+                        try {
+                            ((ResolvableApiException) err).startResolutionForResult(act, HIGH_ACCURACY_REQ_CODE);
+                            JSObject res = new JSObject();
+                            res.put("ok", false);
+                            res.put("prompted", true);
+                            call.resolve(res);
+                            return;
+                        } catch (IntentSender.SendIntentException ignored) {}
+                    }
+                    boolean opened = openIntentSafely(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+                    JSObject res = new JSObject();
+                    res.put("ok", false);
+                    res.put("openedSettings", opened);
+                    call.resolve(res);
+                });
+        } catch (Exception e) {
+            boolean opened = openIntentSafely(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            JSObject res = new JSObject();
+            res.put("ok", false);
+            res.put("openedSettings", opened);
+            call.resolve(res);
+        }
+    }
+
+    @PluginMethod
+    public void resetPermissionFlags(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx != null) {
+            SharedPreferences prefs = ctx.getSharedPreferences(FieldTrackingService.PREFS_NAME, Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.remove("bg_perm_prompted").remove("battery_exemption_prompted").remove("dyn_bg_followup_done");
+            for (String key : SUPPORTED_PERMISSION_KEYS) {
+                ed.remove("perm_asked_" + key);
+            }
+            ed.apply();
+        }
+        JSObject res = new JSObject();
+        res.put("reset", true);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void getCurrentLocation(PluginCall call) {
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve(buildLocError("unavailable", "Context unavailable", null));
+            return;
+        }
+        if (!hasLocationPermission()) {
+            call.resolve(buildLocError("denied", "Location permission not granted", findBestLastKnown(ctx)));
+            return;
+        }
+        LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+        if (lm != null && !LocationManagerCompat.isLocationEnabled(lm)) {
+            call.resolve(buildLocError("gps_off", "Phone GPS switch is OFF", findBestLastKnown(ctx)));
+            return;
+        }
+
+        int rawTimeout = call.getInt("timeoutMs", 8000);
+        final long timeoutMs = Math.max(3000L, Math.min(15000L, rawTimeout));
+        final AtomicBoolean settled = new AtomicBoolean(false);
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final CancellationTokenSource cts = new CancellationTokenSource();
+
+        final Runnable timeoutTask = () -> {
+            if (settled.compareAndSet(false, true)) {
+                cts.cancel();
+                Location stale = findBestLastKnown(ctx);
+                if (stale != null && (System.currentTimeMillis() - stale.getTime() <= 45000L)) {
+                    call.resolve(buildLocOk(stale));
+                } else {
+                    call.resolve(buildLocError("timeout", "Could not acquire fresh GPS fix", stale));
+                }
+            }
+        };
+        handler.postDelayed(timeoutTask, timeoutMs);
+
+        try {
+            FusedLocationProviderClient fused = LocationServices.getFusedLocationProviderClient(ctx);
+            CurrentLocationRequest req = new CurrentLocationRequest.Builder()
+                .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                .setMaxUpdateAgeMillis(30000L)
+                .setDurationMillis(Math.max(2500L, timeoutMs - 500L))
+                .build();
+            fused.getCurrentLocation(req, cts.getToken())
+                .addOnSuccessListener(loc -> {
+                    if (loc != null && settled.compareAndSet(false, true)) {
+                        handler.removeCallbacks(timeoutTask);
+                        call.resolve(buildLocOk(loc));
+                    } else if (!settled.get()) {
+                        tryLocationManagerFallback(ctx, lm, settled, handler, timeoutTask, call);
+                    }
+                })
+                .addOnFailureListener(err -> {
+                    if (!settled.get()) {
+                        tryLocationManagerFallback(ctx, lm, settled, handler, timeoutTask, call);
+                    }
+                });
+        } catch (Exception e) {
+            tryLocationManagerFallback(ctx, lm, settled, handler, timeoutTask, call);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void tryLocationManagerFallback(Context ctx, LocationManager lm, AtomicBoolean settled, Handler handler, Runnable timeoutTask, PluginCall call) {
+        if (lm == null || !hasLocationPermission()) return;
+        try {
+            String provider = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                ? LocationManager.GPS_PROVIDER
+                : (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER : null);
+            if (provider == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                lm.getCurrentLocation(provider, null, ContextCompat.getMainExecutor(ctx), loc -> {
+                    if (loc != null && settled.compareAndSet(false, true)) {
+                        handler.removeCallbacks(timeoutTask);
+                        call.resolve(buildLocOk(loc));
+                    }
+                });
+            } else {
+                lm.requestSingleUpdate(provider, new LocationListener() {
+                    @Override public void onLocationChanged(Location loc) {
+                        if (loc != null && settled.compareAndSet(false, true)) {
+                            handler.removeCallbacks(timeoutTask);
+                            call.resolve(buildLocOk(loc));
+                        }
+                    }
+                    @Override public void onStatusChanged(String p, int s, Bundle e) {}
+                    @Override public void onProviderEnabled(String p) {}
+                    @Override public void onProviderDisabled(String p) {}
+                }, Looper.getMainLooper());
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private Location findBestLastKnown(Context ctx) {
+        if (!hasLocationPermission()) return null;
+        try {
+            LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null) return null;
+            Location best = null;
+            for (String p : new String[]{ LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER }) {
+                try {
+                    if (!lm.isProviderEnabled(p)) continue;
+                    Location cand = lm.getLastKnownLocation(p);
+                    if (cand == null) continue;
+                    if (best == null || cand.getTime() > best.getTime()) best = cand;
+                } catch (SecurityException | IllegalArgumentException ignored) {}
+            }
+            return best;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private JSObject buildLocOk(Location loc) {
+        long now = System.currentTimeMillis();
+        long ageMs = loc.getTime() > 0L ? Math.max(0L, now - loc.getTime()) : 0L;
+        JSObject res = new JSObject();
+        res.put("ok", true);
+        res.put("lat", loc.getLatitude());
+        res.put("lng", loc.getLongitude());
+        if (loc.hasAccuracy()) res.put("accuracy", loc.getAccuracy());
+        res.put("provider", loc.getProvider() != null ? loc.getProvider() : "unknown");
+        res.put("timestamp", loc.getTime() > 0L ? loc.getTime() : now);
+        res.put("ageMs", ageMs);
+        res.put("isStale", ageMs > 45000L);
+        return res;
+    }
+
+    private JSObject buildLocError(String reason, String error, Location stale) {
+        JSObject res = new JSObject();
+        res.put("ok", false);
+        res.put("reason", reason);
+        res.put("error", error);
+        if (stale != null) {
+            long now = System.currentTimeMillis();
+            long ageMs = stale.getTime() > 0L ? Math.max(0L, now - stale.getTime()) : -1L;
+            JSObject fix = new JSObject();
+            fix.put("lat", stale.getLatitude());
+            fix.put("lng", stale.getLongitude());
+            if (stale.hasAccuracy()) fix.put("accuracy", stale.getAccuracy());
+            fix.put("provider", stale.getProvider() != null ? stale.getProvider() : "unknown");
+            fix.put("timestamp", stale.getTime());
+            fix.put("ageMs", ageMs);
+            fix.put("isStale", true);
+            res.put("lastKnownFix", fix);
+        }
+        return res;
+    }
+
+    @PluginMethod
     public void stopTracking(PluginCall call) {
+        boolean clearCredentials = Boolean.TRUE.equals(call.getBoolean("clearCredentials", false));
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences(FieldTrackingService.PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().putBoolean("enabled", false).apply();
+        SharedPreferences.Editor ed = prefs.edit().putBoolean("enabled", false);
+        if (clearCredentials) {
+            ed.remove("token").remove("userId").remove("branchCode");
+        }
+        ed.apply();
         FieldDeviceStatusReporter.get(ctx).stop();
 
         try {
@@ -350,6 +681,7 @@ public class FieldTrackerPlugin extends Plugin {
 
         JSObject res = new JSObject();
         res.put("stopped", true);
+        res.put("clearedCredentials", clearCredentials);
         call.resolve(res);
     }
 

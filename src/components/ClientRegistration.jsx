@@ -3001,10 +3001,10 @@ export default function ClientRegistration({
 
   return (
     <div className="reg-mobile-outer w-full flex-1 overflow-y-auto pr-0 sm:pr-2 pb-8">
-      <div className="reg-mobile-card bg-surface rounded-xl border border-line p-4 sm:p-7 shadow-sm">
+      <div className="reg-mobile-card bg-surface rounded-xl border border-line p-2.5 sm:p-7 shadow-sm">
         
         {/* Header with Upload Tools */}
-        <div className="flex flex-wrap justify-between items-center mb-5 gap-3">
+        <div className="flex flex-wrap justify-between items-center mb-3 sm:mb-5 gap-2.5 sm:gap-3">
           <h2 className="reg-mobile-title m-0 flex items-center gap-2.5 text-ink font-bold text-lg sm:text-xl">
             <CheckCircle2 size={22} className="text-accent shrink-0" />
             <span>{isEditMode ? 'Edit Lead Profile' : 'New Lead Registration'}</span>
@@ -3013,11 +3013,11 @@ export default function ClientRegistration({
           <div className="reg-mobile-tools flex gap-2.5 items-center flex-wrap">
             {!isEditMode && (
               <>
-                <div className="flex flex-wrap gap-1 border border-line rounded-lg p-0.5 bg-canvas">
+                <div className="grid grid-cols-2 sm:flex gap-1 border border-line rounded-lg p-0.5 bg-canvas w-full sm:w-auto">
                   <button 
                     type="button"
                     onClick={handleDownloadTemplate}
-                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface"
+                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
                     title="Download Excel Template"
                   >
                     <Download size={14} /> Template (.xlsx)
@@ -3025,13 +3025,13 @@ export default function ClientRegistration({
                   <button 
                     type="button"
                     onClick={handleDownloadCsvTemplate}
-                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface"
+                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
                     title="Download CSV Template"
                   >
                     <Download size={14} /> Template (.csv)
                   </button>
                 </div>
-                <label className="px-3.5 py-2 bg-canvas border border-line rounded-lg cursor-pointer flex items-center gap-2 text-xs sm:text-sm font-semibold text-ink hover:border-accent">
+                <label className="w-full sm:w-auto justify-center px-3.5 py-2 bg-canvas border border-line rounded-lg cursor-pointer flex items-center gap-2 text-xs sm:text-sm font-semibold text-ink hover:border-accent">
                   <Upload size={15} className="text-accent" /> Bulk Upload CSV
                   <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileUpload} className="hidden" />
                 </label>
@@ -3164,16 +3164,16 @@ export default function ClientRegistration({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
                 {/* Search Bar */}
-                <div className="relative flex items-center">
+                <div className="relative flex items-center w-full sm:w-auto">
                   <Search size={14} className="absolute left-2.5 text-muted pointer-events-none" />
                   <input
                     type="text"
                     value={draftSearch}
                     onChange={(e) => { setDraftSearch(e.target.value); setDraftPage(1); }}
                     placeholder="Search drafts by Name, Phone, City, GST..."
-                    className="crm-saas-input py-2 pr-2.5 pl-8 text-sm w-[240px]"
+                    className="crm-saas-input py-2 pr-2.5 pl-8 text-sm w-full sm:w-[240px]"
                   />
                 </div>
 
@@ -3211,7 +3211,7 @@ export default function ClientRegistration({
                     setCurrentDraftId(null);
                     setActiveView('form');
                   }}
-                  className="crm-saas-btn-primary px-4 py-2 text-sm cursor-pointer flex items-center gap-1.5"
+                  className="crm-saas-btn-primary w-full sm:w-auto justify-center px-4 py-2 text-sm cursor-pointer flex items-center gap-1.5"
                 >
                   <UserPlus size={15} /> Start New Client Form
                 </button>
@@ -3241,7 +3241,8 @@ export default function ClientRegistration({
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <div className="overflow-auto max-h-[calc(100vh-350px)] min-h-[380px] border border-solid border-line rounded-xl">
+                <div className="overflow-auto max-h-[calc(100vh-350px)] min-h-[280px] sm:min-h-[380px] border border-solid border-line rounded-xl">
+                  <MobileTableView id="ClientRegistration-drafts" hideToggle={false}>
                   <table className="min-w-full table-fixed border-separate border-spacing-0 text-left text-sm" style={{ width: draftWidths.getTotalTableWidth() }}>
                     <thead className="sticky top-0 z-10 bg-surface">
                       <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
@@ -3328,6 +3329,7 @@ export default function ClientRegistration({
                       })}
                     </tbody>
                   </table>
+                  </MobileTableView>
                 </div>
 
                 {/* Standard Unified Pagination Bar */}
@@ -3437,7 +3439,7 @@ export default function ClientRegistration({
               {expandedSections.leadInfo ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.leadInfo && (
-              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface rounded-b-xl">
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 bg-surface rounded-b-xl">
                 {renderInput('Lead Date', 'lead_date', 'date', true)}
 
                 {(!clientFormFields?.our_company || clientFormFields.our_company.enabled !== false) && (
@@ -3561,7 +3563,7 @@ export default function ClientRegistration({
               {expandedSections.businessInfo ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.businessInfo && (
-              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 bg-surface">
                 {renderInput('Business Name', 'company', 'text', true)}
                 {(!clientFormFields?.business_type || clientFormFields.business_type.enabled !== false) && (
                   <div className="flex flex-col gap-1">
@@ -3605,7 +3607,7 @@ export default function ClientRegistration({
               {expandedSections.cp1 ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.cp1 && (
-              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 bg-surface">
                 {renderInput('Name', 'name', 'text', true)}
                 {renderInput('Mobile Number 1', 'phone', 'text', true)}
                 {renderInput('Mobile Number 2', 'cp1_mobile_2')}
@@ -3624,7 +3626,7 @@ export default function ClientRegistration({
               {expandedSections.cp2 ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.cp2 && (
-              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 bg-surface">
                 {renderInput('Name', 'cp2_name')}
                 {renderInput('Mobile Number 1', 'cp2_mobile_1')}
                 {renderInput('Mobile Number 2', 'cp2_mobile_2')}
@@ -3643,7 +3645,7 @@ export default function ClientRegistration({
               {expandedSections.cp3 ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.cp3 && (
-              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 bg-surface">
                 {renderInput('Name', 'cp3_name')}
                 {renderInput('Mobile Number 1', 'cp3_mobile_1')}
                 {renderInput('Mobile Number 2', 'cp3_mobile_2')}
@@ -3662,7 +3664,7 @@ export default function ClientRegistration({
               {expandedSections.location ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.location && (
-              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 bg-surface">
                 {/* State Dropdown */}
                 {(!clientFormFields?.state_name || clientFormFields.state_name.enabled !== false) && (
                   <div className="flex flex-col gap-1">
@@ -3767,7 +3769,7 @@ export default function ClientRegistration({
               {expandedSections.requirements ? <ChevronUp size={20} className="text-muted" /> : <ChevronDown size={20} className="text-muted" />}
             </button>
             {expandedSections.requirements && (
-              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 bg-surface">
+              <div className="p-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 bg-surface">
                 <div className="col-span-full">
                   {renderInput('Detailed Requirement', 'requirement')}
                 </div>
@@ -3945,7 +3947,7 @@ export default function ClientRegistration({
               ) : (
                 <div className="flex flex-col flex-1 gap-4 min-h-0">
                   {/* Summary Stats Cards: Clean 4-Card System (Non-Repeating Interactive Filters) */}
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
                     {/* Card 1: Total Rows in File */}
                     <div 
                       onClick={() => { setPreviewFilterTab('all'); setPreviewPage(1); }}

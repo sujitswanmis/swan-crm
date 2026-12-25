@@ -302,7 +302,7 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
     }
     return '—';
   };
-  return <div className="crm-saas-card card p-5 border border-solid border-line rounded-2xl bg-view-surface">
+  return <div className="crm-saas-card card p-2.5 sm:p-5 border border-solid border-line rounded-2xl bg-view-surface">
     <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
       <div>
         <h3 className="m-0 text-base font-bold text-ink">{teamView ? 'Team Leave Applications' : 'My Leave Applications'}</h3>
@@ -321,12 +321,12 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
         </div>
       )}
     </div>
-    {!teamView && <div className="flex flex-wrap items-center gap-3 mb-4 bg-canvas px-3.5 py-2.5 rounded-xl border border-solid border-line">
-      <div className="relative flex-1 min-w-[240px]">
+    {!teamView && <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-3 sm:mb-4 bg-canvas px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border border-solid border-line">
+      <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px]">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
         <input aria-label="Search my leave applications" placeholder="Search type, dates, reason or HOD remarks…" value={search} onChange={event => setSearch(event.target.value)} className="crm-saas-input w-full py-2 pr-3 pl-9 border border-solid border-line rounded-lg bg-surface text-ink text-[13px]" />
       </div>
-      <select aria-label="Leave application status" value={status} onChange={event => setStatus(event.target.value)} className="crm-saas-input px-3 py-2 border border-solid border-line rounded-lg bg-surface text-ink text-[13px] font-semibold">
+      <select aria-label="Leave application status" value={status} onChange={event => setStatus(event.target.value)} className="crm-saas-input w-full sm:w-auto px-3 py-2 border border-solid border-line rounded-lg bg-surface text-ink text-[13px] font-semibold">
         <option value="ALL">All Statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option>
       </select>
     </div>}
@@ -6116,34 +6116,34 @@ export default function AttendanceModule({
         <div className="flex flex-col gap-2.5">
           
           {/* Monthly Attendance KPIs & History Matrix */}
-          <div className="crm-saas-card p-3 bg-view-surface rounded-2xl border border-solid border-line">
+          <div className="crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
             {/* KPI Summary Cards */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-2 mb-3">
-              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">DAYS PRESENT</span>
                 <span className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{historySummary.totalPresent || 0}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">ABSENT</span>
                 <span className="text-lg font-extrabold text-red-600 dark:text-red-400 tabular-nums">{historySummary.totalAbsent || 0}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">HALF DAYS</span>
                 <span className="text-lg font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{historySummary.totalHalfDay || 0}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">LATE IN</span>
                 <span className="text-lg font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{historySummary.totalLate || 0}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">MISSED PUNCH</span>
                 <span className="text-lg font-extrabold text-red-500 dark:text-red-400 tabular-nums">{historySummary.totalMissedPunches || 0}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
                 <span className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{historySummary.totalRegularized || 0}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+              <div className="col-span-2 sm:col-span-1 p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">TOTAL HOURS</span>
                 <span className="text-lg font-extrabold text-accent tabular-nums">{historySummary.totalHoursFormatted || '0h'}</span>
               </div>
@@ -6681,10 +6681,10 @@ export default function AttendanceModule({
             {teamReportView !== 'LEAVE_LEDGER' && (
               <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-line pt-2">
               <div className="flex flex-wrap items-center gap-2 flex-[1_1_auto] min-w-0">
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
-                    className="crm-saas-input py-1.5 pr-2.5 pl-7 rounded-lg border border-solid border-line bg-canvas text-ink text-xs outline-none w-[165px]"
+                    className="crm-saas-input py-1.5 pr-2.5 pl-7 rounded-lg border border-solid border-line bg-canvas text-ink text-xs outline-none w-full sm:w-[165px]"
                     type="text"
                     placeholder="Search Emp ID, name..."
                     value={teamSearchQuery}
@@ -6878,7 +6878,7 @@ export default function AttendanceModule({
               </div>
 
               {/* Action Buttons: Always anchored cleanly on the right (Refresh & Layout Toggle are unified at top header) */}
-              <div className="flex items-center gap-2 flex-wrap ml-auto shrink-0 justify-end">
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:ml-auto sm:shrink-0 justify-start sm:justify-end">
                 <button
                   type="button"
                   onClick={
@@ -6920,8 +6920,8 @@ export default function AttendanceModule({
           {teamReportView === 'DAILY' && (
             <>
               {/* Summary KPIs */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-3">
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 sm:gap-3">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">
                     {teamStartDate !== teamEndDate ? 'TOTAL RECORDS' : 'TOTAL EMPLOYEES'}
                   </span>
@@ -6929,42 +6929,42 @@ export default function AttendanceModule({
                     {teamStartDate !== teamEndDate ? teamFilteredSummary.totalRecords : teamFilteredSummary.totalEmployees}
                   </span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">PRESENT</span>
                   <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{teamFilteredSummary.totalPresent}</span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">LATE IN</span>
                   <span className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{teamFilteredSummary.totalLate}</span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">HALF DAY</span>
                   <span className="text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{teamFilteredSummary.totalHalfDay}</span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">ABSENT</span>
                   <span className="text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums">{teamFilteredSummary.totalAbsent}</span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">WEEK OFF</span>
                   <span className="text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">{teamFilteredSummary.totalWeekOff}</span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
                   <span className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{teamFilteredSummary.totalRegularized}</span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">LWP</span>
                   <span className="text-xl font-extrabold text-yellow-600 dark:text-yellow-400 tabular-nums">{teamFilteredSummary.totalLwp || 0}</span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
+                <div className="col-span-2 sm:col-span-1 crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">CPL</span>
                   <span className="text-xl font-extrabold text-teal-600 dark:text-teal-400 tabular-nums">{teamFilteredSummary.totalCpl || 0}</span>
                 </div>
               </div>
 
               {/* Master Team Attendance Table */}
-              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+              <div className="crm-saas-card p-2 sm:p-5 bg-view-surface rounded-2xl border border-solid border-line">
                 <AttendancePage
                   rows={filteredTeamRecords} filters={[teamSearchQuery, teamMasterDepartment, teamStartDate, teamEndDate, attendanceFilterMode]}>
                   {mapRows => (
@@ -7063,7 +7063,7 @@ export default function AttendanceModule({
                                 {r.attendance_date}
                               </td>
                             )}
-                            <td className="py-3 px-4 text-muted box-border break-all whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.email}px` }} title={r.email}>
+                            <td className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.email}px` }} title={r.email}>
                               {r.email}
                             </td>
                             <td className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.department}px` }} title={r.department || 'General'}>

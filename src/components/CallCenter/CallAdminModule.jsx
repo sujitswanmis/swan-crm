@@ -2083,7 +2083,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     value={customSpeed}
                     onChange={e => setCustomSpeed(e.target.value)}
                     placeholder="Streams count (e.g. 15)"
-                    className="box-border w-[180px] rounded-md border border-solid border-view-border bg-view-surface px-3 py-[0.45rem] text-[0.85rem] text-view-text"
+                    className="box-border w-full sm:w-[180px] rounded-md border border-solid border-view-border bg-view-surface px-3 py-[0.45rem] text-[0.85rem] text-view-text"
                   />
                   <span className="ml-2 text-[0.75rem] text-view-muted">Max 50 streams</span>
                 </div>
@@ -3042,7 +3042,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
                 <label className="mb-2 block text-[0.82rem] font-bold text-view-text">
                   Telephony Connection Mode
                 </label>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label
                     onClick={() => setEditForm(p => ({ ...p, telephonyMode: 'managed' }))}
                     className={`flex cursor-pointer items-start gap-2 rounded-lg border-solid p-[0.85rem] ${
@@ -3128,7 +3128,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
               </div>
 
               {/* Caller ID & Default Forward */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="mb-[0.35rem] block text-[0.82rem] font-bold text-view-text">
                     Outgoing Caller ID (From)

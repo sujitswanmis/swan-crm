@@ -951,7 +951,7 @@ export default function StageDataTable({
       <div className="flex justify-between items-center flex-wrap gap-2.5 mb-2.5">
         {/* Left group: Search input + Channel Tier + State + State-Dependent District + Clear */}
         <div className="contents">
-          <div className="relative min-w-[220px] flex-1 max-w-[340px]">
+          <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[220px] flex-1 sm:max-w-[340px]">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
@@ -1068,7 +1068,7 @@ export default function StageDataTable({
             </button>
           </div>
 
-          <div className="min-w-[min(100%,200px)] max-w-[260px]">
+          <div className="min-w-0 w-full sm:w-auto sm:min-w-[min(100%,200px)] sm:max-w-[260px]">
             <UniversalBranchSelect
               mode="filter"
               value={companyFilter}
@@ -1089,7 +1089,7 @@ export default function StageDataTable({
             <select
               value={s07EmployeeFilter}
               onChange={e => { setS07EmployeeFilter(e.target.value); setCurrentPage(1); }}
-              className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold max-w-[240px] cursor-pointer outline-none focus:border-accent tabular-nums"
+              className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold w-full sm:w-auto sm:max-w-[240px] cursor-pointer outline-none focus:border-accent tabular-nums"
               title="Filter S07 parties by assigned sales/service team member"
             >
               <option value="ALL">All Assigned Staff</option>

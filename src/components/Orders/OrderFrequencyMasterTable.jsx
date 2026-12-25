@@ -226,7 +226,7 @@ export default function OrderFrequencyMasterTable({
     <div className="w-full">
       {/* Compact Search & Filters Bar (Task Planner Density — Search FIRST, single Refresh lives in Bar 1) */}
       <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex items-center justify-between flex-wrap gap-2 w-full">
-        <div className="relative flex items-center flex-1 min-w-[200px] max-w-[360px]">
+        <div className="relative flex items-center flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[360px]">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"

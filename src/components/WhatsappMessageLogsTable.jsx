@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { createPortal } from 'react-dom';
 import { Check, Copy, Inbox, Layers, X } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import MobileTableView from '@/components/common/MobileTableView';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 
 export function CopyNumber({ number }) {
@@ -101,6 +102,7 @@ export default function WhatsappMessageLogsTable({ id, title, description, rows 
     <div className="wa:flex wa:items-center wa:justify-between wa:gap-3 wa:border-b wa:border-[var(--spc-view-border)] wa:px-3 wa:py-2"><div><h3 className="wa:m-0 wa:text-[13px] wa:font-semibold wa:tracking-tight wa:text-[color:var(--spc-view-text)]">{title}</h3>{description && <p className="wa:mt-0.5 wa:mb-0 wa:text-[11px] wa:text-[color:var(--spc-view-muted)]">{description}</p>}</div><span className="wa:shrink-0 wa:rounded-md wa:border wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-canvas)] wa:px-2 wa:py-1 wa:font-mono wa:text-[10px] wa:tabular-nums wa:text-[color:var(--spc-view-muted)]">{rows.length.toLocaleString('en-IN')} records</span></div>
     {loading && <div aria-label="Refreshing table" className="wa-loading-shimmer wa:h-0.5 wa:w-full" />}
     <div className="wa-log-table-scroll wa:overflow-auto wa:overscroll-contain" style={{ maxHeight: compact ? 340 : 'clamp(15rem, 57dvh, 42rem)' }}>
+      <MobileTableView id="Whatsapp/MessageLogs-1" hideToggle={false}>
       <table data-column-resize-managed="true" aria-label={title} aria-busy={loading} className="wa-log-table wa:table-fixed wa:text-left wa:text-xs wa:tabular-nums" style={{ width: '100%', minWidth: totalWidth, tableLayout: 'fixed' }}>
       <colgroup>
         {columns.map((column, index) => (
@@ -126,6 +128,7 @@ export default function WhatsappMessageLogsTable({ id, title, description, rows 
           {!visible.length && !loading && <tr><td colSpan={columns.length} className="wa:h-48 wa:text-center"><Inbox size={28} className="wa:mx-auto wa:mb-3 wa:text-[color:var(--spc-view-muted)]" /><p className="wa:m-0 wa:text-xs wa:font-medium wa:text-[color:var(--spc-view-muted)]">{emptyText}</p><p className="wa:mt-1 wa:text-[11px] wa:text-[color:var(--spc-view-muted)]">Try another date range or adjust your filters.</p></td></tr>}
         </tbody>
       </table>
+      </MobileTableView>
     </div>
     <StandardTablePagination className="wa-pagination" currentPage={currentPage} totalRecords={rows.length} pageSize={pageSize} onPageChange={changePage} onPageSizeChange={changePageSize} style={{ padding: '11px 14px', fontSize: '0.72rem', borderTop: '1px solid rgba(226, 232, 240, 0.85)' }} />
   </div>;

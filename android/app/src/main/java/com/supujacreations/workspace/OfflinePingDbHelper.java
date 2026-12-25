@@ -47,8 +47,15 @@ public class OfflinePingDbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_PINGS);
+        // Non-destructive schema preservation: never DROP unsynced offline field breadcrumbs.
         onCreate(db);
+        try {
+            if (oldVersion < 2) {
+                db.execSQL("ALTER TABLE " + TABLE_PINGS + " ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0");
+            }
+        } catch (Exception ignored) {
+            // Column may already exist if upgraded partially.
+        }
     }
 
     public synchronized void insertPing(String payloadJson, long recordedAtMs, boolean isOfflineSynced) {

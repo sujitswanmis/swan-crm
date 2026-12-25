@@ -205,27 +205,33 @@ export default function DateRangePicker({
   ];
 
   return (
-    <div className={`relative inline-block ${className}`.trim()} ref={dropdownRef}>
+    <div className={`relative inline-block max-w-full ${className}`.trim()} ref={dropdownRef}>
       {/* Trigger Button */}
       <button
         type="button"
         onClick={() => setShowDropdown(prev => !prev)}
-        className={triggerClassName}
+        className={`${triggerClassName} max-w-full`.trim()}
         style={style}
         title="Click to choose a date range"
       >
         <Calendar size={15} className={isGlass ? 'opacity-90 shrink-0' : 'opacity-70 shrink-0'} />
-        <span>{getButtonLabel()}</span>
+        <span className="truncate">{getButtonLabel()}</span>
         <ChevronDown size={14} className={`opacity-75 shrink-0 transition-transform duration-150 ${showDropdown ? 'rotate-180' : ''}`} />
       </button>
 
-      {/* Step 1: Dropdown List of Presets */}
+      {/* Step 1: Dropdown List of Presets (Bottom Sheet on mobile, Anchored Dropdown on desktop) */}
       {showDropdown && (
-        <div
-          className={`crm-saas-card absolute top-[calc(100%+6px)] left-0 z-[99999] w-[260px] max-w-[calc(100vw-24px)] rounded-xl border border-solid border-line bg-surface p-1.5 shadow-xl overflow-hidden ${
-            presetOptions ? 'max-h-[min(50vh,440px)] overflow-y-auto' : ''
-          }`}
-        >
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setShowDropdown(false)}
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px] z-[99998] sm:hidden"
+          />
+          <div
+            className={`crm-saas-card fixed sm:absolute bottom-3 left-3 right-3 sm:bottom-auto sm:right-auto sm:top-[calc(100%+6px)] sm:left-0 z-[99999] w-auto sm:w-[260px] sm:max-w-[calc(100vw-24px)] rounded-2xl sm:rounded-xl border border-solid border-line bg-surface p-2 sm:p-1.5 shadow-2xl sm:shadow-xl overflow-hidden max-h-[70dvh] overflow-y-auto ${
+              presetOptions ? 'sm:max-h-[min(50vh,440px)]' : ''
+            }`}
+          >
           <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">
             Quick Date Presets
           </div>
@@ -281,7 +287,8 @@ export default function DateRangePicker({
               Popup ↗
             </span>
           </button>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Step 2: Custom Date Range Popup Modal (Theme-Aware & Mobile Responsive) */}
@@ -297,7 +304,7 @@ export default function DateRangePicker({
             className="crm-saas-modal w-full max-w-[440px] rounded-2xl border border-solid border-line bg-surface text-ink shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 text-white border-b border-solid border-white/15 bg-gradient-to-br from-accent to-accent-hover">
+            <div className="flex items-center justify-between px-5 py-4 text-white border-0 border-b border-solid border-white/15 bg-gradient-to-br from-accent to-accent-hover">
               <div className="flex items-center gap-2.5">
                 <Calendar size={20} />
                 <div>

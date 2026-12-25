@@ -76,7 +76,7 @@ export default function DeletedTasksView({
         </div>
 
         {/* Search within trash */}
-        <div className="relative flex items-center min-w-[190px] max-w-[280px] flex-1">
+        <div className="relative flex items-center min-w-0 w-full sm:w-auto sm:min-w-[190px] sm:max-w-[280px] flex-1">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             type="text"
@@ -130,7 +130,7 @@ export default function DeletedTasksView({
                 className="crm-saas-card px-3 py-2 flex items-center justify-between gap-2 flex-wrap transition hover:border-line-strong"
               >
                 {/* Left: Task Info */}
-                <div className="flex flex-col gap-0.5 min-w-[220px] flex-1">
+                <div className="flex flex-col gap-0.5 min-w-0 sm:min-w-[220px] flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[13px] font-semibold text-ink line-through opacity-85">
                       {task.title}

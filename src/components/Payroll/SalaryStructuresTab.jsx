@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import MobileTableView from '@/components/common/MobileTableView';
 import { Users, RefreshCw, Plus, Edit3, Save, X, CheckCircle2, History } from 'lucide-react';
 import {
   INDIAN_PT_STATES,
@@ -300,6 +301,7 @@ export default function SalaryStructuresTab({
         </div>
 
         <div style={{ overflowX: 'auto' }}>
+          <MobileTableView id="Payroll/SalaryStructures-1" hideToggle={false}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
@@ -377,6 +379,7 @@ export default function SalaryStructuresTab({
               ))}
             </tbody>
           </table>
+          </MobileTableView>
         </div>
       </div>
 

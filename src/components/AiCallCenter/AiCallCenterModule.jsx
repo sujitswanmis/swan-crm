@@ -1519,7 +1519,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
         </div>
 
         <div className="px-5 py-3 border-b border-solid border-view-border bg-view-canvas flex flex-wrap items-center gap-2 text-xs">
-          <div className="relative flex-1 min-w-[230px]">
+          <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[230px]">
             <Search size={14} className="absolute left-2.5 top-2 text-view-muted" />
             <input
               value={search}
@@ -1544,21 +1544,21 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
                 <option value="">All Companies</option>
                 {(payload?.filters?.companies || []).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
-              <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[165px]">
+              <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[165px]">
                 <option value="">All Lead Stages</option>
                 {(payload?.filters?.stages || []).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
-              <select value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setDistrictFilter(''); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[155px]">
+              <select value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setDistrictFilter(''); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[155px]">
                 <option value="">All States</option>
                 {(payload?.filters?.states || []).map((st) => <option key={st} value={st}>{st}</option>)}
               </select>
               {districtOptions.length > 0 && (
-                <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[155px]">
+                <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[155px]">
                   <option value="">All Districts</option>
                   {districtOptions.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               )}
-              <select value={sourceName} onChange={(e) => { setSourceName(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs max-w-[155px]">
+              <select value={sourceName} onChange={(e) => { setSourceName(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[155px]">
                 <option value="">All Sources</option>
                 {(payload?.filters?.sources || []).map((src) => <option key={src} value={src}>{src}</option>)}
               </select>
@@ -1578,7 +1578,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
                 <option value="">All Contact Groups</option>
                 {(payload?.filters?.groups || []).map((g) => <option key={g.id} value={g.id}>{g.name} ({g.scope})</option>)}
               </select>
-              <div className="min-w-[165px]">
+              <div className="min-w-0 w-full sm:w-auto sm:min-w-[165px]">
                 <UniversalBranchSelect
                   mode="filter"
                   compact
