@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title>SPC Workspace — Offline</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 65%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      width: min(460px, 90vw);
+      padding: 36px 32px;
+      border-radius: 20px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+    .logo {
+      width: 180px;
+      height: auto;
+      display: block;
+      margin: 0 auto 20px;
+      filter: drop-shadow(0 6px 18px rgba(217, 160, 54, 0.2));
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    p {
+      margin: 0 0 18px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #94a3b8;
+    }
+    .detail {
+      margin: 0 0 20px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid #334155;
+      font-size: 12px;
+      color: #cbd5e1;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 12px 18px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.94; }
+    .btn:active { transform: scale(0.985); }
+    .meta {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img class="logo" src="./logo.png" alt="SPC Workspace" />
+    <h1>Workspace Connect Nahi Ho Paaya</h1>
+    <p>Internet connection check karein ya kuch seconds wait karein. Connection aate hi app automatically reload ho jayegi.</p>
+    <div id="detail" class="detail">Unable to reach workspace server.</div>
+    <button id="retryBtn" class="btn" type="button">Retry Now</button>
+    <div id="countdown" class="meta">Auto-retrying in 10s...</div>
+  </div>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code') || '';
+      const desc = params.get('desc') || '';
+      const detail = document.getElementById('detail');
+      if (code || desc) {
+        detail.textContent = [desc, code ? '(' + code + ')' : ''].filter(Boolean).join(' ');
+      }
+
+      const retryBtn = document.getElementById('retryBtn');
+      const countdownEl = document.getElementById('countdown');
+
+      function doRetry() {
+        retryBtn.disabled = true;
+        retryBtn.textContent = 'Connecting...';
+        if (window.offlineBridge?.retry) {
+          window.offlineBridge.retry();
+        } else {
+          window.location.reload();
+        }
+      }
+
+      retryBtn.addEventListener('click', doRetry);
+      window.addEventListener('online', function () {
+        countdownEl.textContent = 'Internet detected! Reconnecting...';
+        setTimeout(doRetry, 800);
+      });
+
+      let remaining = 10;
+      const tick = setInterval(function () {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(tick);
+          doRetry();
+          return;
+        }
+        countdownEl.textContent = 'Auto-retrying in ' + remaining + 's...';
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>

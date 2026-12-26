@@ -1,0 +1,72 @@
+name: Build Windows Desktop App
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: "Verify assets and build installers without signing/publishing"
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify desktop syntax and icon frames
+        shell: pwsh
+        run: |
+          node --check desktop/main.js
+          node --check desktop/preload.js
+          $b = [System.IO.File]::ReadAllBytes("desktop/icon.ico")
+          $cnt = [BitConverter]::ToUInt16($b, 4)
+          Write-Host "desktop/icon.ico frame count: $cnt"
+          if ($cnt -lt 5) { throw "Expected multi-size .ico with >= 5 frames, found $cnt" }
+
+      - name: Install root electron-builder and desktop dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix desktop
+
+      - name: Build Windows NSIS Setup & Portable installers
+        shell: pwsh
+        working-directory: desktop
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          ..\node_modules\.bin\electron-builder.cmd --win nsis portable --x64 --publish never
+
+      - name: Generate SHA-256 manifest
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path "dist-single-exe" -File | Where-Object { $_.Extension -in @('.exe', '.blockmap', '.yml') }
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($f.Name)  ($($f.Length) bytes)"
+          }
+          $lines | Out-File -FilePath "dist-single-exe/SHA256SUMS.txt" -Encoding utf8
+          Get-Content "dist-single-exe/SHA256SUMS.txt"
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: spc-workspace-windows-x64
+          path: |
+            dist-single-exe/*.exe
+            dist-single-exe/*.blockmap
+            dist-single-exe/latest.yml
+            dist-single-exe/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

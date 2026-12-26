@@ -20,13 +20,13 @@
     },
     "windows": {
       "platform": "windows",
-      "latest_version_code": 301,
-      "latest_version_name": "v3.1 (2.5.1506)",
+      "latest_version_code": 302,
+      "latest_version_name": "v3.2 (2.5.1846)",
       "min_supported_version_code": 3,
       "download_url": "https://app.supujacreations.com/api/public/desktop-installer",
-      "release_notes": "Official SPC Workspace Desktop v3.1 with background close-to-tray persistence, server push inbox sync to Windows Action Center, and toast click deep-link navigation.",
+      "release_notes": "v3.2: Official transparent SPC logo & multi-size Windows icon, Ctrl+F Find-in-Page, silent auto-updater, taskbar unread badge, spcworkspace:// deep links, download toast, Ctrl+P print, Back/Forward, encrypted safeStorage autofill, offline/crash recovery, clipboard permissions, Windows Action Center deep-link routing, and tray upgrades (DND, Start with Windows, Quick-Focus hotkey).",
       "updated_by": "SuPuja Creations",
-      "updated_at": "2026-12-04T18:30:00.000+05:30"
+      "updated_at": "2026-12-26T13:35:00.000+05:30"
     },
     "ios": {
       "platform": "ios",

@@ -137,7 +137,7 @@ export function detectClientPlatform({ win, nav, doc } = {}) {
   const desktopBridge = runtimeWin.desktopApp;
   const isElectronUa = /\belectron\/\d/i.test(ua) || /\bspc[-_\s]?workspace\b/i.test(ua);
   if (desktopBridge?.isDesktop || isElectronUa) {
-    const electronVer = desktopBridge?.version || (ua.match(/Electron\/([\d.]+)/i)?.[1] || '');
+    const electronVer = desktopBridge?.electronVersion || (ua.match(/Electron\/([\d.]+)/i)?.[1] || '') || desktopBridge?.version || '';
     const desktopOs = desktopBridge?.platform || (/\bmac/i.test(ua) && !/windows/i.test(ua) ? 'darwin' : 'win32');
     const platform = desktopOs === 'darwin' ? PLATFORM_LABELS.MACOS_APP : PLATFORM_LABELS.WINDOWS_APP;
     const osText = desktopOs === 'darwin' ? 'macOS' : 'Windows';

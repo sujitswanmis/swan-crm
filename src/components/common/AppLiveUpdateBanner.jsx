@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw, Download, Sparkles, X, Smartphone, Monitor, Copy, Check, ArrowDown, Zap } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { getOfflineRules } from '@/utils/offlineSync';
+import { formatAppVersionTag } from '@/config/appReleaseConfig';
 import pkg from '../../../package.json';
 
 const BUNDLE_VERSION = String(pkg?.version || '').trim();
@@ -49,6 +50,7 @@ export default function AppLiveUpdateBanner() {
   const [hasNewIos, setHasNewIos] = useState(false);
   const [iosInfo, setIosInfo] = useState(null);
   const [dismissed, setDismissed] = useState(false);
+  const [dismissedDesktop, setDismissedDesktop] = useState(false);
   const [dismissedWebUpdate, setDismissedWebUpdate] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [pullProgress, setPullProgress] = useState(0);
@@ -162,22 +164,28 @@ export default function AppLiveUpdateBanner() {
       if (typeof window !== 'undefined' && data.windows) {
         const isDesktop = Boolean(window.desktopApp?.isDesktop);
         if (isDesktop) {
-          const installedCode = Number(window.desktopApp?.appVersionCode || (window.desktopApp?.version === '3.0.0' ? 3 : 2));
-          const minSupportedCode = Number(data.windows.min_supported_version_code || 3);
-          const latestCode = Number(data.windows.latest_version_code || 3);
-          const installedVer = String(window.desktopApp?.appVersion || window.desktopApp?.version || 'v2.0').trim();
-          const targetVer = String(data.windows.latest_version_name || 'v3.0 (2.5.1339)').trim();
+          const installedCode = Number(window.desktopApp?.appVersionCode || 0);
+          const minSupportedCode = Number(data.windows.min_supported_version_code || 1);
+          const latestCode = Number(data.windows.latest_version_code || 1);
+          const installedVer = String(
+            window.desktopApp?.appVersion || (installedCode > 0 ? `v${formatAppVersionTag(installedCode)}` : window.desktopApp?.version || 'legacy')
+          ).trim();
+          const latestTag = formatAppVersionTag(latestCode);
+          const targetVer = String(data.windows.latest_version_name || `v${latestTag}`).trim();
 
-          if (installedCode < latestCode || (targetVer && installedVer !== targetVer && installedCode < latestCode)) {
+          if (installedCode < latestCode) {
             setHasNewDesktop(true);
             setDesktopInfo({
               ...data.windows,
+              latestTag,
+              targetVer,
               installedVer,
               installedCode,
               isForce: installedCode < minSupportedCode
             });
           } else {
             setHasNewDesktop(false);
+            setDesktopInfo(null);
           }
         }
       }
@@ -644,33 +652,67 @@ export default function AppLiveUpdateBanner() {
         </div>
       )}
 
+      {/* Mandatory Full-Screen Blocking Modal for outdated Windows Desktop App */}
+      {hasNewDesktop && desktopInfo?.isForce && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="crm-saas-modal-backdrop z-[100001] overflow-y-auto bg-slate-950/92 backdrop-blur-md"
+        >
+          <div className="crm-saas-modal max-h-[94vh] w-full max-w-[440px] overflow-y-auto rounded-[20px] border-2 border-solid border-sky-500/80 px-5 py-7 text-center shadow-2xl">
+            <div className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-full border border-solid border-sky-500/25 bg-sky-500/15 text-sky-400">
+              <Monitor size={30} />
+            </div>
+            <h2 className="m-0 mb-1.5 text-[1.2rem] font-extrabold text-ink">
+              Windows Desktop Update Required
+            </h2>
+            <div className="mb-3 inline-block rounded-full border border-solid border-sky-500/35 bg-sky-500/12 px-3 py-0.5 text-[0.78rem] font-bold text-sky-400 tabular-nums">
+              Installed: {desktopInfo.installedVer} → Latest: v{desktopInfo.latestTag}
+            </div>
+            {desktopInfo.release_notes && (
+              <p className="m-0 mb-4 text-left text-[0.8rem] leading-relaxed text-muted">
+                {desktopInfo.release_notes}
+              </p>
+            )}
+            <a
+              href={desktopInfo.download_url || '/api/public/desktop-installer'}
+              download={`SPC-Workspace-Setup-v${desktopInfo.latestTag}.exe`}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-sky-600 to-blue-700 px-4 py-3.5 text-sm font-extrabold text-white no-underline shadow-lg transition-all hover:from-sky-500 hover:to-blue-600"
+            >
+              <Download size={18} />
+              <span>DOWNLOAD SETUP v{desktopInfo.latestTag}</span>
+            </a>
+          </div>
+        </div>
+      )}
+
       {/* Banner: Windows Desktop Upgrade Available */}
-      {!dismissed && hasNewDesktop && desktopInfo && (
-        <div className="fixed inset-x-3 sm:inset-x-4 bottom-[calc(16px_+_env(safe-area-inset-bottom,0px))] mx-auto max-w-[520px] z-[99998] flex items-center justify-between gap-3 rounded-xl border border-solid border-white/20 bg-gradient-to-br from-sky-600 to-sky-700 px-4 py-3 text-white shadow-xl">
+      {!dismissedDesktop && hasNewDesktop && desktopInfo && !desktopInfo.isForce && (
+        <div className="fixed inset-x-3 sm:inset-x-4 bottom-[calc(16px_+_env(safe-area-inset-bottom,0px))] mx-auto max-w-[540px] z-[99998] flex items-center justify-between gap-3 rounded-xl border border-solid border-white/20 bg-gradient-to-br from-sky-600 to-sky-700 px-4 py-3 text-white shadow-xl">
           <div className="flex items-center gap-2.5 min-w-0">
             <Monitor size={20} className="text-sky-200 shrink-0" />
             <div className="min-w-0">
               <div className="text-xs font-bold truncate tabular-nums">
-                Naya Windows Desktop Update ({desktopInfo.latest_version_name?.startsWith('v') ? desktopInfo.latest_version_name : `v${desktopInfo.latest_version_name}`})
+                Naya Windows Desktop Update ({desktopInfo.targetVer?.startsWith('v') ? desktopInfo.targetVer : `v${desktopInfo.latestTag}`})
               </div>
-              <div className="text-[11px] opacity-85">
-                Action Center notifications aur performance upgrade ke liye download karein.
+              <div className="text-[11px] opacity-85 line-clamp-2">
+                {desktopInfo.release_notes || 'Performance, security aur desktop features upgrade ke liye download karein.'}
               </div>
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <a
               href={desktopInfo.download_url || '/api/public/desktop-installer'}
-              download="SPC-Workspace-Setup.exe"
+              download={`SPC-Workspace-Setup-v${desktopInfo.latestTag}.exe`}
               className="flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-bold text-sky-800 no-underline shadow-sm transition-colors hover:bg-sky-50"
             >
               <Download size={13} />
-              Setup (.exe)
+              Setup v{desktopInfo.latestTag}
             </a>
             <button
               type="button"
               aria-label="Dismiss desktop update banner"
-              onClick={() => setDismissed(true)}
+              onClick={() => setDismissedDesktop(true)}
               className="bg-transparent border-0 text-white/75 hover:text-white cursor-pointer p-1"
             >
               <X size={16} />

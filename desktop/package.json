@@ -1,17 +1,43 @@
 {
   "name": "spc-workspace",
   "productName": "SPC Workspace",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "main": "main.js",
   "description": "SPC Workspace CRM Windows Desktop Application",
   "author": "SuPuja Creations",
   "build": {
     "appId": "com.supujacreations.workspace",
     "productName": "SPC Workspace",
-    "electronVersion": "45.2.2",
+    "copyright": "Copyright © 2026 SuPuja Creations",
+    "electronVersion": "45.7.0",
     "directories": {
       "output": "../dist-single-exe"
     },
+    "files": [
+      "main.js",
+      "preload.js",
+      "find-bar.html",
+      "offline.html",
+      "icon.png",
+      "icon.ico",
+      "logo.png",
+      "package.json",
+      "node_modules/**/*"
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://qosmckbxvzpdccbrttkd.supabase.co/storage/v1/object/public/app_releases/windows"
+      }
+    ],
+    "protocols": [
+      {
+        "name": "SPC Workspace Protocol",
+        "schemes": [
+          "spcworkspace"
+        ]
+      }
+    ],
     "win": {
       "target": [
         {
@@ -27,14 +53,24 @@
           ]
         }
       ],
-      "icon": "icon.png"
+      "icon": "icon.ico"
+    },
+    "portable": {
+      "artifactName": "SPC-Workspace-Portable-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "SPC Workspace"
+      "shortcutName": "SPC Workspace",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico",
+      "artifactName": "SPC-Workspace-Setup-${version}.${ext}"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

@@ -388,9 +388,9 @@ export default function FieldDeviceHealthAudit({
         ? winTarget.download_url
         : `${typeof window !== 'undefined' ? window.location.origin : 'https://app.supujacreations.com'}${winTarget?.download_url || '/api/public/desktop-installer'}`;
       if (row.status === 'FORCE_UPGRADE' || row.status === 'OUTDATED_APK') {
-        steps.push(`1. Latest SPC Workspace Windows Desktop Setup (v${winTarget?.latest_version_code || 3}) download & install karein: ${winUrl}`);
+        steps.push(`1. Latest SPC Workspace Windows Desktop Setup (v${formatAppVersionTag(winTarget?.latest_version_code || 302)}) download & install karein: ${winUrl}`);
       } else {
-        steps.push(`Sab settings OK hain (Windows Desktop v${row.appVersionCode || winTarget?.latest_version_code || 3}).`);
+        steps.push(`Sab settings OK hain (Windows Desktop v${formatAppVersionTag(row.appVersionCode || winTarget?.latest_version_code || 302)}).`);
       }
     } else {
       if (row.status === 'FORCE_UPGRADE' || row.status === 'OUTDATED_APK' || row.status === 'BROWSER_ONLY') {

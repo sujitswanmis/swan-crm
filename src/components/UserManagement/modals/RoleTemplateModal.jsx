@@ -520,7 +520,11 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         }
       }
 
-      return { ...prev, [module.id]: updatedMod };
+      const nextState = { ...prev, [module.id]: updatedMod };
+      if (module.id === 'registration' && nextSubs.report?.view !== true) {
+        delete nextState.report;
+      }
+      return nextState;
     });
   };
 
@@ -909,9 +913,9 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       return;
     }
 
-    // Check module selection
+    // Check module selection (only assignable modules; excludes hidden legacy keys like top-level `report`)
     const activeModuleKeys = Object.keys(permissions).filter(k => {
-      const m = MODULES_CONFIG.find(def => def.id === k);
+      const m = assignableModules.find(def => def.id === k);
       return m && permissions[k]?.view === true;
     });
 
@@ -993,16 +997,6 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         modPerms.sub_items = subItems;
         if (modId === 'leads' || modId === 'recruiter') {
           modPerms.assigned_steps = Object.keys(subItems).filter(k => subItems[k].view === true);
-        }
-        if (modId === 'registration' && subItems.report?.view) {
-          finalPermissions.report = {
-            view: true,
-            read: true,
-            add: !!subItems.report.add,
-            write: !!subItems.report.add,
-            edit: !!subItems.report.edit,
-            delete: !!subItems.report.delete
-          };
         }
       }
       finalPermissions[modId] = modPerms;

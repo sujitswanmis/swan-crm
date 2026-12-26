@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title>Find</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 40px;
+      margin: 4px 6px;
+      padding: 0 6px 0 10px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    }
+    #q {
+      flex: 1;
+      min-width: 80px;
+      height: 28px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    #q::placeholder { color: #64748b; }
+    #count {
+      font-size: 11px;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+      min-width: 42px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    #count.none { color: #f87171; }
+    .sep {
+      width: 1px;
+      height: 18px;
+      background: #334155;
+      margin: 0 2px;
+    }
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    button:hover { background: #1e293b; color: #f8fafc; }
+    button:active { background: #334155; }
+    button.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <input id="q" type="text" placeholder="Find in page..." autocomplete="off" spellcheck="false" />
+    <span id="count"></span>
+    <button id="caseBtn" type="button" title="Match Case (Aa)">Aa</button>
+    <div class="sep"></div>
+    <button id="prevBtn" type="button" title="Previous Match (Shift+Enter / Shift+F3)">&#x25B2;</button>
+    <button id="nextBtn" type="button" title="Next Match (Enter / F3)">&#x25BC;</button>
+    <button id="closeBtn" type="button" title="Close (Esc)">&#x2715;</button>
+  </div>
+  <script>
+    (function () {
+      const api = window.findBarBridge;
+      const input = document.getElementById('q');
+      const countEl = document.getElementById('count');
+      const caseBtn = document.getElementById('caseBtn');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const closeBtn = document.getElementById('closeBtn');
+
+      let matchCase = false;
+      let timer = null;
+
+      function updateCount(active, total, query) {
+        if (!query) {
+          countEl.textContent = '';
+          countEl.classList.remove('none');
+          return;
+        }
+        const safeTotal = Number(total) || 0;
+        const safeActive = safeTotal > 0 ? (Number(active) || 0) : 0;
+        countEl.textContent = safeActive + ' / ' + safeTotal;
+        countEl.classList.toggle('none', safeTotal === 0);
+      }
+
+      function triggerSearch() {
+        if (!api) return;
+        api.search(input.value, matchCase);
+      }
+
+      input.addEventListener('input', function () {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(triggerSearch, 50);
+      });
+
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (e.shiftKey) api?.prev();
+          else api?.next();
+        } else if (e.key === 'F3') {
+          e.preventDefault();
+          if (e.shiftKey) api?.prev();
+          else api?.next();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          api?.close();
+        }
+      });
+
+      caseBtn.addEventListener('click', function () {
+        matchCase = !matchCase;
+        caseBtn.classList.toggle('active', matchCase);
+        triggerSearch();
+        input.focus();
+      });
+
+      prevBtn.addEventListener('click', function () {
+        api?.prev();
+        input.focus();
+      });
+
+      nextBtn.addEventListener('click', function () {
+        api?.next();
+        input.focus();
+      });
+
+      closeBtn.addEventListener('click', function () {
+        api?.close();
+      });
+
+      api?.onState(function (state) {
+        if (!state) return;
+        if (typeof state.matchCase === 'boolean') {
+          matchCase = state.matchCase;
+          caseBtn.classList.toggle('active', matchCase);
+        }
+        if (typeof state.query === 'string' && state.setQuery) {
+          input.value = state.query;
+        }
+        updateCount(state.activeMatchOrdinal, state.matches, state.query ?? input.value);
+        if (state.focus) {
+          input.focus();
+          input.select();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
