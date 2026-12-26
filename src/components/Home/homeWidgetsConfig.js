@@ -122,10 +122,10 @@ export function isHomeTabPermitted(
 
   if (tabId === 'dashboard' || tabId === 'analytics') return moduleAccess?.analytics?.view === true;
   if (tabId === 'ai' || tabId === 'new_swan_ai') return moduleAccess?.ai?.view === true || moduleAccess?.new_swan_ai?.view === true;
-  if (tabId === 'attendance') return moduleAccess?.attendance?.view !== false;
-  if (tabId === 'checklist') return moduleAccess?.checklist?.view !== false;
-  if (tabId === 'delegation') return moduleAccess?.delegation?.view !== false;
-  if (tabId === 'task_planner') return moduleAccess?.task_planner?.view !== false;
+  if (tabId === 'attendance') return moduleAccess?.attendance?.view === true;
+  if (tabId === 'checklist') return moduleAccess?.checklist?.view === true;
+  if (tabId === 'delegation') return moduleAccess?.delegation?.view === true;
+  if (tabId === 'task_planner') return moduleAccess?.task_planner?.view === true;
   if (tabId === 'report') {
     return moduleAccess?.report?.view === true || getSubItemPermissions(moduleAccess, userRole, 'registration', 'report').view === true;
   }

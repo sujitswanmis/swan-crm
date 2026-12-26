@@ -78,6 +78,7 @@ export default function RolesPermissionsTab({
           presetData: match.permissions || preset.presetData || {},
           custom: true,
           isOverride: true,
+          isDraft: Boolean(match.permissions?.is_draft === true),
           isSystemProtected: false
         };
       }
@@ -104,7 +105,8 @@ export default function RolesPermissionsTab({
         badgeBg: '#eef2ff',
         badgeBorder: '#c7d2fe',
         custom: true,
-        isOverride: false
+        isOverride: false,
+        isDraft: Boolean(role.permissions?.is_draft === true)
       }));
 
     return [...processedPresets, ...additionalCustom];
@@ -201,7 +203,7 @@ export default function RolesPermissionsTab({
     Object.entries(data).forEach(([key, val]) => {
       if (typeof val === 'object' && val?.view) {
         modules.push([key, val]);
-      } else if (typeof val === 'boolean' && key !== 'is_master_admin') {
+      } else if (typeof val === 'boolean' && key !== 'is_master_admin' && key !== 'is_draft') {
         powers.push([key, val]);
       }
     });
@@ -349,6 +351,10 @@ export default function RolesPermissionsTab({
                           <Lock size={9} />
                           Protected
                         </span>
+                      ) : preset.isDraft ? (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-solid border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300 shrink-0">
+                          Draft
+                        </span>
                       ) : preset.isOverride ? (
                         <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border border-solid border-violet-500/25 bg-violet-500/12 text-violet-700 dark:text-violet-300 shrink-0">
                           <Sparkles size={9} />
@@ -390,16 +396,22 @@ export default function RolesPermissionsTab({
                   {currentPreset.name}
                 </h4>
                 <span
-                  className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-400/10 border border-solid border-line"
-                  style={{ color: currentPreset.color || 'var(--accent-color)' }}
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid ${
+                    currentPreset.isDraft
+                      ? 'bg-amber-500/12 border-amber-500/35 text-amber-700 dark:text-amber-300'
+                      : 'bg-slate-400/10 border-line'
+                  }`}
+                  style={currentPreset.isDraft ? undefined : { color: currentPreset.color || 'var(--accent-color)' }}
                 >
                   {currentPreset.isSystemProtected || currentPreset.key === 'admin' || currentPreset.key === 'master_admin'
                     ? 'Protected System Role'
-                    : currentPreset.isOverride
-                      ? 'Customized Preset'
-                      : currentPreset.custom
-                        ? 'Custom Role'
-                        : 'Default Preset'}
+                    : currentPreset.isDraft
+                      ? 'Draft Role'
+                      : currentPreset.isOverride
+                        ? 'Customized Preset'
+                        : currentPreset.custom
+                          ? 'Custom Role'
+                          : 'Default Preset'}
                 </span>
               </div>
               <p className="m-0 mt-0.5 text-[12px] text-muted">
@@ -635,19 +647,25 @@ export default function RolesPermissionsTab({
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {currentPreset.custom && canManageRoles && (
-                            <button
-                              type="button"
-                              data-flat="true"
-                              onClick={() => onAssignRoleToUser(u, currentPreset)}
-                              disabled={assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u)}
-                              className={`crm-saas-btn-primary px-2.5 py-1 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[11px] transition ${
-                                (assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u))
-                                  ? 'cursor-not-allowed opacity-45'
-                                  : 'cursor-pointer'
-                              }`}
-                            >
-                              {assigningRoleUserId === u.user_id ? 'Assigning...' : 'Assign Role'}
-                            </button>
+                            currentPreset.isDraft ? (
+                              <span className="px-2 py-1 rounded-lg border border-solid border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10.5px] font-semibold">
+                                Publish to assign
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                data-flat="true"
+                                onClick={() => onAssignRoleToUser(u, currentPreset)}
+                                disabled={assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u)}
+                                className={`crm-saas-btn-primary px-2.5 py-1 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[11px] transition ${
+                                  (assigningRoleUserId === u.user_id || u.role === 'customer' || checkIsMasterAdmin(u))
+                                    ? 'cursor-not-allowed opacity-45'
+                                    : 'cursor-pointer'
+                                }`}
+                              >
+                                {assigningRoleUserId === u.user_id ? 'Assigning...' : 'Assign Role'}
+                              </button>
+                            )
                           )}
                           <button
                             type="button"

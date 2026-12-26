@@ -590,7 +590,24 @@ export async function getFieldComplianceReport({
       if (health?.battery_unrestricted === false) alertFlags.push('Battery Restricted');
       if (health?.location_mode && health.location_mode !== 'all_the_time') alertFlags.push(`Perm: ${health.location_mode}`);
 
-      const status = score >= 80 && totalMockGps === 0 && geofenceFlaggedCount === 0 ? 'GOOD' : score >= 55 && totalMockGps === 0 ? 'WATCH' : 'ALERT';
+      const activityState =
+        dutyMins > 0 && !lastPunchOut
+          ? 'ON_DUTY'
+          : dutyMins > 0
+            ? 'COMPLETED'
+            : rawPings.length > 0 || totalVisits > 0
+              ? 'ACTIVE_NO_PUNCH'
+              : 'NOT_PUNCHED_IN';
+
+      const finalScore = activityState === 'NOT_PUNCHED_IN' ? null : score;
+      const status =
+        activityState === 'NOT_PUNCHED_IN'
+          ? (alertFlags.length > 0 ? 'WATCH' : 'IDLE')
+          : finalScore >= 80 && totalMockGps === 0 && geofenceFlaggedCount === 0 && alertFlags.length === 0
+            ? 'GOOD'
+            : finalScore >= 55 && totalMockGps === 0 && geofenceFlaggedCount === 0
+              ? 'WATCH'
+              : 'ALERT';
 
       // Build unified incident timeline for right-side drawer
       const incidents = [
@@ -705,11 +722,21 @@ export async function getFieldComplianceReport({
         mockGpsCount: totalMockGps,
         permDowngradeCount,
         apkVersionCode: health?.app_version_code ?? null,
+        platform: health?.platform || null,
         locationMode: health?.location_mode || 'unknown',
         batteryUnrestricted: health?.battery_unrestricted ?? null,
         gpsProviderEnabled: health?.gps_provider_enabled ?? null,
+        latestNetworkType: health?.network_type || null,
+        latestSignalBars: health?.signal_bars != null ? Number(health.signal_bars) : null,
+        latestSignalDbm: health?.signal_dbm != null ? Number(health.signal_dbm) : null,
+        latestInternetValidated: typeof health?.internet_validated === 'boolean' ? health.internet_validated : null,
+        latestIsCharging: typeof health?.is_charging === 'boolean' ? health.is_charging : null,
+        latestChargingType: health?.charging_type || null,
+        latestPowerSaveMode: typeof health?.is_power_save_mode === 'boolean' ? health.is_power_save_mode : null,
+        healthLastCheckedAt: health?.last_checked_at || null,
         // Verdict
-        score,
+        activityState,
+        score: finalScore,
         status,
         alertFlags,
         // Drilldown
@@ -718,10 +745,18 @@ export async function getFieldComplianceReport({
       });
     }
 
-    rows.sort((a, b) => a.score - b.score || b.alertFlags.length - a.alertFlags.length || a.name.localeCompare(b.name));
+    const STATUS_RANK = { ALERT: 0, WATCH: 1, GOOD: 2, IDLE: 3 };
+    rows.sort((a, b) =>
+      (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) ||
+      (a.score ?? 101) - (b.score ?? 101) ||
+      b.alertFlags.length - a.alertFlags.length ||
+      a.name.localeCompare(b.name)
+    );
 
     const summary = {
       employees: rows.length,
+      onDutyCount: rows.filter((r) => r.activityState !== 'NOT_PUNCHED_IN').length,
+      notPunchedInCount: rows.filter((r) => r.activityState === 'NOT_PUNCHED_IN').length,
       totalDutyMins: rows.reduce((s, r) => s + r.dutyMins, 0),
       totalDistanceKm: Number(rows.reduce((s, r) => s + r.distanceKm, 0).toFixed(2)),
       totalVisits: rows.reduce((s, r) => s + r.totalVisits, 0),
@@ -730,7 +765,7 @@ export async function getFieldComplianceReport({
       totalGpsOffMins: rows.reduce((s, r) => s + r.gpsOffMins, 0),
       totalDataOffMins: rows.reduce((s, r) => s + r.dataOffMins, 0),
       totalUnconfirmedGapMins: rows.reduce((s, r) => s + r.unconfirmedGapMins, 0),
-      alertsCount: rows.filter((r) => r.status === 'ALERT' || r.alertFlags.length > 0).length,
+      alertsCount: rows.filter((r) => r.alertFlags.length > 0 || r.status === 'ALERT').length,
       mockGpsAlerts: rows.reduce((s, r) => s + r.mockGpsCount, 0),
       geofenceFlagged: rows.reduce((s, r) => s + r.geofenceFlaggedCount, 0)
     };

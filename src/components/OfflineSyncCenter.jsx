@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Wifi, WifiOff, RefreshCw, AlertTriangle, AlertCircle, Info, CheckCircle2, Clock, X, ShieldAlert, Zap, Copy, Check } from 'lucide-react';
+import { Wifi, WifiOff, RefreshCw, AlertTriangle, AlertCircle, Info, CheckCircle2, Clock, X, ShieldAlert, Zap, Copy, Search, Database, HardDrive } from 'lucide-react';
 import { 
   getPendingQueue, 
   getSyncHistory, 
@@ -11,12 +11,58 @@ import {
   getDailyOfflineUsage, 
   incrementDailyOfflineSeconds,
   saveOfflineRulesToLocal,
-  getOfflineRules
+  getOfflineRules,
+  getLocalCacheStats
 } from '@/utils/offlineSync';
+import {
+  LOCAL_DB_REGISTRY,
+  scanAllLocalDbModules,
+  readOperationalModuleLocalCounts,
+  computeSyncPercent,
+  isModuleVisibleForUser,
+  formatModuleCountLabel
+} from '@/utils/localDbRegistry';
+import { getOperationalSyncCloudCounts } from '@/app/actions/syncHealthCounts';
 import { getOfflineRuleSettings } from '@/app/actions/offlineRules';
 import { createClient } from '@/utils/supabase/client';
 
-export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) {
+function formatSyncTimestamp(iso) {
+  if (!iso) return 'Never';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return 'Never';
+  try {
+    return new Date(ts).toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    }) + ' IST';
+  } catch {
+    return '—';
+  }
+}
+
+function formatStorageSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return null;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function OfflineSyncCenter({
+  onSyncComplete,
+  triggerClassName,
+  userId = '',
+  userEmail = '',
+  tenantId = '',
+  isAdmin = false,
+  isMasterAdmin = false,
+  moduleAccess = null,
+  cloudSyncStatus = null,
+  onCheckCloudSync = null,
+  onSyncMissing = null
+}) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -30,7 +76,21 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
   const [showModal, setShowModal] = useState(false);
   const [toastState, setToastState] = useState(null); // { message, type, duration }
   const [offlineUsage, setOfflineUsage] = useState(() => getDailyOfflineUsage());
+  const [localCacheStats, setLocalCacheStats] = useState(null);
+  const [isCheckingLocal, setIsCheckingLocal] = useState(false);
+  const [activeModalTab, setActiveModalTab] = useState('status'); // 'status' | 'modules' | 'queue'
+  const [moduleSearch, setModuleSearch] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('all'); // 'all' | 'cloud' | 'cache' | 'pending'
+  const [allModulesScan, setAllModulesScan] = useState(null);
+  const [isScanningModules, setIsScanningModules] = useState(false);
+  const [opsSyncData, setOpsSyncData] = useState(null);
+  const [isCheckingOpsSync, setIsCheckingOpsSync] = useState(false);
+  const [opsSyncError, setOpsSyncError] = useState(null);
   const autoSyncDebounceRef = useRef(null);
+  const onCheckCloudSyncRef = useRef(onCheckCloudSync);
+  useEffect(() => {
+    onCheckCloudSyncRef.current = onCheckCloudSync;
+  }, [onCheckCloudSync]);
 
   const setToastMessage = useCallback((msgOrObj, type = 'info', duration = 4000) => {
     if (!msgOrObj) {
@@ -59,7 +119,7 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
 
   const isSyncingRef = useRef(false);
 
-  const loadQueueState = useCallback(async () => {
+  const loadQueueState = useCallback(async ({ includeCacheStats = true } = {}) => {
     try {
       const queue = await getPendingQueue();
       setPendingCount(prev => (prev === queue.length ? prev : queue.length));
@@ -68,10 +128,71 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
       setSyncedHistory(history);
       const usage = getDailyOfflineUsage();
       setOfflineUsage(prev => (JSON.stringify(prev) === JSON.stringify(usage) ? prev : usage));
+      if (includeCacheStats) {
+        const cacheStats = await getLocalCacheStats(userId, userEmail);
+        setLocalCacheStats(cacheStats);
+      }
     } catch (e) {
       console.warn('Load queue state notice:', e);
     }
-  }, []);
+  }, [userId, userEmail]);
+
+  const handleCheckSyncNow = useCallback(async () => {
+    setIsCheckingLocal(true);
+    try {
+      const cacheStats = await getLocalCacheStats(userId, userEmail);
+      setLocalCacheStats(cacheStats);
+      if (typeof navigator !== 'undefined' && navigator.onLine && onCheckCloudSyncRef.current) {
+        await onCheckCloudSyncRef.current();
+      }
+    } catch (e) {
+      console.warn('Cloud sync check notice:', e);
+    } finally {
+      setIsCheckingLocal(false);
+    }
+  }, [userId, userEmail]);
+
+  const localCacheStatsRef = useRef(localCacheStats);
+  const cloudSyncStatusRef = useRef(cloudSyncStatus);
+  const hasScannedModulesOnOpenRef = useRef(false);
+  useEffect(() => { localCacheStatsRef.current = localCacheStats; }, [localCacheStats]);
+  useEffect(() => { cloudSyncStatusRef.current = cloudSyncStatus; }, [cloudSyncStatus]);
+
+  const canSeeEntry = useCallback((entry) => isModuleVisibleForUser(entry, {
+    moduleAccess,
+    isAdmin,
+    isMasterAdmin,
+    hasLeadsAccess: Boolean(cloudSyncStatusRef.current?.hasLeadsAccess)
+  }), [moduleAccess, isAdmin, isMasterAdmin]);
+
+  const runAllModulesScan = useCallback(async (cacheStatsOverride = null) => {
+    setIsScanningModules(true);
+    try {
+      const stats = cacheStatsOverride || localCacheStatsRef.current;
+      const status = cloudSyncStatusRef.current;
+      const overrides = {};
+      if (stats) {
+        overrides.leads = {
+          count: status?.localCount > 0 ? status.localCount : (stats.leadsCount || 0),
+          lastSyncedAt: status?.lastSyncedAt || stats.meta?.syncedAt || null
+        };
+        overrides.delegations = {
+          count: stats.delegationsCount || 0,
+          lastSyncedAt: null
+        };
+        overrides.checklists = {
+          count: stats.checklistsCount || 0,
+          lastSyncedAt: null
+        };
+      }
+      const scan = await scanAllLocalDbModules({ coreOverrides: overrides, filterFn: canSeeEntry });
+      setAllModulesScan(scan);
+    } catch (e) {
+      console.warn('LocalDB registry scan notice:', e);
+    } finally {
+      setIsScanningModules(false);
+    }
+  }, [canSeeEntry]);
 
   const triggerSync = useCallback(async ({ silentErrorToast = false } = {}) => {
     if (isSyncingRef.current || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
@@ -81,7 +202,7 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
       const supabase = createClient();
       const result = await syncPendingQueue(supabase);
       if (result && result.count > 0) {
-        setToastMessage(`🎉 ${result.count} offline update${result.count > 1 ? 's' : ''} synchronized successfully to Supabase!`, 'success', 5000);
+        setToastMessage(`🎉 ${result.count} offline update${result.count > 1 ? 's' : ''} synchronized successfully to Cloud!`, 'success', 5000);
         if (onSyncCompleteRef.current) onSyncCompleteRef.current();
       }
       if (result?.failed > 0 && !silentErrorToast) {
@@ -193,23 +314,116 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
     };
   }, []);
 
-  // Refresh usage, policy rules, and queue when modal is opened
+  // Instant modal open: paint modal immediately, then run background checks sequentially to avoid IDB contention.
+  const runOperationalSyncCheckRef = useRef(null);
   useEffect(() => {
-    if (showModal) {
-      setOfflineUsage(getDailyOfflineUsage());
-      loadQueueState();
+    if (!showModal) {
+      hasScannedModulesOnOpenRef.current = false;
+      return;
+    }
+    setOfflineUsage(getDailyOfflineUsage());
+    loadQueueState({ includeCacheStats: false });
+
+    let cancelled = false;
+    const deferred = setTimeout(async () => {
       if (typeof navigator !== 'undefined' && navigator.onLine) {
+        if (onCheckCloudSyncRef.current) {
+          Promise.resolve(onCheckCloudSyncRef.current()).catch(() => {});
+        }
         getOfflineRuleSettings()
           .then((res) => {
-            if (res?.success && res?.settings) {
+            if (!cancelled && res?.success && res?.settings) {
               saveOfflineRulesToLocal(res.settings);
               setOfflineUsage(getDailyOfflineUsage());
             }
           })
           .catch(() => {});
       }
+      try {
+        const stats = await getLocalCacheStats(userId, userEmail);
+        if (!cancelled) setLocalCacheStats(stats);
+      } catch (_e) {}
+      if (!cancelled && runOperationalSyncCheckRef.current) {
+        await runOperationalSyncCheckRef.current();
+      }
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(deferred);
+    };
+  }, [showModal, loadQueueState, userId, userEmail]);
+
+  // Lazy-scan all permitted module DBs ONLY when the user opens All Modules or Queue tab.
+  useEffect(() => {
+    if (!showModal) return;
+    if ((activeModalTab === 'modules' || activeModalTab === 'queue') && !hasScannedModulesOnOpenRef.current) {
+      hasScannedModulesOnOpenRef.current = true;
+      runAllModulesScan();
     }
-  }, [showModal, loadQueueState]);
+  }, [showModal, activeModalTab, runAllModulesScan]);
+
+  // Refresh local IndexedDB stats whenever a cloud lead sync finishes while modal is open
+  const prevCloudSyncingRef = useRef(false);
+  useEffect(() => {
+    const currentlySyncing = Boolean(cloudSyncStatus?.isSyncing);
+    if (showModal && prevCloudSyncingRef.current && !currentlySyncing) {
+      getLocalCacheStats(userId, userEmail).then((stats) => {
+        setLocalCacheStats(stats);
+        if (activeModalTab === 'modules' || activeModalTab === 'queue') {
+          runAllModulesScan(stats);
+        }
+      }).catch(() => {});
+    }
+    prevCloudSyncingRef.current = currentlySyncing;
+  }, [showModal, activeModalTab, cloudSyncStatus?.isSyncing, userId, userEmail, runAllModulesScan]);
+
+  const runOperationalSyncCheck = useCallback(async () => {
+    setIsCheckingOpsSync(true);
+    setOpsSyncError(null);
+    try {
+      const localPromise = readOperationalModuleLocalCounts({
+        userEmail,
+        tenantId,
+        isMasterAdmin
+      });
+      const cloudPromise = (typeof navigator !== 'undefined' && navigator.onLine)
+        ? getOperationalSyncCloudCounts({ tenantId: tenantId || null })
+        : Promise.resolve(null);
+      const [localCounts, cloudRes] = await Promise.all([localPromise, cloudPromise]);
+      if (cloudRes && cloudRes.success === false) {
+        setOpsSyncError(cloudRes.error || 'Could not check cloud counts');
+      }
+      setOpsSyncData((prev) => {
+        const prevLocal = prev?.local || {};
+        const mergedLocal = { ...prevLocal };
+        if (localCounts && typeof localCounts === 'object') {
+          for (const key of Object.keys(localCounts)) {
+            const nextEntry = localCounts[key];
+            const prevEntry = prevLocal[key];
+            // Never wipe a previously valid local count with null when a transient read fails/times out.
+            if (nextEntry && nextEntry.localCount === null && nextEntry.error && Number.isFinite(prevEntry?.localCount)) {
+              mergedLocal[key] = prevEntry;
+            } else {
+              mergedLocal[key] = nextEntry;
+            }
+          }
+        }
+        return {
+          checkedAt: cloudRes?.checkedAt || new Date().toISOString(),
+          local: mergedLocal,
+          cloud: cloudRes?.success ? cloudRes.modules : (prev?.cloud || null)
+        };
+      });
+    } catch (e) {
+      setOpsSyncError(e?.message || 'Cloud check failed');
+    } finally {
+      setIsCheckingOpsSync(false);
+    }
+  }, [userEmail, tenantId, isMasterAdmin]);
+  useEffect(() => {
+    runOperationalSyncCheckRef.current = runOperationalSyncCheck;
+  }, [runOperationalSyncCheck]);
 
   // Track offline time every 5 seconds when offline
   useEffect(() => {
@@ -298,9 +512,45 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
     return () => clearTimeout(t);
   }, [toastState]);
 
+  const cloudIsSyncing = Boolean(cloudSyncStatus?.isSyncing);
+  const cloudSyncPhase = cloudSyncStatus?.syncPhase || null;
+  const isNotesOnlyPhase = cloudIsSyncing && cloudSyncPhase === 'notes';
+  const cloudIsChecking = Boolean(cloudSyncStatus?.isChecking || isCheckingLocal);
+  const cloudHasAccess = cloudSyncStatus ? Boolean(cloudSyncStatus.hasLeadsAccess) : false;
+  const effectiveLocalCount = cloudSyncStatus && cloudSyncStatus.localCount > 0
+    ? cloudSyncStatus.localCount
+    : (localCacheStats?.leadsCount ?? cloudSyncStatus?.localCount ?? 0);
+  const effectiveCloudCount = Number.isSafeInteger(cloudSyncStatus?.cloudCount)
+    ? cloudSyncStatus.cloudCount
+    : (Number.isSafeInteger(localCacheStats?.meta?.cloudCount) ? localCacheStats.meta.cloudCount : null);
+  const effectiveMissingCount = effectiveCloudCount !== null ? Math.max(0, effectiveCloudCount - effectiveLocalCount) : 0;
+  const effectiveExtraCount = effectiveCloudCount !== null ? Math.max(0, effectiveLocalCount - effectiveCloudCount) : 0;
+  const effectivePercent = effectiveCloudCount === null
+    ? null
+    : (effectiveCloudCount === 0 && effectiveLocalCount === 0
+      ? 100
+      : effectiveCloudCount > 0 && effectiveLocalCount === 0
+        ? 0
+        : Math.min(100, Math.round((Math.min(effectiveLocalCount, effectiveCloudCount) / Math.max(effectiveLocalCount, effectiveCloudCount)) * 100)));
+  const effectivePendingOfflineLeads = Math.max(
+    cloudSyncStatus?.pendingOfflineLeads || 0,
+    localCacheStats?.offlinePendingLeadsCount || 0
+  );
+  const effectiveLastSyncedAt = cloudSyncStatus?.lastSyncedAt || localCacheStats?.meta?.syncedAt || null;
+  const storageSizeText = formatStorageSize(localCacheStats?.storageUsageBytes);
+  const isCloudBehind = isOnline && cloudHasAccess && !cloudIsSyncing && effectiveMissingCount > 0;
+  const isCloudDrifted = isOnline && cloudHasAccess && !cloudIsSyncing && (effectiveMissingCount > 0 || effectiveExtraCount > 0);
+  const activeSyncing = isSyncing || cloudIsSyncing;
+
   const syncLabel = !isOnline
     ? `Offline mode${pendingCount > 0 ? `, ${pendingCount} items pending sync` : ''}`
-    : isSyncing ? 'Syncing changes' : pendingCount > 0 ? `${pendingCount} items pending sync` : 'All changes synced';
+    : activeSyncing
+      ? 'Syncing changes'
+      : pendingCount > 0
+        ? `${pendingCount} items pending sync`
+        : isCloudBehind
+          ? `${effectiveMissingCount} new records in cloud (${effectivePercent}% synced)`
+          : 'All changes synced';
 
   return (
     <>
@@ -311,20 +561,20 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
         className={`${triggerClassName ? `sync-center-btn ${triggerClassName}` : 'sync-center-btn'} flex items-center gap-[5px] px-2 py-1 rounded-2xl text-xs font-medium cursor-pointer transition-all duration-200 shrink-0 border border-solid tabular-nums ${
           !isOnline
             ? 'border-rose-500/45 bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
-            : pendingCount > 0
+            : (pendingCount > 0 || isCloudBehind)
             ? 'border-amber-500/45 bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
             : 'border-line bg-surface text-muted hover:bg-raised'
         }`}
         aria-label={triggerClassName ? `Sync center, ${syncLabel}` : undefined}
-        data-sync-state={triggerClassName ? (!isOnline ? 'offline' : isSyncing ? 'syncing' : pendingCount ? 'pending' : 'synced') : undefined}
-        title={triggerClassName ? syncLabel : !isOnline ? 'Offline Mode Active' : pendingCount > 0 ? `${pendingCount} items pending sync` : 'All changes synced'}
+        data-sync-state={triggerClassName ? (!isOnline ? 'offline' : activeSyncing ? 'syncing' : (pendingCount || isCloudBehind) ? 'pending' : 'synced') : undefined}
+        title={syncLabel}
       >
         {!isOnline ? (
           <>
             <WifiOff className="w-3.5 h-3.5 text-rose-500 shrink-0" />
             <span className="desktop-only-text tabular-nums">Offline {pendingCount > 0 ? `(${pendingCount})` : ''}</span>
           </>
-        ) : isSyncing ? (
+        ) : activeSyncing ? (
           <>
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
             <span className="desktop-only-text">Syncing...</span>
@@ -333,6 +583,11 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
           <>
             <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             <span className="desktop-only-text tabular-nums">{pendingCount} Pending</span>
+          </>
+        ) : isCloudBehind ? (
+          <>
+            <Database className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span className="desktop-only-text tabular-nums">{effectiveMissingCount} New</span>
           </>
         ) : (
           <>
@@ -384,11 +639,11 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
           onClick={() => setShowModal(false)}
         >
           <div
-            className="crm-saas-modal w-full max-w-[480px] overflow-hidden"
+            className="crm-saas-modal w-full max-w-[540px] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-solid border-line flex items-center justify-between">
+            <div className="px-5 py-3.5 border-b border-solid border-line flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${!isOnline ? 'bg-rose-500' : 'bg-accent'}`}>
                   {!isOnline ? <WifiOff className="w-[18px] h-[18px] text-white" /> : <Wifi className="w-[18px] h-[18px] text-white" />}
@@ -404,85 +659,562 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
                 type="button"
                 onClick={() => setShowModal(false)}
                 className="bg-transparent border-0 text-muted hover:text-ink hover:bg-raised rounded-lg cursor-pointer p-1 flex items-center justify-center transition-colors"
+                aria-label="Close Offline Sync Center"
               >
                 <X className="w-[18px] h-[18px]" />
               </button>
             </div>
 
-            {/* Modal Content */}
-            <div className="p-5 max-h-[360px] overflow-y-auto">
-              
-              {/* Daily Offline Quota */}
-              <div
-                className={`p-3.5 rounded-xl mb-4 border border-solid ${
-                  offlineUsage.isExceeded
-                    ? 'bg-rose-500/10 border-rose-500/40'
-                    : 'bg-accent/10 border-accent/25'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5">
-                    {offlineUsage.isExceeded ? (
-                      <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
-                    ) : (
-                      <Zap className="w-4 h-4 text-accent shrink-0" />
-                    )}
-                    <span className={`text-xs font-bold tabular-nums ${offlineUsage.isExceeded ? 'text-rose-600 dark:text-rose-400' : 'text-ink'}`}>
-                      Daily Offline Quota ({offlineUsage.dailyCapHours || 5}h Max)
-                    </span>
-                  </div>
-                  <span className={`text-[11px] font-bold tabular-nums ${offlineUsage.isExceeded ? 'text-rose-600 dark:text-rose-400' : 'text-accent'}`}>
-                    {offlineUsage.formattedUsed} / {offlineUsage.formattedMax || `${offlineUsage.dailyCapHours || 5}h 0m`}
-                  </span>
-                </div>
+            {(() => {
+              const cloudMap = opsSyncData?.cloud || {};
+              const localMap = opsSyncData?.local || {};
+              const extraPendingTotal = allModulesScan?.totalPendingItems || 0;
+              const combinedPending = pendingItems.length + extraPendingTotal;
 
-                {/* Progress Bar */}
-                <div className="w-full h-1.5 bg-line rounded-full overflow-hidden mb-2">
+              // Build single authoritative list of independent Cloud-tracked module rows (ZERO merging, ZERO duplication).
+              const cloudRows = [];
+              if (cloudHasAccess || effectiveLocalCount > 0) {
+                cloudRows.push({
+                  id: 'leads',
+                  label: 'Leads',
+                  localCount: effectiveLocalCount,
+                  cloudCount: effectiveCloudCount,
+                  percent: effectivePercent,
+                  isExactScope: true,
+                  missing: effectiveMissingCount,
+                  extra: effectiveExtraCount,
+                  pendingLocal: effectivePendingOfflineLeads,
+                  lastSyncedAt: effectiveLastSyncedAt,
+                  isChecking: cloudIsChecking,
+                  isSyncing: cloudIsSyncing && !isNotesOnlyPhase,
+                  subText: isNotesOnlyPhase
+                    ? 'Leads synced • Syncing notes...'
+                    : `${effectiveLocalCount.toLocaleString('en-IN')} LocalDB / ${effectiveCloudCount !== null ? effectiveCloudCount.toLocaleString('en-IN') : '—'} Cloud`,
+                  error: cloudSyncStatus?.error || null,
+                  action: isOnline && isCloudDrifted ? 'sync_leads' : null
+                });
+              }
+
+              const otherDefs = [
+                { id: 'party', registryId: 'party_workspace', label: 'Party Master' },
+                { id: 'delegations', registryId: 'delegations', label: 'Delegations' },
+                { id: 'task_planner', registryId: 'task_planner', label: 'Task Planner' },
+                { id: 'recruiter', registryId: 'recruiter', label: 'Recruiter' },
+                { id: 'checklists', registryId: 'checklists', label: 'Checklists' }
+              ];
+
+              const visibleRegistryEntries = LOCAL_DB_REGISTRY.filter(canSeeEntry);
+              const visibleRegistryIdSet = new Set(visibleRegistryEntries.map((m) => m.id));
+              const scanById = new Map((allModulesScan?.modules || []).filter((m) => visibleRegistryIdSet.has(m.id)).map((m) => [m.id, m]));
+
+              for (const def of otherDefs) {
+                const registryEntry = LOCAL_DB_REGISTRY.find((m) => m.id === def.registryId);
+                if (registryEntry && !canSeeEntry(registryEntry)) continue;
+                const c = cloudMap[def.id] || null;
+                if (opsSyncData?.cloud && c?.allowed === false) continue;
+                const l = localMap[def.id] || null;
+                const scanRow = scanById.get(def.registryId) || null;
+                const localCount = Number.isFinite(l?.localCount) ? l.localCount : null;
+                const cloudCount = Number.isSafeInteger(c?.cloudCount) ? c.cloudCount : null;
+                const isExact = Boolean(c?.isExactScope);
+                const pct = isExact && localCount !== null
+                  ? computeSyncPercent(localCount, cloudCount, true)
+                  : null;
+                const missing = isExact && localCount !== null && cloudCount !== null ? Math.max(0, cloudCount - localCount) : 0;
+                const extra = isExact && localCount !== null && cloudCount !== null ? Math.max(0, localCount - cloudCount) : 0;
+                const otherCachedDiff = (def.id === 'task_planner' && scanRow && localCount !== null && scanRow.rawCount > localCount)
+                  ? (scanRow.rawCount - localCount)
+                  : 0;
+                const subText = def.id === 'checklists'
+                  ? `${localCount !== null ? `${localCount} local slot${localCount === 1 ? '' : 's'}` : 'Not cached'}${l?.distinctTemplates ? ` (${l.distinctTemplates} tmpl)` : ''} • ${cloudCount !== null ? `${cloudCount} active templates` : '—'}`
+                  : def.id === 'recruiter' && !isExact
+                    ? `${localCount !== null ? `${localCount} cached` : 'Not cached'} • ${cloudCount !== null ? `${cloudCount} tenant total` : '—'}`
+                    : `${localCount !== null ? localCount.toLocaleString('en-IN') : '—'} LocalDB / ${cloudCount !== null ? cloudCount.toLocaleString('en-IN') : '—'} Cloud${otherCachedDiff > 0 ? ` (+${otherCachedDiff} other)` : ''}`;
+
+                cloudRows.push({
+                  id: def.id,
+                  registryId: def.registryId,
+                  label: def.label,
+                  localCount,
+                  cloudCount,
+                  percent: pct,
+                  isExactScope: isExact,
+                  missing,
+                  extra,
+                  pendingLocal: l?.pendingCount || 0,
+                  lastSyncedAt: l?.lastSyncedAt || scanRow?.lastSyncedAt || null,
+                  isChecking: isCheckingOpsSync,
+                  isSyncing: false,
+                  subText,
+                  error: c?.error || null,
+                  action: null
+                });
+              }
+
+              const verifiedRows = cloudRows.filter((r) => r.isExactScope && r.percent !== null);
+              const syncedCount = verifiedRows.filter((r) => r.percent === 100 && r.missing === 0 && r.extra === 0).length;
+              const attentionRows = cloudRows.filter((r) => (r.isExactScope && r.percent !== null && (r.percent < 100 || r.missing > 0 || r.extra > 0)) || Boolean(r.error));
+              const totalAttention = attentionRows.length + (combinedPending > 0 ? 1 : 0);
+              const anyChecking = cloudIsChecking || isCheckingOpsSync || isScanningModules;
+
+              // Build unified 20-module list (authoritative counts from cloudRows when available)
+              const cloudRowByRegistryId = new Map(
+                cloudRows.map((r) => [r.registryId || r.id, r])
+              );
+              const unifiedModules = (allModulesScan?.modules || [])
+                .filter((mod) => visibleRegistryIdSet.has(mod.id))
+                .map((mod) => {
+                  const matched = cloudRowByRegistryId.get(mod.id);
+                  return { ...mod, cloudRow: matched || null };
+                });
+              const searchNorm = moduleSearch.trim().toLowerCase();
+              const filteredModules = unifiedModules.filter((mod) => {
+                if (moduleFilter === 'cloud' && mod.tier !== 'cloud' && mod.tier !== 'slots') return false;
+                if (moduleFilter === 'cache' && mod.tier !== 'cache') return false;
+                if (moduleFilter === 'pending' && !(mod.pendingCount > 0 || mod.cloudRow?.missing > 0 || mod.cloudRow?.extra > 0)) return false;
+                if (searchNorm) {
+                  return mod.label.toLowerCase().includes(searchNorm)
+                    || mod.category.toLowerCase().includes(searchNorm)
+                    || mod.dbName.toLowerCase().includes(searchNorm);
+                }
+                return true;
+              });
+
+              const separatePendingModules = (allModulesScan?.modules || []).filter((m) => visibleRegistryIdSet.has(m.id) && m.pendingCount > 0);
+              const totalModulesCount = visibleRegistryEntries.length;
+              const cloudTierCount = visibleRegistryEntries.filter((m) => m.tier === 'cloud' || m.tier === 'slots').length;
+              const cacheTierCount = Math.max(0, totalModulesCount - cloudTierCount);
+
+              const renderCloudRow = (row) => {
+                const isPerfect = row.isExactScope && row.percent === 100 && row.missing === 0 && row.extra === 0;
+                const badgeClass = row.error
+                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                  : (row.isSyncing || (row.isChecking && row.percent === null))
+                    ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                    : isPerfect
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : row.percent !== null
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'bg-line text-muted';
+                const badgeText = row.error
+                  ? 'Error'
+                  : row.isSyncing
+                    ? `Syncing${row.percent !== null ? ` ${row.percent}%` : '...'}`
+                    : (row.isChecking && row.percent === null)
+                      ? 'Checking...'
+                      : !isOnline
+                        ? (row.localCount !== null ? `${row.localCount.toLocaleString('en-IN')} local` : 'Offline')
+                        : isPerfect
+                          ? '100% Synced'
+                          : row.percent !== null
+                            ? `${row.percent}%${row.missing > 0 ? ` (+${row.missing})` : row.extra > 0 ? ` (${row.extra} extra)` : ''}`
+                            : row.id === 'checklists'
+                              ? 'Slots'
+                              : row.cloudCount !== null
+                                ? (row.isExactScope ? 'Local N/A' : 'Scoped')
+                                : 'Not Checked';
+                const barClass = (row.isSyncing || row.isChecking)
+                  ? 'bg-sky-500'
+                  : isPerfect
+                    ? 'bg-emerald-500'
+                    : row.percent !== null && row.percent >= 80
+                      ? 'bg-amber-500'
+                      : 'bg-rose-500';
+
+                return (
                   <div
-                    className={`h-full rounded-full transition-[width] duration-300 ease-out ${
-                      offlineUsage.isExceeded ? 'bg-rose-500' : offlineUsage.percentUsed > 80 ? 'bg-amber-500' : 'bg-accent'
+                    key={row.id}
+                    className={`px-3 py-2.5 rounded-xl border border-solid ${
+                      isPerfect
+                        ? 'border-emerald-500/25 bg-emerald-500/5'
+                        : row.percent !== null && row.percent < 100
+                          ? 'border-amber-500/35 bg-amber-500/5'
+                          : 'border-line bg-raised/40'
                     }`}
-                    style={{ width: `${offlineUsage.percentUsed}%` }}
-                  />
-                </div>
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${
+                          row.error ? 'bg-rose-500' : isPerfect ? 'bg-emerald-500' : row.percent !== null ? 'bg-amber-500' : 'bg-muted/50'
+                        }`} />
+                        <span className="text-[12px] font-bold text-ink truncate">{row.label}</span>
+                        {row.pendingLocal > 0 && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0 tabular-nums">
+                            +{row.pendingLocal} local
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {row.action === 'sync_leads' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onSyncMissing) onSyncMissing();
+                              else window.dispatchEvent(new CustomEvent('crm_force_full_sync'));
+                              setToastMessage(
+                                effectiveMissingCount > 0
+                                  ? `🔄 Syncing ${effectiveMissingCount} new record${effectiveMissingCount > 1 ? 's' : ''} from Cloud...`
+                                  : '🔄 Reconciling LocalDB with Cloud...',
+                                'info',
+                                4000
+                              );
+                            }}
+                            disabled={cloudIsSyncing}
+                            className="crm-saas-btn-primary border-0 rounded-md px-2 py-0.5 text-[10px] font-bold cursor-pointer disabled:opacity-60 inline-flex items-center gap-1"
+                          >
+                            <RefreshCw className={`w-2.5 h-2.5 ${cloudIsSyncing ? 'animate-spin' : ''}`} />
+                            {effectiveMissingCount > 0 ? `Sync ${effectiveMissingCount}` : 'Reconcile'}
+                          </button>
+                        )}
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${badgeClass}`}>
+                          {badgeText}
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="flex items-center justify-between text-[11px] text-muted tabular-nums">
-                  <span>{offlineUsage.isExceeded ? '🛑 Quota exhausted' : `⏳ Remaining today: ${offlineUsage.formattedRemaining}`}</span>
-                  <span>Resets daily at 00:00</span>
-                </div>
+                    {row.percent !== null && (
+                      <div className="w-full h-1.5 bg-line rounded-full overflow-hidden mb-1.5">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-300 ease-out ${barClass}`}
+                          style={{ width: `${Math.max(row.percent, row.isSyncing ? 4 : 0)}%` }}
+                        />
+                      </div>
+                    )}
 
-                {offlineUsage.isExceeded && (
-                  <div className="mt-2.5 px-2.5 py-2 bg-rose-500/15 border border-solid border-rose-500/30 rounded-md text-[11px] text-rose-700 dark:text-rose-300 leading-snug">
-                    ⚠️ <strong>Internet Connection Required</strong>: Aapka {offlineUsage.dailyCapHours || 5} ghante ka offline work quota pura ho chuka hai. Naye records add/update karne ke liye kripya Internet connect karein.
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-muted tabular-nums">
+                      <span className="truncate">{row.subText}</span>
+                      {row.lastSyncedAt && (
+                        <span className="shrink-0">{formatSyncTimestamp(row.lastSyncedAt)}</span>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
+                );
+              };
 
-              {/* Pending Queue Section */}
-              <div className="mb-5">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-bold uppercase text-muted tracking-wide tabular-nums">
-                    Pending Cloud Sync ({pendingItems.length})
-                  </span>
-                  {isOnline && pendingItems.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={triggerSync}
-                      disabled={isSyncing}
-                      className="crm-saas-btn-primary border-0 px-2.5 py-1 text-[11px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 inline-flex items-center gap-1"
-                    >
-                      <RefreshCw className={`w-[11px] h-[11px] ${isSyncing ? 'animate-spin' : ''}`} />
-                      Sync Now
-                    </button>
-                  )}
-                </div>
-
-                {pendingItems.length === 0 ? (
-                  <div className="p-4 bg-raised border border-solid border-line rounded-[10px] text-center text-muted text-[13px] flex items-center justify-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    No pending items. All changes saved to cloud!
+              return (
+                <>
+                  {/* Unified Summary Strip */}
+                  <div className="px-5 py-2.5 bg-raised/60 border-b border-solid border-line flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-3 flex-wrap text-[11px] tabular-nums">
+                      <div>
+                        <span className="text-muted">Verified: </span>
+                        <strong className={verifiedRows.length > 0 && syncedCount === verifiedRows.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink'}>
+                          {verifiedRows.length > 0 ? `${syncedCount}/${verifiedRows.length}` : '—'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-muted">Attention: </span>
+                        <strong className={totalAttention > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}>
+                          {totalAttention}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-muted">Pending: </span>
+                        <strong className={combinedPending > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}>
+                          {combinedPending}
+                        </strong>
+                      </div>
+                      {storageSizeText && (
+                        <div>
+                          <span className="text-muted">Cache: </span>
+                          <strong className="text-ink">{storageSizeText}</strong>
+                        </div>
+                      )}
+                    </div>
+                    {isOnline && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          // Run sequentially so browsers never stall under 20+ simultaneous IndexedDB opens.
+                          await handleCheckSyncNow();
+                          await runOperationalSyncCheck();
+                          await runAllModulesScan();
+                        }}
+                        disabled={anyChecking}
+                        className="bg-surface hover:bg-raised border border-solid border-line text-ink rounded-md px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1 shrink-0 transition-colors"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${anyChecking ? 'animate-spin' : ''}`} />
+                        Check All
+                      </button>
+                    )}
                   </div>
-                ) : (
+
+                  {/* Clean 3-Tab Switcher */}
+                  <div className="px-5 pt-2.5 border-b border-solid border-line flex items-center gap-1 bg-surface">
+                    {[
+                      { id: 'status', label: 'Sync Status', badge: attentionRows.length > 0 ? attentionRows.length : null, badgeTone: 'amber' },
+                      { id: 'modules', label: `All Modules (${totalModulesCount})`, badge: null },
+                      { id: 'queue', label: `Queue (${combinedPending})`, badge: combinedPending > 0 ? combinedPending : null, badgeTone: 'amber' }
+                    ].map((tab) => {
+                      const active = activeModalTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveModalTab(tab.id)}
+                          className={`px-3 py-2 text-xs font-bold border-0 border-b-2 border-solid cursor-pointer bg-transparent inline-flex items-center gap-1.5 transition-colors ${
+                            active
+                              ? 'border-accent text-accent'
+                              : 'border-transparent text-muted hover:text-ink'
+                          }`}
+                        >
+                          <span>{tab.label}</span>
+                          {tab.badge !== null && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 tabular-nums">
+                              {tab.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Modal Body */}
+                  <div className="p-4 sm:p-5 max-h-[60vh] overflow-y-auto">
+                    {activeModalTab === 'status' && (
+                      <div className="flex flex-col gap-3">
+                        {/* Slim Daily Offline Quota Bar */}
+                        <div className={`px-3 py-2.5 rounded-xl border border-solid ${
+                          offlineUsage.isExceeded
+                            ? 'bg-rose-500/10 border-rose-500/40'
+                            : 'bg-accent/5 border-accent/20'
+                        }`}>
+                          <div className="flex items-center justify-between text-[11px] mb-1.5 tabular-nums">
+                            <span className={`font-bold inline-flex items-center gap-1.5 ${offlineUsage.isExceeded ? 'text-rose-600 dark:text-rose-400' : 'text-ink'}`}>
+                              {offlineUsage.isExceeded ? <ShieldAlert className="w-3.5 h-3.5 text-rose-500" /> : <Zap className="w-3.5 h-3.5 text-accent" />}
+                              Daily Offline Quota ({offlineUsage.dailyCapHours || 5}h Max)
+                            </span>
+                            <span className={`font-bold ${offlineUsage.isExceeded ? 'text-rose-600 dark:text-rose-400' : 'text-accent'}`}>
+                              {offlineUsage.formattedUsed} / {offlineUsage.formattedMax || `${offlineUsage.dailyCapHours || 5}h 0m`}
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-line rounded-full overflow-hidden mb-1">
+                            <div
+                              className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                                offlineUsage.isExceeded ? 'bg-rose-500' : offlineUsage.percentUsed > 80 ? 'bg-amber-500' : 'bg-accent'
+                              }`}
+                              style={{ width: `${offlineUsage.percentUsed}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-muted tabular-nums">
+                            <span>{offlineUsage.isExceeded ? 'Quota exhausted' : `Remaining today: ${offlineUsage.formattedRemaining}`}</span>
+                            <span>Resets daily at 00:00</span>
+                          </div>
+                          {offlineUsage.isExceeded && (
+                            <div className="mt-2 px-2.5 py-1.5 bg-rose-500/15 border border-solid border-rose-500/30 rounded-md text-[11px] text-rose-700 dark:text-rose-300 leading-snug">
+                              ⚠️ <strong>Internet Connection Required</strong>: Aapka {offlineUsage.dailyCapHours || 5} ghante ka offline work quota pura ho chuka hai.
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Needs Attention Auto-Highlight */}
+                        {attentionRows.length > 0 && (
+                          <div className="px-3 py-2 rounded-xl border border-solid border-amber-500/35 bg-amber-500/10 text-[11px] text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                              <strong>Needs Attention:</strong> {attentionRows.map((r) => `${r.label}${r.missing > 0 ? ` (+${r.missing})` : r.extra > 0 ? ` (${r.extra} extra)` : ''}`).join(', ')}
+                            </span>
+                          </div>
+                        )}
+
+                        {opsSyncError && isOnline && (
+                          <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-solid border-rose-500/25 rounded-lg px-3 py-1.5">
+                            {opsSyncError}
+                          </div>
+                        )}
+
+                        {/* Independent Cloud-Verified Module Rows (Zero Merging, Zero Duplication) */}
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wide text-muted px-0.5">
+                            <span>Cloud Sync Status (1 Row Per Module)</span>
+                            <span>{opsSyncData?.checkedAt ? `Checked ${formatSyncTimestamp(opsSyncData.checkedAt)}` : ''}</span>
+                          </div>
+                          {cloudRows.map(renderCloudRow)}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveModalTab('modules')}
+                          className="w-full py-2 px-3 rounded-lg border border-dashed border-line-strong bg-transparent hover:bg-raised text-[11px] font-semibold text-muted hover:text-ink cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <HardDrive className="w-3.5 h-3.5" />
+                          View all {totalModulesCount} independent module caches
+                        </button>
+                      </div>
+                    )}
+
+                    {activeModalTab === 'modules' && (
+                      <div className="flex flex-col gap-2.5">
+                        {/* Search + Filter Bar */}
+                        <div className="flex items-center gap-2">
+                          <div className="relative flex-1 min-w-0">
+                            <Search className="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={moduleSearch}
+                              onChange={(e) => setModuleSearch(e.target.value)}
+                              placeholder="Search module..."
+                              className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-solid border-line bg-raised/60 text-ink text-xs outline-none focus:border-accent"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {[
+                            { id: 'all', label: `All (${totalModulesCount})` },
+                            { id: 'cloud', label: `Cloud % (${cloudTierCount})` },
+                            { id: 'cache', label: `Cache (${cacheTierCount})` },
+                            { id: 'pending', label: 'Pending' }
+                          ].map((chip) => (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              onClick={() => setModuleFilter(chip.id)}
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border border-solid cursor-pointer transition-colors ${
+                                moduleFilter === chip.id
+                                  ? 'bg-accent text-white border-accent'
+                                  : 'bg-raised border-line text-muted hover:text-ink'
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {allModulesScan && !allModulesScan.supported && (
+                          <div className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-solid border-amber-500/30 rounded-md px-2.5 py-1.5">
+                            This browser does not support safe non-creating database listing (<code>indexedDB.databases()</code>).
+                          </div>
+                        )}
+
+                        <div className="flex flex-col gap-1.5">
+                          {isScanningModules && unifiedModules.length === 0 ? (
+                            <div className="p-4 text-center text-xs text-muted bg-raised/40 border border-solid border-line rounded-lg flex items-center justify-center gap-2">
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin text-accent" />
+                              Loading permitted module caches...
+                            </div>
+                          ) : filteredModules.length === 0 ? (
+                            <div className="p-4 text-center text-xs text-muted bg-raised/40 border border-solid border-line rounded-lg">
+                              No modules match this filter.
+                            </div>
+                          ) : (
+                            filteredModules.map((mod) => {
+                              const cr = mod.cloudRow;
+                              const isCloudExact = Boolean(cr?.isExactScope && cr?.percent !== null);
+                              const isCloudPerfect = isCloudExact && cr.percent === 100 && cr.missing === 0 && cr.extra === 0;
+                              const dotClass = (mod.pendingCount > 0 || (isCloudExact && !isCloudPerfect))
+                                ? 'bg-amber-500'
+                                : (isCloudPerfect || mod.status === 'active')
+                                  ? 'bg-emerald-500'
+                                  : mod.status === 'error'
+                                    ? 'bg-rose-500'
+                                    : 'bg-muted/40';
+                              const tierLabel = mod.tier === 'cloud' ? 'Cloud %' : mod.tier === 'slots' ? 'Slots' : 'Cache';
+                              const tierClass = mod.tier === 'cloud'
+                                ? 'bg-sky-500/12 text-sky-600 dark:text-sky-400'
+                                : mod.tier === 'slots'
+                                  ? 'bg-violet-500/12 text-violet-600 dark:text-violet-400'
+                                  : 'bg-line/80 text-muted';
+                              const primaryValue = isCloudExact
+                                ? `${cr.percent}%`
+                                : mod.status === 'not_cached'
+                                  ? 'Not cached'
+                                  : mod.status === 'unknown'
+                                    ? 'Unavailable'
+                                    : mod.status === 'error'
+                                      ? 'Error'
+                                      : formatModuleCountLabel(mod, mod.count);
+                              const subLine = cr
+                                ? cr.subText
+                                : mod.lastSyncedAt
+                                  ? `Synced: ${formatSyncTimestamp(mod.lastSyncedAt)}`
+                                  : mod.note;
+
+                              return (
+                                <div
+                                  key={mod.id}
+                                  title={`DB: ${mod.dbName} • Category: ${mod.category}`}
+                                  className="px-3 py-2 rounded-lg border border-solid border-line/70 bg-raised/40 flex items-center justify-between gap-2 text-[11px]"
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                                    <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <span className="font-semibold text-ink truncate">{mod.label}</span>
+                                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${tierClass}`}>
+                                          {tierLabel}
+                                        </span>
+                                      </div>
+                                      <div className="text-[10px] text-muted truncate tabular-nums">
+                                        {subLine}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                                    {mod.pendingCount > 0 && (
+                                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                                        {mod.pendingCount} pending
+                                      </span>
+                                    )}
+                                    <span className={`text-[10px] font-bold ${
+                                      isCloudPerfect || (!cr && mod.status === 'active')
+                                        ? 'text-emerald-700 dark:text-emerald-300'
+                                        : (isCloudExact && !isCloudPerfect) || mod.pendingCount > 0
+                                          ? 'text-amber-700 dark:text-amber-300'
+                                          : 'text-muted'
+                                    }`}>
+                                      {primaryValue}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeModalTab === 'queue' && (
+                      <div>
+                        {/* Separate Local Draft / Pending Save Stores Notice */}
+                        {separatePendingModules.length > 0 && (
+                          <div className="mb-3 px-3 py-2.5 rounded-xl border border-solid border-amber-500/35 bg-amber-500/10 text-[11px]">
+                            <div className="font-bold text-amber-800 dark:text-amber-200 mb-1">
+                              Separate Module Drafts / Pending Saves ({extraPendingTotal})
+                            </div>
+                            <div className="flex flex-col gap-0.5 text-amber-700 dark:text-amber-300 tabular-nums">
+                              {separatePendingModules.map((m) => (
+                                <span key={m.id}>• {m.label}: {m.pendingCount} unsynced ({m.note})</span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Pending Queue Section */}
+                        <div className="mb-5">
+                          <div className="flex items-center justify-between mb-2.5">
+                            <span className="text-xs font-bold uppercase text-muted tracking-wide tabular-nums">
+                              Pending Cloud Sync ({pendingItems.length})
+                            </span>
+                            {isOnline && pendingItems.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={triggerSync}
+                                disabled={isSyncing}
+                                className="crm-saas-btn-primary border-0 px-2.5 py-1 text-[11px] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 inline-flex items-center gap-1"
+                              >
+                                <RefreshCw className={`w-[11px] h-[11px] ${isSyncing ? 'animate-spin' : ''}`} />
+                                Sync Now
+                              </button>
+                            )}
+                          </div>
+
+                          {pendingItems.length === 0 ? (
+                            <div className="p-4 bg-raised border border-solid border-line rounded-[10px] text-center text-muted text-[13px] flex items-center justify-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                              No pending items. All changes saved to cloud!
+                            </div>
+                          ) : (
                   <div className="flex flex-col gap-2">
                     {pendingItems.map((item) => (
                       <div
@@ -696,7 +1428,12 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
                   </div>
                 </div>
               )}
-            </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Modal Footer */}
             <div className="px-5 py-3 bg-raised border-t border-solid border-line flex items-center justify-between gap-2 flex-wrap">
@@ -708,16 +1445,21 @@ export default function OfflineSyncCenter({ onSyncComplete, triggerClassName }) 
                   type="button"
                   onClick={() => {
                     if (confirm("Resync all leads from cloud? This will update local cache with fresh data.")) {
-                      window.dispatchEvent(new CustomEvent('crm_force_full_sync'));
-                      setToastMessage('🔄 Resyncing all leads from cloud...');
-                      setShowModal(false);
+                      if (onSyncMissing) {
+                        onSyncMissing();
+                      } else {
+                        window.dispatchEvent(new CustomEvent('crm_force_full_sync'));
+                      }
+                      setToastMessage('🔄 Resyncing all leads from cloud...', 'info', 4000);
+                      if (!cloudSyncStatus) setShowModal(false);
                     }
                   }}
-                  className="bg-sky-500/15 hover:bg-sky-500/25 border border-solid border-sky-500/35 text-sky-600 dark:text-sky-400 rounded-md px-2 py-0.5 text-[11px] font-medium cursor-pointer inline-flex items-center gap-1 transition-colors"
+                  disabled={cloudIsSyncing}
+                  className="bg-sky-500/15 hover:bg-sky-500/25 border border-solid border-sky-500/35 text-sky-600 dark:text-sky-400 rounded-md px-2 py-0.5 text-[11px] font-medium cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1 transition-colors"
                   title="Resync all leads from cloud without clearing browser site data"
                 >
-                  <RefreshCw className="w-[11px] h-[11px]" />
-                  Resync Leads
+                  <RefreshCw className={`w-[11px] h-[11px] ${cloudIsSyncing ? 'animate-spin' : ''}`} />
+                  {cloudIsSyncing ? 'Resyncing...' : 'Resync Leads'}
                 </button>
                 {pendingItems.length > 0 && (
                   <button

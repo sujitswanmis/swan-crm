@@ -11,7 +11,39 @@ const SWAN_COMPANIES = new Set(['nsmlr', 'nstlp', 'nstl', 'new swan group', 'swa
 const MASTER_EMAILS = new Set(['supujacreations@gmail.com', 'admin@newswangroup.com']);
 const MODULE_BY_ID = new Map(MODULES_CONFIG.map(module => [module.id, module]));
 const PERMISSION_FLAGS = ['view', 'read', 'write', 'edit', 'export', 'delete'];
-const GLOBAL_PERMISSION_KEYS = Object.keys(ROLE_PRESETS[0].presetData).filter(key => typeof ROLE_PRESETS[0].presetData[key] === 'boolean' && key !== 'is_master_admin');
+const PLATFORM_KEYS = ['web', 'windows', 'android', 'ios'];
+const PLATFORM_KEY_SET = new Set(PLATFORM_KEYS);
+const EXTRA_GLOBAL_PERMISSION_KEYS = [
+  'require_lead_work_checkin',
+  'allow_multi_punch',
+  'can_decrease_recruiter_stage',
+  'can_manage_integrations'
+];
+const GLOBAL_PERMISSION_KEYS = [...new Set([
+  ...Object.keys(ROLE_PRESETS[0].presetData).filter(key => typeof ROLE_PRESETS[0].presetData[key] === 'boolean' && key !== 'is_master_admin'),
+  ...EXTRA_GLOBAL_PERMISSION_KEYS
+])];
+
+function sanitizePlatformsMap(raw) {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Invalid platform permission.');
+  }
+  if (Object.keys(raw).some(k => !PLATFORM_KEY_SET.has(k))) {
+    throw new Error('Invalid platform permission.');
+  }
+  const normalized = {};
+  let hasRestriction = false;
+  for (const key of PLATFORM_KEYS) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      throw new Error('Invalid platform permission.');
+    }
+    const allowed = raw[key] !== false;
+    normalized[key] = allowed;
+    if (!allowed) hasRestriction = true;
+  }
+  return hasRestriction ? normalized : undefined;
+}
 const uuid = value => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(value || ''));
 const norm = value => String(value || '').trim().toLowerCase();
 
@@ -95,11 +127,23 @@ function sanitizePermissions(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || JSON.stringify(input).length > 30000) {
     throw new Error('Choose valid module permissions for this role.');
   }
+  if (input.is_draft !== undefined && typeof input.is_draft !== 'boolean') {
+    throw new Error('Invalid permission value.');
+  }
+  const isDraft = input.is_draft === true;
   const clean = {};
+  if (isDraft) clean.is_draft = true;
   for (const [key, raw] of Object.entries(input)) {
+    if (key === 'is_draft') continue;
     // Explicitly reject privileged Master Admin flag
     if (key === 'is_master_admin') {
       throw new Error('Master Admin privileges cannot be assigned via custom role template.');
+    }
+    // Support Layer 1 global login platform restrictions
+    if (key === 'allowed_platforms') {
+      const cleanedPlatforms = sanitizePlatformsMap(raw);
+      if (cleanedPlatforms) clean.allowed_platforms = cleanedPlatforms;
+      continue;
     }
     // Support global operational powers & privilege overrides
     if (GLOBAL_PERMISSION_KEYS.includes(key) || key === 'can_import_export') {
@@ -112,7 +156,7 @@ function sanitizePermissions(input) {
     const moduleDef = MODULE_BY_ID.get(moduleId);
     if (!moduleDef || !raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Unknown role permission.');
     if (moduleDef.roleAssignable === false) throw new Error(`${moduleDef.label || moduleId} cannot be assigned to a staff role.`);
-    const allowedFields = new Set([...PERMISSION_FLAGS, 'add', 'sub_items', 'assigned_steps', 'is_manager']);
+    const allowedFields = new Set([...PERMISSION_FLAGS, 'add', 'sub_items', 'assigned_steps', 'is_manager', 'platforms']);
     if (Object.keys(raw).some(k => !allowedFields.has(k))) throw new Error('Unknown role permission.');
     if (raw.add !== undefined && typeof raw.add !== 'boolean') throw new Error('Invalid permission value.');
     const access = {};
@@ -128,33 +172,42 @@ function sanitizePermissions(input) {
     }
     if (!access.view) continue;
     access.add = access.add ?? access.write;
+    if (raw.platforms !== undefined) {
+      const cleanedModPlatforms = sanitizePlatformsMap(raw.platforms);
+      if (cleanedModPlatforms) access.platforms = cleanedModPlatforms;
+    }
 
     const allowedSubItems = new Set((moduleDef.subItems || []).map(item => item.id));
     if (raw.sub_items !== undefined) {
       if (!raw.sub_items || typeof raw.sub_items !== 'object' || Array.isArray(raw.sub_items)) throw new Error('Invalid role subpages.');
       const subItems = {};
-      const allowedSubFlags = new Set(['view', 'read', 'write', 'add', 'edit', 'delete', 'export']);
+      const allowedSubFlags = new Set(['view', 'read', 'write', 'add', 'edit', 'delete', 'export', 'platforms']);
       for (const [subId, subAccess] of Object.entries(raw.sub_items)) {
         if (!allowedSubItems.has(subId) || !subAccess || typeof subAccess !== 'object' || Array.isArray(subAccess) ||
           Object.keys(subAccess).some(k => !allowedSubFlags.has(k))) {
           throw new Error('Invalid role subpage permission.');
         }
-        subItems[subId] = {
+        const nextSub = {
           view: subAccess.view === true,
           add: subAccess.add === true,
           edit: subAccess.edit === true,
           delete: subAccess.delete === true
         };
+        if (subAccess.platforms !== undefined) {
+          const cleanedSubPlatforms = sanitizePlatformsMap(subAccess.platforms);
+          if (cleanedSubPlatforms) nextSub.platforms = cleanedSubPlatforms;
+        }
+        subItems[subId] = nextSub;
       }
       access.sub_items = subItems;
-      if (allowedSubItems.size > 0 && !Object.values(subItems).some(item => item.view)) {
+      if (!isDraft && allowedSubItems.size > 0 && !Object.values(subItems).some(item => item.view)) {
         throw new Error(`Select at least one subpage for ${moduleDef.label || moduleId}.`);
       }
       if (moduleId === 'leads' || moduleId === 'recruiter') {
         access.assigned_steps = Object.keys(subItems).filter(id => subItems[id].view);
       }
     }
-    if (allowedSubItems.size > 0 && !access.sub_items) {
+    if (!isDraft && allowedSubItems.size > 0 && !access.sub_items) {
       throw new Error(`Select at least one subpage for ${moduleDef.label || moduleId}.`);
     }
     if (raw.assigned_steps !== undefined) {
@@ -168,7 +221,7 @@ function sanitizePermissions(input) {
     clean[moduleId] = access;
   }
   const moduleKeys = Object.keys(clean).filter(k => MODULE_BY_ID.has(k));
-  if (moduleKeys.length === 0) throw new Error('Select at least one module for this role.');
+  if (!isDraft && moduleKeys.length === 0) throw new Error('Select at least one module for this role.');
   return clean;
 }
 
@@ -214,7 +267,10 @@ export async function createRoleTemplate(input) {
       .single();
     if (error) throw new Error(databaseError(error));
     try {
-      await logAuditAction('Create Role Template', `Created role template "${name}"`);
+      await logAuditAction(
+        permissions.is_draft ? 'Save Role Draft' : 'Create Role Template',
+        permissions.is_draft ? `Saved draft role template "${name}"` : `Created role template "${name}"`
+      );
     } catch (auditError) {
       console.warn('Role audit log unavailable:', auditError);
     }
@@ -232,6 +288,9 @@ export async function assignRoleTemplate(userId, roleId) {
       .select('id,name,permissions').eq('id', roleId).eq('workspace_key', scope).maybeSingle();
     if (roleError) throw new Error(databaseError(roleError));
     if (!template) throw new Error('Role not found in this workspace.');
+    if (template.permissions?.is_draft === true) {
+      throw new Error('Publish this draft role before assigning it to staff.');
+    }
     const permissions = sanitizePermissions(template.permissions);
     const { data: target, error: targetError } = await db.from('user_roles')
       .select('*')
@@ -246,6 +305,8 @@ export async function assignRoleTemplate(userId, roleId) {
     const nextAccess = { ...(target.module_access || {}) };
     for (const moduleDef of MODULES_CONFIG) delete nextAccess[moduleDef.id];
     for (const flag of GLOBAL_PERMISSION_KEYS) delete nextAccess[flag];
+    delete nextAccess.allowed_platforms;
+    delete nextAccess.is_draft;
     delete nextAccess.can_import_export;
     delete nextAccess.role_template_id;
     delete nextAccess.role_template_name;
@@ -308,25 +369,29 @@ export async function updateRoleTemplate(input) {
     if (findError) throw new Error(databaseError(findError));
     if (!existing) throw new Error('Role template not found in this workspace.');
 
-    // Pre-validate module seat limits across all workspace users currently holding this role template
-    const { data: preAssignedUsers } = await db.from('user_roles')
-      .select('*')
-      .contains('module_access', { role_template_id: roleId });
-    const scopedAssigned = (preAssignedUsers || []).filter(u => sameWorkspace(actor, u));
-    if (scopedAssigned.length > 0) {
-      const proposedChanges = scopedAssigned.map(u => {
-        const nextAccess = { ...(u.module_access || {}) };
-        for (const moduleDef of MODULES_CONFIG) delete nextAccess[moduleDef.id];
-        for (const flag of GLOBAL_PERMISSION_KEYS) delete nextAccess[flag];
-        delete nextAccess.can_import_export;
-        Object.assign(nextAccess, permissions, { role_template_id: roleId, role_template_name: name });
-        return { beforeUser: u, afterUser: { ...u, module_access: nextAccess } };
-      });
-      await assertTenantModuleSeatsAvailable(
-        db,
-        actor.tenant_id || actor.module_access?._tenantId || scopedAssigned[0]?.tenant_id,
-        proposedChanges
-      );
+    // Pre-validate module seat limits across all workspace users currently holding this role template (skip for drafts)
+    if (!permissions.is_draft) {
+      const { data: preAssignedUsers } = await db.from('user_roles')
+        .select('*')
+        .contains('module_access', { role_template_id: roleId });
+      const scopedAssigned = (preAssignedUsers || []).filter(u => sameWorkspace(actor, u));
+      if (scopedAssigned.length > 0) {
+        const proposedChanges = scopedAssigned.map(u => {
+          const nextAccess = { ...(u.module_access || {}) };
+          for (const moduleDef of MODULES_CONFIG) delete nextAccess[moduleDef.id];
+          for (const flag of GLOBAL_PERMISSION_KEYS) delete nextAccess[flag];
+          delete nextAccess.allowed_platforms;
+          delete nextAccess.is_draft;
+          delete nextAccess.can_import_export;
+          Object.assign(nextAccess, permissions, { role_template_id: roleId, role_template_name: name });
+          return { beforeUser: u, afterUser: { ...u, module_access: nextAccess } };
+        });
+        await assertTenantModuleSeatsAvailable(
+          db,
+          actor.tenant_id || actor.module_access?._tenantId || scopedAssigned[0]?.tenant_id,
+          proposedChanges
+        );
+      }
     }
 
     const { data, error } = await db.from('crm_role_templates')
@@ -338,34 +403,43 @@ export async function updateRoleTemplate(input) {
 
     if (error) throw new Error(databaseError(error));
 
-    // Sync updated permissions to any users currently assigned this role template
-    try {
-      const { data: assignedUsers } = await db.from('user_roles')
-        .select('user_id, module_access, company')
-        .contains('module_access', { role_template_id: roleId });
+    // Sync updated permissions to any users currently assigned this role template (never push draft state to staff)
+    if (!permissions.is_draft) {
+      try {
+        const { data: assignedUsers } = await db.from('user_roles')
+          .select('user_id, module_access, company')
+          .contains('module_access', { role_template_id: roleId });
 
-      if (Array.isArray(assignedUsers) && assignedUsers.length > 0) {
-        for (const u of assignedUsers) {
-          const nextAccess = { ...(u.module_access || {}) };
-          for (const moduleDef of MODULES_CONFIG) delete nextAccess[moduleDef.id];
-          for (const flag of GLOBAL_PERMISSION_KEYS) delete nextAccess[flag];
-          delete nextAccess.can_import_export;
-          Object.assign(nextAccess, permissions, { role_template_id: roleId, role_template_name: name });
+        if (Array.isArray(assignedUsers) && assignedUsers.length > 0) {
+          for (const u of assignedUsers) {
+            const nextAccess = { ...(u.module_access || {}) };
+            for (const moduleDef of MODULES_CONFIG) delete nextAccess[moduleDef.id];
+            for (const flag of GLOBAL_PERMISSION_KEYS) delete nextAccess[flag];
+            delete nextAccess.allowed_platforms;
+            delete nextAccess.is_draft;
+            delete nextAccess.can_import_export;
+            Object.assign(nextAccess, permissions, { role_template_id: roleId, role_template_name: name });
 
-          await db.from('user_roles')
-            .update({
-              module_access: nextAccess,
-              can_self_reset_password: permissions.can_self_reset_password === true
-            })
-            .eq('user_id', u.user_id);
+            await db.from('user_roles')
+              .update({
+                module_access: nextAccess,
+                can_self_reset_password: permissions.can_self_reset_password === true
+              })
+              .eq('user_id', u.user_id);
+          }
         }
+      } catch (syncErr) {
+        console.warn('Sync assigned users on role template update:', syncErr);
       }
-    } catch (syncErr) {
-      console.warn('Sync assigned users on role template update:', syncErr);
     }
 
     try {
-      await logAuditAction('Update Role Template', `Updated role template "${name}" by ${actor.emp_name || actor.email}`);
+      await logAuditAction(
+        permissions.is_draft ? 'Save Role Draft' : 'Update Role Template',
+        permissions.is_draft
+          ? `Saved draft role template "${name}" by ${actor.emp_name || actor.email}`
+          : `Updated role template "${name}" by ${actor.emp_name || actor.email}`
+      );
     } catch (auditError) {
       console.warn('Role audit log unavailable:', auditError);
     }

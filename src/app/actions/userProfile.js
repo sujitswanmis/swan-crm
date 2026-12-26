@@ -7,6 +7,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PHOTO_TENANT_CODE, PHOTO_BRANCH_CODE, isPhotoMaster, authorizePhotoScope,
   effectivePhotoPolicy, profilePhotoCacheKey, resolveProfilePhoto } from '@/utils/profilePhotoPolicy';
+import { logAuditAction } from '@/app/actions/audit';
 
 // No cross-request identity or policy cache: an admin change applies to the next photo operation.
 const AVATAR_BUCKET = 'avatars';
@@ -147,6 +148,7 @@ export async function uploadUserAvatar(formData) {
     const avatarUrl = await uploadImage(context, formData.get('base64'));
     checked(await context.db.rpc('set_scoped_profile_photo', { p_tenant_id: context.tenant.id,
       p_branch_code: context.branchCode, p_user_id: context.user.id, p_avatar_url: avatarUrl }));
+    logAuditAction('Upload Profile Photo', `Updated profile photo for ${context.targetRole?.emp_name || context.user.email || context.user.id} (${context.tenant.code}${context.branchCode ? `/${context.branchCode}` : ''})`).catch(() => {});
     return await snapshot(context);
   } catch (error) { return failure(error); }
 }
@@ -157,6 +159,7 @@ export async function removeUserAvatar(userId, input = {}) {
     // A null scoped row hides the photo; existing storage files and auth metadata are preserved.
     checked(await context.db.rpc('set_scoped_profile_photo', { p_tenant_id: context.tenant.id,
       p_branch_code: context.branchCode, p_user_id: context.user.id, p_avatar_url: null }));
+    logAuditAction('Remove Profile Photo', `Removed profile photo for ${context.targetRole?.emp_name || context.user.email || context.user.id} (${context.tenant.code}${context.branchCode ? `/${context.branchCode}` : ''})`).catch(() => {});
     return await snapshot(context);
   } catch (error) { return failure(error); }
 }
@@ -203,6 +206,7 @@ export async function saveProfilePhotoPolicy(input = {}) {
     checked(await context.db.rpc('set_profile_photo_policy', { p_tenant_id: context.tenant.id, p_branch_code: context.branchCode,
       p_mode: input.mode, p_inherit: input.inherit, p_avatar_url: avatarUrl, p_change_avatar: changeAvatar,
       p_revision: input.revision, p_actor: context.user.id }));
+    logAuditAction('Update Profile Photo Policy', `Scope: ${context.tenant.code}${context.branchCode ? `/${context.branchCode}` : ''} | Mode: ${input.mode} | Inherit: ${input.inherit}`).catch(() => {});
     return { success: true };
   } catch (error) { return failure(error); }
 }

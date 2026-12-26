@@ -13,7 +13,8 @@ import {
   Sparkles,
   Users,
   CheckCircle2,
-  Info
+  Info,
+  Save
 } from 'lucide-react';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { ROLE_PRESETS } from '../utils/rolePresets';
@@ -23,6 +24,7 @@ import { WHATSAPP_LOG_VIEW_IDS } from '@/config/whatsappMessageLogsConfig';
 import {
   AllowedPlatformsBar,
   PlatformRowPills,
+  resolveNormalizedPlatforms,
   togglePlatformKeyInMap,
   cleanPlatformsForSave
 } from '../components/PlatformAccessPills';
@@ -93,6 +95,11 @@ function saveColumnWidths(widths) {
 
 export default function RoleTemplateModal({ onClose, onSave, saving = false, users = [], initialRole = null }) {
   const isEdit = Boolean(initialRole?.id || initialRole?.name);
+  const isEditingDraft = Boolean(
+    initialRole?.isDraft ||
+    initialRole?.presetData?.is_draft === true ||
+    initialRole?.permissions?.is_draft === true
+  );
   const [name, setName] = useState(initialRole?.name || '');
   const [description, setDescription] = useState(initialRole?.description || '');
   const [selectedPresetKey, setSelectedPresetKey] = useState('');
@@ -892,9 +899,8 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     setSelectedUserIds([]);
   };
 
-  // Form Submit Handler
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  // Form Submit Handler (supports both Publish and Save as Draft)
+  const saveRole = async (saveAsDraft = false) => {
     setError('');
 
     const cleanName = name.trim().replace(/\s+/g, ' ');
@@ -909,27 +915,30 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       return m && permissions[k]?.view === true;
     });
 
-    if (activeModuleKeys.length === 0) {
+    if (!saveAsDraft && activeModuleKeys.length === 0) {
       setError('Enable View access for at least one module.');
       return;
     }
 
     // Check that sub-items are selected for modules that have them
-    for (const modId of activeModuleKeys) {
-      const def = MODULES_CONFIG.find(m => m.id === modId);
-      if (def?.subItems?.length) {
-        const subs = permissions[modId]?.sub_items || {};
-        const hasAnySub = Object.entries(subs).some(([subId, sub]) => !isThemeConfig(modId, subId) && sub?.view === true);
-        if (!hasAnySub) {
-          setError(`Select at least one subpage or tab for ${def.label}.`);
-          setExpandedModules(exp => ({ ...exp, [modId]: true }));
-          return;
+    if (!saveAsDraft) {
+      for (const modId of activeModuleKeys) {
+        const def = MODULES_CONFIG.find(m => m.id === modId);
+        if (def?.subItems?.length) {
+          const subs = permissions[modId]?.sub_items || {};
+          const hasAnySub = Object.entries(subs).some(([subId, sub]) => !isThemeConfig(modId, subId) && sub?.view === true);
+          if (!hasAnySub) {
+            setError(`Select at least one subpage or tab for ${def.label}.`);
+            setExpandedModules(exp => ({ ...exp, [modId]: true }));
+            return;
+          }
         }
       }
     }
 
     // Prepare clean permissions object
     const finalPermissions = {};
+    if (saveAsDraft) finalPermissions.is_draft = true;
     const cleanAllowed = cleanPlatformsForSave(permissions.allowed_platforms);
     if (cleanAllowed) finalPermissions.allowed_platforms = cleanAllowed;
 
@@ -1005,11 +1014,17 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
         name: cleanName,
         description: description.trim(),
         permissions: finalPermissions,
-        assignedUserIds: selectedUserIds
+        assignedUserIds: saveAsDraft ? [] : selectedUserIds,
+        isDraft: saveAsDraft
       });
     } catch (saveErr) {
       setError(saveErr.message || 'Could not save role.');
     }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await saveRole(false);
   };
 
   return (
@@ -1033,6 +1048,11 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
             >
               <ShieldPlus size={22} className="text-accent shrink-0" />
               {isEdit ? `Edit Role Template: ${initialRole.name}` : 'Add Role & Permission Matrix'}
+              {isEditingDraft && (
+                <span className="text-[0.7rem] font-bold px-2 py-0.5 rounded-full border border-solid border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300">
+                  Draft
+                </span>
+              )}
             </h3>
             <p className="m-0 mt-1 text-[0.82rem] text-muted">
               {isEdit
@@ -1443,6 +1463,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                 <td className="text-center py-1.5 px-2 border-0 border-b border-solid border-line">
                                   <PlatformRowPills
                                     platforms={mAccess.platforms}
+                                    parentPlatforms={permissions.allowed_platforms}
                                     disabled={locked || !mPerms.view}
                                     onToggle={(pKey) => handleToggleModulePlatform(module, pKey)}
                                   />
@@ -1654,7 +1675,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                                         <td className="text-center py-1.5 px-2 border-0 border-b border-solid border-line">
                                           <PlatformRowPills
                                             platforms={subRawPlatforms}
-                                            parentPlatforms={mAccess.platforms}
+                                            parentPlatforms={resolveNormalizedPlatforms(mAccess.platforms, permissions.allowed_platforms)}
                                             disabled={locked || !subPerms.view}
                                             onToggle={(pKey) => handleToggleSubItemPlatform(module.id, sub.id, pKey)}
                                           />
@@ -1786,6 +1807,15 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
               Cancel
             </button>
             <button
+              type="button"
+              onClick={() => saveRole(true)}
+              disabled={saving}
+              className="px-4.5 py-2 rounded-xl border border-solid border-amber-500/40 bg-amber-500/12 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold text-[0.85rem] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 flex items-center gap-1.5 transition-colors"
+            >
+              <Save size={15} />
+              Save as Draft
+            </button>
+            <button
               type="submit"
               disabled={saving}
               className="crm-saas-btn-primary border-0 px-5.5 py-2 font-bold text-[0.85rem] cursor-pointer disabled:cursor-wait disabled:opacity-75 flex items-center gap-2 tabular-nums"
@@ -1798,12 +1828,12 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
               ) : selectedUserIds.length > 0 ? (
                 <>
                   <CheckCircle2 size={16} />
-                  Save & Assign to {selectedUserIds.length} Staff
+                  {isEditingDraft ? `Publish & Assign to ${selectedUserIds.length} Staff` : `Save & Assign to ${selectedUserIds.length} Staff`}
                 </>
               ) : (
                 <>
                   <ShieldPlus size={16} />
-                  Save Role Template
+                  {isEditingDraft ? 'Publish Role Template' : 'Save Role Template'}
                 </>
               )}
             </button>

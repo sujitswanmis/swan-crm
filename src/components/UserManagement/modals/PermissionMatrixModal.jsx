@@ -16,12 +16,20 @@ import {
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { ROLE_PRESETS } from '../utils/rolePresets';
 import { INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
-import { officialAction, withOfficialAdminDefaults, getSubItemPermissions, enforcePolicyPlatformSafety } from '@/utils/permissionUtils';
+import {
+  officialAction,
+  withOfficialAdminDefaults,
+  getSubItemPermissions,
+  enforcePolicyPlatformSafety,
+  checkIsAdminRole,
+  checkIsMasterAdmin
+} from '@/utils/permissionUtils';
 import { TAB_TO_ALLOWED_PROCESSES } from '@/utils/saasEntitlements';
 import { WHATSAPP_LOG_VIEW_IDS } from '@/config/whatsappMessageLogsConfig';
 import {
   AllowedPlatformsBar,
   PlatformRowPills,
+  resolveNormalizedPlatforms,
   togglePlatformKeyInMap,
   cleanPlatformsForSave
 } from '../components/PlatformAccessPills';
@@ -371,12 +379,15 @@ export default function PermissionMatrixModal({
     saveColumnWidths(next);
   };
 
+  const isTargetMasterAdmin = Boolean(user && checkIsMasterAdmin(user.module_access, user.role, user.email));
+  const isTargetAdmin = Boolean(user && (isTargetMasterAdmin || checkIsAdminRole(user.role)));
+
   const getModulePerms = (moduleId) => getModulePermsFrom(accessForm, moduleId);
   const getSubItemPerms = (moduleId, subId) => getSubItemPermsFrom(accessForm, moduleId, subId);
 
   // Toggle Handlers
   const handleToggleModulePerm = (module, perm) => {
-    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    if (isTargetAdmin || module.roleAssignable === false || module.masterAdminOnly === true) return;
     const currentlyActive = getModulePermsFrom(accessForm, module.id).view;
     if (perm === 'view' && !currentlyActive && module.subItems?.length) {
       setExpandedModules(e => ({ ...e, [module.id]: true }));
@@ -455,7 +466,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleToggleSubItemPerm = (module, subId, perm) => {
-    if (isThemeConfig(module.id, subId)) return;
+    if (isTargetAdmin || isThemeConfig(module.id, subId)) return;
     if (module.roleAssignable === false || module.masterAdminOnly === true) return;
     setAccessForm(prev => {
       const parentPerms = getModulePermsFrom(prev, module.id);
@@ -546,7 +557,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleSelectAllSubItems = (module, perm, value) => {
-    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    if (isTargetAdmin || module.roleAssignable === false || module.masterAdminOnly === true) return;
     setAccessForm(prev => {
       if (perm === 'view' && !value) {
         const nextState = { ...prev };
@@ -601,7 +612,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleToggleGroupSubItems = (module, group) => {
-    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    if (isTargetAdmin || module.roleAssignable === false || module.masterAdminOnly === true) return;
     setAccessForm(prev => {
       const currentRawParent = (prev[module.id] && typeof prev[module.id] === 'object') ? prev[module.id] : {};
       const baseSubs = materializeSubItems(prev, module);
@@ -661,6 +672,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleToggleManagerLevel = (moduleId) => {
+    if (isTargetAdmin) return;
     setAccessForm(prev => {
       const cur = prev[moduleId] || { view: true, read: true, write: true, add: true, edit: true };
       return {
@@ -679,6 +691,7 @@ export default function PermissionMatrixModal({
 
   // Layer 1: Allowed Login Platforms (User Global)
   const handleToggleAllowedPlatform = (platformKey) => {
+    if (isTargetMasterAdmin) return;
     if (isLiveTrackingUser && (platformKey === 'android' || platformKey === 'ios')) {
       setError('Live Tracking Policy active: Mobile platform access (Android/iOS) is required and cannot be disabled.');
       return;
@@ -694,6 +707,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleAllowAllPlatforms = () => {
+    if (isTargetMasterAdmin) return;
     setError('');
     setAccessForm(prev => {
       const next = { ...prev };
@@ -704,7 +718,7 @@ export default function PermissionMatrixModal({
 
   // Layer 2: Module & Sub-Item Row Platforms
   const handleToggleModulePlatform = (module, platformKey) => {
-    if (module.roleAssignable === false || module.masterAdminOnly === true) return;
+    if (isTargetMasterAdmin || module.roleAssignable === false || module.masterAdminOnly === true) return;
     if (isLiveTrackingUser && (platformKey === 'android' || platformKey === 'ios') && (module.id === 'field_force' || module.id === 'attendance')) {
       setError(`Live Tracking Policy active: ${module.label} mobile access (${platformKey.toUpperCase()}) is required.`);
       return;
@@ -724,7 +738,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleToggleSubItemPlatform = (moduleId, subId, platformKey) => {
-    if (isThemeConfig(moduleId, subId)) return;
+    if (isTargetMasterAdmin || isThemeConfig(moduleId, subId)) return;
     setAccessForm(prev => {
       const parent = prev[moduleId] || { view: true, read: true, write: true, add: true, edit: true };
       const currentSubs = parent.sub_items || {};
@@ -756,6 +770,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleBatchSubItemsPlatform = (module, mode) => {
+    if (isTargetMasterAdmin) return;
     setAccessForm(prev => {
       const parent = prev[module.id] || { view: true, read: true, write: true, add: true, edit: true };
       const currentSubs = parent.sub_items || {};
@@ -804,6 +819,7 @@ export default function PermissionMatrixModal({
 
   // Quick Presets Application
   const handleApplyPreset = (presetKey) => {
+    if (isTargetAdmin) return;
     const preset = availablePresets.find(p => p.key === presetKey);
     const customRole = customRoles.find(r => `custom:${r.id}` === presetKey);
     const selectedRole = preset || customRole;
@@ -845,6 +861,7 @@ export default function PermissionMatrixModal({
 
   // Quick Batch Actions
   const handleGrantAllView = () => {
+    if (isTargetAdmin) return;
     setAccessForm(prev => {
       const updated = { ...prev };
       MODULES_CONFIG.forEach(m => {
@@ -876,6 +893,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleGrantFullAccess = () => {
+    if (isTargetAdmin) return;
     setAccessForm(prev => {
       const updated = { ...prev };
       MODULES_CONFIG.forEach(m => {
@@ -910,6 +928,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleSetReadOnly = () => {
+    if (isTargetAdmin) return;
     setAccessForm(prev => {
       const updated = { ...prev };
       MODULES_CONFIG.forEach(m => {
@@ -935,6 +954,7 @@ export default function PermissionMatrixModal({
   };
 
   const handleClearAll = () => {
+    if (isTargetAdmin) return;
     if (window.confirm('Clear all assigned permissions for this user?')) {
       setAccessForm(prev => {
         const next = { ...prev };
@@ -1108,12 +1128,28 @@ export default function PermissionMatrixModal({
             </div>
           )}
 
+          {isTargetAdmin && (
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/12 border border-solid border-amber-500/35 text-[0.8rem] text-amber-700 dark:text-amber-300 font-semibold flex-wrap">
+              <LockKeyhole size={15} className="shrink-0" />
+              <span>
+                {isTargetMasterAdmin ? 'Master Admin Account — Full Access Protected:' : 'Admin Account — Full Access Protected:'}
+              </span>
+              <span className="font-normal">
+                {isTargetMasterAdmin
+                  ? 'Module checkboxes and platform restrictions are locked for Master Admin.'
+                  : 'Module checkboxes are locked ON because Admin always has full CRM access. You can still restrict devices using Platform buttons (Web / Win / And / iOS).'}
+              </span>
+            </div>
+          )}
+
           {/* Layer 1: Allowed Login Platforms (Web / Windows / Android / iOS) */}
-          <AllowedPlatformsBar
-            allowedPlatforms={accessForm.allowed_platforms}
-            onTogglePlatform={handleToggleAllowedPlatform}
-            onAllowAll={handleAllowAllPlatforms}
-          />
+          <div className={isTargetMasterAdmin ? 'pointer-events-none opacity-65' : undefined}>
+            <AllowedPlatformsBar
+              allowedPlatforms={accessForm.allowed_platforms}
+              onTogglePlatform={handleToggleAllowedPlatform}
+              onAllowAll={handleAllowAllPlatforms}
+            />
+          </div>
 
           {/* Section 2: Granular Module Access Matrix */}
           <div className="crm-saas-card shrink-0 overflow-hidden">
@@ -1140,13 +1176,16 @@ export default function PermissionMatrixModal({
                   <Sparkles size={15} className="text-amber-600 shrink-0" />
                   <select
                     defaultValue=""
+                    disabled={isTargetAdmin}
                     onChange={(e) => {
                       if (e.target.value) {
                         handleApplyPreset(e.target.value);
                         e.target.value = '';
                       }
                     }}
-                    className="crm-saas-input border border-solid border-line-strong px-2.5 py-1.5 text-[0.8rem] font-semibold cursor-pointer"
+                    className={`crm-saas-input border border-solid border-line-strong px-2.5 py-1.5 text-[0.8rem] font-semibold ${
+                      isTargetAdmin ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                    }`}
                   >
                     <option value="">— Apply Role Preset —</option>
                     {availablePresets.map(preset => (
@@ -1154,7 +1193,7 @@ export default function PermissionMatrixModal({
                         {preset.name}
                       </option>
                     ))}
-                    {customRoles.map(role => (
+                    {customRoles.filter(role => role?.permissions?.is_draft !== true).map(role => (
                       <option key={role.id} value={`custom:${role.id}`}>
                         {role.name} (Custom)
                       </option>
@@ -1167,29 +1206,33 @@ export default function PermissionMatrixModal({
               <div className="flex gap-1.5 flex-wrap">
                 <button
                   type="button"
+                  disabled={isTargetAdmin}
                   onClick={handleGrantAllView}
-                  className="px-2.5 py-1.5 text-xs bg-sky-500/10 hover:bg-sky-500/15 border border-solid border-sky-500/25 rounded-lg cursor-pointer text-sky-600 font-semibold transition-colors"
+                  className="px-2.5 py-1.5 text-xs bg-sky-500/10 hover:bg-sky-500/15 border border-solid border-sky-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-sky-600 font-semibold transition-colors"
                 >
                   + Grant All VIEW
                 </button>
                 <button
                   type="button"
+                  disabled={isTargetAdmin}
                   onClick={handleGrantFullAccess}
-                  className="px-2.5 py-1.5 text-xs bg-emerald-500/10 hover:bg-emerald-500/15 border border-solid border-emerald-500/25 rounded-lg cursor-pointer text-emerald-600 font-semibold transition-colors"
+                  className="px-2.5 py-1.5 text-xs bg-emerald-500/10 hover:bg-emerald-500/15 border border-solid border-emerald-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-emerald-600 font-semibold transition-colors"
                 >
                   + Grant Full Access
                 </button>
                 <button
                   type="button"
+                  disabled={isTargetAdmin}
                   onClick={handleSetReadOnly}
-                  className="px-2.5 py-1.5 text-xs bg-amber-500/10 hover:bg-amber-500/15 border border-solid border-amber-500/25 rounded-lg cursor-pointer text-amber-600 font-semibold transition-colors"
+                  className="px-2.5 py-1.5 text-xs bg-amber-500/10 hover:bg-amber-500/15 border border-solid border-amber-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-amber-600 font-semibold transition-colors"
                 >
                   Set Read-Only
                 </button>
                 <button
                   type="button"
+                  disabled={isTargetAdmin}
                   onClick={handleClearAll}
-                  className="px-2.5 py-1.5 text-xs bg-red-500/10 hover:bg-red-500/15 border border-solid border-red-500/25 rounded-lg cursor-pointer text-red-600 font-semibold transition-colors"
+                  className="px-2.5 py-1.5 text-xs bg-red-500/10 hover:bg-red-500/15 border border-solid border-red-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-red-600 font-semibold transition-colors"
                 >
                   Clear All
                 </button>
@@ -1288,6 +1331,10 @@ export default function PermissionMatrixModal({
                         {catModules.map(module => {
                           const mPerms = getModulePerms(module.id);
                           const locked = module.roleAssignable === false || module.masterAdminOnly === true;
+                          const checkboxLocked = locked || isTargetAdmin;
+                          const displayPerms = isTargetAdmin && !locked
+                            ? { view: true, add: !module.viewOnly, edit: !module.viewOnly, delete: !module.viewOnly }
+                            : mPerms;
                           // Real functional sub-items only
                           const children = module.subItems || [];
                           const groups = module.subItemGroups || [];
@@ -1297,8 +1344,10 @@ export default function PermissionMatrixModal({
                           const isSpecialManager = module.id === 'leads' || module.id === 'recruiter';
                           const mAccess = accessForm[module.id] || {};
                           const assignableChildren = getAssignableSubItems(module);
-                          const activeSubCount = assignableChildren.filter(s => getSubItemPerms(module.id, s.id).view).length;
-                          const isPartialSubs = activeSubCount > 0 && activeSubCount < assignableChildren.length;
+                          const activeSubCount = isTargetAdmin
+                            ? assignableChildren.length
+                            : assignableChildren.filter(s => getSubItemPerms(module.id, s.id).view).length;
+                          const isPartialSubs = !isTargetAdmin && activeSubCount > 0 && activeSubCount < assignableChildren.length;
 
                           return (
                             <React.Fragment key={module.id}>
@@ -1380,10 +1429,11 @@ export default function PermissionMatrixModal({
                                   <input
                                     type="checkbox"
                                     ref={el => { if (el) el.indeterminate = isPartialSubs; }}
-                                    checked={mPerms.view}
-                                    disabled={locked}
+                                    checked={displayPerms.view}
+                                    disabled={checkboxLocked}
+                                    title={isTargetAdmin && !locked ? 'Admin always has full access' : undefined}
                                     onChange={() => handleToggleModulePerm(module, 'view')}
-                                    className={`border-0 w-[1.1rem] h-[1.1rem] accent-sky-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                    className={`border-0 w-[1.1rem] h-[1.1rem] accent-sky-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                   />
                                 </td>
 
@@ -1394,10 +1444,11 @@ export default function PermissionMatrixModal({
                                   ) : (
                                     <input
                                       type="checkbox"
-                                      checked={mPerms.add}
-                                      disabled={locked}
+                                      checked={displayPerms.add}
+                                      disabled={checkboxLocked}
+                                      title={isTargetAdmin ? 'Admin always has full access' : undefined}
                                       onChange={() => handleToggleModulePerm(module, 'add')}
-                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-emerald-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-emerald-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                     />
                                   )}
                                 </td>
@@ -1409,10 +1460,11 @@ export default function PermissionMatrixModal({
                                   ) : (
                                     <input
                                       type="checkbox"
-                                      checked={mPerms.edit}
-                                      disabled={locked}
+                                      checked={displayPerms.edit}
+                                      disabled={checkboxLocked}
+                                      title={isTargetAdmin ? 'Admin always has full access' : undefined}
                                       onChange={() => handleToggleModulePerm(module, 'edit')}
-                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-amber-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-amber-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                     />
                                   )}
                                 </td>
@@ -1424,10 +1476,11 @@ export default function PermissionMatrixModal({
                                   ) : (
                                     <input
                                       type="checkbox"
-                                      checked={mPerms.delete}
-                                      disabled={locked}
+                                      checked={displayPerms.delete}
+                                      disabled={checkboxLocked}
+                                      title={isTargetAdmin ? 'Admin always has full access' : undefined}
                                       onChange={() => handleToggleModulePerm(module, 'delete')}
-                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-red-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                      className={`border-0 w-[1.1rem] h-[1.1rem] accent-red-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                     />
                                   )}
                                 </td>
@@ -1436,7 +1489,8 @@ export default function PermissionMatrixModal({
                                 <td className="text-center py-1.5 px-2 border-0 border-b border-solid border-line">
                                   <PlatformRowPills
                                     platforms={mAccess.platforms}
-                                    disabled={locked || !mPerms.view}
+                                    parentPlatforms={accessForm.allowed_platforms}
+                                    disabled={locked || isTargetMasterAdmin || (!isTargetAdmin && !mPerms.view)}
                                     onToggle={(pKey) => handleToggleModulePlatform(module, pKey)}
                                   />
                                 </td>
@@ -1469,51 +1523,58 @@ export default function PermissionMatrixModal({
                                         <span className="font-semibold text-muted">Quick Tab Toggles:</span>
                                         <button
                                           type="button"
+                                          disabled={isTargetAdmin}
                                           onClick={() => handleSelectAllSubItems(module, 'view', true)}
-                                          className="px-2 py-0.5 rounded-md border border-solid border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 font-semibold cursor-pointer transition-colors"
+                                          className="px-2 py-0.5 rounded-md border border-solid border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors"
                                         >
                                           All View ON
                                         </button>
                                         <button
                                           type="button"
+                                          disabled={isTargetAdmin}
                                           onClick={() => handleSelectAllSubItems(module, 'view', false)}
-                                          className="px-2 py-0.5 rounded-md border border-solid border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 font-semibold cursor-pointer transition-colors"
+                                          className="px-2 py-0.5 rounded-md border border-solid border-rose-500/25 bg-rose-500/10 hover:bg-rose-500/15 text-rose-600 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors"
                                         >
                                           All View OFF
                                         </button>
                                         <button
                                           type="button"
+                                          disabled={isTargetAdmin}
                                           onClick={() => handleSelectAllSubItems(module, 'edit', true)}
-                                          className="px-2 py-0.5 rounded-md border border-solid border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/15 text-amber-600 font-semibold cursor-pointer transition-colors"
+                                          className="px-2 py-0.5 rounded-md border border-solid border-amber-500/25 bg-amber-500/10 hover:bg-amber-500/15 text-amber-600 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors"
                                         >
                                           All Edit ON
                                         </button>
                                         <button
                                           type="button"
+                                          disabled={isTargetAdmin}
                                           onClick={() => handleSelectAllSubItems(module, 'delete', true)}
-                                          className="px-2 py-0.5 rounded-md border border-solid border-red-500/25 bg-red-500/10 hover:bg-red-500/15 text-red-600 font-semibold cursor-pointer transition-colors"
+                                          className="px-2 py-0.5 rounded-md border border-solid border-red-500/25 bg-red-500/10 hover:bg-red-500/15 text-red-600 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors"
                                         >
                                           All Delete ON
                                         </button>
                                         <span className="text-line-strong">|</span>
                                         <button
                                           type="button"
+                                          disabled={isTargetMasterAdmin}
                                           onClick={() => handleBatchSubItemsPlatform(module, 'all')}
-                                          className="px-2 py-0.5 rounded-md border border-solid border-violet-500/25 bg-violet-500/10 hover:bg-violet-500/15 text-violet-600 font-semibold cursor-pointer transition-colors"
+                                          className="px-2 py-0.5 rounded-md border border-solid border-violet-500/25 bg-violet-500/10 hover:bg-violet-500/15 text-violet-600 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors"
                                         >
                                           All Platforms
                                         </button>
                                         <button
                                           type="button"
+                                          disabled={isTargetMasterAdmin}
                                           onClick={() => handleBatchSubItemsPlatform(module, 'desktop')}
-                                          className="px-2 py-0.5 rounded-md border border-solid border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 font-semibold cursor-pointer transition-colors"
+                                          className="px-2 py-0.5 rounded-md border border-solid border-blue-500/25 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors"
                                         >
                                           Desktop Only (Web+Win)
                                         </button>
                                         <button
                                           type="button"
+                                          disabled={isTargetMasterAdmin}
                                           onClick={() => handleBatchSubItemsPlatform(module, 'mobile')}
-                                          className="px-2 py-0.5 rounded-md border border-solid border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-600 font-semibold cursor-pointer transition-colors"
+                                          className="px-2 py-0.5 rounded-md border border-solid border-emerald-500/25 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-600 font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors"
                                         >
                                           Mobile Only (And+iOS)
                                         </button>
@@ -1572,12 +1633,12 @@ export default function PermissionMatrixModal({
                                           <td className="text-center border-0 border-y border-solid border-line">
                                             <input
                                               type="checkbox"
-                                              ref={el => { if (el) el.indeterminate = groupSomeChecked; }}
-                                              checked={groupAllChecked}
-                                              disabled={locked}
-                                              title={`Toggle all tabs in ${group.label}`}
+                                              ref={el => { if (el) el.indeterminate = !isTargetAdmin && groupSomeChecked; }}
+                                              checked={isTargetAdmin ? true : groupAllChecked}
+                                              disabled={checkboxLocked}
+                                              title={isTargetAdmin ? 'Admin always has full access' : `Toggle all tabs in ${group.label}`}
                                               onChange={() => handleToggleGroupSubItems(module, group)}
-                                              className={`border-0 w-4 h-4 accent-sky-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                              className={`border-0 w-4 h-4 accent-sky-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           </td>
                                           <td
@@ -1622,10 +1683,11 @@ export default function PermissionMatrixModal({
                                         <td className="text-center border-0 border-b border-solid border-line">
                                           <input
                                             type="checkbox"
-                                            checked={subPerms.view}
-                                            disabled={locked}
+                                            checked={isTargetAdmin && !locked ? true : subPerms.view}
+                                            disabled={checkboxLocked}
+                                            title={isTargetAdmin ? 'Admin always has full access' : undefined}
                                             onChange={() => handleToggleSubItemPerm(module, sub.id, 'view')}
-                                            className={`border-0 w-4 h-4 accent-sky-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                            className={`border-0 w-4 h-4 accent-sky-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                           />
                                         </td>
                                         <td className="text-center border-0 border-b border-solid border-line">
@@ -1634,10 +1696,11 @@ export default function PermissionMatrixModal({
                                           ) : (
                                             <input
                                               type="checkbox"
-                                              checked={subPerms.add}
-                                              disabled={locked}
+                                              checked={isTargetAdmin && !locked ? true : subPerms.add}
+                                              disabled={checkboxLocked}
+                                              title={isTargetAdmin ? 'Admin always has full access' : undefined}
                                               onChange={() => handleToggleSubItemPerm(module, sub.id, 'add')}
-                                              className={`border-0 w-4 h-4 accent-emerald-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                              className={`border-0 w-4 h-4 accent-emerald-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           )}
                                         </td>
@@ -1647,10 +1710,11 @@ export default function PermissionMatrixModal({
                                           ) : (
                                             <input
                                               type="checkbox"
-                                              checked={subPerms.edit}
-                                              disabled={locked}
+                                              checked={isTargetAdmin && !locked ? true : subPerms.edit}
+                                              disabled={checkboxLocked}
+                                              title={isTargetAdmin ? 'Admin always has full access' : undefined}
                                               onChange={() => handleToggleSubItemPerm(module, sub.id, 'edit')}
-                                              className={`border-0 w-4 h-4 accent-amber-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                              className={`border-0 w-4 h-4 accent-amber-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           )}
                                         </td>
@@ -1660,18 +1724,19 @@ export default function PermissionMatrixModal({
                                           ) : (
                                             <input
                                               type="checkbox"
-                                              checked={subPerms.delete}
-                                              disabled={locked}
+                                              checked={isTargetAdmin && !locked ? true : subPerms.delete}
+                                              disabled={checkboxLocked}
+                                              title={isTargetAdmin ? 'Admin always has full access' : undefined}
                                               onChange={() => handleToggleSubItemPerm(module, sub.id, 'delete')}
-                                              className={`border-0 w-4 h-4 accent-red-600 ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+                                              className={`border-0 w-4 h-4 accent-red-600 ${checkboxLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                                             />
                                           )}
                                         </td>
                                         <td className="text-center py-1.5 px-2 border-0 border-b border-solid border-line">
                                           <PlatformRowPills
                                             platforms={subRawPlatforms}
-                                            parentPlatforms={mAccess.platforms}
-                                            disabled={locked || !subPerms.view}
+                                            parentPlatforms={resolveNormalizedPlatforms(mAccess.platforms, accessForm.allowed_platforms)}
+                                            disabled={locked || isTargetMasterAdmin || (!isTargetAdmin && !subPerms.view)}
                                             onToggle={(pKey) => handleToggleSubItemPlatform(module.id, sub.id, pKey)}
                                           />
                                         </td>

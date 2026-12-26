@@ -43,7 +43,7 @@ import ResponsiveTableResizer from './ResponsiveTableResizer';
 import GlobalSpotlightModal from './GlobalSearch/GlobalSpotlightModal';
 import SessionExpiryTracker from './SessionExpiryTracker';
 import OfflineSyncCenter from './OfflineSyncCenter';
-import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, matchesLeadPreviewStage, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
+import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, pruneOldLeadGenerations, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, matchesLeadPreviewStage, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
 import { getUserPendingAlerts } from '@/app/actions/userAlerts';
 import { storePendingModuleFilter, buildNotificationUrl, mapLeadStatusToStageCode } from '@/utils/notificationDeepLink';
 import UserNotificationPreferencesModal from '@/components/common/UserNotificationPreferencesModal';
@@ -452,10 +452,10 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
   if (tabId === 'mrp_against') return moduleAccess['mrp_against']?.view === true;
   if (tabId === 'recruiter') return moduleAccess['recruiter']?.view === true;
   if (tabId === 'joining') return moduleAccess['joining']?.view === true;
-  if (tabId === 'attendance') return moduleAccess['attendance']?.view !== false;
-  if (tabId === 'checklist') return moduleAccess['checklist']?.view !== false;
-  if (tabId === 'delegation') return moduleAccess['delegation']?.view !== false;
-  if (tabId === 'task_planner') return moduleAccess['task_planner']?.view !== false;
+  if (tabId === 'attendance') return moduleAccess['attendance']?.view === true;
+  if (tabId === 'checklist') return moduleAccess['checklist']?.view === true;
+  if (tabId === 'delegation') return moduleAccess['delegation']?.view === true;
+  if (tabId === 'task_planner') return moduleAccess['task_planner']?.view === true;
   if (tabId === 'team') return moduleAccess['team']?.view === true;
   if (tabId === 'user_management_new') return moduleAccess['user_management_new']?.view === true || moduleAccess['team']?.view === true || isAdmin;
   if (tabId === 'party' || (typeof tabId === 'string' && (tabId.startsWith('party/') || tabId.startsWith('party_')))) return moduleAccess['party']?.view === true || moduleAccess['team']?.view === true;
@@ -1064,11 +1064,11 @@ export default function CRMContainer({
       // If user does not have analytics access, redirect to first allowed module
       if (moduleAccess?.['callcenter']?.view === true) return 'callcenter';
       if (moduleAccess?.['leads']?.view === true) return 'leads';
-      if (moduleAccess?.['attendance']?.view !== false) return 'attendance';
-      if (moduleAccess?.['checklist']?.view !== false) return 'checklist';
-      if (moduleAccess?.['delegation']?.view !== false) return 'delegation';
+      if (moduleAccess?.['attendance']?.view === true) return 'attendance';
+      if (moduleAccess?.['checklist']?.view === true) return 'checklist';
+      if (moduleAccess?.['delegation']?.view === true) return 'delegation';
       const firstAllowed = Object.keys(moduleAccess || {}).find(k => moduleAccess[k]?.view === true);
-      return firstAllowed || 'leads';
+      return firstAllowed || 'home';
     }
     if (['sessions', 'shift-monitoring', 'shift-analytics', 'breakdown', 'branches', 'branch', 'headoffice', 'head-office'].includes(path) || path === 'settings' || (path && path.startsWith('settings/'))) {
       return 'settings';
@@ -1124,9 +1124,9 @@ export default function CRMContainer({
       if (isAdmin || moduleAccess?.['analytics']?.view === true) path = 'dashboard';
       else if (moduleAccess?.['callcenter']?.view === true) path = 'callcenter';
       else if (moduleAccess?.['leads']?.view === true) path = 'leads';
-      else if (moduleAccess?.['attendance']?.view !== false) path = 'attendance';
-      else if (moduleAccess?.['checklist']?.view !== false) path = 'checklist';
-      else if (moduleAccess?.['delegation']?.view !== false) path = 'delegation';
+      else if (moduleAccess?.['attendance']?.view === true) path = 'attendance';
+      else if (moduleAccess?.['checklist']?.view === true) path = 'checklist';
+      else if (moduleAccess?.['delegation']?.view === true) path = 'delegation';
       else if (moduleAccess?.['new_swan_ai']?.view === true) path = 'ai';
       else if (moduleAccess?.['aiadmin']?.view === true) path = 'aiadmin';
       else if (moduleAccess?.['aiknowledgebase']?.view === true) path = 'aiknowledgebase';
@@ -1136,7 +1136,7 @@ export default function CRMContainer({
         // Fallback to first available module access
         const firstAllowed = Object.keys(moduleAccess || {}).find(k => moduleAccess[k]?.view);
         if (firstAllowed) path = firstAllowed;
-        else path = 'leads';
+        else path = 'home';
       }
     }
     return path;
@@ -1934,6 +1934,11 @@ export default function CRMContainer({
   };
   const [syncLoadedCount, setSyncLoadedCount] = useState(0);
   const [syncTotalCount, setSyncTotalCount] = useState(0);
+  const [hasLoadedCloudCount, setHasLoadedCloudCount] = useState(false);
+  const [lastLeadSyncAt, setLastLeadSyncAt] = useState(null);
+  const [isCheckingCloudSync, setIsCheckingCloudSync] = useState(false);
+  const [cloudSyncCheckError, setCloudSyncCheckError] = useState(null);
+  const [leadSyncPhase, setLeadSyncPhase] = useState(null); // 'leads' | 'notes' | null
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
 
   useEffect(() => {
@@ -2912,9 +2917,16 @@ export default function CRMContainer({
   }, [userId, userCompany, effectiveTenantId, leadPreviewRosterScope]);
   
   const loadLeadsRef = useRef(null);
+  const checkLeadCloudCountRef = useRef(null);
   const leadSyncInFlightRef = useRef(false);
   const pendingLeadSyncRef = useRef(null);
   const realtimeNeedsCatchupRef = useRef(false);
+  const autoReconcileAttemptRef = useRef({ key: '', ts: 0 });
+  const hasLoadedCloudCountRef = useRef(false);
+  const userBranchAccessRef = useRef(userBranchAccess);
+  useEffect(() => { userBranchAccessRef.current = userBranchAccess; }, [userBranchAccess]);
+  const lastWakeSyncTsRef = useRef(0);
+  const lastDeltaAssignedCheckTsRef = useRef(0);
   const prevLeadsSigRef = useRef('');
   const initialSyncFinishedRef = useRef(false);
   const saveLeadsTimeoutRef = useRef(null);
@@ -2954,6 +2966,105 @@ export default function CRMContainer({
     const supabase = createClient();
     const removedDuringSync = new Set();
     const changedDuringSync = new Set();
+
+    // Seed last sync timestamp & cached cloud count from local manifest on mount (never during SSR).
+    try {
+      const initialMeta = JSON.parse(localStorage.getItem(`crm_leads_complete_cache_v1_${userId}`) || 'null');
+      if (initialMeta?.syncedAt) setLastLeadSyncAt(initialMeta.syncedAt);
+      if (Number.isSafeInteger(initialMeta?.cloudCount) && initialMeta.cloudCount >= 0) {
+        setSyncTotalCount(prev => (prev > 0 ? prev : initialMeta.cloudCount));
+        hasLoadedCloudCountRef.current = true;
+        setHasLoadedCloudCount(true);
+      }
+    } catch (_e) {}
+
+    // Mirror applyLeadScope rules in memory so Realtime & touched-lead merges never pollute LocalDB count.
+    const _effectScope = typeof branchScopeKey !== 'undefined' && branchScopeKey ? JSON.parse(branchScopeKey) : {};
+    const _effectIsAllBranches = _effectScope.scope === 'ALL';
+    const _effectAllowedCompanies = Array.isArray(_effectScope.allowed) ? _effectScope.allowed : [];
+    const _effectSwanList = ['nsmlr', 'nstlp', 'nstl', 'new swan group', 'swan agro', 'nse-1', 'nse-2', 'nse-6', 'nscpl', 'nsacpl'];
+    const _effectSafeEmail = typeof userEmail !== 'undefined' ? userEmail : '';
+    const _effectIsSwan = !userCompany || _effectSwanList.includes(String(userCompany).toLowerCase().trim()) || (_effectSafeEmail && _effectSafeEmail.toLowerCase().endsWith('@newswangroup.com'));
+    const _effectIsAdmin = userRole === 'admin' || userRole === 'Admin';
+    const _effectIsPrivileged = _effectIsAdmin || Boolean(moduleAccess?.leads?.is_manager) || Boolean(globalRolePermissions?.viewAll);
+    const _effectAgentCompanyFilter = (!_effectIsAdmin && !_effectIsAllBranches && _effectAllowedCompanies.length > 0)
+      ? _effectAllowedCompanies
+      : null;
+    const _effectAgentAssignees = (!_effectIsPrivileged && (userId || userName))
+      ? (typeof leadAssigneeScopeKey !== 'undefined' && leadAssigneeScopeKey ? JSON.parse(leadAssigneeScopeKey) : [userId, userName].filter(Boolean))
+      : null;
+    const _effectAgentAssigneeSet = new Set(_effectAgentAssignees || []);
+
+    const applyScopedLeadQuery = (query) => {
+      let q = query;
+      if (!_effectIsSwan && _effectScope.scope === 'MULTI' && _effectAllowedCompanies.length > 1) {
+        q = q.in('our_company', _effectAllowedCompanies);
+      } else if (!_effectIsSwan && userCompany && userCompany.trim() !== '') {
+        q = q.eq('our_company', userCompany.trim());
+      } else if (_effectAgentCompanyFilter && _effectAgentCompanyFilter.length > 0) {
+        q = _effectAgentCompanyFilter.length === 1
+          ? q.eq('our_company', _effectAgentCompanyFilter[0])
+          : q.in('our_company', _effectAgentCompanyFilter);
+      } else if ((_effectIsAdmin || _effectIsAllBranches) && _effectIsSwan) {
+        const swanCompanies = _effectAllowedCompanies.length > 0 ? _effectAllowedCompanies : ['NSMLR', 'NSTLP', 'NSTL', ''];
+        q = q.in('our_company', swanCompanies);
+      }
+      if (_effectAgentAssignees && _effectAgentAssignees.length > 0) {
+        const orParts = ['assigned_to.is.null'];
+        for (const a of _effectAgentAssignees) {
+          const clean = String(a).replace(/"/g, '').trim();
+          if (clean) orParts.push(`assigned_to.eq."${clean}"`);
+        }
+        q = q.or(orParts.join(','));
+      }
+      return q;
+    };
+
+    const matchesIncomingLeadScope = (lead) => {
+      if (!lead || !lead.id) return false;
+      const { inCompanyScope, allowDirectAssignment } = evaluateLeadCompanyScope(lead.our_company, {
+        isSwanWorkspace: _effectIsSwan,
+        userCompany,
+        adminCompanyFilter: 'All',
+        userBranchAccess: userBranchAccessRef.current,
+        isAdmin: _effectIsAdmin
+      });
+      if (!inCompanyScope && !(allowDirectAssignment && _effectAgentAssigneeSet.has(lead.assigned_to))) {
+        return false;
+      }
+      if (!_effectIsPrivileged && _effectAgentAssigneeSet.size > 0) {
+        return !lead.assigned_to || _effectAgentAssigneeSet.has(lead.assigned_to);
+      }
+      return true;
+    };
+
+    const fetchScopedLeadCloudCount = async ({ showChecking = false } = {}) => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+      if (showChecking && effectActive) setIsCheckingCloudSync(true);
+      try {
+        let countQuery = supabase
+          .from('leads')
+          .select('*', { count: 'exact', head: true });
+        countQuery = applyScopedLeadQuery(countQuery);
+        const { count, error: countError } = await countQuery;
+        if (countError) throw countError;
+        if (Number.isSafeInteger(count) && effectActive) {
+          setSyncTotalCount(count);
+          hasLoadedCloudCountRef.current = true;
+          setHasLoadedCloudCount(true);
+          setCloudSyncCheckError(null);
+        }
+        return Number.isSafeInteger(count) ? count : null;
+      } catch (e) {
+        console.warn("Failed to fetch leads count:", e);
+        if (effectActive) setCloudSyncCheckError(e?.message || 'Count check failed');
+        return null;
+      } finally {
+        if (showChecking && effectActive) setIsCheckingCloudSync(false);
+      }
+    };
+    checkLeadCloudCountRef.current = () => fetchScopedLeadCloudCount({ showChecking: true });
+
     const refreshStagePreview = generation => {
       const preview = stagePreviewStateRef.current;
       if (!preview?.stageKey || !preview.leads.length || preview.userId !== userId ||
@@ -2974,6 +3085,7 @@ export default function CRMContainer({
       changedDuringSync.clear();
       setLeadCacheScope(userId);
       setIsSyncing(true);
+      setLeadSyncPhase('leads');
       markLeadStartupTiming('sync-start', { forceFull });
       const syncStartedAt = new Date().toISOString();
       const syncStartedMs = Date.parse(syncStartedAt);
@@ -3051,48 +3163,9 @@ export default function CRMContainer({
           ? (typeof leadAssigneeScopeKey !== 'undefined' && leadAssigneeScopeKey ? JSON.parse(leadAssigneeScopeKey) : [userId, userName].filter(Boolean))
           : null;
 
-        const applyLeadScope = (query) => {
-          let q = query;
-          if (!_isSwanWorkspace && _scope.scope === 'MULTI' && _allowedLeadCompanies.length > 1) {
-            q = q.in('our_company', _allowedLeadCompanies);
-          } else if (!_isSwanWorkspace && userCompany && userCompany.trim() !== '') {
-            // Strict client workspace isolation (e.g. SuPuja Creations, Testing New Swan Group)
-            q = q.eq('our_company', userCompany.trim());
-          } else if (_agentCompanyFilter && _agentCompanyFilter.length > 0) {
-            q = _agentCompanyFilter.length === 1
-              ? q.eq('our_company', _agentCompanyFilter[0])
-              : q.in('our_company', _agentCompanyFilter);
-          } else if ((_isAdminUser || _isAllBranchesUser) && _isSwanWorkspace) {
-            // New Swan Group admins & All-Branches staff strictly download New Swan Group branches/records
-            const swanCompanies = _allowedLeadCompanies.length > 0 ? _allowedLeadCompanies : ['NSMLR', 'NSTLP', 'NSTL', ''];
-            q = q.in('our_company', swanCompanies);
-          }
-          if (_agentAssignees && _agentAssignees.length > 0) {
-            const orParts = ['assigned_to.is.null'];
-            for (const a of _agentAssignees) {
-              const clean = String(a).replace(/"/g, '').trim();
-              if (clean) orParts.push(`assigned_to.eq."${clean}"`);
-            }
-            q = q.or(orParts.join(','));
-          }
-          return q;
-        };
+        const applyLeadScope = applyScopedLeadQuery;
 
-        const fetchLeadCount = async () => {
-          try {
-            let countQuery = supabase
-              .from('leads')
-              .select('*', { count: 'exact', head: true });
-            countQuery = applyLeadScope(countQuery);
-            const { count, error: countError } = await countQuery;
-            if (countError) throw countError;
-            if (Number.isSafeInteger(count)) setSyncTotalCount(count);
-            return Number.isSafeInteger(count) ? count : 0;
-          } catch (e) {
-            console.warn("Failed to fetch leads count:", e);
-            return 0;
-          }
-        };
+        const fetchLeadCount = async () => fetchScopedLeadCloudCount({ showChecking: false });
 
         // Default to optimal 1000 pageSize to minimize HTTP requests
         let pageSize = 1000;
@@ -3161,11 +3234,15 @@ export default function CRMContainer({
           }
         };
 
-        const fetchAssignedLeads = async () => {
+        const fetchAssignedLeads = async ({ forceAgentCheck = false } = {}) => {
           // Privileged users without a company filter already fetched every assignment.
           if (!userId || (!_agentCompanyFilter && _isPrivilegedUser)) return [];
           const assignees = JSON.parse(leadAssigneeScopeKey);
-          if (!_agentCompanyFilter && assignees.length <= new Set([userId, userName].filter(Boolean)).size) return [];
+          if (!assignees.length) return [];
+          const ownCount = new Set([userId, userName].filter(Boolean)).size;
+          // Allow normal agents to catch up when forceAgentCheck is true (e.g. mount, periodic check, or count drift)
+          // even when single-row assignments did not bump updated_at.
+          if (!_agentCompanyFilter && !forceAgentCheck && assignees.length <= ownCount) return [];
           const assigned = [];
           for (let page = 0; page < 100; page++) {
             let assignedQuery = supabase
@@ -3211,10 +3288,33 @@ export default function CRMContainer({
             ? new Date(Math.max(0, new Date(lastSyncTime).getTime() - lookbackMs)).toISOString()
             : new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
+          // Always verify live cloud count (head: true, zero row egress) during Delta Sync
+          // so missing/extra drift is detected and reconciled automatically.
+          const deltaCountPromise = fetchLeadCount();
+
           // Page 0 also tells us which lead columns exist without a failing schema probe.
           const fetchPage0Promise = fetchLeadsPageWithRetry(0);
 
           const fetchDeltaNotesPromise = (async () => {
+            // For small scoped agent lists (<= 500 leads), query notes only for those lead IDs to avoid pulling all tenant notes.
+            if (!_isPrivilegedUser && baseLeads.length > 0 && baseLeads.length <= 500) {
+              const scopedIds = baseLeads.map(l => l?.id).filter(Boolean);
+              const scopedNotes = [];
+              for (let i = 0; i < scopedIds.length; i += 200) {
+                const idChunk = scopedIds.slice(i, i + 200);
+                const { data: chunk, error: sNoteErr } = await supabase
+                  .from('lead_notes')
+                  .select('id, lead_id, created_at, note_text, created_by')
+                  .in('lead_id', idChunk)
+                  .gt('created_at', deltaSince)
+                  .order('created_at', { ascending: false })
+                  .order('id')
+                  .range(0, 999);
+                if (sNoteErr) throw sNoteErr;
+                scopedNotes.push(...(chunk || []));
+              }
+              return scopedNotes;
+            }
             const allNotes = [];
             for (let page = 0; page < 100; page++) {
               const { data: chunk, error: dNoteErr } = await supabase
@@ -3260,23 +3360,31 @@ export default function CRMContainer({
             throw new Error('Delta leads exceeded 100 pages; retry without advancing sync time');
           });
 
+          // Check assigned leads for normal agents on mount / every 5 min to catch assignments
+          // whose updated_at was not bumped, even when total count stays unchanged.
+          const shouldForceAgentAssignedCheck = !_isPrivilegedUser && (Date.now() - lastDeltaAssignedCheckTsRef.current >= 5 * 60 * 1000);
+          if (shouldForceAgentAssignedCheck) {
+            lastDeltaAssignedCheckTsRef.current = Date.now();
+          }
+
           const fetchAssignedLeadsPromise = (async () => {
             try {
-              return await fetchAssignedLeads();
+              return await fetchAssignedLeads({ forceAgentCheck: shouldForceAgentAssignedCheck });
             } catch (e) {
               console.warn("Assigned leads delta fetch error:", e);
               throw e;
             }
           })();
 
-          const [page0Data, newNotes, newLeads, myAssignedLeads] = await Promise.all([
+          const [serverCloudCount, page0Data, newNotes, newLeads, myAssignedLeads] = await Promise.all([
+            deltaCountPromise,
             fetchPage0Promise,
             fetchDeltaNotesPromise,
             fetchDeltaLeadsPromise,
             fetchAssignedLeadsPromise
           ]);
 
-          // 5. Fetch updated leads from touched notes (in parallel batches)
+          // 5. Fetch updated leads from touched notes (in parallel batches, strictly scoped)
           let touchedLeads = [];
           if (newNotes.length > 0) {
             const knownIds = new Set([
@@ -3289,7 +3397,9 @@ export default function CRMContainer({
               const chunkPromises = [];
               for (let i = 0; i < touchedIds.length; i += 100) {
                 const chunk = touchedIds.slice(i, i + 100);
-                chunkPromises.push(supabase.from('leads').select('*').in('id', chunk));
+                let touchedQuery = supabase.from('leads').select('*').in('id', chunk);
+                touchedQuery = applyLeadScope(touchedQuery);
+                chunkPromises.push(touchedQuery);
               }
               try {
                 const chunkResults = await Promise.all(chunkPromises);
@@ -3323,18 +3433,34 @@ export default function CRMContainer({
 
           const hasRealChanges = hasNewLeads || hasNewNotes || hasTouchedLeads || hasAssignedChanges || hasPage0Changes;
 
+          const scheduleGuardedReconcile = (localSyncedCount) => {
+            if (!Number.isSafeInteger(serverCloudCount) || serverCloudCount === localSyncedCount) return;
+            const reconcileKey = `${serverCloudCount}:${localSyncedCount}`;
+            const now = Date.now();
+            if (autoReconcileAttemptRef.current.key === reconcileKey && (now - autoReconcileAttemptRef.current.ts) < 5 * 60 * 1000) {
+              return;
+            }
+            autoReconcileAttemptRef.current = { key: reconcileKey, ts: now };
+            pendingLeadSyncRef.current = true;
+          };
+
           if (!hasRealChanges) {
             // Absolutely zero changes on server: Preserve exact object references and avoid triggering full table re-render!
             networkPublished = true;
+            const baseSyncedCount = baseLeads.filter(l => l && l.id && !String(l.id).startsWith('__') && !l.is_offline_pending).length;
             try {
               localStorage.setItem(cacheMetaKey, JSON.stringify({
                 userId, userCompany: userCompany || '', userRole, count: baseLeads.length,
+                cloudCount: Number.isSafeInteger(serverCloudCount) ? serverCloudCount : (cacheMeta?.cloudCount ?? null),
                 syncedAt: syncStartedAt, fullSyncedAt: cacheMeta?.fullSyncedAt || syncStartedAt,
                 generation: cacheMeta?.generation || syncStartedAt
               }));
               localStorage.setItem('crm_last_lead_sync_timestamp', syncStartedAt);
+              setLastLeadSyncAt(syncStartedAt);
               refreshStagePreview(cacheMeta.generation);
             } catch (e) {}
+            // Auto-reconcile if cloud count drifted (e.g. lead assigned without bumping updated_at, or deleted/reassigned offline).
+            scheduleGuardedReconcile(baseSyncedCount);
             return;
           }
 
@@ -3420,14 +3546,18 @@ export default function CRMContainer({
             if (changedLeads.length > 0 && !await upsertLeadsLocally(changedLeads)) {
               throw new Error('IndexedDB delta write did not complete');
             }
+            const finalSyncedCount = finalMerged.filter(l => l && l.id && !String(l.id).startsWith('__') && !l.is_offline_pending).length;
             localStorage.setItem(cacheMetaKey, JSON.stringify({
               userId, userCompany: userCompany || '', userRole, count: finalMerged.length,
+              cloudCount: Number.isSafeInteger(serverCloudCount) ? serverCloudCount : (cacheMeta?.cloudCount ?? null),
               syncedAt: syncStartedAt, fullSyncedAt: cacheMeta.fullSyncedAt,
               generation: cacheMeta.generation
             }));
             localStorage.setItem('crm_last_lead_sync_timestamp', syncStartedAt);
+            setLastLeadSyncAt(syncStartedAt);
             refreshStagePreview(cacheMeta.generation);
             saveLocalLeadsPreview(finalMerged, cacheMeta.generation, userCompany, userRole, undefined, { displayFields: true }).catch(() => {});
+            scheduleGuardedReconcile(finalSyncedCount);
           } catch (e) {
             console.warn("Failed to upsert delta leads locally:", e);
           }
@@ -3460,7 +3590,7 @@ export default function CRMContainer({
 
           // 2. Fetch remaining pages of leads in parallel batches of 5 (High Concurrency Background Sync)
           const total = await countPromise;
-          const numPages = total > 0 ? Math.ceil(total / queryPageSize) : 1;
+          const numPages = (total && total > 0) ? Math.ceil(total / queryPageSize) : 1;
           const remainingPages = Array.from({ length: numPages - 1 }, (_, i) => i + 1);
           const leadsBatchSize = 5;
           
@@ -3479,7 +3609,7 @@ export default function CRMContainer({
 
           // A failed count request must not turn a 1,000-row first page into a
           // supposedly complete cache.
-          if (total === 0 && page0Data.length === queryPageSize) {
+          if (!total && page0Data.length === queryPageSize) {
             for (let page = 1; page < 100; page++) {
               const data = await fetchLeadsPageWithRetry(page);
               loadedLeads = loadedLeads.concat(data);
@@ -3512,22 +3642,49 @@ export default function CRMContainer({
           if (finalLeads.length > 0) {
             if (await saveLeadsLocally(finalLeads, syncStartedAt)) {
               try {
+                const resolvedCloudCount = Number.isSafeInteger(total) ? total : finalLeads.length;
                 localStorage.setItem(cacheMetaKey, JSON.stringify({
                   userId, userCompany: userCompany || '', userRole, count: finalLeads.length,
+                  cloudCount: resolvedCloudCount,
                   syncedAt: syncStartedAt, fullSyncedAt: syncStartedAt,
                   generation: syncStartedAt
                 }));
                 localStorage.setItem('crm_last_lead_sync_timestamp', syncStartedAt);
+                setLastLeadSyncAt(syncStartedAt);
+                setSyncTotalCount(resolvedCloudCount);
+                hasLoadedCloudCountRef.current = true;
+                setHasLoadedCloudCount(true);
+                setCloudSyncCheckError(null);
                 refreshStagePreview(syncStartedAt);
                 saveFastLeadsSnapshot(finalLeads, userId, { userCompany, userRole, displayFields: true });
                 saveLocalLeadsPreview(finalLeads, syncStartedAt, userCompany, userRole, undefined, { displayFields: true }).catch(() => {});
+                // Safely remove older generations AFTER the new generation is committed.
+                pruneOldLeadGenerations(userId, syncStartedAt).catch(() => {});
               } catch (e) {}
             } else {
               console.warn('Full lead cache write did not complete; next load will retry full sync');
             }
+          } else if (Number.isSafeInteger(total) && total === 0) {
+            // Workspace genuinely has 0 leads in Supabase: record clean empty manifest & prune stale local rows.
+            try {
+              localStorage.setItem(cacheMetaKey, JSON.stringify({
+                userId, userCompany: userCompany || '', userRole, count: 0,
+                cloudCount: 0,
+                syncedAt: syncStartedAt, fullSyncedAt: syncStartedAt,
+                generation: syncStartedAt
+              }));
+              localStorage.setItem('crm_last_lead_sync_timestamp', syncStartedAt);
+              setLastLeadSyncAt(syncStartedAt);
+              setSyncTotalCount(0);
+              hasLoadedCloudCountRef.current = true;
+              setHasLoadedCloudCount(true);
+              setCloudSyncCheckError(null);
+              pruneOldLeadGenerations(userId, syncStartedAt).catch(() => {});
+            } catch (e) {}
           }
 
           // 3. Background Scoped Notes Hydration (Non-blocking: hydrate latest notes in bounded batches across workspace leads)
+          if (effectActive) setLeadSyncPhase('notes');
           try {
             const loadedLeadIds = rawLeadsRef.current.map(l => l?.id).filter(Boolean);
             const loadedLeadIdSet = new Set(loadedLeadIds);
@@ -3622,6 +3779,7 @@ export default function CRMContainer({
         if (effectActive) {
           setLoadingLeads(false);
           setIsSyncing(false);
+          setLeadSyncPhase(null);
         }
         leadSyncInFlightRef.current = false;
         if (pendingLeadSyncRef.current !== null) {
@@ -3639,12 +3797,18 @@ export default function CRMContainer({
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'leads' }, (payload) => {
         const newRow = payload.new;
         if (!newRow || !newRow.id) return;
+        // Ignore out-of-scope leads so other branches/agents never inflate this user's LocalDB count.
+        if (!matchesIncomingLeadScope(newRow)) return;
         if (leadSyncInFlightRef.current) changedDuringSync.add(newRow.id);
         upsertLeadsLocally([{ ...newRow, lead_notes: [] }]);
         setRawLeads((current) => {
           if (current.some(item => item.id === newRow.id)) return current;
-          return [{ ...newRow, lead_notes: [] }, ...current];
+          const next = [{ ...newRow, lead_notes: [] }, ...current];
+          rawLeadsRef.current = next;
+          setSyncLoadedCount(next.length);
+          return next;
         });
+        setSyncTotalCount(prev => (hasLoadedCloudCountRef.current ? prev + 1 : prev));
         // Publish through the company/stage/team filter below.
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'leads' }, (payload) => {
@@ -3656,15 +3820,31 @@ export default function CRMContainer({
         if (lastLocalLeadUpdate && (Date.now() - lastLocalLeadUpdate < 8000)) {
           return;
         }
+        const inScope = updatedRow.our_company === undefined ? true : matchesIncomingLeadScope(updatedRow);
         setRawLeads((current) => {
           const existing = current.find(item => item.id === updatedRow.id);
+          if (!inScope) {
+            // If a lead was reassigned away or moved out of scope, remove the stale local copy.
+            if (existing && !existing.is_offline_pending) {
+              deleteLeadLocally(updatedRow.id);
+              const next = current.filter(item => item.id !== updatedRow.id);
+              rawLeadsRef.current = next;
+              setSyncLoadedCount(next.length);
+              setSyncTotalCount(prev => (hasLoadedCloudCountRef.current && prev > 0 ? prev - 1 : prev));
+              return next;
+            }
+            return current;
+          }
           // If row in memory already has matching status, updated_at, assigned_to and deletion state, skip redundant update
           if (existing && existing.status === updatedRow.status && existing.updated_at === updatedRow.updated_at && existing.assigned_to === updatedRow.assigned_to && (existing.registration_deleted_at || null) === (updatedRow.registration_deleted_at || null)) {
             return current;
           }
           if (updatedRow.registration_deleted_at) {
             deleteLeadLocally(updatedRow.id);
-            return current.filter(item => item.id !== updatedRow.id);
+            const next = current.filter(item => item.id !== updatedRow.id);
+            rawLeadsRef.current = next;
+            setSyncLoadedCount(next.length);
+            return next;
           }
           let target = null;
           let updated;
@@ -3683,6 +3863,8 @@ export default function CRMContainer({
           if (target) {
             upsertLeadsLocally([target]);
           }
+          rawLeadsRef.current = updated;
+          setSyncLoadedCount(updated.length);
           return updated;
         });
         // Assignment changes must pass the current visibility filter as well.
@@ -3692,7 +3874,14 @@ export default function CRMContainer({
         if (deletedId) {
           if (leadSyncInFlightRef.current) removedDuringSync.add(deletedId);
           deleteLeadLocally(deletedId);
-          setRawLeads((current) => current.filter(item => item.id !== deletedId));
+          setRawLeads((current) => {
+            if (!current.some(item => item.id === deletedId)) return current;
+            const next = current.filter(item => item.id !== deletedId);
+            rawLeadsRef.current = next;
+            setSyncLoadedCount(next.length);
+            setSyncTotalCount(prev => (hasLoadedCloudCountRef.current && prev > 0 ? prev - 1 : prev));
+            return next;
+          });
           setLeads((current) => current.filter(item => item.id !== deletedId));
         }
       })
@@ -3755,7 +3944,10 @@ export default function CRMContainer({
     const handleOfflineQueueChanged = async () => {
       const cached = await getLocalLeads();
       if (cached && cached.length > 0) {
-        setRawLeads(cached.sort(sortLeadsByDateDesc));
+        const sorted = cached.sort(sortLeadsByDateDesc);
+        rawLeadsRef.current = sorted;
+        setRawLeads(sorted);
+        setSyncLoadedCount(sorted.length);
       }
     };
 
@@ -3771,6 +3963,7 @@ export default function CRMContainer({
           localStorage.setItem(`crm_leads_complete_cache_v1_${userId}`, 'null');
         } catch (e) {}
       }
+      autoReconcileAttemptRef.current = { key: '', ts: 0 };
       if (loadLeadsRef.current) {
         loadLeadsRef.current(true);
       }
@@ -3782,7 +3975,18 @@ export default function CRMContainer({
       }
     };
 
-    // Background Periodic Delta Sync: every 3 minutes, silently pull delta updates into Local DB
+    const handleWakeCatchup = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastWakeSyncTsRef.current < 30000) return;
+      lastWakeSyncTsRef.current = now;
+      if (loadLeadsRef.current) {
+        loadLeadsRef.current(false);
+      }
+    };
+
+    // Background Periodic Delta Sync: every 3 minutes, silently pull delta updates & check cloud count
     const deltaSyncInterval = setInterval(() => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       if (loadLeadsRef.current) {
@@ -3794,11 +3998,15 @@ export default function CRMContainer({
     window.addEventListener('supuja_offline_queue_changed', handleOfflineQueueChanged);
     window.addEventListener('crm_leads_imported', handleLeadsImported);
     window.addEventListener('crm_force_full_sync', handleForceFullSync);
+    window.addEventListener('online', handleWakeCatchup);
+    window.addEventListener('focus', handleWakeCatchup);
+    document.addEventListener('visibilitychange', handleWakeCatchup);
 
     return () => {
       effectActive = false;
       pendingLeadSyncRef.current = null;
       if (loadLeadsRef.current === loadLeads) loadLeadsRef.current = null;
+      checkLeadCloudCountRef.current = null;
       clearInterval(deltaSyncInterval);
       if (saveLeadsTimeoutRef.current) clearTimeout(saveLeadsTimeoutRef.current);
       supabase.removeChannel(channel);
@@ -3806,8 +4014,79 @@ export default function CRMContainer({
       window.removeEventListener('supuja_offline_queue_changed', handleOfflineQueueChanged);
       window.removeEventListener('crm_leads_imported', handleLeadsImported);
       window.removeEventListener('crm_force_full_sync', handleForceFullSync);
+      window.removeEventListener('online', handleWakeCatchup);
+      window.removeEventListener('focus', handleWakeCatchup);
+      document.removeEventListener('visibilitychange', handleWakeCatchup);
     };
   }, [hasLeadsAccess, userId, userCompany, userName, userRole, leadAssigneeScopeKey, branchScopeKey, moduleAccess?.leads?.is_manager, globalRolePermissions?.viewAll]);
+
+  const handleCheckLeadCloudSync = React.useCallback(async () => {
+    if (!hasLeadsAccess || !checkLeadCloudCountRef.current) return null;
+    return checkLeadCloudCountRef.current();
+  }, [hasLeadsAccess]);
+
+  const handleSyncMissingLeads = React.useCallback(() => {
+    if (!hasLeadsAccess) return;
+    autoReconcileAttemptRef.current = { key: '', ts: 0 };
+    if (loadLeadsRef.current) {
+      loadLeadsRef.current(true);
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('crm_force_full_sync'));
+    }
+  }, [hasLeadsAccess]);
+
+  const pendingOfflineLeadCount = useMemo(
+    () => (Array.isArray(rawLeads) ? rawLeads.filter(l => l && l.is_offline_pending).length : 0),
+    [rawLeads]
+  );
+
+  const localSyncedLeadCount = useMemo(() => {
+    if (Array.isArray(rawLeads) && rawLeads.length > 0) {
+      return rawLeads.filter(l => l && l.id && !String(l.id).startsWith('__') && !l.is_offline_pending).length;
+    }
+    return Math.max(0, syncLoadedCount - pendingOfflineLeadCount);
+  }, [rawLeads, syncLoadedCount, pendingOfflineLeadCount]);
+
+  const leadCloudSyncStatus = useMemo(() => {
+    const cloudCount = hasLoadedCloudCount ? syncTotalCount : (syncTotalCount > 0 ? syncTotalCount : null);
+    const localCount = isSyncing ? syncLoadedCount : localSyncedLeadCount;
+    if (cloudCount === null) {
+      return {
+        hasLeadsAccess,
+        localCount,
+        cloudCount: null,
+        percent: null,
+        missingCount: 0,
+        extraCount: 0,
+        pendingOfflineLeads: pendingOfflineLeadCount,
+        lastSyncedAt: lastLeadSyncAt,
+        isChecking: isCheckingCloudSync,
+        isSyncing,
+        error: cloudSyncCheckError
+      };
+    }
+    const missingCount = Math.max(0, cloudCount - localCount);
+    const extraCount = Math.max(0, localCount - cloudCount);
+    const percent = cloudCount === 0 && localCount === 0
+      ? 100
+      : cloudCount > 0 && localCount === 0
+        ? 0
+        : Math.min(100, Math.round((Math.min(localCount, cloudCount) / Math.max(localCount, cloudCount)) * 100));
+    return {
+      hasLeadsAccess,
+      localCount,
+      cloudCount,
+      percent,
+      missingCount,
+      extraCount,
+      pendingOfflineLeads: pendingOfflineLeadCount,
+      lastSyncedAt: lastLeadSyncAt,
+      isChecking: isCheckingCloudSync,
+      isSyncing,
+      syncPhase: leadSyncPhase,
+      error: cloudSyncCheckError
+    };
+  }, [hasLeadsAccess, hasLoadedCloudCount, syncTotalCount, isSyncing, syncLoadedCount, localSyncedLeadCount, pendingOfflineLeadCount, lastLeadSyncAt, isCheckingCloudSync, leadSyncPhase, cloudSyncCheckError]);
 
   const handleOfflineSyncComplete = React.useCallback(() => {
     if (loadLeadsRef.current) {
@@ -7054,9 +7333,9 @@ export default function CRMContainer({
   const showAiChatbotModule = canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view);
   const showCallCenterModule = Boolean(canOpenCallingDesk || canOpenCallContacts);
   const showAiVoiceModule = aiVoiceSubpages.length > 0;
-  const showAttendanceModule = canShowSidebarModule('attendance', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['attendance']?.view);
-  const showChecklistModule = canShowSidebarModule('checklist', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['checklist']?.view !== false);
-  const showDelegationModule = canShowSidebarModule('delegation', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['delegation']?.view !== false);
+  const showAttendanceModule = canShowSidebarModule('attendance', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['attendance']?.view === true);
+  const showChecklistModule = canShowSidebarModule('checklist', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['checklist']?.view === true);
+  const showDelegationModule = canShowSidebarModule('delegation', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['delegation']?.view === true);
   const showTaskPlannerModule = canShowSidebarModule(
     'task_planner',
     isFeatureEntitled('task_planner', effectiveTenantEntitlements, effectiveTenantId) &&
@@ -7106,6 +7385,44 @@ export default function CRMContainer({
     path: pathname || initialRoute, recruiterStages: recruiterPipelineStages, voicePages: aiVoiceSubpages,
     orderStage: orderPipelineStage, complaintStage: complaintStageFilter,
   });
+
+  // Track every page & sub-tab visit in Audit Logs (debounced, deduplicated, non-blocking)
+  const lastLoggedPageRef = useRef({ key: '', ts: 0 });
+  const recentPageLogTsRef = useRef(new Map());
+  useEffect(() => {
+    if (!isMounted || !userId || !activeTab) return;
+    if (isThemePreview) return;
+    const moduleId = String(heading?.id || activeTab || '').trim();
+    const pageTitle = String(heading?.page || activeTab || 'Dashboard').trim();
+    const subTitle = String(heading?.subpage || '').trim();
+    const pageKey = `${moduleId}::${pageTitle}::${subTitle}`;
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : String(pathname || initialRoute || '');
+
+    const timer = setTimeout(() => {
+      const now = Date.now();
+      if (lastLoggedPageRef.current.key === pageKey) return;
+      const lastSameTs = recentPageLogTsRef.current.get(pageKey) || 0;
+      if (now - lastSameTs < 15000) return;
+
+      lastLoggedPageRef.current = { key: pageKey, ts: now };
+      recentPageLogTsRef.current.set(pageKey, now);
+      if (recentPageLogTsRef.current.size > 100) {
+        const oldestKey = recentPageLogTsRef.current.keys().next().value;
+        if (oldestKey !== undefined) recentPageLogTsRef.current.delete(oldestKey);
+      }
+
+      const displayTarget = subTitle ? `${pageTitle} → ${subTitle}` : pageTitle;
+      const targetWithPath = currentPath ? `${displayTarget} (${currentPath})` : displayTarget;
+      logAuditAction({
+        action: 'Page Visit',
+        module: 'navigation',
+        target: targetWithPath
+      }).catch(() => {});
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [isMounted, userId, activeTab, heading?.id, heading?.page, heading?.subpage, pathname, initialRoute, isThemePreview]);
+
   const searchShortcut = isMounted && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
   const canManageSaaSBilling = !isMasterAdmin && ['admin', 'tenant_admin', 'superadmin'].includes(String(userRole || '').trim().toLowerCase());
@@ -9675,7 +9992,7 @@ export default function CRMContainer({
                       if (INTEGRATION_PAGE_IDS.includes(item.id)) {
                         return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey).view === true;
                       }
-                      return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey)?.view !== false;
+                      return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey)?.view === true;
                     };
 
                     return SETTINGS_NAV_GROUPS.map(group => {
@@ -11253,7 +11570,19 @@ export default function CRMContainer({
             </div>
 
             {/* Global Offline Mode Status & Sync Center Pill */}
-            <OfflineSyncCenter onSyncComplete={handleOfflineSyncComplete} triggerClassName={shellStyles.syncButton} />
+            <OfflineSyncCenter
+              onSyncComplete={handleOfflineSyncComplete}
+              triggerClassName={shellStyles.syncButton}
+              userId={userId}
+              userEmail={userEmail}
+              tenantId={effectiveTenantId}
+              isAdmin={isAdmin}
+              isMasterAdmin={isMasterAdmin}
+              moduleAccess={moduleAccess}
+              cloudSyncStatus={leadCloudSyncStatus}
+              onCheckCloudSync={handleCheckLeadCloudSync}
+              onSyncMissing={handleSyncMissingLeads}
+            />
 
             {/* Live Session Inactivity Expiry Countdown & Mouse Tracker (Desktop) */}
             {!isThemePreview && (

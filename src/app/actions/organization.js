@@ -2,6 +2,7 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
+import { logAuditAction } from '@/app/actions/audit';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -43,6 +44,7 @@ export async function createCompany(companyData, tenantId = DEFAULT_TENANT_ID) {
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Create Company', `Created company: ${data?.name || companyData?.name || 'Company'}`).catch(() => {});
   return data;
 }
 
@@ -78,6 +80,7 @@ export async function createWmsDepartment(deptData, tenantId = DEFAULT_TENANT_ID
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Create Department', `Created WMS department: ${data?.name || deptData?.name || code} (${code})`).catch(() => {});
   return data;
 }
 
@@ -93,6 +96,7 @@ export async function createSubDepartment(subDeptData, tenantId = DEFAULT_TENANT
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Create Sub-Department', `Created sub-department: ${data?.name || subDeptData?.name || code} (${code})`).catch(() => {});
   return data;
 }
 
@@ -128,5 +132,6 @@ export async function createWorkLocation(locationData, tenantId = DEFAULT_TENANT
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Create Work Location', `Created work location: ${data?.name || locationData?.name || code} (${code})`).catch(() => {});
   return data;
 }

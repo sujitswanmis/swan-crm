@@ -1032,6 +1032,151 @@ export async function clearLocalLeadsCache() {
 }
 
 /**
+ * Safely deletes stale lead cache rows from older generations for a single user scope.
+ * Always called AFTER the new generation finishes saving so offline cache is never lost.
+ * Never touches other users' rows or rows marked is_offline_pending.
+ */
+export async function pruneOldLeadGenerations(cacheScope, keepGeneration) {
+  if (!cacheScope || !keepGeneration) return 0;
+  try {
+    const db = await openOfflineDB();
+    if (!db) return 0;
+    return await new Promise((resolve) => {
+      let deleted = 0;
+      let tx;
+      try {
+        tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
+        const store = tx.objectStore(STORES.LEADS_CACHE);
+        const cursorReq = store.openCursor();
+        cursorReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (!cursor) return;
+          const row = cursor.value;
+          const belongsToScope = row && row.__cacheScope === cacheScope;
+          const isStaleGen = belongsToScope && row.__cacheGeneration !== keepGeneration;
+          if (isStaleGen && !row.is_offline_pending) {
+            try {
+              cursor.delete();
+              deleted++;
+            } catch (_e) {}
+          }
+          cursor.continue();
+        };
+        cursorReq.onerror = () => resolve(deleted);
+        tx.oncomplete = () => resolve(deleted);
+        tx.onerror = () => resolve(deleted);
+        tx.onabort = () => resolve(deleted);
+      } catch (_txErr) {
+        resolve(deleted);
+      }
+    });
+  } catch (err) {
+    console.warn('Failed to prune old lead cache generations:', err);
+    return 0;
+  }
+}
+
+/**
+ * Read-only summary of local IndexedDB cache counts for the Offline Sync Center.
+ * Counts only real lead rows (excluding preview/bucket/meta keys) for the active scope+generation.
+ */
+export async function getLocalCacheStats(userId = '', userEmail = '') {
+  const scope = userId || getLeadCacheScope() || '';
+  let meta = null;
+  if (scope && typeof window !== 'undefined') {
+    try {
+      meta = JSON.parse(localStorage.getItem(`crm_leads_complete_cache_v1_${scope}`) || 'null');
+    } catch (_e) {}
+  }
+  const generation = meta?.generation || null;
+  const emailScope = String(userEmail || '').trim().toLowerCase();
+
+  const stats = {
+    leadsCount: 0,
+    offlinePendingLeadsCount: 0,
+    checklistsCount: 0,
+    delegationsCount: 0,
+    meta,
+    storageUsageBytes: null,
+    storageQuotaBytes: null
+  };
+
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+      const est = await navigator.storage.estimate();
+      if (Number.isFinite(est?.usage)) stats.storageUsageBytes = est.usage;
+      if (Number.isFinite(est?.quota)) stats.storageQuotaBytes = est.quota;
+    }
+  } catch (_e) {}
+
+  try {
+    const db = await openOfflineDB();
+    if (!db) return stats;
+
+    await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(
+          [STORES.LEADS_CACHE, STORES.CHECKLIST_CACHE, STORES.DELEGATION_CACHE],
+          'readonly'
+        );
+        const leadsStore = tx.objectStore(STORES.LEADS_CACHE);
+        const checklistStore = tx.objectStore(STORES.CHECKLIST_CACHE);
+        const delegationStore = tx.objectStore(STORES.DELEGATION_CACHE);
+
+        const countLeadsFast = () => {
+          const rangeFactory = typeof window !== 'undefined' ? (window.IDBKeyRange || globalThis.IDBKeyRange) : globalThis.IDBKeyRange;
+          const scopedIndex = scope && generation && rangeFactory && leadsStore.indexNames?.contains('scopeGeneration')
+            ? leadsStore.index('scopeGeneration')
+            : null;
+          // Use B-tree index count() (<2ms) instead of deserializing 55k+ full lead objects via openCursor().
+          const req = scopedIndex
+            ? scopedIndex.count(rangeFactory.only([scope, generation]))
+            : leadsStore.count();
+          req.onsuccess = () => {
+            const rawCount = Number(req.result) || 0;
+            // Subtract preview metadata row(s) if meta.count already tracks exact real lead count.
+            stats.leadsCount = (Number.isSafeInteger(meta?.count) && meta.count >= 0 && rawCount >= meta.count && rawCount - meta.count <= 20)
+              ? meta.count
+              : rawCount;
+          };
+          req.onerror = () => {};
+        };
+
+        const countByEmail = (store, fieldName, onDone) => {
+          const req = store.openCursor();
+          let count = 0;
+          req.onsuccess = (ev) => {
+            const cursor = ev.target.result;
+            if (!cursor) {
+              onDone(count);
+              return;
+            }
+            const row = cursor.value;
+            if (!emailScope || String(row?.[fieldName] || '').trim().toLowerCase() === emailScope) {
+              count++;
+            }
+            cursor.continue();
+          };
+          req.onerror = () => onDone(count);
+        };
+
+        countLeadsFast();
+        countByEmail(checklistStore, '__offlineUserEmail', (n) => { stats.checklistsCount = n; });
+        countByEmail(delegationStore, '__offlineUserEmail', (n) => { stats.delegationsCount = n; });
+
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      } catch (_e) {
+        resolve();
+      }
+    });
+  } catch (_err) {}
+
+  return stats;
+}
+
+/**
  * Read cached leads from IndexedDB with cursor stream fallback for mobile WebKit IPC limits
  */
 export async function getLocalLeads({ onPreview, onTiming, displayFields = false, userCompany, userRole } = {}) {
@@ -1223,14 +1368,36 @@ export async function saveChecklistsLocally(checklists, userEmail = '') {
 
     const tx = db.transaction(STORES.CHECKLIST_CACHE, 'readwrite');
     const store = tx.objectStore(STORES.CHECKLIST_CACHE);
-    
-    store.clear();
-    checklists.forEach((item, idx) => {
-      if (item) {
-        const id = item.id || (item.template?.id ? `${item.template.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}` : `chk_${idx}`);
-        store.put({ ...item, id, __offlineUserEmail: String(userEmail).trim().toLowerCase() });
-      }
-    });
+    const scope = String(userEmail || '').trim().toLowerCase();
+
+    const writeRows = () => {
+      checklists.forEach((item, idx) => {
+        if (item) {
+          const id = item.id || (item.template?.id ? `${item.template.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}` : `chk_${idx}`);
+          store.put({ ...item, id, __offlineUserEmail: scope });
+        }
+      });
+    };
+
+    if (scope) {
+      // Only replace the current user's cached rows so another user on the same browser keeps their cache.
+      const cursorReq = store.openCursor();
+      cursorReq.onsuccess = (ev) => {
+        const cursor = ev.target.result;
+        if (cursor) {
+          if (String(cursor.value?.__offlineUserEmail || '').trim().toLowerCase() === scope) {
+            cursor.delete();
+          }
+          cursor.continue();
+        } else {
+          writeRows();
+        }
+      };
+      cursorReq.onerror = () => writeRows();
+    } else {
+      store.clear();
+      writeRows();
+    }
 
     return new Promise((resolve) => {
       tx.oncomplete = () => resolve(true);
@@ -1277,14 +1444,36 @@ export async function saveDelegationTasksLocally(tasks, userEmail = '') {
 
     const tx = db.transaction(STORES.DELEGATION_CACHE, 'readwrite');
     const store = tx.objectStore(STORES.DELEGATION_CACHE);
-    
-    store.clear();
-    tasks.forEach((t, idx) => {
-      if (t) {
-        const id = t.id || t.task_id || t.uuid || `del_${idx}`;
-        store.put({ ...t, id, __offlineUserEmail: String(userEmail).trim().toLowerCase() });
-      }
-    });
+    const scope = String(userEmail || '').trim().toLowerCase();
+
+    const writeRows = () => {
+      tasks.forEach((t, idx) => {
+        if (t) {
+          const id = t.id || t.task_id || t.uuid || `del_${idx}`;
+          store.put({ ...t, id, __offlineUserEmail: scope });
+        }
+      });
+    };
+
+    if (scope) {
+      // Only replace the current user's cached rows so another user on the same browser keeps their cache.
+      const cursorReq = store.openCursor();
+      cursorReq.onsuccess = (ev) => {
+        const cursor = ev.target.result;
+        if (cursor) {
+          if (String(cursor.value?.__offlineUserEmail || '').trim().toLowerCase() === scope) {
+            cursor.delete();
+          }
+          cursor.continue();
+        } else {
+          writeRows();
+        }
+      };
+      cursorReq.onerror = () => writeRows();
+    } else {
+      store.clear();
+      writeRows();
+    }
 
     return new Promise((resolve) => {
       tx.oncomplete = () => resolve(true);
@@ -1376,48 +1565,65 @@ export async function enqueueOfflineAction(actionType, entityType, payload) {
       return null;
     }
 
-    // Also optimistically save to local leads cache if it's a lead
+    // Also optimistically save to local leads cache if it's a lead, and wait for commit
+    // so supuja_offline_queue_changed listeners always read the updated row.
     if (entityType === 'lead') {
       try {
-        const cacheTx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
-        const cacheStore = cacheTx.objectStore(STORES.LEADS_CACHE);
-        if (actionType === 'update' && payload.id) {
-          const getReq = cacheStore.get(payload.id);
-          getReq.onsuccess = () => {
-            const existing = getReq.result || {};
-            const nowIso = payload.updated_at || new Date().toISOString();
-            const existingNotes = Array.isArray(existing.lead_notes) ? [...existing.lead_notes] : [];
-            if (payload.noteText || payload.remarks) {
-              const noteText = payload.noteText || payload.remarks;
-              existingNotes.unshift({
-                id: `local_note_${Date.now()}`,
-                lead_id: payload.id,
-                note_text: noteText,
-                created_by: payload.actor || payload.userName || 'System',
-                created_at: nowIso
+        const cacheScope = getLeadCacheScope() || 'default';
+        const cacheGeneration = getLeadCacheGeneration(cacheScope) || 'default';
+        await new Promise((resolve) => {
+          try {
+            const cacheTx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
+            const cacheStore = cacheTx.objectStore(STORES.LEADS_CACHE);
+            cacheTx.oncomplete = () => resolve(true);
+            cacheTx.onerror = () => resolve(false);
+            cacheTx.onabort = () => resolve(false);
+            if (actionType === 'update' && payload.id) {
+              const getReq = cacheStore.get(payload.id);
+              getReq.onsuccess = () => {
+                const existing = getReq.result || {};
+                const nowIso = payload.updated_at || new Date().toISOString();
+                const existingNotes = Array.isArray(existing.lead_notes) ? [...existing.lead_notes] : [];
+                if (payload.noteText || payload.remarks) {
+                  const noteText = payload.noteText || payload.remarks;
+                  existingNotes.unshift({
+                    id: `local_note_${Date.now()}`,
+                    lead_id: payload.id,
+                    note_text: noteText,
+                    created_by: payload.actor || payload.userName || 'System',
+                    created_at: nowIso
+                  });
+                }
+                cacheStore.put({
+                  ...existing,
+                  ...payload,
+                  lead_notes: existingNotes,
+                  is_offline_pending: true,
+                  updated_at: nowIso,
+                  last_timestamp: nowIso,
+                  latest_remark: payload.latest_remark || payload.noteText || payload.remarks || existing.latest_remark || '',
+                  __cacheScope: cacheScope,
+                  __cacheGeneration: cacheGeneration
+                });
+              };
+              getReq.onerror = () => resolve(false);
+            } else {
+              const nowIso = payload.created_at || new Date().toISOString();
+              cacheStore.put({
+                ...payload,
+                id: payload.id || queueItem.queueId,
+                is_offline_pending: true,
+                created_at: nowIso,
+                updated_at: nowIso,
+                last_timestamp: nowIso,
+                __cacheScope: cacheScope,
+                __cacheGeneration: cacheGeneration
               });
             }
-            cacheStore.put({
-              ...existing,
-              ...payload,
-              lead_notes: existingNotes,
-              is_offline_pending: true,
-              updated_at: nowIso,
-              last_timestamp: nowIso,
-              latest_remark: payload.latest_remark || payload.noteText || payload.remarks || existing.latest_remark || ''
-            });
-          };
-        } else {
-          const nowIso = payload.created_at || new Date().toISOString();
-          cacheStore.put({
-            ...payload,
-            id: payload.id || queueItem.queueId,
-            is_offline_pending: true,
-            created_at: nowIso,
-            updated_at: nowIso,
-            last_timestamp: nowIso
-          });
-        }
+          } catch (_txErr) {
+            resolve(false);
+          }
+        });
       } catch (e) {}
     }
 
@@ -1548,7 +1754,7 @@ export async function removeQueueItem(queueId, syncedData = null) {
 export const VALID_LEAD_DB_COLUMNS = new Set([
   'id', 'lead_ref_id', 'lead_date', 'name', 'company', 'our_company',
   'email', 'phone', 'status', 'client_status', 'priority', 'deal_value', 'source',
-  'source_name', 'assigned_to', 'created_by', 'entry_by', 'created_at',
+  'source_name', 'assigned_to', 'created_by', 'entry_by', 'created_at', 'updated_at',
   'follow_up_date', 'business_type', 'business_gst', 'business_contact_1',
   'business_contact_2', 'business_alt_1', 'business_alt_2', 'business_email_1',
   'business_email_2', 'business_alt_email_1', 'business_alt_email_2',
@@ -1714,6 +1920,9 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
           const noteText = item.payload.noteText || item.payload.remarks;
           const actor = item.payload.created_by || item.payload.actor || 'System';
           const cleanPayload = sanitizeLeadPayloadForDb(item.payload, true);
+          if (Object.keys(cleanPayload).length > 0 && !cleanPayload.updated_at) {
+            cleanPayload.updated_at = item.payload?.updated_at || new Date().toISOString();
+          }
 
           if (Object.keys(cleanPayload).length > 0) {
             let updateError = null;

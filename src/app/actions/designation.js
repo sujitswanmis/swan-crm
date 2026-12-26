@@ -2,6 +2,7 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } from '@/lib/serverAuthGuard';
+import { logAuditAction } from '@/app/actions/audit';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -46,6 +47,7 @@ export async function createDesignation(designationData, tenantId = DEFAULT_TENA
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Create Designation', `Created designation: ${data?.designation_name || designationCode} (${designationCode})`).catch(() => {});
   return data;
 }
 
@@ -64,5 +66,6 @@ export async function updateDesignation(id, updates) {
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Update Designation', `Updated designation: ${data?.designation_name || id}`).catch(() => {});
   return data;
 }

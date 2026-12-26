@@ -257,7 +257,7 @@ export default function UserManagementContainer({
   const handleSaveRole = async details => {
     setSavingRole(true);
     try {
-      const { assignedUserIds = [], id: roleId, ...rolePayload } = details;
+      const { assignedUserIds = [], id: roleId, isDraft = false, ...rolePayload } = details;
       const matchedExisting = roleTemplates.find(r => r.name?.trim().toLowerCase() === rolePayload.name?.trim().toLowerCase());
       const targetRoleId = roleId || editingRole?.id || matchedExisting?.id;
       const isUpdating = Boolean(targetRoleId);
@@ -267,21 +267,35 @@ export default function UserManagementContainer({
         result = await updateRoleTemplate({ id: targetRoleId, ...rolePayload });
         if (!result.success) throw new Error(result.error || 'Could not update role template.');
         setRoleTemplates(previous => previous.map(r => r.id === targetRoleId ? result.role : r).sort((a, b) => a.name.localeCompare(b.name)));
-        showToast(`Role template "${result.role.name}" updated successfully!`, 'success');
-        setRoleSaveBanner(`Role template "${result.role.name}" updated successfully!`);
+        showToast(
+          isDraft ? `Role "${result.role.name}" saved as draft!` : `Role template "${result.role.name}" updated successfully!`,
+          'success'
+        );
+        setRoleSaveBanner(
+          isDraft
+            ? `Role "${result.role.name}" saved as draft! Edit and publish it whenever ready.`
+            : `Role template "${result.role.name}" updated successfully!`
+        );
       } else {
         result = await createRoleTemplate(rolePayload);
         if (!result.success) throw new Error(result.error || 'Could not create role.');
         setRoleTemplates(previous => [...previous, result.role].sort((a, b) => a.name.localeCompare(b.name)));
-        showToast(`Role template "${result.role.name}" saved successfully!`, 'success');
-        setRoleSaveBanner(`Role template "${result.role.name}" saved successfully! You can inspect its capabilities below and assign it to staff members.`);
+        showToast(
+          isDraft ? `Role "${result.role.name}" saved as draft!` : `Role template "${result.role.name}" saved successfully!`,
+          'success'
+        );
+        setRoleSaveBanner(
+          isDraft
+            ? `Role "${result.role.name}" saved as draft! Edit and publish it whenever ready.`
+            : `Role template "${result.role.name}" saved successfully! You can inspect its capabilities below and assign it to staff members.`
+        );
       }
 
       const activeKey = `custom:${result.role.id}`;
       setSelectedRoleKey(activeKey);
 
-      // If user selected staff members to assign this role to immediately
-      if (Array.isArray(assignedUserIds) && assignedUserIds.length > 0) {
+      // If user selected staff members to assign this role to immediately (skip for drafts)
+      if (!isDraft && Array.isArray(assignedUserIds) && assignedUserIds.length > 0) {
         let assignedCount = 0;
         let lastAssignError = '';
         for (const uid of assignedUserIds) {

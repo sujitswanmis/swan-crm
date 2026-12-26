@@ -106,7 +106,25 @@ async function logTelemetryStateChanges(admin, { previous = null, next = null, s
     }
 
     if (events.length === 0) return;
-    const { error } = await admin.from('employee_telemetry_events').insert(events);
+    // 15s same-user/same-event dedupe guard prevents duplicate rows from concurrent heartbeats
+    const sinceIso = new Date(Math.max(0, Date.parse(recordedAt) - 15000)).toISOString();
+    let dedupedEvents = events;
+    try {
+      const { data: recentRows } = await admin
+        .from('employee_telemetry_events')
+        .select('event_type, recorded_at')
+        .eq('user_id', base.user_id)
+        .gte('recorded_at', sinceIso)
+        .limit(30);
+      if (Array.isArray(recentRows) && recentRows.length > 0) {
+        const recentTypes = new Set(recentRows.map((r) => r.event_type));
+        dedupedEvents = events.filter((ev) => !recentTypes.has(ev.event_type));
+      }
+    } catch {
+      // Non-blocking dedupe lookup
+    }
+    if (dedupedEvents.length === 0) return;
+    const { error } = await admin.from('employee_telemetry_events').insert(dedupedEvents);
     if (error && !isMissingTelemetryEventsError(error)) {
       // Non-blocking audit log
     }

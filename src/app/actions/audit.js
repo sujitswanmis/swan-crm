@@ -442,7 +442,17 @@ export async function getAuditLogs({
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
-    const buildAuditLogsQuery = (includePlatformCols) => {
+    const MODULE_TABLE_KEYS = ['finance_gst', 'payroll', 'compliance_assets', 'integrations'];
+    const requestedModLower = String(module || 'all').toLowerCase().trim();
+    const isOnlyModuleTable = MODULE_TABLE_KEYS.includes(requestedModLower);
+    const shouldQueryMainAudit = !isOnlyModuleTable;
+    const includeModuleTables = (requestedModLower === 'all' || isOnlyModuleTable)
+      && (!timeOfDay || timeOfDay === 'all')
+      && (normalizedPlatformFilter === 'all' || normalizedPlatformFilter === PLATFORM_LABELS.LEGACY || normalizedPlatformFilter === PLATFORM_LABELS.SYSTEM);
+
+    const mergeFetchLimit = Math.min(Math.max(from + pageSize, 100), 1000);
+
+    const buildAuditLogsQuery = (includePlatformCols, forMerge = false) => {
       let query = adminClient
         .from('audit_logs')
         .select('*', { count: 'exact' });
@@ -513,6 +523,8 @@ export async function getAuditLogs({
           query = query.or('action.ilike.%setting%,action.ilike.%profile%,action.ilike.%config%,action.ilike.%branch%,action.ilike.%department%,action.ilike.%product%,action.ilike.%offline%,action.ilike.%custom field%,action.ilike.%notification%,target.ilike.%setting%,target.ilike.%config%,target.ilike.%branch%,target.ilike.%department%');
         } else if (modLower === 'reports' || modLower.includes('report') || modLower.includes('data')) {
           query = query.or('action.ilike.%report%,action.ilike.%export%,action.ilike.%import%,action.ilike.%download%,target.ilike.%report%,target.ilike.%export%,target.ilike.%import%');
+        } else if (modLower === 'navigation' || modLower === 'page_visit' || modLower === 'page_visits') {
+          query = query.or('action.ilike.%page visit%,target.ilike.%[navigation]%');
         } else if (modLower === 'system') {
           query = query.or('action.ilike.%audit%,action.ilike.%system%,action.ilike.%purge%,target.ilike.%audit%');
         }
@@ -626,33 +638,169 @@ export async function getAuditLogs({
         }
       }
 
-      return query.order('created_at', { ascending: false }).range(from, to);
+      return forMerge
+        ? query.order('created_at', { ascending: false }).range(0, mergeFetchLimit - 1)
+        : query.order('created_at', { ascending: false }).range(from, to);
+    };
+
+    const queryModuleAuditTable = async ({ table, moduleLabel, isIntegration = false }) => {
+      try {
+        let q = adminClient
+          .from(table)
+          .select('*', { count: 'exact' });
+
+        if (effectiveTenantId) {
+          q = q.eq('tenant_id', effectiveTenantId);
+        }
+        if (dateFrom) {
+          q = q.gte('created_at', new Date(`${dateFrom}T00:00:00+05:30`).toISOString());
+        }
+        if (dateTo) {
+          q = q.lte('created_at', new Date(`${dateTo}T23:59:59.999+05:30`).toISOString());
+        }
+        if (effectiveAction) {
+          q = isIntegration
+            ? q.ilike('operation', `%${effectiveAction}%`)
+            : q.ilike('action', `%${effectiveAction}%`);
+        }
+        if (userId && userId !== 'all') {
+          const cleanUser = String(userId).trim();
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanUser);
+          if (isIntegration) {
+            q = q.ilike('actor_code', `%${cleanUser}%`);
+          } else if (isUuid) {
+            q = q.eq('actor_user_id', cleanUser);
+          } else if (cleanUser.includes('@')) {
+            q = q.ilike('actor_email', cleanUser);
+          } else {
+            q = q.or(`actor_name.ilike.%${cleanUser}%,actor_email.ilike.%${cleanUser}%`);
+          }
+        }
+        if (effectiveSearch) {
+          if (isIntegration) {
+            q = q.or(`actor_code.ilike.%${effectiveSearch}%,operation.ilike.%${effectiveSearch}%,resource_code.ilike.%${effectiveSearch}%`);
+          } else {
+            q = q.or(`actor_name.ilike.%${effectiveSearch}%,actor_email.ilike.%${effectiveSearch}%,action.ilike.%${effectiveSearch}%,entity_type.ilike.%${effectiveSearch}%,summary.ilike.%${effectiveSearch}%`);
+          }
+        }
+
+        const { data: mRows, count: mCount, error: mErr } = await q
+          .order('created_at', { ascending: false })
+          .range(0, mergeFetchLimit - 1);
+
+        if (mErr) {
+          // Table may not exist on older DBs — fail silently
+          return { rows: [], count: 0 };
+        }
+
+        const normalized = (mRows || []).map(r => {
+          if (isIntegration) {
+            return {
+              id: `int_${r.code}`,
+              user_id: null,
+              emp_name: r.actor_code || 'Integration Actor',
+              email: r.branch_code ? `branch:${r.branch_code}` : 'integration@system',
+              action: r.operation || 'Integration Operation',
+              target: `[${moduleLabel.toUpperCase()}] ${r.resource_code || r.operation || ''}`.trim(),
+              ip_address: 'System / API',
+              platform: PLATFORM_LABELS.SYSTEM,
+              platform_details: `Source: ${table}`,
+              details: r.metadata && typeof r.metadata === 'object' ? r.metadata : {},
+              source_module: moduleLabel,
+              source_table: table,
+              created_at: r.created_at
+            };
+          }
+          const detailObj = {
+            entity_type: r.entity_type || '',
+            entity_id: r.entity_id || '',
+            actor_role: r.actor_role || '',
+            summary: r.summary || '',
+            source_table: table
+          };
+          if (r.before_json !== undefined && r.before_json !== null) detailObj.before = r.before_json;
+          if (r.after_json !== undefined && r.after_json !== null) detailObj.after = r.after_json;
+          return {
+            id: `${table}_${r.id}`,
+            user_id: r.actor_user_id || null,
+            emp_name: r.actor_name || (r.actor_email ? String(r.actor_email).split('@')[0] : 'System User'),
+            email: r.actor_email || 'system@internal',
+            action: r.action || 'Action',
+            target: `[${moduleLabel.toUpperCase()}] ${r.summary || `${r.entity_type || ''} ${r.entity_id || ''}`}`.trim(),
+            ip_address: 'System / Server',
+            platform: PLATFORM_LABELS.SYSTEM,
+            platform_details: `Source: ${table}`,
+            details: detailObj,
+            source_module: moduleLabel,
+            source_table: table,
+            created_at: r.created_at
+          };
+        });
+
+        return { rows: normalized, count: mCount || 0 };
+      } catch (_modErr) {
+        return { rows: [], count: 0 };
+      }
     };
 
     const usePlatformCols = Date.now() >= auditPlatformColsMissingUntil;
-    let { data, count, error } = await buildAuditLogsQuery(usePlatformCols);
-    if (error && isMissingPlatformColumnError(error)) {
-      auditPlatformColsMissingUntil = Date.now() + 5 * 60 * 1000;
-      if (normalizedPlatformFilter !== 'all' && normalizedPlatformFilter !== PLATFORM_LABELS.LEGACY) {
+    let data = [];
+    let count = 0;
+    let error = null;
+
+    if (shouldQueryMainAudit) {
+      const mainRes = await buildAuditLogsQuery(usePlatformCols, includeModuleTables);
+      data = mainRes.data || [];
+      count = mainRes.count || 0;
+      error = mainRes.error;
+      if (error && isMissingPlatformColumnError(error)) {
+        auditPlatformColsMissingUntil = Date.now() + 5 * 60 * 1000;
+        if (normalizedPlatformFilter !== 'all' && normalizedPlatformFilter !== PLATFORM_LABELS.LEGACY) {
+          data = [];
+          count = 0;
+          error = null;
+        } else {
+          const fallbackRes = await buildAuditLogsQuery(false, includeModuleTables);
+          data = fallbackRes.data || [];
+          count = fallbackRes.count || 0;
+          error = fallbackRes.error;
+        }
+      }
+      if (!usePlatformCols && normalizedPlatformFilter !== 'all' && normalizedPlatformFilter !== PLATFORM_LABELS.LEGACY) {
         data = [];
         count = 0;
-        error = null;
-      } else {
-        const fallbackRes = await buildAuditLogsQuery(false);
-        data = fallbackRes.data;
-        count = fallbackRes.count;
-        error = fallbackRes.error;
       }
+      if (error) throw error;
     }
-    if (!usePlatformCols && normalizedPlatformFilter !== 'all' && normalizedPlatformFilter !== PLATFORM_LABELS.LEGACY) {
-      data = [];
-      count = 0;
+
+    if (includeModuleTables) {
+      const moduleSpecs = [
+        { key: 'finance_gst', table: 'fin_audit_logs', moduleLabel: 'Finance GST', isIntegration: false },
+        { key: 'payroll', table: 'payroll_audit_logs', moduleLabel: 'Payroll', isIntegration: false },
+        { key: 'compliance_assets', table: 'compliance_assets_audit_logs', moduleLabel: 'Compliance & Assets', isIntegration: false },
+        { key: 'integrations', table: 'integration_audit_logs', moduleLabel: 'Integrations', isIntegration: true }
+      ].filter(spec => requestedModLower === 'all' || requestedModLower === spec.key);
+
+      const modResults = await Promise.all(moduleSpecs.map(queryModuleAuditTable));
+      const mergedRows = [...data];
+      let mergedCount = count;
+      modResults.forEach(res => {
+        if (res.rows.length > 0) mergedRows.push(...res.rows);
+        mergedCount += res.count || 0;
+      });
+      mergedRows.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      data = mergedRows.slice(from, to + 1);
+      count = mergedCount;
     }
-    if (error) throw error;
 
     // Helper to derive clean module
     const deriveModule = (action = '', target = '') => {
       const a = (action + ' ' + target).toLowerCase();
+      if (a.includes('page visit') || a.includes('[navigation]')) return 'Page Visits';
+      if (a.includes('[finance gst]') || a.includes('fin_audit')) return 'Finance GST';
+      if (a.includes('[payroll]') || a.includes('payroll_audit')) return 'Payroll';
+      if (a.includes('[compliance & assets]') || a.includes('compliance_assets_audit')) return 'Compliance & Assets';
+      if (a.includes('[integrations]') || a.includes('integration_audit')) return 'Integrations';
       if (a.includes('checklist')) return 'Smart Checklist';
       if (a.includes('delegat')) return 'Task Delegation';
       if (a.includes('planner') || a.includes('carry forward task')) return 'Task Planner';
@@ -757,14 +905,18 @@ export async function getAuditLogs({
         hour12: true
       });
 
-      const derivedMod = deriveModule(l.action, l.target);
-      const cleanIp = sanitizeAuditIp(l.ip_address, l.target) || sanitizeAuditIp(l.details?.ip) || '127.0.0.1 (Local)';
+      const derivedMod = l.source_module || deriveModule(l.action, l.target);
+      const cleanIp = l.source_table
+        ? (l.ip_address || 'System / Server')
+        : (sanitizeAuditIp(l.ip_address, l.target) || sanitizeAuditIp(l.details?.ip) || '127.0.0.1 (Local)');
       const emailKey = String(l.email || '').toLowerCase().trim();
       const candidateSessions = [
         ...(l.user_id ? (legacyByUserId.get(l.user_id) || []) : []),
         ...(emailKey ? (legacyByEmail.get(emailKey) || []) : [])
       ];
-      const inferredPlatform = inferPlatformFromSessions(l, candidateSessions, cleanIp);
+      const inferredPlatform = l.source_table
+        ? { platform: l.platform || PLATFORM_LABELS.SYSTEM, details: l.platform_details || `Source: ${l.source_table}` }
+        : inferPlatformFromSessions(l, candidateSessions, cleanIp);
 
       return {
         id: l.id,

@@ -9,6 +9,7 @@ import {
   resolveScopedTenantId,
   isSwanTenantOrCompany,
 } from '@/lib/serverAuthGuard';
+import { logAuditAction } from '@/app/actions/audit';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -203,6 +204,7 @@ export async function createEmployeeMaster(employeeData, tenantId = DEFAULT_TENA
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Create Employee', `Created employee: ${data?.emp_name || empCode} (${empCode})`).catch(() => {});
 
   // Record history
   try {
@@ -279,6 +281,10 @@ export async function transferEmployeeDesignation(employeeId, transferData, tena
     .single();
 
   if (updateErr) throw new Error(updateErr.message);
+  logAuditAction(
+    'Transfer Employee Designation',
+    `Employee: ${updatedEmp?.emp_name || currentEmp?.emp_name || employeeId} | Type: ${transferData.change_type || 'Transfer'} | Designation: ${updatedEmp?.designation_name || ''} | Department: ${updatedEmp?.department_name || ''}`
+  ).catch(() => {});
   return updatedEmp;
 }
 

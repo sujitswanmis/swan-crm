@@ -691,7 +691,8 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   const [activityExpanded, setActivityExpanded] = useState(false);
   const [selectedTimelineEvent, setSelectedTimelineEvent] = useState(null);
   const [routeLoadError, setRouteLoadError] = useState(false);
-  const [activeMainTab, setActiveMainTab] = useState(() => parseRadarTabFromUrl()); // 'LIVE_TRACKING', '360_PLAYBACK', 'ALL_INDIA_RADAR', 'CONVEYANCE_VOUCHERS'
+  const [complianceRefreshKey, setComplianceRefreshKey] = useState(0);
+  const [activeMainTab, setActiveMainTab] = useState(() => parseRadarTabFromUrl()); // 'LIVE_TRACKING', '360_PLAYBACK', 'ALL_INDIA_RADAR', 'CONVEYANCE_VOUCHERS', 'COMPLIANCE_REPORT'
 
   // URL Deep-Linking & Browser Popstate Sync
   useEffect(() => {
@@ -2622,6 +2623,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       loadEmployeeRoute(selectedUserId, selectedDate, { forceFresh: true });
       loadRadarAndEmployees({ silent: true });
     } else if (activeMainTab === 'CONVEYANCE_VOUCHERS') loadVouchers();
+    else if (activeMainTab === 'COMPLIANCE_REPORT') setComplianceRefreshKey((k) => k + 1);
   }, [activeMainTab, selectedUserId, selectedDate, hasTrackingRange, rangeKey, loadEmployeeRoute, loadRadarAndEmployees, loadVouchers]);
   const handlePresentationMode = useCallback((mode) => {
     stopRangePlayback();
@@ -4494,7 +4496,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       )}
 
       {activeMainTab === 'COMPLIANCE_REPORT' && (
-        <FieldComplianceReportTab company={company} branchCode={branchCode} />
+        <FieldComplianceReportTab company={company} branchCode={branchCode} refreshKey={complianceRefreshKey} />
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import {
   resolveScopedTenantId,
   assertCanManageTargetUser,
 } from '@/lib/serverAuthGuard';
+import { logAuditAction } from '@/app/actions/audit';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -47,6 +48,7 @@ export async function createAccessProfile(profileData, tenantId = DEFAULT_TENANT
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction('Create Access Profile', `Created access profile: ${data?.profile_name || profileCode} (${profileCode})`).catch(() => {});
   return data;
 }
 
@@ -69,6 +71,10 @@ export async function setUserAccessOverride(overrideData, tenantId = DEFAULT_TEN
     .single();
 
   if (error) throw new Error(error.message);
+  logAuditAction(
+    'Set User Access Override',
+    `User: ${overrideData?.user_id || 'unknown'} | Module: ${overrideData?.module_key || 'unknown'} | Override: ${overrideData?.override_type || 'unknown'}`
+  ).catch(() => {});
   return data;
 }
 

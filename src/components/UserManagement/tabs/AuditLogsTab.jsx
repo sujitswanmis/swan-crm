@@ -4,7 +4,7 @@ import MobileTableView, { useTableViewPreference } from '@/components/common/Mob
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Clock, Search, ShieldCheck, Globe, Monitor, Smartphone, Cpu, AlertCircle, X, CheckCircle2, RotateCcw } from 'lucide-react';
+import { Clock, Search, ShieldCheck, Globe, Monitor, Smartphone, Cpu, AlertCircle, X, CheckCircle2, RotateCcw, Eye } from 'lucide-react';
 import { getAuditLogs } from '@/app/actions/audit';
 import { formatISTDateTime } from '../utils/userManagementUtils';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -48,6 +48,7 @@ function getPlatformBadge(platform = '') {
 
 const AUDIT_MODULE_OPTIONS = [
   { value: 'all', label: 'All Modules' },
+  { value: 'navigation', label: 'Page Visits' },
   { value: 'auth', label: 'Auth & Session' },
   { value: 'user_access', label: 'User & Access' },
   { value: 'leads', label: 'Leads & CRM' },
@@ -57,6 +58,10 @@ const AUDIT_MODULE_OPTIONS = [
   { value: 'task_planner', label: 'Task Planner' },
   { value: 'field_force', label: 'Field Force' },
   { value: 'party_orders', label: 'Party & Orders' },
+  { value: 'finance_gst', label: 'Finance GST' },
+  { value: 'payroll', label: 'Payroll' },
+  { value: 'compliance_assets', label: 'Compliance & Assets' },
+  { value: 'integrations', label: 'Integrations' },
   { value: 'workflow', label: 'Workflow Builder' },
   { value: 'call_center', label: 'Call Center' },
   { value: 'messaging', label: 'Messaging & Email' },
@@ -69,7 +74,24 @@ const AUDIT_MODULE_OPTIONS = [
 function getAuditLogModule(log) {
   const act = String(log.action || '').toLowerCase();
   const tgt = String(log.target || '').toLowerCase();
+  const modLabel = String(log.module || '').toLowerCase();
   const combined = `${act} ${tgt}`;
+
+  if (modLabel === 'page visits' || act.includes('page visit') || tgt.includes('[navigation]')) {
+    return { name: 'Page Visits', badgeClass: 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border border-solid border-cyan-500/25' };
+  }
+  if (modLabel === 'finance gst' || tgt.includes('[finance gst]')) {
+    return { name: 'Finance GST', badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25' };
+  }
+  if (modLabel === 'payroll' || tgt.includes('[payroll]')) {
+    return { name: 'Payroll', badgeClass: 'bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-solid border-indigo-500/25' };
+  }
+  if (modLabel === 'compliance & assets' || tgt.includes('[compliance & assets]')) {
+    return { name: 'Compliance & Assets', badgeClass: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25' };
+  }
+  if (modLabel === 'integrations' || tgt.includes('[integrations]')) {
+    return { name: 'Integrations', badgeClass: 'bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/25' };
+  }
 
   if (combined.includes('checklist')) {
     return { name: 'Smart Checklist', badgeClass: 'bg-teal-500/12 text-teal-700 dark:text-teal-300 border border-solid border-teal-500/25' };
@@ -123,9 +145,11 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedBranch, setSelectedBranch] = useState('All');
+  const [userFilter, setUserFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [moduleFilter, setModuleFilter] = useState('all');
   const [platformFilter, setPlatformFilter] = useState('all');
+  const [selectedLog, setSelectedLog] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -152,6 +176,22 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => a.name.localeCompare(b.name));
+  }, [users]);
+
+  const userFilterOptions = useMemo(() => {
+    const map = new Map();
+    (users || []).forEach(u => {
+      if (u.role === 'customer') return;
+      const key = String(u.user_id || u.email || '').trim();
+      if (!key || map.has(key)) return;
+      const name = String(u.emp_name || u.name || u.email || 'User').trim();
+      const email = String(u.email || '').trim();
+      map.set(key, {
+        value: key,
+        label: email && !name.toLowerCase().includes(email.toLowerCase()) ? `${name} (${email})` : name
+      });
+    });
+    return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
   }, [users]);
   const [pageSize, setPageSize] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -190,6 +230,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
         searchQuery: String(activeSearch || '').trim(),
         module: moduleFilter,
         platform: platformFilter,
+        userId: userFilter,
         company: selectedBranch !== 'All' ? selectedBranch : currentUserCompany,
         tenantId,
         dateFrom,
@@ -217,7 +258,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
 
   useEffect(() => {
     fetchLogs(currentPage);
-  }, [currentPage, pageSize, currentUserCompany, selectedBranch, tenantId, dateFrom, dateTo, moduleFilter, platformFilter]);
+  }, [currentPage, pageSize, currentUserCompany, selectedBranch, tenantId, dateFrom, dateTo, moduleFilter, platformFilter, userFilter]);
 
   useEffect(() => {
     if (!onRegisterRefresh) return;
@@ -233,12 +274,13 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  const hasActiveFilters = searchQuery.trim() !== '' || selectedBranch !== 'All' || moduleFilter !== 'all' || platformFilter !== 'all' || datePreset !== 'today';
+  const hasActiveFilters = searchQuery.trim() !== '' || selectedBranch !== 'All' || userFilter !== 'all' || moduleFilter !== 'all' || platformFilter !== 'all' || datePreset !== 'today';
 
   const handleResetFilters = () => {
     const today = getTodayIST();
     setSearchQuery('');
     setSelectedBranch('All');
+    setUserFilter('all');
     setModuleFilter('all');
     setPlatformFilter('all');
     setDatePreset('today');
@@ -266,7 +308,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 </span>
               </div>
               <p className="m-0 text-[11px] text-muted">
-                Role changes, security permissions &amp; session events
+                Page visits, user actions, role changes &amp; session events
               </p>
             </div>
           </div>
@@ -343,6 +385,26 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
           </div>
 
           <select
+            value={userFilter}
+            onChange={e => {
+              setUserFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            aria-label="Filter Audit Logs by User"
+            title="Filter by User"
+            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[195px] ${
+              userFilter !== 'all'
+                ? 'border-accent bg-accent/12 text-accent'
+                : 'border-line bg-surface text-ink'
+            }`}
+          >
+            <option value="all">All Users</option>
+            {userFilterOptions.map(opt => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+
+          <select
             value={moduleFilter}
             onChange={e => {
               setModuleFilter(e.target.value);
@@ -380,6 +442,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             <option value="Windows App">Windows App</option>
             <option value="Android App">Android App</option>
             <option value="iOS App">iOS App</option>
+            <option value="System">System</option>
             <option value="Legacy / N/A">Legacy / N/A</option>
           </select>
 
@@ -541,14 +604,28 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
 
                       {/* Target & Details */}
                       <td style={{ width: `${colWidths.target}px` }} className="box-border px-3.5 py-2.5 align-top text-ink leading-snug">
-                        <div className="font-medium text-[12.5px] whitespace-normal break-words" title={log.target || 'N/A'}>
-                          {log.target || 'N/A'}
-                        </div>
-                        {log.details && typeof log.details === 'string' && log.details !== log.target && (
-                          <div className="text-[11px] text-muted mt-0.5 whitespace-normal break-words" title={log.details}>
-                            {log.details}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-medium text-[12.5px] whitespace-normal break-words" title={log.target || 'N/A'}>
+                              {log.target || 'N/A'}
+                            </div>
+                            {log.details && typeof log.details === 'string' && log.details !== log.target && (
+                              <div className="text-[11px] text-muted mt-0.5 whitespace-normal break-words" title={log.details}>
+                                {log.details}
+                              </div>
+                            )}
                           </div>
-                        )}
+                          <button
+                            type="button"
+                            data-flat="true"
+                            onClick={() => setSelectedLog(log)}
+                            title="View Full Audit Details"
+                            aria-label="View Full Audit Details"
+                            className="shrink-0 w-6 h-6 rounded-md border border-solid border-line bg-canvas text-muted hover:text-accent hover:border-accent flex items-center justify-center cursor-pointer transition"
+                          >
+                            <Eye size={12.5} />
+                          </button>
+                        </div>
                       </td>
 
                       {/* Status */}
@@ -594,6 +671,74 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
           onPageSizeChange={setPageSize}
         />
       </div>
+
+      {/* Audit Log Details Modal */}
+      {selectedLog && (
+        <div
+          className="fixed inset-0 z-[120000] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setSelectedLog(null)}
+        >
+          <div
+            className="w-full max-w-[640px] max-h-[85vh] flex flex-col rounded-2xl border border-solid border-line bg-surface shadow-2xl overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-solid border-line flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h4 className="m-0 text-[14px] font-bold text-ink truncate">Audit Log Details</h4>
+                <p className="m-0 text-[11px] text-muted tabular-nums">{formatISTDateTime(selectedLog.created_at || selectedLog.timestamp)}</p>
+              </div>
+              <button
+                type="button"
+                data-flat="true"
+                onClick={() => setSelectedLog(null)}
+                aria-label="Close audit log details"
+                className="w-7 h-7 rounded-lg border border-solid border-line bg-canvas text-muted hover:text-ink flex items-center justify-center cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex flex-col gap-3 text-[12.5px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
+                  <div className="text-[10.5px] font-bold uppercase text-muted">User / Performer</div>
+                  <div className="font-semibold text-ink mt-0.5">{selectedLog.emp_name || selectedLog.user || 'System User'}</div>
+                  <div className="text-[11px] text-muted break-all">{selectedLog.email || 'system@internal'}</div>
+                </div>
+                <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
+                  <div className="text-[10.5px] font-bold uppercase text-muted">Module &amp; Action</div>
+                  <div className="font-semibold text-ink mt-0.5">{getAuditLogModule(selectedLog).name}</div>
+                  <div className="text-[11px] text-muted">{selectedLog.action || 'Action'}</div>
+                </div>
+                <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
+                  <div className="text-[10.5px] font-bold uppercase text-muted">Platform</div>
+                  <div className="font-semibold text-ink mt-0.5">{selectedLog.platform || 'Legacy / N/A'}</div>
+                  {selectedLog.platform_details && (
+                    <div className="text-[11px] text-muted break-words">{selectedLog.platform_details}</div>
+                  )}
+                </div>
+                <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
+                  <div className="text-[10.5px] font-bold uppercase text-muted">IP Address</div>
+                  <div className="font-mono text-[11.5px] text-ink mt-0.5 break-all">{selectedLog.ip || selectedLog.ip_address || '127.0.0.1 (Local)'}</div>
+                </div>
+              </div>
+              <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
+                <div className="text-[10.5px] font-bold uppercase text-muted">Target / Activity</div>
+                <div className="text-ink mt-1 whitespace-pre-wrap break-words font-medium">{selectedLog.target || 'N/A'}</div>
+              </div>
+              {selectedLog.details && (typeof selectedLog.details === 'string' ? selectedLog.details.trim() : Object.keys(selectedLog.details).length > 0) && (
+                <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
+                  <div className="text-[10.5px] font-bold uppercase text-muted mb-1">Full Metadata / Before &amp; After</div>
+                  <pre className="m-0 text-[11px] font-mono text-ink whitespace-pre-wrap break-words max-h-[260px] overflow-auto">
+                    {typeof selectedLog.details === 'string'
+                      ? selectedLog.details
+                      : JSON.stringify(selectedLog.details, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

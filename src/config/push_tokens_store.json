@@ -2,13 +2,13 @@
   "07fa35d3-f50a-4e41-ae15-b2692e393ea0": [
     {
       "user_id": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
-      "company": "NSMLR",
+      "company": "New Swan Group",
       "platform": "web",
       "fcm_token": "{\"kind\":\"webpush\",\"subscription\":{\"endpoint\":\"https://fcm.googleapis.com/fcm/send/cNbVL_LQL14:APA91bHOKbrWUbugnahaBfyGNLifZW5K25H-JRywXex661MuILJnKfTYn-IzybmL0gPkYS6eeh2p9Q_jK8UeUjzWlGDCFi7tFpo50yABCaNNpgv1C0EWGRF3RbJmtjHWXfBC87xPsL2K\",\"expirationTime\":null,\"keys\":{\"p256dh\":\"BBI8xY3n0OKcYFNZfgq5P6-EP1Ao0qoZFzZTStVkz-QZPhgLdyEWEfE7XWbItrIQP_AqeWM7OrtVW10FG4bmfdc\",\"auth\":\"lRhKmyX8mTvbp--6PcS-0g\"}}}",
       "app_version_code": 0,
       "device_model": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
       "is_active": true,
-      "updated_at": "2026-12-25T10:19:28.942Z"
+      "updated_at": "2026-12-25T19:23:10.805Z"
     }
   ],
   "15e6a4bb-ca0c-4743-bf79-494ae64074ee": [
