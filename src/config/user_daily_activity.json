@@ -755,10 +755,10 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 2177,
-      "idleSeconds": 32877,
+      "activeSeconds": 3751,
+      "idleSeconds": 53781,
       "firstSeen": "2026-12-25T18:30:25.807068+00:00",
-      "lastSeen": "2026-12-26T05:44:26.210Z",
+      "lastSeen": "2026-12-26T11:30:03.326Z",
       "status": "working",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
       "lastIp": "127.0.0.1"

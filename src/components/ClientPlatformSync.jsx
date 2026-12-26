@@ -6,6 +6,7 @@ import {
   CLIENT_PLATFORM_COOKIE,
   CLIENT_PLATFORM_DETAILS_COOKIE
 } from '@/utils/platformDetection';
+import { installDesktopSpeechPolyfill } from '@/utils/desktopSpeechPolyfill';
 
 /**
  * Syncs runtime client platform (Web App / Windows App / Android App / iOS App)
@@ -13,6 +14,11 @@ import {
  */
 export default function ClientPlatformSync() {
   useEffect(() => {
+    try {
+      installDesktopSpeechPolyfill();
+    } catch (_err) {
+      // Non-blocking fallback
+    }
     try {
       const { platform, details } = detectClientPlatform();
       const secureFlag = window.location?.protocol === 'https:' ? '; Secure' : '';
