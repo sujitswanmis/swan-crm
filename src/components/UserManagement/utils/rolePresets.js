@@ -982,7 +982,7 @@ for (const preset of ROLE_PRESETS) {
         'notifications', 'departments', 'targets', 'sessions', 'holidays', 'data', 'media',
       ].map(id => [id, { view: settings?.view === true, add: manages, edit: manages, delete: false }]))),
       subscription_billing: {
-        view: settings?.sub_items?.subscription_billing?.view ?? manages,
+        view: manages && (settings?.sub_items?.subscription_billing === undefined || settings.sub_items.subscription_billing?.view === true),
         add: false,
         edit: false,
         delete: false

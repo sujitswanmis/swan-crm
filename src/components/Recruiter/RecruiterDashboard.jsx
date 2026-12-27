@@ -2965,7 +2965,7 @@ export default function RecruiterDashboard({
           {dashboardSubTab === 'overview' && (
             <div className="flex flex-col gap-6">
               {/* 6 Executive Reporting KPI Cards */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+              <div className="lux-stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
 
                 {/* Card 1: S00 Requirements */}
                 <div
@@ -3641,7 +3641,7 @@ export default function RecruiterDashboard({
               </div>
 
               {/* 5 Daily Operational Counters */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+              <div className="lux-stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
 
                 {/* 1. Sourced */}
                 <div className="crm-saas-card p-4.5 border-l-4 border-l-blue-500 flex items-center gap-4">
@@ -3852,7 +3852,7 @@ export default function RecruiterDashboard({
             <div className="flex flex-col gap-6">
 
               {/* 4 Executive Requirement KPI Summary Cards */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
+              <div className="lux-stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
 
                 {/* 1. Total Job Requirements */}
                 <div className="crm-saas-card p-5 border-l-4 border-l-indigo-500 flex items-center gap-4">

@@ -1133,7 +1133,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 1: DASHBOARD ================= */}
       {activeTab === 'dashboard' && (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3 lux-stagger">
             {[
               {
                 label: `Sales (${monthKey})`,
@@ -1650,7 +1650,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             </div>
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3 lux-stagger">
             <div className="crm-saas-card p-4">
               <div className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
                 GSTR-1 PREP (OUTWARD SALES)

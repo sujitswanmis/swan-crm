@@ -24,6 +24,7 @@ import {
 import { getOwnTenantBillingSummary, cancelPendingSaasProforma, requestOwnRenewalProforma } from '@/app/actions/saasSubscription';
 import { saasInvoiceTotals, resolveSaasInvoicePeriodAndDiscount, DEFAULT_SAAS_SELLER_PROFILE, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import CashfreeCheckoutButton from '@/components/SaaS/CashfreeCheckoutButton';
+import TenantSubscriptionCenter from '@/components/SaaS/TenantSubscriptionCenter';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -89,7 +90,13 @@ function formatISTDateTime(value) {
  * TenantBillingConfig
  * Read-only subscription period, expiry countdown, quotas, and billing history for Tenant Admins inside Settings.
  */
-export default function TenantBillingConfig({ tenantId = null, userCompany = '', isMasterAdmin = false }) {
+export default function TenantBillingConfig(props) {
+  const invoices = <BillingHistory {...props} />;
+  if (props.isMasterAdmin || !props.tenantId) return invoices;
+  return <TenantSubscriptionCenter key={props.tenantId} tenantId={props.tenantId}>{invoices}</TenantSubscriptionCenter>;
+}
+
+function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = false }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tenantInfo, setTenantInfo] = useState(null);

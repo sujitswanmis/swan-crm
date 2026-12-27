@@ -489,8 +489,10 @@ export async function saveTenantBranch({
     // 1. Try upserting to Supabase
     try {
       const admin = getAdminClient();
-      await admin.from('tenant_branches').upsert(branchRecord, { onConflict: 'id' });
+      const { error } = await admin.from('tenant_branches').upsert(branchRecord, { onConflict: 'id' });
+      if (error?.code === 'P0082') return { success: false, error: error.message };
     } catch (dbErr) {
+      if (dbErr?.code === 'P0082') return { success: false, error: dbErr.message };
       // Table may not exist yet, local fallback handles persistence
     }
 

@@ -1907,7 +1907,7 @@ export default function LeadDashboard({
       {activeDashboardTab === 'overview' && canViewOverview && (
         <div className="lead-overview">
           {/* KPI Cards Row */}
-          <div className="lead-metrics">
+          <div className="lead-metrics lux-stagger">
         
         {/* Total Leads */}
         <div className="crm-saas-card px-3.5 py-3">
@@ -2057,8 +2057,18 @@ export default function LeadDashboard({
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light)" />
                 <XAxis dataKey="shortName" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} interval={0} angle={-25} textAnchor="end" />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} />
-                <RechartsTooltip 
-                  contentStyle={{ background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.85rem' }} 
+                <RechartsTooltip
+                  cursor={{ fill: 'var(--spc-view-raised)' }}
+                  contentStyle={{
+                    backgroundColor: 'color-mix(in srgb, var(--spc-view-surface) 88%, transparent)',
+                    backdropFilter: 'blur(12px)',
+                    border: '1px solid var(--spc-view-border)',
+                    color: 'var(--spc-view-text)',
+                    borderRadius: '10px',
+                    fontSize: '0.85rem',
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)'
+                  }}
+                  itemStyle={{ color: 'var(--spc-view-text)' }}
                 />
                 <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                   {stageData.map((entry, index) => (
@@ -2091,7 +2101,18 @@ export default function LeadDashboard({
                     <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                   ))}
                 </Pie>
-                <RechartsTooltip />
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: 'color-mix(in srgb, var(--spc-view-surface) 88%, transparent)',
+                    backdropFilter: 'blur(12px)',
+                    border: '1px solid var(--spc-view-border)',
+                    color: 'var(--spc-view-text)',
+                    borderRadius: '10px',
+                    fontSize: '0.85rem',
+                    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)'
+                  }}
+                  itemStyle={{ color: 'var(--spc-view-text)' }}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -2526,8 +2547,18 @@ export default function LeadDashboard({
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-light, #e2e8f0)" />
                   <XAxis dataKey="slot" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <RechartsTooltip 
-                    contentStyle={{ background: 'var(--bg-surface, #ffffff)', border: '1px solid var(--border-light)', borderRadius: '8px', fontSize: '0.8rem', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                  <RechartsTooltip
+                    cursor={{ fill: 'var(--spc-view-raised)' }}
+                    contentStyle={{
+                      backgroundColor: 'color-mix(in srgb, var(--spc-view-surface) 88%, transparent)',
+                      backdropFilter: 'blur(12px)',
+                      border: '1px solid var(--spc-view-border)',
+                      color: 'var(--spc-view-text)',
+                      borderRadius: '10px',
+                      fontSize: '0.8rem',
+                      boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)'
+                    }}
+                    itemStyle={{ color: 'var(--spc-view-text)' }}
                     labelFormatter={(label, payload) => payload?.[0]?.payload?.fullName || label}
                   />
                   <Bar dataKey="leadsCreated" name="Leads Created" fill="#3b82f6" stackId="a" radius={[0, 0, 0, 0]} />

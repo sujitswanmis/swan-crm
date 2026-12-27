@@ -26,23 +26,27 @@ import {
 } from '@/app/actions/attendance';
 import { MONTH_NAMES, formatISTDate, getISTYearMonth } from '@/lib/payrollCalculations';
 
-const inputStyle = {
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 12,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const INPUT_CLS =
+  'px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-xs bg-surface text-ink box-border outline-none focus:border-accent';
 
-const dayBadgeColor = (code) => {
+const dayBadgeClass = (code) => {
   const c = String(code || '').trim();
-  if (c === 'P' || c === 'PR' || c === 'R' || c === 'WO-P' || c === 'H-P') return { bg: '#dcfce7', color: '#15803d' };
-  if (c === 'HD' || c.startsWith('SL')) return { bg: '#fef3c7', color: '#b45309' };
-  if (c === 'A' || c === 'LWP') return { bg: '#fee2e2', color: '#b91c1c' };
-  if (c === 'WO' || c === 'H') return { bg: '#e0e7ff', color: '#3730a3' };
-  if (['CL', 'EL', 'CPL', 'L'].includes(c)) return { bg: '#ccfbf1', color: '#0f766e' };
-  return { bg: '#f1f5f9', color: '#64748b' };
+  if (c === 'P' || c === 'PR' || c === 'R' || c === 'WO-P' || c === 'H-P') {
+    return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+  }
+  if (c === 'HD' || c.startsWith('SL')) {
+    return 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+  }
+  if (c === 'A' || c === 'LWP') {
+    return 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
+  }
+  if (c === 'WO' || c === 'H') {
+    return 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
+  }
+  if (['CL', 'EL', 'CPL', 'L'].includes(c)) {
+    return 'bg-teal-500/15 text-teal-700 dark:text-teal-300';
+  }
+  return 'bg-slate-500/12 text-slate-600 dark:text-slate-300';
 };
 
 function hasEmployeeAttendancePunch(row) {
@@ -267,49 +271,66 @@ export default function PayrollAttendanceTab({
   }, [matrix, search, attendanceFilterMode]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="flex flex-col gap-3.5 min-w-0">
       {/* Top Control & Sub-Section Switcher */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 flex justify-between items-center flex-wrap gap-2.5 min-w-0">
+        <div className="flex gap-2 flex-wrap items-center">
           <button
             type="button"
             onClick={() => setViewSection('matrix')}
-            style={{ padding: '7px 12px', borderRadius: 8, border: viewSection === 'matrix' ? '1px solid #0f766e' : '1px solid #cbd5e1', background: viewSection === 'matrix' ? '#f0fdfa' : 'transparent', color: viewSection === 'matrix' ? '#0f766e' : 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            className={`inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+              viewSection === 'matrix'
+                ? 'border-teal-600/60 dark:border-teal-400/60 bg-teal-500/12 text-teal-700 dark:text-teal-300'
+                : 'border-line-strong bg-transparent text-ink hover:bg-surface-subtle'
+            }`}
           >
-            <CalendarCheck size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+            <CalendarCheck size={13} className="shrink-0" />
             Monthly Matrix ({filteredRows.length})
           </button>
           <button
             type="button"
             onClick={() => setViewSection('regularizations')}
-            style={{ padding: '7px 12px', borderRadius: 8, border: viewSection === 'regularizations' ? '1px solid #d97706' : '1px solid #cbd5e1', background: viewSection === 'regularizations' ? '#fffbeb' : 'transparent', color: viewSection === 'regularizations' ? '#b45309' : 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            className={`inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+              viewSection === 'regularizations'
+                ? 'border-amber-600/60 dark:border-amber-400/60 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+                : 'border-line-strong bg-transparent text-ink hover:bg-surface-subtle'
+            }`}
           >
-            <Clock size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+            <Clock size={13} className="shrink-0" />
             Missing Punch Approvals ({regRequests.length})
           </button>
           <button
             type="button"
             onClick={() => setViewSection('leaves')}
-            style={{ padding: '7px 12px', borderRadius: 8, border: viewSection === 'leaves' ? '1px solid #2563eb' : '1px solid #cbd5e1', background: viewSection === 'leaves' ? '#eff6ff' : 'transparent', color: viewSection === 'leaves' ? '#1d4ed8' : 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            className={`inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+              viewSection === 'leaves'
+                ? 'border-blue-600/60 dark:border-blue-400/60 bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                : 'border-line-strong bg-transparent text-ink hover:bg-surface-subtle'
+            }`}
           >
             Pending Leaves ({leaveRequests.length})
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} style={inputStyle}>
+        <div className="flex gap-2 flex-wrap items-center">
+          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={INPUT_CLS}>
             {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} style={inputStyle}>
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={INPUT_CLS}>
             {[istNow.year - 1, istNow.year, istNow.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button type="button" onClick={loadAll} disabled={loading} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '7px 11px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+          <button
+            type="button"
+            onClick={loadAll}
+            disabled={loading}
+            className="inline-flex items-center gap-1 px-[11px] py-[7px] rounded-lg border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+          >
             <RefreshCw size={13} /> {loading ? 'Loading...' : 'Refresh'}
           </button>
           <button
             type="button"
             onClick={onGoRunPayroll}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 13px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            className="inline-flex items-center gap-[5px] px-[13px] py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
           >
             <PlayCircle size={13} /> Proceed to Salary Run ➔
           </button>
@@ -318,91 +339,86 @@ export default function PayrollAttendanceTab({
 
       {/* SECTION 1: Monthly Matrix with Direct Correction */}
       {viewSection === 'matrix' && (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)' }}>
+        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+          <div className="flex justify-between items-center mb-2.5 flex-wrap gap-2">
+            <div className="text-xs text-muted">
               <strong>Tip:</strong> Click any day cell (<code>P / HD / A</code>) to directly correct attendance right here without leaving Payroll.
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
               <select
                 aria-label="Attendance status filter"
                 value={attendanceFilterMode}
                 onChange={(e) => setAttendanceFilterMode(e.target.value)}
                 title="Filter by Attendance Status: All, Attendance Marked, or Attendance Not Marked"
-                style={{ ...inputStyle, fontWeight: 700, minWidth: 220 }}
+                className={`${INPUT_CLS} font-bold min-w-[220px] max-w-full`}
               >
                 <option value="ALL">📊 Attendance: All Status ({matrixPunchCounts.total})</option>
                 <option value="ACTIVE_PUNCH_ONLY">🟢 Attendance Marked ({matrixPunchCounts.active})</option>
                 <option value="NO_PUNCH_ONLY">⚪ Attendance Not Marked ({matrixPunchCounts.inactive})</option>
               </select>
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search employee, code, dept..." style={{ ...inputStyle, width: 210 }} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search employee, code, dept..."
+                className={`${INPUT_CLS} w-[210px] max-w-full`}
+              />
             </div>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
+          <div className="overflow-x-auto min-w-0">
             <MobileTableView id="Payroll/Attendance-1" hideToggle={false}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+            <table className="w-full border-collapse text-[11px]">
               <thead>
-                <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', color: 'var(--spc-view-muted, #64748b)' }}>
-                  <th style={{ padding: '6px 8px', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--spc-view-surface, #fff)', zIndex: 2, minWidth: 160 }}>Employee</th>
-                  <th style={{ padding: '6px 6px', textAlign: 'center', minWidth: 68 }}>Payable</th>
+                <tr className="border-0 border-b-2 border-solid border-line text-muted">
+                  <th className="px-2 py-1.5 text-left sticky left-0 bg-surface z-[2] min-w-[160px]">Employee</th>
+                  <th className="px-1.5 py-1.5 text-center min-w-[68px]">Payable</th>
                   {(matrix?.monthDates || []).map((md) => (
-                    <th key={md.dateStr} style={{ padding: '4px 3px', textAlign: 'center', minWidth: 28, color: md.isSunday ? '#dc2626' : undefined }}>
+                    <th
+                      key={md.dateStr}
+                      className={`px-[3px] py-1 text-center min-w-[28px] tabular-nums ${md.isSunday ? 'text-rose-600 dark:text-rose-400' : ''}`}
+                    >
                       <div>{md.dayNumber}</div>
-                      <div style={{ fontSize: 9, fontWeight: 500 }}>{md.dayNameShort}</div>
+                      <div className="text-[9px] font-medium">{md.dayNameShort}</div>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {filteredRows.map((row) => (
-                  <tr key={row.email} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                    <td style={{ padding: '6px 8px', position: 'sticky', left: 0, background: 'var(--spc-view-surface, #fff)', zIndex: 1 }}>
-                      <div style={{ fontWeight: 700 }}>{row.emp_name}</div>
-                      <div style={{ fontSize: 10, color: '#64748b' }}>{row.emp_id || row.department}</div>
+                  <tr key={row.email} className="border-0 border-b border-solid border-line hover:bg-surface-subtle/60">
+                    <td className="px-2 py-1.5 sticky left-0 bg-surface z-[1]">
+                      <div className="font-bold text-ink">{row.emp_name}</div>
+                      <div className="text-[10px] text-muted tabular-nums">{row.emp_id || row.department}</div>
                     </td>
-                    <td style={{ padding: '6px 6px', textAlign: 'center', fontWeight: 800, color: '#0f766e' }}>
+                    <td className="px-1.5 py-1.5 text-center font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">
                       {row.summary?.totalPayableDays ?? 0}
-                      <div style={{ fontSize: 9, color: '#64748b', fontWeight: 500 }}>
+                      <div className="text-[9px] text-muted font-medium">
                         P:{row.summary?.totalPresent || 0} A:{row.summary?.totalAbsent || 0}
                       </div>
                     </td>
-                    {(row.days || []).map((d) => {
-                      const c = dayBadgeColor(d.code);
-                      return (
-                        <td key={d.dateStr} style={{ padding: 2, textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            disabled={!canWrite}
-                            title={`${row.emp_name} · ${d.dateStr}: ${d.label || d.status} (Click to correct)`}
-                            onClick={() => canWrite && setCorrectModal({
-                              email: row.email,
-                              emp_name: row.emp_name,
-                              emp_id: row.emp_id,
-                              department: row.department,
-                              dateStr: d.dateStr,
-                              status: d.status === 'ABSENT' || d.code === 'A' ? 'PRESENT' : (d.status || 'PRESENT'),
-                              inTime: '09:30',
-                              outTime: '18:30',
-                              remarks: '',
-                            })}
-                            style={{
-                              width: 26,
-                              height: 22,
-                              borderRadius: 4,
-                              border: 'none',
-                              background: c.bg,
-                              color: c.color,
-                              fontSize: 10,
-                              fontWeight: 800,
-                              cursor: canWrite ? 'pointer' : 'default',
-                            }}
-                          >
-                            {d.code || '—'}
-                          </button>
-                        </td>
-                      );
-                    })}
+                    {(row.days || []).map((d) => (
+                      <td key={d.dateStr} className="p-0.5 text-center">
+                        <button
+                          type="button"
+                          disabled={!canWrite}
+                          title={`${row.emp_name} · ${d.dateStr}: ${d.label || d.status} (Click to correct)`}
+                          onClick={() => canWrite && setCorrectModal({
+                            email: row.email,
+                            emp_name: row.emp_name,
+                            emp_id: row.emp_id,
+                            department: row.department,
+                            dateStr: d.dateStr,
+                            status: d.status === 'ABSENT' || d.code === 'A' ? 'PRESENT' : (d.status || 'PRESENT'),
+                            inTime: '09:30',
+                            outTime: '18:30',
+                            remarks: '',
+                          })}
+                          className={`w-[26px] h-[22px] rounded border-0 text-[10px] font-extrabold leading-none inline-flex items-center justify-center ${dayBadgeClass(d.code)} ${canWrite ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
+                        >
+                          {d.code || '—'}
+                        </button>
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -414,40 +430,53 @@ export default function PayrollAttendanceTab({
 
       {/* SECTION 2: Missing Punch / Regularization Approvals */}
       {viewSection === 'regularizations' && (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Pending Missing Punch / Regularization Requests ({regRequests.length})</h3>
+        <div className="bg-surface border border-solid border-line rounded-xl p-4 min-w-0">
+          <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+            <h3 className="m-0 text-[15px] font-bold text-ink">Pending Missing Punch / Regularization Requests ({regRequests.length})</h3>
             {canWrite && regRequests.length > 0 && (
-              <button type="button" onClick={handleBulkApproveReg} style={{ padding: '7px 12px', borderRadius: 8, border: 'none', background: '#15803d', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <button
+                type="button"
+                onClick={handleBulkApproveReg}
+                className="px-3 py-[7px] rounded-lg border-0 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition-colors"
+              >
                 Bulk Approve ({selectedRegIds.length > 0 ? selectedRegIds.length : regRequests.length})
               </button>
             )}
           </div>
           {regRequests.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: '#64748b', fontSize: 13 }}>No pending missing punch requests. Ready for payroll!</div>
+            <div className="p-6 text-center text-muted text-[13px]">No pending missing punch requests. Ready for payroll!</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="flex flex-col gap-2">
               {regRequests.map((r) => (
-                <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div key={r.id} className="flex justify-between items-center flex-wrap gap-2.5 px-3 py-2.5 rounded-[9px] border border-solid border-line bg-surface-subtle/40">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <input
                       type="checkbox"
                       checked={selectedRegIds.includes(r.id)}
                       onChange={(e) => setSelectedRegIds((prev) => (e.target.checked ? [...prev, r.id] : prev.filter((x) => x !== r.id)))}
+                      className="border-0 cursor-pointer shrink-0"
                     />
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 13 }}>{r.emp_name || r.email} · {formatISTDate(r.attendance_date)}</div>
-                      <div style={{ fontSize: 11, color: '#64748b' }}>
+                    <div className="min-w-0">
+                      <div className="font-bold text-[13px] text-ink tabular-nums">{r.emp_name || r.email} · {formatISTDate(r.attendance_date)}</div>
+                      <div className="text-[11px] text-muted tabular-nums">
                         {r.request_type} · Claimed: {r.requested_in_time || '—'} to {r.requested_out_time || '—'} · Reason: {r.reason || r.remarks || '—'}
                       </div>
                     </div>
                   </div>
                   {canWrite && (
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" onClick={() => handleRegAction(r, true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: 'none', background: '#15803d', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleRegAction(r, true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-[5px] rounded-[7px] border-0 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                      >
                         <CheckCircle2 size={12} /> Approve
                       </button>
-                      <button type="button" onClick={() => handleRegAction(r, false)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: '1px solid #dc2626', background: 'transparent', color: '#dc2626', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleRegAction(r, false)}
+                        className="inline-flex items-center gap-1 px-2.5 py-[5px] rounded-[7px] border border-solid border-rose-600/60 dark:border-rose-400/60 bg-transparent hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold cursor-pointer transition-colors"
+                      >
                         <XCircle size={12} /> Reject
                       </button>
                     </div>
@@ -461,26 +490,34 @@ export default function PayrollAttendanceTab({
 
       {/* SECTION 3: Pending Leave Approvals */}
       {viewSection === 'leaves' && (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <h3 style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 700 }}>Pending Leave Requests ({leaveRequests.length})</h3>
+        <div className="bg-surface border border-solid border-line rounded-xl p-4 min-w-0">
+          <h3 className="m-0 mb-3 text-[15px] font-bold text-ink">Pending Leave Requests ({leaveRequests.length})</h3>
           {leaveRequests.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: '#64748b', fontSize: 13 }}>No pending leave requests.</div>
+            <div className="p-6 text-center text-muted text-[13px]">No pending leave requests.</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="flex flex-col gap-2">
               {leaveRequests.map((lv) => (
-                <div key={lv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{lv.emp_name || lv.email} · {lv.leave_type} ({lv.total_days} day)</div>
-                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                <div key={lv.id} className="flex justify-between items-center flex-wrap gap-2.5 px-3 py-2.5 rounded-[9px] border border-solid border-line bg-surface-subtle/40">
+                  <div className="min-w-0">
+                    <div className="font-bold text-[13px] text-ink tabular-nums">{lv.emp_name || lv.email} · {lv.leave_type} ({lv.total_days} day)</div>
+                    <div className="text-[11px] text-muted tabular-nums">
                       {formatISTDate(lv.from_date)} to {formatISTDate(lv.to_date)} · {lv.reason || '—'}
                     </div>
                   </div>
                   {canWrite && (
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" onClick={() => handleLeaveAction(lv, true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: 'none', background: '#15803d', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleLeaveAction(lv, true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-[5px] rounded-[7px] border-0 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                      >
                         <CheckCircle2 size={12} /> Approve
                       </button>
-                      <button type="button" onClick={() => handleLeaveAction(lv, false)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 7, border: '1px solid #dc2626', background: 'transparent', color: '#dc2626', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleLeaveAction(lv, false)}
+                        className="inline-flex items-center gap-1 px-2.5 py-[5px] rounded-[7px] border border-solid border-rose-600/60 dark:border-rose-400/60 bg-transparent hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold cursor-pointer transition-colors"
+                      >
                         <XCircle size={12} /> Reject
                       </button>
                     </div>
@@ -494,20 +531,33 @@ export default function PayrollAttendanceTab({
 
       {/* Direct Attendance Correction Modal */}
       {correctModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleSaveDirectCorrection} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 440, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
-                <Edit3 size={14} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+        <div className="fixed inset-0 bg-slate-950/55 z-[1000] flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveDirectCorrection}
+            className="bg-surface text-ink border border-solid border-line rounded-[14px] w-full max-w-[440px] max-h-[90vh] overflow-y-auto p-5 box-border shadow-2xl"
+          >
+            <div className="flex justify-between items-center mb-3 gap-2">
+              <h3 className="m-0 text-[15px] font-extrabold text-ink inline-flex items-center gap-1.5">
+                <Edit3 size={14} className="shrink-0" />
                 Correct Attendance — {correctModal.emp_name}
               </h3>
-              <button type="button" onClick={() => setCorrectModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              <button
+                type="button"
+                onClick={() => setCorrectModal(null)}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center justify-center rounded-md"
+              >
+                <X size={18} />
+              </button>
             </div>
-            <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>Date (IST): <strong>{formatISTDate(correctModal.dateStr)}</strong></div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="text-xs text-muted mb-2.5 tabular-nums">Date (IST): <strong className="text-ink">{formatISTDate(correctModal.dateStr)}</strong></div>
+            <div className="flex flex-col gap-2.5">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 3 }}>Attendance Status</label>
-                <select value={correctModal.status} onChange={(e) => setCorrectModal((p) => ({ ...p, status: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
+                <label className="text-[11px] font-bold block mb-[3px] text-ink">Attendance Status</label>
+                <select
+                  value={correctModal.status}
+                  onChange={(e) => setCorrectModal((p) => ({ ...p, status: e.target.value }))}
+                  className={`${INPUT_CLS} w-full`}
+                >
                   <option value="PRESENT">PRESENT (Full Day)</option>
                   <option value="HALF_DAY">HALF_DAY (0.5 Day)</option>
                   <option value="ABSENT">ABSENT (LOP)</option>
@@ -516,20 +566,45 @@ export default function PayrollAttendanceTab({
                   <option value="CPL">CPL (Comp-Off)</option>
                 </select>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 3 }}>In Time (IST)</label>
-                  <input type="time" value={correctModal.inTime} onChange={(e) => setCorrectModal((p) => ({ ...p, inTime: e.target.value }))} style={{ ...inputStyle, width: '100%' }} />
+                  <label className="text-[11px] font-bold block mb-[3px] text-ink">In Time (IST)</label>
+                  <input
+                    type="time"
+                    value={correctModal.inTime}
+                    onChange={(e) => setCorrectModal((p) => ({ ...p, inTime: e.target.value }))}
+                    className={`${INPUT_CLS} w-full tabular-nums`}
+                  />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 3 }}>Out Time (IST)</label>
-                  <input type="time" value={correctModal.outTime} onChange={(e) => setCorrectModal((p) => ({ ...p, outTime: e.target.value }))} style={{ ...inputStyle, width: '100%' }} />
+                  <label className="text-[11px] font-bold block mb-[3px] text-ink">Out Time (IST)</label>
+                  <input
+                    type="time"
+                    value={correctModal.outTime}
+                    onChange={(e) => setCorrectModal((p) => ({ ...p, outTime: e.target.value }))}
+                    className={`${INPUT_CLS} w-full tabular-nums`}
+                  />
                 </div>
               </div>
-              <input value={correctModal.remarks} onChange={(e) => setCorrectModal((p) => ({ ...p, remarks: e.target.value }))} placeholder="HR correction remarks..." style={{ ...inputStyle, width: '100%' }} />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button type="button" onClick={() => setCorrectModal(null)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-                <button type="submit" disabled={savingCorrect} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <input
+                value={correctModal.remarks}
+                onChange={(e) => setCorrectModal((p) => ({ ...p, remarks: e.target.value }))}
+                placeholder="HR correction remarks..."
+                className={`${INPUT_CLS} w-full`}
+              />
+              <div className="flex justify-end gap-2 mt-1">
+                <button
+                  type="button"
+                  onClick={() => setCorrectModal(null)}
+                  className="px-3 py-[7px] rounded-lg border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink cursor-pointer text-xs font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCorrect}
+                  className="inline-flex items-center gap-[5px] px-3.5 py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
                   <Save size={13} /> {savingCorrect ? 'Saving...' : 'Save Attendance'}
                 </button>
               </div>

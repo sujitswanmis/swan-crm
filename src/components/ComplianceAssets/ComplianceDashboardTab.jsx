@@ -155,7 +155,7 @@ export default function ComplianceDashboardTab({
       )}
 
       {/* Traffic-Light KPI Grid */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-4 lux-stagger">
         <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
           <div className="flex justify-between items-center mb-3">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">Compliance Health Score</span>
@@ -166,7 +166,7 @@ export default function ComplianceDashboardTab({
           <div className={`text-[28px] leading-none font-extrabold tracking-tight tabular-nums ${stats.score >= 85 ? 'text-emerald-600' : 'text-amber-600'}`}>
             {stats.score === null ? '—' : `${stats.score}%`}
           </div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-2">
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-2 tabular-nums">
             {items.length} tracked documents & contracts
           </div>
         </div>

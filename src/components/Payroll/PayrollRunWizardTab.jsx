@@ -28,13 +28,17 @@ import {
   updatePayrollRunItem,
 } from '@/app/actions/payroll';
 
-const inputStyle = {
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
+const INPUT_CLS =
+  'px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-[13px] bg-surface text-ink box-border outline-none focus:border-accent';
+
+const getRunStatusCls = (status) => {
+  if (status === 'DISBURSED') {
+    return 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25';
+  }
+  if (status === 'LOCKED') {
+    return 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25';
+  }
+  return 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25';
 };
 
 export default function PayrollRunWizardTab({
@@ -217,36 +221,36 @@ export default function PayrollRunWizardTab({
   const isEditable = activeRun && ['DRAFT', 'REVIEWED'].includes(activeRun.status);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="flex flex-col gap-3.5 min-w-0">
       {/* Run Generator Bar */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 10, justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+        <div className="flex flex-wrap items-end gap-2.5 justify-between">
+          <div className="flex flex-wrap gap-2.5 items-end min-w-0">
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Month (IST)</label>
-              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} style={inputStyle}>
+              <label className="text-[11px] font-bold block mb-1 text-ink">Month (IST)</label>
+              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={INPUT_CLS}>
                 {MONTH_NAMES.map((m, idx) => <option key={m} value={idx + 1}>{m}</option>)}
               </select>
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Year</label>
-              <select value={year} onChange={(e) => setYear(Number(e.target.value))} style={inputStyle}>
+              <label className="text-[11px] font-bold block mb-1 text-ink">Year</label>
+              <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={INPUT_CLS}>
                 {[istNow.year - 1, istNow.year, istNow.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Cycle Type</label>
-              <select value={periodType} onChange={(e) => setPeriodType(e.target.value)} style={inputStyle}>
+              <label className="text-[11px] font-bold block mb-1 text-ink">Cycle Type</label>
+              <select value={periodType} onChange={(e) => setPeriodType(e.target.value)} className={INPUT_CLS}>
                 <option value="FULL_MONTH">Full Month (1st – End)</option>
                 <option value="ADVANCE_HALF">Mid-Month Advance (1st – 15th)</option>
               </select>
             </div>
             <div>
-              <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Saved Runs</label>
+              <label className="text-[11px] font-bold block mb-1 text-ink">Saved Runs</label>
               <select
                 value={activeRun?.id || ''}
                 onChange={(e) => onSelectRunId(e.target.value || null)}
-                style={{ ...inputStyle, minWidth: 200 }}
+                className={`${INPUT_CLS} min-w-[200px] max-w-full`}
               >
                 <option value="">-- Select Existing Run --</option>
                 {runs.map((r) => (
@@ -263,19 +267,7 @@ export default function PayrollRunWizardTab({
               type="button"
               disabled={generating}
               onClick={handleGenerateOrSync}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '9px 16px',
-                borderRadius: 9,
-                border: 'none',
-                background: '#0f766e',
-                color: '#fff',
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: generating ? 'wait' : 'pointer',
-              }}
+              className={`inline-flex items-center gap-1.5 px-4 py-[9px] rounded-[9px] border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[13px] font-bold transition-colors ${generating ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}
             >
               {generating ? <RefreshCw size={14} /> : <PlayCircle size={15} />}
               {generating ? 'Pulling Attendance...' : 'Pull Smart Attendance & Calculate'}
@@ -284,9 +276,9 @@ export default function PayrollRunWizardTab({
         </div>
 
         {warnings && (warnings.pendingLeavesCount > 0 || warnings.missingSalaryCount > 0 || warnings.missingBankCount > 0) && (
-          <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <AlertTriangle size={14} />
+          <div className="mt-2.5 px-3 py-2 rounded-lg bg-amber-500/12 border border-solid border-amber-500/25 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <AlertTriangle size={14} className="shrink-0" />
               {warnings.pendingLeavesCount > 0 && <span>{warnings.pendingLeavesCount} pending leave requests in Attendance.</span>}
               {warnings.missingSalaryCount > 0 && <span>{warnings.missingSalaryCount} employees have ₹0 CTC.</span>}
               {warnings.missingBankCount > 0 && <span>{warnings.missingBankCount} employees missing Bank A/C.</span>}
@@ -295,7 +287,7 @@ export default function PayrollRunWizardTab({
               <button
                 type="button"
                 onClick={onGoAttendance}
-                style={{ padding: '4px 10px', borderRadius: 7, border: '1px solid #d97706', background: '#fff', color: '#92400e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                className="px-2.5 py-1 rounded-[7px] border border-solid border-amber-600/50 dark:border-amber-400/50 bg-surface hover:bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[11px] font-bold cursor-pointer transition-colors"
               >
                 Review Attendance & Approvals ➔
               </button>
@@ -306,35 +298,45 @@ export default function PayrollRunWizardTab({
 
       {/* Active Run Lifecycle & Totals */}
       {activeRun && (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--spc-view-ink, #0f172a)' }}>
+        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+          <div className="flex justify-between items-center flex-wrap gap-3 mb-3">
+            <div className="min-w-0">
+              <div className="text-base font-extrabold text-ink flex items-center flex-wrap gap-1.5 tabular-nums">
                 {getMonthLabel(activeRun.year, activeRun.month)} · {activeRun.run_code}{' '}
-                <span style={{ fontSize: 11, padding: '3px 9px', borderRadius: 99, background: activeRun.status === 'DISBURSED' ? '#dcfce7' : activeRun.status === 'LOCKED' ? '#fef3c7' : '#dbeafe', color: activeRun.status === 'DISBURSED' ? '#15803d' : activeRun.status === 'LOCKED' ? '#b45309' : '#1d4ed8', marginLeft: 6 }}>
+                <span className={`text-[11px] font-bold px-[9px] py-[3px] rounded-full ${getRunStatusCls(activeRun.status)}`}>
                   {activeRun.status}
                 </span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)', marginTop: 3 }}>
-                {activeRun.employee_count} Staff · Gross <strong>{formatINR(activeRun.total_gross)}</strong> · Deductions <strong>{formatINR(activeRun.total_deductions)}</strong> · Net Payout <strong style={{ color: '#0f766e' }}>{formatINR(activeRun.total_net_pay)}</strong>
+              <div className="text-xs text-muted mt-[3px] tabular-nums">
+                {activeRun.employee_count} Staff · Gross <strong>{formatINR(activeRun.total_gross)}</strong> · Deductions <strong>{formatINR(activeRun.total_deductions)}</strong> · Net Payout <strong className="text-teal-700 dark:text-teal-300">{formatINR(activeRun.total_net_pay)}</strong>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter employee..."
-                style={{ ...inputStyle, width: 170 }}
+                className={`${INPUT_CLS} w-[170px] max-w-full`}
               />
               {canManage && activeRun.status === 'DRAFT' && (
-                <button type="button" disabled={transitioning} onClick={() => handleStatusChange('REVIEWED')} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  disabled={transitioning}
+                  onClick={() => handleStatusChange('REVIEWED')}
+                  className="px-3 py-[7px] rounded-lg border border-solid border-blue-500/40 bg-blue-500/12 hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
                   Mark Reviewed
                 </button>
               )}
               {canManage && ['DRAFT', 'REVIEWED'].includes(activeRun.status) && (
-                <button type="button" disabled={transitioning} onClick={() => handleStatusChange('LOCKED')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 13px', borderRadius: 8, border: 'none', background: '#d97706', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <button
+                  type="button"
+                  disabled={transitioning}
+                  onClick={() => handleStatusChange('LOCKED')}
+                  className="inline-flex items-center gap-[5px] px-[13px] py-[7px] rounded-lg border-0 bg-amber-600 hover:bg-amber-700 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
                   <Lock size={13} /> Lock & Freeze Payslips
                 </button>
               )}
@@ -345,12 +347,22 @@ export default function PayrollRunWizardTab({
                     value={utrBatch}
                     onChange={(e) => setUtrBatch(e.target.value)}
                     placeholder="Bank Batch UTR Ref..."
-                    style={{ ...inputStyle, width: 165 }}
+                    className={`${INPUT_CLS} w-[165px] max-w-full tabular-nums`}
                   />
-                  <button type="button" disabled={transitioning} onClick={() => handleStatusChange('DISBURSED')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 13px', borderRadius: 8, border: 'none', background: '#15803d', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                  <button
+                    type="button"
+                    disabled={transitioning}
+                    onClick={() => handleStatusChange('DISBURSED')}
+                    className="inline-flex items-center gap-[5px] px-[13px] py-[7px] rounded-lg border-0 bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                  >
                     <CheckCircle2 size={13} /> Mark Disbursed
                   </button>
-                  <button type="button" disabled={transitioning} onClick={() => handleStatusChange('REVIEWED')} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 11px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                  <button
+                    type="button"
+                    disabled={transitioning}
+                    onClick={() => handleStatusChange('REVIEWED')}
+                    className="inline-flex items-center gap-[5px] px-[11px] py-[7px] rounded-lg border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink text-xs font-semibold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                  >
                     <Unlock size={13} /> Unlock
                   </button>
                 </>
@@ -359,64 +371,85 @@ export default function PayrollRunWizardTab({
           </div>
 
           {loadingRun ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>Loading payroll run rows...</div>
+            <div className="p-6 text-center text-muted text-[13px]">Loading payroll run rows...</div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div className="overflow-x-auto min-w-0">
               <MobileTableView id="Payroll/RunWizard-1" hideToggle={false}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ padding: '8px 8px' }}>Employee</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'center' }}>Paid / LOP</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'right' }}>Fixed CTC</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'right' }}>Gross Earned</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'right' }}>PF / ESI</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'right' }}>PT / TDS</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'right' }}>Loan / Other</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'right' }}>Net Pay</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'center' }}>Status</th>
-                    <th style={{ padding: '8px 8px', textAlign: 'right' }}>Actions</th>
+                  <tr className="border-0 border-b-2 border-solid border-line text-left text-muted">
+                    <th className="p-2">Employee</th>
+                    <th className="p-2 text-center">Paid / LOP</th>
+                    <th className="p-2 text-right">Fixed CTC</th>
+                    <th className="p-2 text-right">Gross Earned</th>
+                    <th className="p-2 text-right">PF / ESI</th>
+                    <th className="p-2 text-right">PT / TDS</th>
+                    <th className="p-2 text-right">Loan / Other</th>
+                    <th className="p-2 text-right">Net Pay</th>
+                    <th className="p-2 text-center">Status</th>
+                    <th className="p-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredItems.map((it) => (
-                    <tr key={it.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)', background: it.is_on_hold ? '#fef2f2' : 'transparent' }}>
-                      <td style={{ padding: '8px 8px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>{it.emp_name}</div>
-                        <div style={{ fontSize: 10, color: 'var(--spc-view-muted, #64748b)' }}>
+                    <tr
+                      key={it.id}
+                      className={`border-0 border-b border-solid border-line ${it.is_on_hold ? 'bg-rose-500/10' : 'bg-transparent hover:bg-surface-subtle/60'}`}
+                    >
+                      <td className="p-2">
+                        <div className="font-bold text-ink">{it.emp_name}</div>
+                        <div className="text-[10px] text-muted tabular-nums">
                           {it.emp_code || '—'} · {it.department}
                         </div>
                       </td>
-                      <td style={{ padding: '8px 8px', textAlign: 'center' }}>
-                        <strong style={{ color: '#0f766e' }}>{Number(it.payable_days || 0)}</strong> / <span style={{ color: Number(it.lop_days || 0) > 0 ? '#dc2626' : '#64748b' }}>{Number(it.lop_days || 0)}</span>
-                        <div style={{ fontSize: 10, color: 'var(--spc-view-muted, #64748b)' }}>P:{it.present_days} H:{it.half_days} L:{it.paid_leaves}</div>
+                      <td className="p-2 text-center tabular-nums">
+                        <strong className="text-teal-700 dark:text-teal-300">{Number(it.payable_days || 0)}</strong> / <span className={Number(it.lop_days || 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-muted'}>{Number(it.lop_days || 0)}</span>
+                        <div className="text-[10px] text-muted">P:{it.present_days} H:{it.half_days} L:{it.paid_leaves}</div>
                       </td>
-                      <td style={{ padding: '8px 8px', textAlign: 'right' }}>{formatINR(it.fixed_monthly_gross)}</td>
-                      <td style={{ padding: '8px 8px', textAlign: 'right', fontWeight: 700 }}>{formatINR(it.gross_earnings)}</td>
-                      <td style={{ padding: '8px 8px', textAlign: 'right', fontSize: 11 }}>
+                      <td className="p-2 text-right tabular-nums">{formatINR(it.fixed_monthly_gross)}</td>
+                      <td className="p-2 text-right font-bold tabular-nums">{formatINR(it.gross_earnings)}</td>
+                      <td className="p-2 text-right text-[11px] tabular-nums">
                         {formatINR(it.pf_employee)} / {formatINR(it.esi_employee)}
                       </td>
-                      <td style={{ padding: '8px 8px', textAlign: 'right', fontSize: 11 }}>
+                      <td className="p-2 text-right text-[11px] tabular-nums">
                         {formatINR(it.professional_tax)} / {formatINR(it.tds_amount)}
                       </td>
-                      <td style={{ padding: '8px 8px', textAlign: 'right', fontSize: 11 }}>
+                      <td className="p-2 text-right text-[11px] tabular-nums">
                         {formatINR(it.loan_emi_deduction)} / {formatINR(it.other_deductions)}
                       </td>
-                      <td style={{ padding: '8px 8px', textAlign: 'right', fontWeight: 800, color: '#0f766e', fontSize: 13 }}>
+                      <td className="p-2 text-right font-extrabold text-teal-700 dark:text-teal-300 text-[13px] tabular-nums">
                         {formatINR(it.net_payable)}
                       </td>
-                      <td style={{ padding: '8px 8px', textAlign: 'center' }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: it.is_on_hold ? '#fee2e2' : it.payment_status === 'PAID' ? '#dcfce7' : '#f1f5f9', color: it.is_on_hold ? '#b91c1c' : it.payment_status === 'PAID' ? '#15803d' : '#475569' }}>
+                      <td className="p-2 text-center">
+                        <span
+                          className={`text-[10px] font-bold px-[7px] py-0.5 rounded-full inline-block ${
+                            it.is_on_hold
+                              ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-solid border-rose-500/25'
+                              : it.payment_status === 'PAID'
+                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25'
+                                : 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25'
+                          }`}
+                        >
                           {it.is_on_hold ? 'HOLD' : it.payment_status}
                         </span>
                       </td>
-                      <td style={{ padding: '8px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="p-2 text-right whitespace-nowrap">
                         {isEditable && canWrite && (
-                          <button type="button" onClick={() => openAdjustModal(it)} title="Adjust Bonus / OT / Penalty / Hold" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 5, fontSize: 11 }}>
+                          <button
+                            type="button"
+                            onClick={() => openAdjustModal(it)}
+                            title="Adjust Bonus / OT / Penalty / Hold"
+                            className="px-2 py-1 rounded-md border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink cursor-pointer mr-[5px] text-[11px] inline-flex items-center justify-center"
+                          >
                             <Edit3 size={12} />
                           </button>
                         )}
-                        <button type="button" onClick={() => onOpenPayslip(it, activeRun)} title="Preview / Print Payslip" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #0f766e', background: 'transparent', color: '#0f766e', cursor: 'pointer', fontSize: 11 }}>
+                        <button
+                          type="button"
+                          onClick={() => onOpenPayslip(it, activeRun)}
+                          title="Preview / Print Payslip"
+                          className="px-2 py-1 rounded-md border border-solid border-teal-700/60 dark:border-teal-400/60 bg-transparent hover:bg-teal-500/10 text-teal-700 dark:text-teal-300 cursor-pointer text-[11px] inline-flex items-center justify-center"
+                        >
                           <Printer size={12} />
                         </button>
                       </td>
@@ -432,13 +465,22 @@ export default function PayrollRunWizardTab({
 
       {/* Inline Employee Adjustment Modal */}
       {editItem && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleSaveAdjustment} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 560, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Adjustments — {editItem.emp_name}</h3>
-              <button type="button" onClick={() => setEditItem(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/55 z-[1000] flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveAdjustment}
+            className="bg-surface text-ink border border-solid border-line rounded-[14px] w-full max-w-[560px] max-h-[90vh] overflow-y-auto p-5 box-border shadow-2xl"
+          >
+            <div className="flex justify-between items-center mb-3 gap-2">
+              <h3 className="m-0 text-[15px] font-extrabold text-ink">Adjustments — {editItem.emp_name}</h3>
+              <button
+                type="button"
+                onClick={() => setEditItem(null)}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center justify-center rounded-md"
+              >
+                <X size={18} />
+              </button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
               {[
                 ['overtime_amount', 'Overtime Pay (₹)'],
                 ['bonus_amount', 'Bonus (₹)'],
@@ -451,37 +493,87 @@ export default function PayrollRunWizardTab({
                 ['other_deductions', 'Other Deduction (₹)'],
               ].map(([k, lbl]) => (
                 <div key={k}>
-                  <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>{lbl}</label>
-                  <input type="number" min="0" value={editItem[k]} onChange={(e) => setEditItem((p) => ({ ...p, [k]: Number(e.target.value || 0) }))} style={{ ...inputStyle, width: '100%' }} />
+                  <label className="text-[11px] font-semibold block mb-[3px] text-ink">{lbl}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editItem[k]}
+                    onChange={(e) => setEditItem((p) => ({ ...p, [k]: Number(e.target.value || 0) }))}
+                    className={`${INPUT_CLS} w-full tabular-nums`}
+                  />
                 </div>
               ))}
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Payable Days Override (max {editItem.days_in_month})</label>
-                <input type="number" step="0.5" min="0" max={editItem.days_in_month} value={editItem.payable_days_override} onChange={(e) => setEditItem((p) => ({ ...p, payable_days_override: e.target.value }))} placeholder="Auto from Attendance" style={{ ...inputStyle, width: '100%' }} />
+                <label className="text-[11px] font-semibold block mb-[3px] text-ink">Payable Days Override (max {editItem.days_in_month})</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max={editItem.days_in_month}
+                  value={editItem.payable_days_override}
+                  onChange={(e) => setEditItem((p) => ({ ...p, payable_days_override: e.target.value }))}
+                  placeholder="Auto from Attendance"
+                  className={`${INPUT_CLS} w-full tabular-nums`}
+                />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Loan EMI Override (₹)</label>
-                <input type="number" min="0" value={editItem.loan_emi_override} onChange={(e) => setEditItem((p) => ({ ...p, loan_emi_override: e.target.value }))} placeholder="Auto EMI" style={{ ...inputStyle, width: '100%' }} />
+                <label className="text-[11px] font-semibold block mb-[3px] text-ink">Loan EMI Override (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editItem.loan_emi_override}
+                  onChange={(e) => setEditItem((p) => ({ ...p, loan_emi_override: e.target.value }))}
+                  placeholder="Auto EMI"
+                  className={`${INPUT_CLS} w-full tabular-nums`}
+                />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>TDS Override (₹)</label>
-                <input type="number" min="0" value={editItem.tds_override} onChange={(e) => setEditItem((p) => ({ ...p, tds_override: e.target.value }))} placeholder="Auto profile TDS" style={{ ...inputStyle, width: '100%' }} />
+                <label className="text-[11px] font-semibold block mb-[3px] text-ink">TDS Override (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editItem.tds_override}
+                  onChange={(e) => setEditItem((p) => ({ ...p, tds_override: e.target.value }))}
+                  placeholder="Auto profile TDS"
+                  className={`${INPUT_CLS} w-full tabular-nums`}
+                />
               </div>
             </div>
 
-            <div style={{ padding: 10, borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', marginBottom: 14 }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: '#b91c1c', cursor: 'pointer' }}>
-                <input type="checkbox" checked={editItem.is_on_hold} onChange={(e) => setEditItem((p) => ({ ...p, is_on_hold: e.target.checked }))} />
+            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-solid border-rose-500/25 mb-3.5">
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editItem.is_on_hold}
+                  onChange={(e) => setEditItem((p) => ({ ...p, is_on_hold: e.target.checked }))}
+                  className="border-0 cursor-pointer"
+                />
                 <PauseCircle size={14} /> Hold Salary (Exclude from Bank Payout Sheet)
               </label>
               {editItem.is_on_hold && (
-                <input type="text" value={editItem.hold_reason} onChange={(e) => setEditItem((p) => ({ ...p, hold_reason: e.target.value }))} placeholder="Reason for salary hold..." style={{ ...inputStyle, width: '100%', marginTop: 8 }} />
+                <input
+                  type="text"
+                  value={editItem.hold_reason}
+                  onChange={(e) => setEditItem((p) => ({ ...p, hold_reason: e.target.value }))}
+                  placeholder="Reason for salary hold..."
+                  className={`${INPUT_CLS} w-full mt-2`}
+                />
               )}
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" onClick={() => setEditItem(null)} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-              <button type="submit" disabled={savingItem} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditItem(null)}
+                className="px-3.5 py-[7px] rounded-lg border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink cursor-pointer text-xs font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingItem}
+                className="inline-flex items-center gap-[5px] px-3.5 py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+              >
                 <Save size={13} /> {savingItem ? 'Recalculating...' : 'Apply & Recalculate'}
               </button>
             </div>

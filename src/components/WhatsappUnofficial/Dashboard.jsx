@@ -38,7 +38,7 @@ export default function Dashboard({ userId, isAdmin }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5 lux-stagger">
         
         <div style={{ borderLeft: '4px solid #3b82f6' }} className="card p-5 flex items-center gap-4">
           <div className="p-3.5 bg-blue-500/10 text-blue-500 rounded-xl shrink-0">

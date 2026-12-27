@@ -1250,6 +1250,8 @@ export default function UserManagementContainer({
 
         {activeTab === 'user_manage' && visibleSubpages.some(t => t.id === 'user_manage') && (
           <UserManageTab
+            billingRole={userRole}
+            billingAccess={moduleAccess}
             users={users}
             loading={loading}
             departments={departments}

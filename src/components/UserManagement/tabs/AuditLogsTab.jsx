@@ -4,7 +4,7 @@ import MobileTableView, { useTableViewPreference } from '@/components/common/Mob
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Clock, Search, ShieldCheck, Globe, Monitor, Smartphone, Cpu, AlertCircle, X, CheckCircle2, RotateCcw, Eye } from 'lucide-react';
+import { Clock, Search, ShieldCheck, Globe, Monitor, Smartphone, Cpu, AlertCircle, X, CheckCircle2, RotateCcw, Eye, Copy, Check } from 'lucide-react';
 import { getAuditLogs } from '@/app/actions/audit';
 import { formatISTDateTime } from '../utils/userManagementUtils';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -150,7 +150,26 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
   const [moduleFilter, setModuleFilter] = useState('all');
   const [platformFilter, setPlatformFilter] = useState('all');
   const [selectedLog, setSelectedLog] = useState(null);
+  const [copiedKey, setCopiedKey] = useState(null);
+  const copyTimerRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyText = (key, text, e) => {
+    if (e) e.stopPropagation();
+    if (!text) return;
+    try {
+      navigator.clipboard?.writeText(String(text))?.catch?.(() => {});
+    } catch {}
+    setCopiedKey(key);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedKey(null), 1400);
+  };
   const [totalCount, setTotalCount] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [tableView, setTableView] = useTableViewPreference('audit_logs_tab_view');
@@ -579,7 +598,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                             <div className="font-semibold text-[12.5px] text-ink whitespace-normal break-words leading-snug" title={performer}>
                               {performer}
                             </div>
-                            <div className="text-[11px] text-muted whitespace-normal break-all leading-snug mt-0.5" title={log.email || 'system@internal'}>
+                            <div className="text-[11px] text-muted truncate leading-snug mt-0.5" title={log.email || 'system@internal'}>
                               {log.email || 'system@internal'}
                             </div>
                           </div>
@@ -648,10 +667,28 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                       </td>
 
                       {/* IP Address */}
-                      <td style={{ width: `${colWidths.ip_address}px` }} className="box-border px-3.5 py-2.5 align-top whitespace-normal break-all" title={resolvedIp}>
-                        <span className="inline-block rounded-md border border-solid border-line bg-canvas px-2 py-0.5 font-mono text-[11px] text-muted tabular-nums">
-                          {resolvedIp}
-                        </span>
+                      <td style={{ width: `${colWidths.ip_address}px` }} className="box-border px-3.5 py-2.5 align-top whitespace-nowrap" title={resolvedIp}>
+                        {(() => {
+                          const ipCopyKey = `ip-${log.id ?? idx}`;
+                          const isCopied = copiedKey === ipCopyKey;
+                          return (
+                            <button
+                              type="button"
+                              data-flat="true"
+                              onClick={(e) => handleCopyText(ipCopyKey, resolvedIp, e)}
+                              title={isCopied ? 'Copied!' : `Copy ${resolvedIp}`}
+                              aria-label={`Copy IP address ${resolvedIp}`}
+                              className={`inline-flex items-center gap-1.5 max-w-full rounded-md border border-solid px-2 py-0.5 font-mono text-[11px] tabular-nums cursor-pointer transition-colors ${
+                                isCopied
+                                  ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                  : 'border-line bg-canvas text-muted hover:text-ink hover:border-accent/50'
+                              }`}
+                            >
+                              <span className="truncate">{resolvedIp}</span>
+                              {isCopied ? <Check size={11} className="shrink-0" /> : <Copy size={11} className="shrink-0 opacity-70" />}
+                            </button>
+                          );
+                        })()}
                       </td>
                     </tr>
                   );
@@ -702,7 +739,19 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
                   <div className="text-[10.5px] font-bold uppercase text-muted">User / Performer</div>
                   <div className="font-semibold text-ink mt-0.5">{selectedLog.emp_name || selectedLog.user || 'System User'}</div>
-                  <div className="text-[11px] text-muted break-all">{selectedLog.email || 'system@internal'}</div>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[11px] text-muted truncate" title={selectedLog.email || 'system@internal'}>{selectedLog.email || 'system@internal'}</span>
+                    <button
+                      type="button"
+                      data-flat="true"
+                      onClick={(e) => handleCopyText('modal-email', selectedLog.email || 'system@internal', e)}
+                      title={copiedKey === 'modal-email' ? 'Copied' : 'Copy email'}
+                      aria-label="Copy email address"
+                      className="shrink-0 w-5 h-5 rounded border-0 bg-transparent text-muted hover:text-ink inline-flex items-center justify-center cursor-pointer p-0 transition-colors"
+                    >
+                      {copiedKey === 'modal-email' ? <Check size={11} className="text-emerald-600 dark:text-emerald-400" /> : <Copy size={11} />}
+                    </button>
+                  </div>
                 </div>
                 <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
                   <div className="text-[10.5px] font-bold uppercase text-muted">Module &amp; Action</div>

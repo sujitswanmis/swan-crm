@@ -244,7 +244,19 @@ test('team.js updateEmpStatus and updateUserApprovalStatus persist metadata, eff
   const team = loadExports(teamCode, {
     '@supabase/supabase-js': { createClient: () => fakeDb },
     '@/utils/supabase/server': { createClient: async () => fakeDb },
-    './adminMessageConfig': { sendAdminAccountEmailOtp: async () => ({}) },
+    'node:crypto': require('node:crypto'),
+    '@/lib/adminEmailOtpInternal': {},
+    '@/lib/saasSeatLimits': {},
+    '@/lib/serverAuthGuard': {
+      requireAdminUser: async ({ requireWrite }) => {
+        assert.equal(requireWrite, true);
+        return { userId: 'admin-test' };
+      },
+      assertCanManageTargetUser: (actor, user) => {
+        assert.equal(actor.userId, 'admin-test');
+        assert.equal(user.user_id, 'usr_3');
+      },
+    },
     './audit': {
       logAuditAction: async (action, target) => {
         auditLogged = { action, target };
@@ -309,6 +321,12 @@ test('UserManageTab renders new Last Updated, Updated By, Update Details columns
 
   const UserManageTab = loadDefault(userManageTabCode, {
     react,
+    '@/components/SaaS/SubscriptionEntry': () => null,
+    '@/components/common/UniversalBranchSelect': () => null,
+    '@/utils/branchAccess': {
+      expandCompanyAliases: name => [name],
+      matchesCompanyToken: (left, right) => left === right,
+    },
     'lucide-react': icons,
     '@/components/common/StandardTablePagination': () => React.createElement('div', null, 'Pagination'),
     '@/components/common/ColumnResizer': () => React.createElement('div', null, 'Resizer'),
@@ -398,7 +416,14 @@ test('UserManageTab renders new Last Updated, Updated By, Update Details columns
   assert.ok(allText.includes('Sujit Kumar Gupta - 50479'), 'Must resolve email/emp_id to Name - Emp ID');
   assert.ok(allText.includes('Status: Resigned (Eff: 2026-11-10)'), 'Must render Update Details');
   assert.ok(allText.includes('Eff: 10 Nov 2026'), 'Must render formatted IST effective date under status');
-  assert.ok(allText.includes('✕ Rejected'), 'Must render Rejected badge');
-  assert.ok(allText.includes('✓ Approved'), 'Must render Approved badge');
+  // The status icons are SVG components. Check the actual button in each employee row.
+  const rows = nodes(tree).filter(node => node.type === 'tr');
+  for (const employee of mockUsers.slice(0, 2)) {
+    const row = rows.find(node => text(node).includes(employee.emp_name));
+    assert.ok(row, `Missing employee row for ${employee.emp_name}`);
+    const badge = nodes(row).find(node => node.type === 'button' && text(node) === employee.approval_status);
+    assert.ok(badge, `Missing ${employee.approval_status} badge for ${employee.emp_name}`);
+    if (employee.approval_remarks) assert.ok(badge.props.title.includes(employee.approval_remarks));
+  }
 });
 

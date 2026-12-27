@@ -1,5 +1,7 @@
 'use server';
 
+import { publicOrder,cycleCodes } from '@/lib/saasCommercial';
+import { getPublishedPublicCatalog } from './saasPublic';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import dns from 'node:dns/promises';
 import { headers } from 'next/headers';
@@ -451,10 +453,14 @@ export async function verifyWorkspaceSignupEmailOtp(rawEmail, rawOtp, otpToken) 
 
 export async function getPublicSignupCatalog() {
   try {
+    const {data:policy,error}=await getAdminClient().from('saas_trial_policies').select('*').eq('id','DEFAULT').single();
+    if(error) throw error;
+    const pub=await getPublishedPublicCatalog();
+    const trialPlan=pub.plans.find(p=>p.id===policy.eligible_plan_ids[0]);
     const res = await getProcessCatalog(null);
     const list = Array.isArray(res?.catalog) && res.catalog.length > 0 ? res.catalog : DEFAULT_PROCESS_CATALOG;
     const modules = list
-      .filter(isPubliclyOfferedModule)
+      .filter(p=>isPubliclyOfferedModule(p) && trialPlan?.access[p.process_code]==='included')
       .map(p => ({
         process_code: p.process_code,
         display_name: p.display_name,
@@ -467,9 +473,9 @@ export async function getPublicSignupCatalog() {
       success: true,
       humanChallenge: createSignedHumanChallenge(),
       defaults: {
-        trialDays: DEFAULT_TRIAL_DAYS,
-        seats: DEFAULT_TRIAL_SEATS,
-        starterModules: DEFAULT_TRIAL_STARTER_MODULES,
+        trialDays:policy.duration_days,seats:policy.max_users,branches:policy.max_branches,
+        enabled:policy.trial_enabled && !policy.require_payment_method,eligible:policy.eligible_plan_ids,
+        starterModules:modules.map(p=>p.process_code),
       },
       modules,
     };
@@ -479,7 +485,7 @@ export async function getPublicSignupCatalog() {
       humanChallenge: createSignedHumanChallenge(),
       error: err?.message || 'Unable to load available CRM modules.',
       defaults: {
-        trialDays: DEFAULT_TRIAL_DAYS,
+        enabled:false,trialDays: DEFAULT_TRIAL_DAYS,
         seats: DEFAULT_TRIAL_SEATS,
         starterModules: DEFAULT_TRIAL_STARTER_MODULES,
       },
@@ -507,6 +513,16 @@ export async function submitWorkspaceSignupRequest({
   emailVerifiedToken = '',
   requestedModules = DEFAULT_TRIAL_STARTER_MODULES,
   requestedSeats = DEFAULT_TRIAL_SEATS,
+  intent='trial', branches=1, quantities={},referralCode='',quoteToken='',
+  selectedPlanId = null,
+  billingCycleMonths = 12,
+  couponCode = '',
+  billingAddress = '',
+  state = '',
+  district = '',
+  pincode = '',
+  termsAccepted = false,
+  analyticsConsent = false,
 } = {}) {
   try {
     let clientIp = 'unknown';
@@ -542,21 +558,21 @@ export async function submitWorkspaceSignupRequest({
     if (!isValidIndianMobile(mobile)) throw new Error('Enter a valid 10-digit Indian mobile number.');
     if (rawPassword.length < 8) throw new Error('Password must be at least 8 characters long.');
 
-    // Free trial is strictly fixed at DEFAULT_TRIAL_SEATS (3); Master Admin may adjust at approval.
-    const seats = DEFAULT_TRIAL_SEATS;
-
+    if (termsAccepted!==true) throw new Error('Please accept the terms and privacy policy.');
+    if (!['buy','trial'].includes(intent)) throw new Error('Invalid order type.');
+    const paid=intent==='buy';
     const catRes = await getProcessCatalog(null);
     const validCodes = new Set(
       (catRes?.catalog || DEFAULT_PROCESS_CATALOG)
         .filter(isPubliclyOfferedModule)
         .map(p => p.process_code)
     );
-    const cleanModules = normalizeSelectedModules(
+    let cleanModules = normalizeSelectedModules(
       (Array.isArray(requestedModules) ? requestedModules : DEFAULT_TRIAL_STARTER_MODULES)
         .map(m => String(m || '').trim().toUpperCase())
         .filter(m => validCodes.has(m))
     );
-    if (cleanModules.length === 0) {
+    if (!paid && !selectedPlanId && cleanModules.length === 0) {
       throw new Error('Select at least one CRM module for your trial request.');
     }
 
@@ -581,19 +597,52 @@ export async function submitWorkspaceSignupRequest({
       throw new Error('This email is already registered with an existing workspace. Please sign in instead.');
     }
 
+    const emailHash=createHash('sha256').update(email).digest('hex');
+    const mobileHash=createHash('sha256').update(mobile).digest('hex');
+    const {data:policy,error:policyError}=await admin.from('saas_trial_policies').select('*').eq('id','DEFAULT').single();
+    if(policyError || !policy) throw new Error('Trial and purchase configuration unavailable.');
+    if(!paid && (!policy.trial_enabled || policy.require_payment_method)) throw new Error('Self-service free trials are currently paused. Please contact sales.');
+    const policyDuration=policy.duration_days;
+    const policySeats=paid?Number(requestedSeats):policy.max_users;
+    const pub=await getPublishedPublicCatalog();
+    if(pub.isPreview && (paid || selectedPlanId)) throw new Error('Wait for the published price list before ordering.');
+    const planId=selectedPlanId || policy.eligible_plan_ids[0];
+    const order=publicOrder(pub,{planId,users:policySeats,months:Number(billingCycleMonths),branches:paid?Number(branches):policy.max_branches,quantities:paid?quantities:{}});
+    if(!paid && (!policy.eligible_plan_ids.includes(planId) || (selectedPlanId && !pub.plans.find(p=>p.id===planId)?.trial))) throw new Error('Plan unavailable for trial.');
+    if(paid || selectedPlanId) cleanModules=normalizeSelectedModules(order.modules);
+    else if(cleanModules.some(c=>!order.modules.includes(c))) throw new Error('Review the trial plan modules before submission.');
+    if(!cleanModules.length) throw new Error('Select a module included in the trial plan.');
+    let quoteId=null;
+    if(quoteToken){
+      const hash=createHash('sha256').update(String(quoteToken)).digest('hex');
+      const {data:q,error:qErr}=await admin.from('saas_sales_quotations').select('id,status,valid_until,catalog_revision,enquiry_id')
+        .eq('share_token_hash',hash).single();
+      if(!paid || qErr || q.status!=='ACCEPTED' || q.catalog_revision!==pub.revision || Date.parse(q.valid_until)<=Date.now()) throw new Error('Request a current quotation.');
+      if(q.enquiry_id){
+        const {data:contact}=await admin.from('saas_sales_enquiries').select('contact_email').eq('id',q.enquiry_id).single();
+        if(contact?.contact_email?.toLowerCase()!==email) throw new Error('Verify the email used for this quotation.');
+      }
+      quoteId=q.id;
+    }
+    const commercial={intent,selection:order.selection,revision:pub.revision,emailHash,mobileHash,quoteId,
+      consent:analyticsConsent===true,termsAccepted:true,referralCode:String(referralCode).trim().toUpperCase().slice(0,40),
+      couponCode:String(couponCode||(!paid && policy.conversion_coupon_code)||'').trim().toUpperCase().slice(0,40),
+      address:[billingAddress,district,pincode].filter(Boolean).join(', ').slice(0,300),state:String(state).trim().slice(0,80)};
+
     const encryptedPassword = encryptSignupPassword(rawPassword);
 
     const { data: inserted, error: insErr } = await admin
       .from('saas_workspace_requests')
       .insert({
+        commercial,
         company_name: company,
         admin_name: name,
         admin_email: email,
         admin_mobile: mobile,
         gstin: cleanGstin || null,
         requested_modules: cleanModules,
-        requested_seats: seats,
-        trial_days: DEFAULT_TRIAL_DAYS,
+        requested_seats: policySeats,
+        trial_days: policyDuration,
         encrypted_password: encryptedPassword,
         status: 'PENDING_APPROVAL',
         ip_address: clientIp,
@@ -611,7 +660,8 @@ export async function submitWorkspaceSignupRequest({
     return {
       success: true,
       request: inserted,
-      message: `Registration submitted! Your ${DEFAULT_TRIAL_DAYS}-Day Free Trial (${seats} Seat${seats > 1 ? 's' : ''}) will activate after Master Admin manual approval.`,
+      message: paid ? 'After Master approval, sign in and open Settings → Subscription & Billing to verify the order and pay. Modules activate after settlement.' :
+        'Trial requested for '+policyDuration+' days and '+policySeats+' seats. Access starts after Master approval.',
     };
   } catch (err) {
     return {
@@ -627,7 +677,7 @@ export async function getPendingWorkspaceRequests() {
     await requireSaasMaster(admin);
     const { data, error } = await admin
       .from('saas_workspace_requests')
-      .select('id,company_name,admin_name,admin_email,admin_mobile,gstin,requested_modules,requested_seats,trial_days,status,rejection_reason,approved_tenant_id,approved_tenant_code,approved_modules,approved_seats,approved_trial_days,reviewed_at,created_at')
+      .select('id,company_name,admin_name,admin_email,admin_mobile,gstin,requested_modules,requested_seats,trial_days,commercial,status,rejection_reason,approved_tenant_id,approved_tenant_code,approved_modules,approved_seats,approved_trial_days,reviewed_at,created_at')
       .order('created_at', { ascending: false })
       .limit(150);
     if (error) {
@@ -692,6 +742,23 @@ export async function approveWorkspaceSignupRequest({
       throw new Error('Select at least one module to approve.');
     }
 
+    const selection=reqRow.commercial?.selection;
+    const paid=reqRow.commercial?.intent==='buy';
+    if(selection){
+      if(paid && reqRow.commercial.quoteId){
+        const {data:quote,error}=await admin.from('saas_sales_quotations').select('id').eq('id',reqRow.commercial.quoteId)
+          .eq('status','ACCEPTED').gt('valid_until',new Date().toISOString()).single();
+        if(error || !quote) throw new Error('Resolve the expired or superseded quote before approval.');
+      }
+      if(paid && cleanSeats!==selection.users) throw new Error('Purchased seat selection changed.');
+      if(!paid){
+        const {data:p,error}=await admin.from('saas_trial_policies').select('*').eq('id','DEFAULT').single();
+        if(error || !p.trial_enabled || p.require_payment_method || !p.eligible_plan_ids.includes(selection.planId) ||
+          cleanDays>p.duration_days || cleanSeats>p.max_users || finalModules.some(c=>!reqRow.requested_modules.includes(c))) {
+          throw new Error('Review the current trial limits and requested modules.');
+        }
+      }
+    }
     const adminPassword = decryptSignupPassword(reqRow.encrypted_password);
     const provisionReqId = deterministicUuid(`SIGNUP_APPROVE:${reqRow.id}`);
 
@@ -701,11 +768,12 @@ export async function approveWorkspaceSignupRequest({
       adminPassword,
       adminName: reqRow.admin_name,
       adminMobile: reqRow.admin_mobile,
-      processCodes: finalModules,
+      processCodes: paid ? reqRow.requested_modules : finalModules,
       userSeats: cleanSeats,
-      cycleCode: 'YEARLY',
-      trialDays: cleanDays,
-      isDraft: false,
+      cycleCode: selection ? cycleCodes[selection.months] : 'YEARLY',
+      trialDays: paid ? 0 : cleanDays,
+      isDraft: paid,
+      pendingPurchase:paid,
       dealNotes: `Approved self-registration request (${reqRow.id})`,
       requestId: provisionReqId,
     });
@@ -720,21 +788,22 @@ export async function approveWorkspaceSignupRequest({
     }
 
     // Immediately erase encrypted password after provisioning succeeds
-    await admin
+    const {error:approvalError}=await admin
       .from('saas_workspace_requests')
       .update({
         status: 'APPROVED',
         encrypted_password: null,
         approved_tenant_id: created.tenantId || null,
         approved_tenant_code: created.tenantCode || null,
-        approved_modules: finalModules,
+        approved_modules: paid ? [] : finalModules,
         approved_seats: cleanSeats,
-        approved_trial_days: cleanDays,
+        approved_trial_days: paid ? 0 : cleanDays,
         reviewed_by: actor.user.id,
         reviewed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
-      .eq('id', reqRow.id);
+      .eq('id',reqRow.id).eq('status','PENDING_APPROVAL').select('id').single();
+    if(approvalError) throw approvalError;
 
     // Non-blocking Welcome Tenant dispatch
     try {
@@ -743,7 +812,7 @@ export async function approveWorkspaceSignupRequest({
         name: reqRow.admin_name || 'Workspace Admin',
         company: reqRow.company_name || 'Your Company',
         tenant_code: created.tenantCode || '',
-        trial_days: String(cleanDays),
+        trial_days: String(paid ? 0 : cleanDays),
         seats: String(cleanSeats),
         login_url: `${siteUrl}/login`,
       });
@@ -755,7 +824,7 @@ export async function approveWorkspaceSignupRequest({
       success: true,
       tenantId: created.tenantId,
       tenantCode: created.tenantCode,
-      message: `Approved! Workspace ${created.tenantCode} activated with ${cleanDays}-day trial & ${cleanSeats} seats.`,
+      message:paid ? 'Billing workspace ready. Paid modules await settlement.' : 'Trial activated for '+cleanDays+' days and '+cleanSeats+' seats.',
     };
   } catch (err) {
     return {
@@ -782,7 +851,7 @@ export async function rejectWorkspaceSignupRequest({ requestId, reason = '' } = 
     if (reqRow.status !== 'PENDING_APPROVAL') {
       throw new Error('Only pending requests can be rejected.');
     }
-    await admin
+    const {error:rejectionError}=await admin
       .from('saas_workspace_requests')
       .update({
         status: 'REJECTED',
@@ -792,7 +861,8 @@ export async function rejectWorkspaceSignupRequest({ requestId, reason = '' } = 
         reviewed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
-      .eq('id', requestId);
+      .eq('id',requestId).eq('status','PENDING_APPROVAL').select('id').single();
+    if(rejectionError) throw rejectionError;
 
     return { success: true, message: 'Signup request rejected.' };
   } catch (err) {

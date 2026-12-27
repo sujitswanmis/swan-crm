@@ -2,7 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { saasNumber, computeRenewalPeriodDates } from '@/lib/saasBilling';
 import { SAAS_UUID } from '@/lib/saasAccess';
-import { fetchCashfreeOrder, fetchCashfreePayments, mapCashfreePaymentMode } from '@/lib/cashfree';
+import { fetchCashfreeOrder, fetchCashfreePayments, mapCashfreePaymentMode, verifyCashfreeOrderCurrency } from '@/lib/cashfree';
 
 const ALLOWED_PROFORMA_OPS = ['ADDON_PROFORMA', 'MODULE_PROFORMA', 'RENEWAL_PROFORMA'];
 
@@ -345,8 +345,11 @@ export async function reconcileAndSettleCashfreeOrder(admin, {
   // Always cross-verify live order status directly from Cashfree PG API
   const liveOrder = await fetchCashfreeOrder(cleanOrderId);
   const liveStatus = String(liveOrder?.order_status || '').toUpperCase();
-  const liveAmount = Math.round(Number(liveOrder?.order_amount || 0) * 100) / 100;
-  const expectedAmount = Math.round(Number(gwOrder.amount || 0) * 100) / 100;
+  const liveAmountPaise = Math.round(Number(liveOrder?.order_amount || 0) * 100);
+  const expectedAmountPaise = gwOrder.amount_paise != null
+    ? Number(gwOrder.amount_paise)
+    : Math.round(Number(gwOrder.amount || 0) * 100);
+  const currencyOk = verifyCashfreeOrderCurrency(liveOrder, gwOrder.currency || 'INR');
 
   let payments = [];
   try {
@@ -355,10 +358,45 @@ export async function reconcileAndSettleCashfreeOrder(admin, {
     console.warn('fetchCashfreePayments warning:', pErr?.message);
   }
 
+  // Best-effort append of gateway payment attempts history (non-blocking if migration 83 pending)
+  for (const p of payments) {
+    const rawPmtStatus = String(p?.payment_status || 'PENDING').toUpperCase();
+    const mappedStatus = ['SUCCESS', 'FAILED', 'PENDING', 'USER_DROPPED', 'CANCELLED', 'EXPIRED'].includes(rawPmtStatus)
+      ? rawPmtStatus
+      : 'PENDING';
+    try {
+      await admin.from('saas_payment_attempts').upsert({
+        tenant_id: gwOrder.tenant_id,
+        checkout_id: gwOrder.checkout_id || null,
+        gateway_order_id: gwOrder.id,
+        merchant_order_id: cleanOrderId,
+        cf_payment_id: p?.cf_payment_id ? String(p.cf_payment_id) : null,
+        status: mappedStatus,
+        payment_group: p?.payment_group ? String(p.payment_group) : null,
+        bank_reference: p?.bank_reference ? String(p.bank_reference) : null,
+        amount_paise: Math.round(Number(p?.payment_amount ?? liveOrder?.order_amount ?? 0) * 100),
+        currency: String(p?.payment_currency || liveOrder?.order_currency || 'INR').toUpperCase(),
+        gateway_message: p?.payment_message ? String(p.payment_message).slice(0, 400) : null,
+        raw_payload: p,
+        occurred_at: p?.payment_time || nowIso,
+      }, { onConflict: 'merchant_order_id,cf_payment_id,status', ignoreDuplicates: true });
+    } catch { /* ignore when migration 83 pending */ }
+  }
+
   const successPayment = payments.find(p => String(p?.payment_status || '').toUpperCase() === 'SUCCESS') || null;
   const latestPayment = successPayment || payments[0] || null;
 
   if (liveStatus !== 'PAID') {
+    // Out-of-order protection: never regress a settled/manual-review order
+    if (['PAID', 'NEEDS_MANUAL_REVIEW'].includes(gwOrder.status)) {
+      return {
+        success: true,
+        alreadySettled: gwOrder.status === 'PAID',
+        status: gwOrder.status,
+        paidInvoiceNumber: gwOrder.paid_invoice_number,
+        message: 'Ignored out-of-order non-paid event for finalized order.',
+      };
+    }
     let nextStatus = gwOrder.status;
     if (liveStatus === 'EXPIRED' || liveStatus === 'TERMINATED') {
       nextStatus = 'EXPIRED';
@@ -383,6 +421,7 @@ export async function reconcileAndSettleCashfreeOrder(admin, {
       })
       .eq('id', gwOrder.id);
 
+    // Failed attempts can be retried. Holds expire with the quotation.
     return {
       success: true,
       alreadySettled: false,
@@ -398,9 +437,23 @@ export async function reconcileAndSettleCashfreeOrder(admin, {
     };
   }
 
-  // Cashfree confirmed PAID — enforce strict amount integrity
-  if (Math.abs(liveAmount - expectedAmount) > 0.01) {
-    const mismatchMsg = `Amount mismatch: Cashfree paid ₹${liveAmount}, expected ₹${expectedAmount}. Flagged for Master Admin review.`;
+  // Cashfree confirmed PAID — enforce strict currency + integer-paise amount integrity
+  if (!currencyOk) {
+    const mismatchMsg = `Currency mismatch: Cashfree currency ${liveOrder?.order_currency || 'UNKNOWN'}, expected ${gwOrder.currency || 'INR'}.`;
+    await admin
+      .from('payment_gateway_orders')
+      .update({
+        status: 'NEEDS_MANUAL_REVIEW',
+        settlement_error: mismatchMsg,
+        raw_order_payload: liveOrder,
+        updated_at: nowIso,
+      })
+      .eq('id', gwOrder.id);
+    return { success: false, status: 'NEEDS_MANUAL_REVIEW', error: mismatchMsg };
+  }
+
+  if (liveAmountPaise !== expectedAmountPaise) {
+    const mismatchMsg = `Amount mismatch: Cashfree paid ₹${(liveAmountPaise / 100).toFixed(2)}, expected ₹${(expectedAmountPaise / 100).toFixed(2)}. Flagged for Master Admin review.`;
     await admin
       .from('payment_gateway_orders')
       .update({
@@ -421,12 +474,17 @@ export async function reconcileAndSettleCashfreeOrder(admin, {
     };
   }
 
+  if (gwOrder.checkout_id && (liveOrder.order_id !== cleanOrderId || !successPayment?.cf_payment_id ||
+      String(successPayment.payment_currency || '').toUpperCase() !== 'INR' ||
+      Math.round(Number(successPayment.payment_amount) * 100) !== expectedAmountPaise)) {
+    throw new Error('Awaiting matching Cashfree payment confirmation. Reconciliation will retry.');
+  }
   const cfPaymentId = successPayment?.cf_payment_id ? String(successPayment.cf_payment_id) : '';
   const bankRef = successPayment?.bank_reference ? String(successPayment.bank_reference).trim() : '';
   const paymentMode = mapCashfreePaymentMode(successPayment);
   const transactionId = bankRef || (cfPaymentId ? `CF_${cfPaymentId}` : `CF_${cleanOrderId}`);
 
-  // Persist Cashfree PAID proof BEFORE invoking SaaS billing settlement RPC
+  // Persist Cashfree PAID proof BEFORE invoking atomic activation RPC
   await admin
     .from('payment_gateway_orders')
     .update({
@@ -434,10 +492,72 @@ export async function reconcileAndSettleCashfreeOrder(admin, {
       cf_payment_id: cfPaymentId || gwOrder.cf_payment_id,
       bank_reference: bankRef || gwOrder.bank_reference,
       payment_method: paymentMode,
+      currency_verified: true,
       raw_order_payload: liveOrder,
       updated_at: nowIso,
     })
     .eq('id', gwOrder.id);
+
+  // M3 atomic checkout activation path (migration 83)
+  if (gwOrder.checkout_id) {
+    try {
+      const { data: activated, error: actErr } = await admin.rpc('saas_activate_paid_checkout', {
+        p_checkout_id: gwOrder.checkout_id,
+        p_actor_id: gwOrder.created_by || gwOrder.tenant_id,
+        p_payment_reference: transactionId,
+        p_payment_mode: paymentMode,
+        p_verified_amount_paise: liveAmountPaise,
+        p_currency: 'INR',
+        p_source_kind: 'CASHFREE',
+        p_reason: `Cashfree verified order ${cleanOrderId}`,
+      });
+      if (actErr) throw new Error(actErr.message || 'Atomic activation failed.');
+
+      const paidInvNo = activated?.taxInvoiceNumber || null;
+      // Coupon redemption is part of the activation transaction.
+
+      await admin
+        .from('payment_gateway_orders')
+        .update({
+          status: 'PAID',
+          paid_invoice_number: paidInvNo,
+          settled_at: nowIso,
+          settlement_error: null,
+          updated_at: nowIso,
+        })
+        .eq('id', gwOrder.id);
+
+      return {
+        success: true,
+        alreadySettled: Boolean(activated?.alreadyActivated),
+        status: 'PAID',
+        checkoutId: gwOrder.checkout_id,
+        paidInvoiceNumber: paidInvNo,
+        receiptNumber: activated?.receiptNumber || null,
+        transactionId,
+        paymentMode,
+        validUntil: activated?.validUntil || null,
+        message: `Payment verified! Tax Invoice ${paidInvNo || ''} issued & subscription activated.`,
+      };
+    } catch (actErr) {
+      const errMsg = actErr?.message || 'Automatic M3 activation failed after Cashfree confirmation.';
+      await admin
+        .from('payment_gateway_orders')
+        .update({
+          status: 'NEEDS_MANUAL_REVIEW',
+          settlement_error: errMsg,
+          updated_at: nowIso,
+        })
+        .eq('id', gwOrder.id);
+      return {
+        success: false,
+        status: 'NEEDS_MANUAL_REVIEW',
+        transactionId,
+        paymentMode,
+        error: `Payment was received by Cashfree (Ref: ${transactionId}), but automatic activation needs review: ${errMsg}`,
+      };
+    }
+  }
 
   // Check if already settled via idempotency_request_id in saas_billing_events
   const { data: existingBill } = await admin
@@ -482,13 +602,13 @@ export async function reconcileAndSettleCashfreeOrder(admin, {
     const baseAmount = Number(
       srcProforma?.request_payload?.amount ??
       srcProforma?.invoice?.amount ??
-      expectedAmount
+      (expectedAmountPaise / 100)
     );
 
     const settled = await settleSaasProformaPayment(admin, {
       actorId: gwOrder.created_by || gwOrder.tenant_id,
       tenantId: gwOrder.tenant_id,
-      paidAmount: baseAmount >= 1 ? baseAmount : expectedAmount,
+      paidAmount: baseAmount >= 1 ? baseAmount : (expectedAmountPaise / 100),
       paymentMode,
       transactionId,
       months: Number(srcProforma?.request_payload?.months || srcProforma?.invoice?.months_added || 12),

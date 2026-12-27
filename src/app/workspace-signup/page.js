@@ -2,6 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { load as loadCashfreeSdk } from '@cashfreepayments/cashfree-js';
+import { getPublishedPublicCatalog, recordPublicEvent } from '@/app/actions/saasPublic';
+import { readOrder,publicOrder } from '@/lib/saasCommercial';
+import PlanWizardClient from '@/components/SaaS/PublicPricing/PlanWizardClient';
+import SaasPlanMatrix from '@/components/SaaS/SaasPlanMatrix';
 import {
   Building2,
   User,
@@ -39,12 +44,42 @@ function formatCooldownTimer(totalSeconds) {
   return remSec > 0 ? `${minutes}m ${remSec}s` : `${minutes}m`;
 }
 
+function formatBranchLabel(count) {
+  const n = Math.max(1, Number(count) || 1);
+  return `${n} ${n === 1 ? 'branch' : 'branches'}`;
+}
+
+function formatPaiseINR(paise) {
+  const val = Number(paise || 0);
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: Math.abs(val) % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(val / 100);
+}
+
+const FEATURED_SIGNUP_IDS = ['starter', 'pro_plus', 'growth_plus', 'ultra_plus', 'infinite'];
+
 export default function WorkspaceSignupPage() {
   const [companyName, setCompanyName] = useState('');
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminMobile, setAdminMobile] = useState('');
   const [gstin, setGstin] = useState('');
+  const [billingAddress, setBillingAddress] = useState('');
+  const [signupState, setSignupState] = useState('');
+  const [signupDistrict, setSignupDistrict] = useState('');
+  const [signupPincode, setSignupPincode] = useState('');
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [billingCycleMonths, setBillingCycleMonths] = useState(12);
+  const [couponCode, setCouponCode] = useState('');
+  const [purchase,setPurchase]=useState(null);
+  const [referralCode,setReferralCode]=useState('');
+  const [policy,setPolicy]=useState(null);
+  const [quoteToken,setQuoteToken]=useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [analyticsConsent, setAnalyticsConsent] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -55,14 +90,58 @@ export default function WorkspaceSignupPage() {
   const passwordsMismatch = hasConfirmInput && password !== confirmPassword;
   const [trialDays, setTrialDays] = useState(3);
   const [trialSeats, setTrialSeats] = useState(3);
-  const [modules, setModules] = useState([]);
+  const [pubCatalog, setPubCatalog] = useState(null);
+  const [planMode, setPlanMode] = useState('fixed');
+  const [intentMode, setIntentMode] = useState('trial');
+  const [orderUsers, setOrderUsers] = useState(3);
+  const [orderBranches, setOrderBranches] = useState(1);
+  const [orderQuantities, setOrderQuantities] = useState({});
+  const [activatedResult, setActivatedResult] = useState(null);
+  const [verifyingOrder, setVerifyingOrder] = useState(false);
+  const [modalView, setModalView] = useState(null);
+  useEffect(() => {
+    if (!modalView) return;
+    const onKey = e => { if (e.key === 'Escape') setModalView(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modalView]);
+  const applyBuilderOrder = selection => {
+    if (!pubCatalog) return;
+    try {
+      const order = publicOrder(pubCatalog, selection);
+      setPurchase({ ...order, preview: pubCatalog.isPreview });
+      setIntentMode('buy');
+      setSelectedPlanId(selection.planId === 'custom' ? 'custom' : selection.planId);
+      setOrderUsers(selection.users);
+      setOrderBranches(selection.branches);
+      setOrderQuantities(selection.quantities || {});
+      setBillingCycleMonths(selection.months);
+      setPlanMode(selection.planId === 'custom' ? 'custom' : Object.values(selection.quantities || {}).some(v => Number(v) > 0) ? 'hybrid' : 'fixed');
+      setModalView(null);
+    } catch (err) {
+      setErrorMsg(err?.message || 'Could not apply selected plan.');
+    }
+  };
+  const switchIntentHref = targetIntent => {
+    const planParam = selectedPlanId || purchase?.selection?.planId || 'growth_plus';
+    const qs = new URLSearchParams({
+      intent: targetIntent,
+      plan: planParam,
+      users: String(Math.max(1, Number(orderUsers) || 1)),
+      branches: String(Math.max(1, Number(orderBranches) || 1)),
+      months: String([1, 3, 6, 12].includes(Number(billingCycleMonths)) ? Number(billingCycleMonths) : 12),
+    });
+    if (Object.keys(orderQuantities || {}).length > 0) {
+      qs.set('extras', JSON.stringify(orderQuantities));
+    }
+    return `/workspace-signup?${qs.toString()}`;
+  };
   const [selectedModules, setSelectedModules] = useState([
     'LEADS_ONLY',
     'TASK_DELEGATION',
     'SMART_CHECKLIST',
     'ATTENDANCE',
   ]);
-  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successData, setSuccessData] = useState(null);
@@ -180,6 +259,82 @@ export default function WorkspaceSignupPage() {
 
   useEffect(() => {
     let active = true;
+    const qsTimer = setTimeout(() => {
+      if (!active || typeof window === 'undefined') return;
+      const qs = new URLSearchParams(window.location.search);
+      try{
+        setReferralCode((qs.get('ref')||sessionStorage.getItem('saas-ref')||'').slice(0,40));
+        if(sessionStorage.getItem('saas-events')==='yes') recordPublicEvent('SIGNUP_STARTED',true).catch(()=>{});
+      }catch { /* Storage is optional. */ }
+      const returnOrderId = String(qs.get('signup_order_id') || '').trim();
+      if (/^SPCSIGN_[A-Za-z0-9]+$/.test(returnOrderId)) {
+        setIntentMode('buy');
+        setVerifyingOrder(true);
+        fetch('/api/public/saas-signup-verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: returnOrderId }),
+        })
+          .then(r => r.json().catch(() => ({})))
+          .then(data => {
+            if (!active) return;
+            if (data?.status === 'ACTIVATED') setActivatedResult(data);
+            else setErrorMsg(data?.error || data?.message || 'Payment verification is pending. Please refresh in a few seconds.');
+          })
+          .catch(() => { if (active) setErrorMsg('Could not verify payment status yet. Please refresh shortly.'); })
+          .finally(() => { if (active) setVerifyingOrder(false); });
+      }
+      const isBuyIntent = qs.get('intent') === 'buy';
+      setIntentMode(isBuyIntent ? 'buy' : 'trial');
+      if (isBuyIntent) setQuoteToken(qs.get('quote') || '');
+      const rawUsers = Number(qs.get('users'));
+      const rawBranches = Number(qs.get('branches'));
+      const m = Number(qs.get('months'));
+      const safeUsers = Number.isInteger(rawUsers) && rawUsers >= 1 && rawUsers <= 10000 ? rawUsers : null;
+      const safeBranches = Number.isInteger(rawBranches) && rawBranches >= 1 && rawBranches <= 1000 ? rawBranches : null;
+      const safeMonths = [1, 3, 6, 12].includes(m) ? m : 12;
+      if (safeUsers) setOrderUsers(safeUsers);
+      if (safeBranches) setOrderBranches(safeBranches);
+      setBillingCycleMonths(safeMonths);
+      getPublishedPublicCatalog().then(pub => {
+        if (!active) return;
+        setPubCatalog(pub || null);
+        const rawPlan = String(qs.get('plan') || '').trim().toLowerCase();
+        const validPlan = pub?.plans?.find(p => p.id === rawPlan);
+        const fallbackPlan = validPlan || (rawPlan === 'custom' ? { id: 'custom' } : null) || pub?.plans?.find(p => p.id === (isBuyIntent ? 'growth_plus' : 'starter')) || pub?.plans?.[0];
+        if (isBuyIntent) {
+          try {
+            const parsed = readOrder(qs);
+            const targetId = validPlan || rawPlan === 'custom' ? parsed.planId : (fallbackPlan?.id || 'growth_plus');
+            const order = publicOrder(pub, {
+              planId: targetId,
+              users: safeUsers || parsed.users || 1,
+              branches: safeBranches || parsed.branches || 1,
+              months: safeMonths,
+              quantities: parsed.quantities || {},
+            });
+            setSelectedPlanId(order.selection.planId);
+            setOrderUsers(order.selection.users);
+            setOrderBranches(order.selection.branches);
+            setOrderQuantities(order.selection.quantities || {});
+            setPlanMode(order.selection.planId === 'custom' ? 'custom' : Object.values(order.selection.quantities || {}).some(v => Number(v) > 0) ? 'hybrid' : 'fixed');
+            setPurchase({ ...order, preview: pub.isPreview });
+          } catch {
+            if (fallbackPlan) {
+              const order = publicOrder(pub, { planId: fallbackPlan.id, users: safeUsers || 1, branches: safeBranches || 1, months: safeMonths, quantities: {} });
+              setSelectedPlanId(fallbackPlan.id);
+              setOrderUsers(order.selection.users);
+              setOrderBranches(order.selection.branches);
+              setPurchase({ ...order, preview: pub.isPreview });
+            }
+          }
+        } else if (fallbackPlan) {
+          setSelectedPlanId(fallbackPlan.id);
+        }
+      }).catch(() => {
+        if (isBuyIntent) setErrorMsg('Invalid purchase selection. Return to pricing.');
+      });
+    }, 0);
     getPublicSignupCatalog()
       .then(res => {
         if (!active) return;
@@ -195,7 +350,7 @@ export default function WorkspaceSignupPage() {
             .catch(() => {});
         }
         const list = Array.isArray(res?.modules) ? res.modules : [];
-        setModules(list);
+        setPolicy(res?.defaults || null);
         if (res?.defaults?.trialDays) setTrialDays(res.defaults.trialDays);
         if (res?.defaults?.seats) setTrialSeats(res.defaults.seats);
         if (Array.isArray(res?.defaults?.starterModules) && res.defaults.starterModules.length > 0) {
@@ -205,28 +360,9 @@ export default function WorkspaceSignupPage() {
       })
       .catch(() => {
         /* keep starter defaults */
-      })
-      .finally(() => {
-        if (active) setLoadingCatalog(false);
       });
-    return () => { active = false; };
+    return () => { active = false; clearTimeout(qsTimer); };
   }, []);
-
-  const toggleModule = (code) => {
-    setSelectedModules(prev => {
-      if (prev.includes(code)) {
-        return prev.filter(c => c !== code);
-      }
-      // Prevent conflicting Combo + Standalone Leads/Calling selection
-      if (code === 'LEADS_WITH_CALLING') {
-        return [...prev.filter(c => c !== 'LEADS_ONLY' && c !== 'CALLING_STANDALONE'), code];
-      }
-      if (code === 'LEADS_ONLY' || code === 'CALLING_STANDALONE') {
-        return [...prev.filter(c => c !== 'LEADS_WITH_CALLING'), code];
-      }
-      return [...prev, code];
-    });
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -243,10 +379,88 @@ export default function WorkspaceSignupPage() {
       setErrorMsg('Password and Confirm Password do not match.');
       return;
     }
-    if (selectedModules.length === 0) {
+    if(new URLSearchParams(location.search).get('intent')==='buy' && !purchase){
+      setErrorMsg('Please wait for the order summary or return to pricing.');return;
+    }
+    if (!purchase && !selectedPlanId && selectedModules.length === 0) {
       setErrorMsg('Please select at least one CRM module.');
       return;
     }
+    if (!termsAccepted) {
+      setErrorMsg('Please accept the Terms of Service and Privacy Policy to continue.');
+      return;
+    }
+
+    // Option B: Direct Cashfree PG Checkout + Atomic Auto-Activation for intent=buy
+    if (intentMode === 'buy') {
+      if (pubCatalog?.isPreview) {
+        setErrorMsg('Published pricing catalog is pending. Master Admin must publish plans before online checkout.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const orderRes = await fetch('/api/public/saas-signup-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            companyName,
+            adminName,
+            adminEmail,
+            adminMobile,
+            password,
+            gstin,
+            billingAddress,
+            state: signupState,
+            district: signupDistrict,
+            pincode: signupPincode,
+            couponCode,
+            referralCode,
+            termsAccepted,
+            analyticsConsent,
+            emailVerifiedToken,
+            planId: selectedPlanId || purchase?.selection?.planId || 'growth_plus',
+            users: Math.max(1, Number(orderUsers) || 1),
+            branches: Math.max(1, Number(orderBranches) || 1),
+            months: billingCycleMonths,
+            quantities: orderQuantities || {},
+          }),
+        });
+        const orderData = await orderRes.json().catch(() => ({}));
+        if (!orderRes.ok || !orderData?.success || !orderData?.paymentSessionId) {
+          setErrorMsg(orderData?.error || 'Could not start online checkout. Please check details and retry.');
+          return;
+        }
+        const cfMode = orderData.checkoutMode === 'production' ? 'production' : 'sandbox';
+        const cfSdk = await loadCashfreeSdk({ mode: cfMode });
+        if (!cfSdk?.checkout) {
+          setErrorMsg('Cashfree checkout SDK failed to load. Please retry.');
+          return;
+        }
+        await cfSdk.checkout({
+          paymentSessionId: orderData.paymentSessionId,
+          redirectTarget: '_modal',
+        });
+        setVerifyingOrder(true);
+        const verifyRes = await fetch('/api/public/saas-signup-verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: orderData.orderId }),
+        });
+        const verifyData = await verifyRes.json().catch(() => ({}));
+        if (verifyData?.status === 'ACTIVATED') {
+          setActivatedResult(verifyData);
+        } else {
+          setErrorMsg(verifyData?.error || verifyData?.message || 'Payment not confirmed yet. If money was deducted, activation will finish automatically via webhook.');
+        }
+      } catch (err) {
+        setErrorMsg(err?.message || 'Unexpected error during online checkout.');
+      } finally {
+        setSubmitting(false);
+        setVerifyingOrder(false);
+      }
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await submitWorkspaceSignupRequest({
@@ -256,9 +470,20 @@ export default function WorkspaceSignupPage() {
         adminMobile,
         password,
         gstin,
+        billingAddress,
+        state: signupState,
+        district: signupDistrict,
+        pincode: signupPincode,
+        selectedPlanId: (!purchase && pubCatalog?.isPreview) ? null : (selectedPlanId || null),
+        billingCycleMonths,
+        couponCode,
+        termsAccepted,
+        analyticsConsent,
         emailVerifiedToken,
         requestedModules: selectedModules,
-        requestedSeats: trialSeats,
+        requestedSeats:purchase?.selection.users || trialSeats,
+        intent:purchase?'buy':'trial',branches:purchase?.selection.branches || 1,
+        quantities:purchase?.selection.quantities || {},referralCode,quoteToken,
       });
       if (!res?.success) {
         setErrorMsg(res?.error || 'Could not submit workspace registration.');
@@ -319,6 +544,12 @@ export default function WorkspaceSignupPage() {
             background: 'var(--login-raised)',
           }}
         >
+          <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.6rem' }}>
+            <Link href="/pricing" style={{ color: 'var(--login-accent)', textDecoration: 'none' }}>Pricing</Link>
+            <Link href="/compare-plans" style={{ color: 'var(--login-text)', textDecoration: 'none' }}>Compare Plans</Link>
+            <Link href="/build-your-plan" style={{ color: 'var(--login-text)', textDecoration: 'none' }}>Build Your Plan</Link>
+            <Link href="/contact-sales" style={{ color: 'var(--login-text)', textDecoration: 'none' }}>Contact Sales</Link>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
               <div
@@ -343,7 +574,9 @@ export default function WorkspaceSignupPage() {
                   SPC Workspace • Company Registration
                 </div>
                 <h1 style={{ margin: '0.1rem 0 0 0', fontSize: 'clamp(1.1rem, 2.2vw, 1.38rem)', fontWeight: 800, color: 'var(--login-text)', lineHeight: 1.2 }}>
-                  Create Workspace ({trialDays}-Day Free Trial)
+                  {intentMode === 'buy'
+                    ? `Buy ${pubCatalog?.plans?.find(p => p.id === selectedPlanId)?.name || purchase?.quote?.name || 'Custom'} Plan — Workspace Checkout`
+                    : `Start ${trialDays}-Day Free Trial${pubCatalog?.plans?.find(p => p.id === selectedPlanId)?.name ? ` — ${pubCatalog.plans.find(p => p.id === selectedPlanId).name}` : ''}`}
                 </h1>
               </div>
             </div>
@@ -372,20 +605,46 @@ export default function WorkspaceSignupPage() {
 
           <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', marginTop: '0.75rem', fontSize: '0.74rem' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--login-accent-soft)', color: 'var(--login-accent)', border: '1px solid var(--login-line)', padding: '0.22rem 0.65rem', borderRadius: '999px', fontWeight: 700 }}>
-              <Clock size={12} /> {trialDays}-Day Free Trial
+              <Clock size={12} /> {intentMode === 'buy' ? (purchase?.quote?.cycle || `${billingCycleMonths}m`) : trialDays + '-day trial'}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--login-accent-soft)', color: 'var(--login-accent)', border: '1px solid var(--login-line)', padding: '0.22rem 0.65rem', borderRadius: '999px', fontWeight: 700 }}>
-              <Users size={12} /> Fixed {trialSeats} Seats (1 Admin + {Math.max(0, trialSeats - 1)} Staff)
+              <Users size={12} /> {intentMode === 'buy' ? orderUsers : trialSeats} seats · {formatBranchLabel(intentMode === 'buy' ? orderBranches : (policy?.branches || 1))}
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--login-surface)', color: 'var(--login-muted)', border: '1px solid var(--login-line)', padding: '0.22rem 0.65rem', borderRadius: '999px', fontWeight: 600 }}>
-              <ShieldCheck size={12} /> Manual Admin Approval Required
+              <ShieldCheck size={12} /> {intentMode === 'buy' ? 'Instant Activation After Payment' : 'Manual Admin Approval Required'}
             </span>
           </div>
         </header>
 
         {/* Form Body */}
         <div style={{ padding: '1.25rem 1.5rem 1.1rem' }}>
-          {successData ? (
+          {verifyingOrder ? (
+            <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
+              <strong style={{ fontSize: '1.05rem', color: 'var(--login-text)' }}>Verifying your payment &amp; activating workspace…</strong>
+              <p style={{ marginTop: '0.5rem', fontSize: '0.84rem', color: 'var(--login-muted)' }}>Please do not close this tab.</p>
+            </div>
+          ) : activatedResult ? (
+            <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem' }}>
+              <div style={{ width: '60px', height: '60px', borderRadius: '999px', background: 'var(--login-accent-soft)', color: 'var(--login-success)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 0.9rem' }}>
+                <CheckCircle2 size={32} />
+              </div>
+              <h2 style={{ margin: '0 0 0.45rem 0', fontSize: '1.28rem', fontWeight: 800, color: 'var(--login-text)' }}>
+                Workspace Activated!
+              </h2>
+              <p style={{ margin: '0 auto 1rem', maxWidth: '520px', fontSize: '0.88rem', color: 'var(--login-muted)' }}>
+                Your payment has been verified and your SPC Workspace account is live.
+              </p>
+              <div style={{ background: 'var(--login-raised)', border: '1px solid var(--login-line)', borderRadius: '0.75rem', padding: '0.85rem 1.1rem', maxWidth: '460px', margin: '0 auto 1.25rem', textAlign: 'left', fontSize: '0.84rem', color: 'var(--login-text)', display: 'grid', gap: '0.3rem' }}>
+                <div>Tenant Code: <strong>{activatedResult.tenantCode}</strong></div>
+                <div>Login Email: <strong>{activatedResult.loginEmail}</strong></div>
+                {activatedResult.taxInvoiceNumber && <div>Tax Invoice: <strong>{activatedResult.taxInvoiceNumber}</strong></div>}
+                {activatedResult.receiptNumber && <div>Payment Receipt: <strong>{activatedResult.receiptNumber}</strong></div>}
+              </div>
+              <Link href="/login" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', background: 'var(--login-accent-fill)', color: 'var(--login-on-accent)', padding: '0.68rem 1.4rem', borderRadius: '0.65rem', textDecoration: 'none', fontWeight: 700, fontSize: '0.88rem' }}>
+                <ArrowLeft size={16} /> Go to Login
+              </Link>
+            </div>
+          ) : successData ? (
             <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem' }}>
               <div style={{ width: '60px', height: '60px', borderRadius: '999px', background: 'var(--login-accent-soft)', color: 'var(--login-success)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 0.9rem' }}>
                 <CheckCircle2 size={32} />
@@ -399,7 +658,7 @@ export default function WorkspaceSignupPage() {
               <div style={{ background: 'var(--login-raised)', border: '1px solid var(--login-line)', borderRadius: '0.75rem', padding: '0.85rem 1.1rem', maxWidth: '460px', margin: '0 auto 1.25rem', textAlign: 'left', fontSize: '0.82rem', color: 'var(--login-text)', display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
                 <div>Company: <strong>{successData.request?.company_name}</strong></div>
                 <div>Login Email: <strong>{successData.request?.admin_email}</strong></div>
-                <div>Trial Pack: <strong>{successData.request?.trial_days || trialDays} Days • {successData.request?.requested_seats || trialSeats} Seats</strong></div>
+                <div>{purchase ? purchase.quote.name+' · '+purchase.quote.cycle : trialDays+'-day trial'} · {successData.request?.requested_seats} seats</div>
                 <div>Status: <strong style={{ color: 'var(--login-accent)' }}>PENDING MANUAL APPROVAL</strong></div>
               </div>
               <Link
@@ -739,23 +998,9 @@ export default function WorkspaceSignupPage() {
                     </div>
                   )}
                 </div>
-                <div>
-                  <label style={labelStyle}><Users size={13} /> Free Trial Seats Included</label>
-                  <div
-                    style={{
-                      ...inputStyle,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      background: 'var(--login-raised)',
-                      border: '1px solid var(--login-line)',
-                      fontWeight: 700,
-                      fontSize: '0.84rem',
-                    }}
-                  >
-                    <span>{trialSeats} Seats (1 Admin + {Math.max(0, trialSeats - 1)} Staff)</span>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--login-muted)', fontWeight: 600 }}>Extra after approval</span>
-                  </div>
+                <div><strong>{purchase?'Paid order':'Trial capacity'}</strong>
+                  <p>{purchase?.selection.users||trialSeats} users including admin · {formatBranchLabel(purchase?.selection.branches||policy?.branches||1)} including HQ</p>
+                  {!purchase && policy?.enabled===false && <p role="alert">Trials paused. <Link href="/pricing">Choose a paid plan</Link></p>}
                 </div>
                 <div>
                   <label htmlFor="ws-gstin" style={labelStyle}>GSTIN (Optional)</label>
@@ -773,61 +1018,294 @@ export default function WorkspaceSignupPage() {
                 </div>
               </div>
 
-              {/* Module Selection */}
-              <div style={{ border: '1px solid var(--login-line)', borderRadius: '0.85rem', padding: '0.8rem 0.95rem', background: 'var(--login-raised)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.58rem' }}>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--login-text)', display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
-                    <Layers size={14} style={{ color: 'var(--login-accent)' }} /> Select Requested Modules ({selectedModules.length} Selected)
-                  </div>
-                  <span style={{ fontSize: '0.71rem', color: 'var(--login-muted)', fontWeight: 600 }}>
-                    ₹0 due today • Rates apply only after {trialDays}-day trial
-                  </span>
-                </div>
+              {intentMode === 'buy' && pubCatalog ? (() => {
+                const plans = Array.isArray(pubCatalog.plans) ? pubCatalog.plans : [];
+                let liveOrder = purchase;
+                try {
+                  liveOrder = {
+                    ...publicOrder(pubCatalog, {
+                      planId: selectedPlanId || purchase?.selection?.planId || 'growth_plus',
+                      users: Math.max(1, Number(orderUsers) || 1),
+                      branches: Math.max(1, Number(orderBranches) || 1),
+                      months: billingCycleMonths,
+                      quantities: orderQuantities || {},
+                    }),
+                    preview: pubCatalog.isPreview,
+                  };
+                } catch { /* fallback to prior purchase */ }
+                const activePlan = plans.find(p => p.id === (selectedPlanId || liveOrder?.selection?.planId));
+                const activeCycle = (pubCatalog.cycles || []).find(c => c.months === billingCycleMonths) || { name: 'Yearly', months: 12, discount: 20 };
+                const cycleInfo = activePlan?.cycles?.find(c => c.months === activeCycle.months);
+                const exGstPaise = Math.round(Number(liveOrder?.quote?.recurring || 0) * 100);
+                const estGstPaise = Math.round(exGstPaise * 0.18);
+                const estTotalPaise = exGstPaise + estGstPaise;
+                return (
+                  <section style={{ padding: '0.9rem 1rem', border: '1px solid var(--login-accent)', borderRadius: '0.85rem', background: 'var(--login-raised)', display: 'grid', gap: '0.65rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      <strong style={{ fontSize: '0.86rem', color: 'var(--login-text)' }}>Order Summary · {liveOrder?.quote?.name || 'Custom'} ({activeCycle.name})</strong>
+                      <div style={{ display: 'flex', gap: '0.6rem', fontSize: '0.73rem', fontWeight: 700 }}>
+                        <button type="button" onClick={() => setModalView('builder')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--login-accent)', cursor: 'pointer' }}>Customize / Hybrid</button>
+                        <button type="button" onClick={() => setModalView('compare')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--login-accent)', cursor: 'pointer' }}>Compare plans</button>
+                      </div>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.5rem' }}>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 700, display: 'grid', gap: '0.2rem' }}>Plan
+                        <select style={inputStyle} value={selectedPlanId || liveOrder?.selection?.planId || ''} onChange={e => { setSelectedPlanId(e.target.value); if (e.target.value !== 'custom') setOrderQuantities({}); }}>
+                          {plans.map(p => <option key={p.id} value={p.id}>{p.name} (₹{p.rate}/u/mo)</option>)}
+                          <option value="custom">Custom Modules</option>
+                        </select>
+                      </label>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 700, display: 'grid', gap: '0.2rem' }}>Users
+                        <input type="number" min={1} max={10000} style={inputStyle} value={orderUsers} onChange={e => setOrderUsers(Math.max(1, Math.min(10000, Math.floor(Number(e.target.value) || 1))))} />
+                      </label>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 700, display: 'grid', gap: '0.2rem' }}>Active Branches incl. HQ
+                        <input type="number" min={1} max={1000} style={inputStyle} value={orderBranches} onChange={e => setOrderBranches(Math.max(1, Math.min(1000, Math.floor(Number(e.target.value) || 1))))} />
+                      </label>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 700, display: 'grid', gap: '0.2rem' }}>Billing Cycle
+                        <select style={inputStyle} value={billingCycleMonths} onChange={e => setBillingCycleMonths(Number(e.target.value))}>
+                          <option value={1}>Monthly (0% off)</option>
+                          <option value={3}>Quarterly (5% off)</option>
+                          <option value={6}>Half-Yearly (10% off)</option>
+                          <option value={12}>Yearly (20% off)</option>
+                        </select>
+                      </label>
+                    </div>
+                    {cycleInfo && (
+                      <div style={{ fontSize: '0.76rem', color: 'var(--login-muted)' }}>
+                        Per user: <strong style={{ color: 'var(--login-text)' }}>{formatPaiseINR(cycleInfo.effectiveMonthlyPaise)}/mo</strong>
+                        {activeCycle.discount > 0 && <> <span style={{ textDecoration: 'line-through' }}>{formatPaiseINR(activePlan.monthlyPaise || activePlan.rate * 100)}</span> ({activeCycle.discount}% off)</>}
+                        {' '}· Full {activeCycle.name}: {formatPaiseINR(cycleInfo.fullCyclePerUserPaise)}/user
+                      </div>
+                    )}
+                    <div style={{ borderTop: '1px solid var(--login-line)', paddingTop: '0.5rem', display: 'grid', gap: '0.25rem', fontSize: '0.76rem', color: 'var(--login-text)' }}>
+                      {(liveOrder?.quote?.lines || []).map(l => (
+                        <div key={l.label} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                          <span>{l.label} × {l.quantity}</span>
+                          <span>₹{Number(l.amount || 0).toLocaleString('en-IN')}/mo</span>
+                        </div>
+                      ))}
+                      {liveOrder?.quote?.pack?.amount > 0 && (
+                        <div style={{ fontSize: '0.71rem', color: 'var(--login-muted)' }}>
+                          Lowest-cost branch pack mix: <strong>{liveOrder.quote.pack.mix}</strong> (recurring per company, never multiplied by users)
+                        </div>
+                      )}
+                      {liveOrder?.quote?.discount > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--login-success)', fontWeight: 700 }}>
+                          <span>Cycle savings ({activeCycle.discount}%)</span>
+                          <span>−₹{Number(liveOrder.quote.discount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+                        <span>Ex-GST Subtotal</span>
+                        <span>{formatPaiseINR(exGstPaise)}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--login-muted)' }}>
+                        <span>Estimated GST (18% · CGST+SGST / IGST verified on server)</span>
+                        <span>{formatPaiseINR(estGstPaise)}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', fontWeight: 800, borderTop: '1px solid var(--login-line)', paddingTop: '0.35rem' }}>
+                        <span>Estimated Total Payable</span>
+                        <span>{formatPaiseINR(estTotalPaise)}</span>
+                      </div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--login-muted)' }}>
+                        One-time WhatsApp setup fee ({formatPaiseINR(pubCatalog.whatsappSetupFeePaise || 199900)}/account) is separate from cycle discounts when added. Final payable amount &amp; coupon discount are computed on the server before Cashfree payment.
+                      </div>
+                    </div>
+                    {pubCatalog.isPreview && (
+                      <div style={{ fontSize: '0.72rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', padding: '0.45rem 0.65rem', borderRadius: '0.5rem' }}>
+                        Preview catalog active — online checkout unlocks once Master Admin publishes the live catalog and completes GST settings.
+                      </div>
+                    )}
+                    <div style={{ fontSize: '0.73rem', textAlign: 'right' }}>
+                      <Link href={switchIntentHref('trial')} style={{ color: 'var(--login-accent)', fontWeight: 700, textDecoration: 'none' }}>
+                        Want to try first? Switch to {trialDays}-Day Free Trial →
+                      </Link>
+                    </div>
+                  </section>
+                );
+              })() : (() => {
+                const plans = Array.isArray(pubCatalog?.plans) ? pubCatalog.plans : [];
+                const featured = FEATURED_SIGNUP_IDS.map(id => plans.find(p => p.id === id)).filter(Boolean);
+                const quickPlans = featured.length >= 3 ? featured : plans.slice(0, 5);
+                const chosenPlan = plans.find(p => p.id === selectedPlanId) || quickPlans[0] || plans[0] || null;
+                const activeCycle = (pubCatalog?.cycles || []).find(c => c.months === billingCycleMonths) || { name: 'Yearly', months: 12, discount: 20 };
+                const cycleInfo = chosenPlan?.cycles?.find(c => c.months === activeCycle.months) || null;
+                const attMode = chosenPlan?.access?.FIELD_FORCE === 'included' ? 'Live Tracking' : chosenPlan?.access?.GEO === 'included' ? 'Geo Attendance' : 'Normal Attendance';
+                const branchText = chosenPlan ? (chosenPlan.branches === null || chosenPlan.branches === undefined ? 'Unlimited branches' : formatBranchLabel(chosenPlan.branches)) : '';
+                return (
+                  <div style={{ border: '1px solid var(--login-line)', borderRadius: '0.85rem', padding: '0.8rem 0.95rem', background: 'var(--login-raised)', display: 'grid', gap: '0.6rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--login-text)', display: 'flex', alignItems: 'center', gap: '0.38rem' }}>
+                        <Layers size={14} style={{ color: 'var(--login-accent)' }} /> Choose Your Plan
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setModalView('compare')}
+                        style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--login-accent)', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                      >
+                        Compare all {plans.length || 10} plans →
+                      </button>
+                    </div>
 
-                {loadingCatalog ? (
-                  <div style={{ fontSize: '0.8rem', color: 'var(--login-muted)', padding: '0.5rem 0' }}>Loading CRM modules...</div>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: '0.45rem', maxHeight: '215px', overflowY: 'auto', paddingRight: '0.15rem' }}>
-                    {modules.map(mod => {
-                      const checked = selectedModules.includes(mod.process_code);
-                      return (
-                        <label
-                          key={mod.process_code}
+                    <div role="group" aria-label="Plan mode" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      {[['fixed', 'Fixed Plan'], ['custom', 'Custom Modules'], ['hybrid', 'Hybrid (Plan + Add-ons)']].map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={planMode === mode}
+                          onClick={() => setPlanMode(mode)}
                           style={{
-                            display: 'flex',
-                            alignItems: 'flex-start',
-                            gap: '0.45rem',
-                            padding: '0.48rem 0.62rem',
-                            borderRadius: '0.6rem',
-                            border: `1px solid ${checked ? 'var(--login-accent)' : 'var(--login-line)'}`,
-                            background: checked ? 'var(--login-accent-soft)' : 'var(--login-surface)',
-                            cursor: 'pointer',
+                            padding: '0.38rem 0.78rem',
+                            borderRadius: '999px',
                             fontSize: '0.75rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: `1px solid ${planMode === mode ? 'var(--login-accent)' : 'var(--login-line)'}`,
+                            background: planMode === mode ? 'var(--login-accent-fill)' : 'var(--login-surface)',
+                            color: planMode === mode ? 'var(--login-on-accent)' : 'var(--login-text)',
                           }}
                         >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleModule(mod.process_code)}
-                            style={{ marginTop: '2px', accentColor: '#785321', flexShrink: 0 }}
-                          />
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, color: 'var(--login-text)', lineHeight: 1.25 }}>{mod.display_name}</div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--login-muted)', marginTop: '1px' }}>
-                              ₹{Number(mod.monthly_rate_per_user || 0).toLocaleString('en-IN')}/u/mo
-                              {mod.requires_approval_note ? ' • Approval needed' : ''}
-                            </div>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {pubCatalog?.isPreview && (
+                      <div style={{ fontSize: '0.72rem', padding: '0.45rem 0.65rem', borderRadius: '0.5rem', background: 'color-mix(in srgb, #f59e0b 12%, var(--login-surface))', border: '1px solid color-mix(in srgb, #f59e0b 35%, transparent)', color: 'var(--login-text)' }}>
+                        Preview catalog active — submitting creates a standard {trialDays}-day trial request until Master Admin publishes the live catalog.
+                      </div>
+                    )}
+
+                    {planMode === 'fixed' && (
+                      <>
+                        {quickPlans.length > 0 && (
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '0.4rem' }}>
+                            {quickPlans.map(p => {
+                              const active = chosenPlan?.id === p.id;
+                              return (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() => setSelectedPlanId(p.id)}
+                                  style={{
+                                    padding: '0.45rem 0.6rem',
+                                    borderRadius: '0.6rem',
+                                    textAlign: 'left',
+                                    cursor: 'pointer',
+                                    border: `1px solid ${active ? 'var(--login-accent)' : 'var(--login-line)'}`,
+                                    background: active ? 'var(--login-accent-soft)' : 'var(--login-surface)',
+                                    color: 'var(--login-text)',
+                                  }}
+                                >
+                                  <div style={{ fontSize: '0.76rem', fontWeight: 800 }}>{p.name}</div>
+                                  <div style={{ fontSize: '0.7rem', color: 'var(--login-muted)' }}>₹{p.rate.toLocaleString('en-IN')}/u/mo</div>
+                                </button>
+                              );
+                            })}
                           </div>
-                        </label>
-                      );
-                    })}
+                        )}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.5rem', alignItems: 'center' }}>
+                          <select
+                            aria-label="Select fixed plan"
+                            style={inputStyle}
+                            value={chosenPlan?.id || ''}
+                            onChange={e => setSelectedPlanId(e.target.value)}
+                          >
+                            {plans.map(p => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} · ₹{p.rate}/u/mo · {p.branches ?? 'Unlimited'} {p.branches === 1 ? 'branch' : 'branches'}
+                              </option>
+                            ))}
+                          </select>
+                          {chosenPlan && (
+                            <div style={{ fontSize: '0.73rem', color: 'var(--login-muted)', lineHeight: 1.35 }}>
+                              <strong style={{ color: 'var(--login-text)' }}>{branchText}</strong> · {attMode}
+                              {cycleInfo && (
+                                <div>
+                                  {formatPaiseINR(cycleInfo.effectiveMonthlyPaise)}/u/mo · Full {activeCycle.name}: {formatPaiseINR(cycleInfo.fullCyclePerUserPaise)}/u
+                                </div>
+                              )}
+                              {!pubCatalog?.isPreview && !chosenPlan.trial && (
+                                <Link href={`/workspace-signup?intent=buy&plan=${chosenPlan.id}&months=${billingCycleMonths}`} style={{ color: 'var(--login-accent)', fontWeight: 700, textDecoration: 'none' }}>
+                                  Paid plan — switch to Buy Now →
+                                </Link>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    {planMode === 'custom' && (
+                      <div style={{ fontSize: '0.76rem', color: 'var(--login-muted)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.5rem 0.65rem', borderRadius: '0.6rem', background: 'var(--login-surface)', border: '1px solid var(--login-line)' }}>
+                        <span>Pick exact individual modules, user seats &amp; branch packs right here without losing your form details.</span>
+                        <button
+                          type="button"
+                          onClick={() => setModalView('builder')}
+                          style={{ padding: '0.38rem 0.78rem', borderRadius: '0.55rem', border: '1px solid var(--login-accent)', background: 'var(--login-accent-fill)', color: 'var(--login-on-accent)', fontWeight: 800, fontSize: '0.74rem', cursor: 'pointer' }}
+                        >
+                          Open Custom Plan Builder
+                        </button>
+                      </div>
+                    )}
+
+                    {planMode === 'hybrid' && (
+                      <div style={{ fontSize: '0.76rem', color: 'var(--login-muted)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.5rem 0.65rem', borderRadius: '0.6rem', background: 'var(--login-surface)', border: '1px solid var(--login-line)' }}>
+                        <span>Start with <strong>{chosenPlan?.name || 'a base plan'}</strong> and add extra modules, users or branch packs without leaving signup.</span>
+                        <button
+                          type="button"
+                          onClick={() => setModalView('builder')}
+                          style={{ padding: '0.38rem 0.78rem', borderRadius: '0.55rem', border: '1px solid var(--login-accent)', background: 'var(--login-accent-fill)', color: 'var(--login-on-accent)', fontWeight: 800, fontSize: '0.74rem', cursor: 'pointer' }}
+                        >
+                          Configure Hybrid Plan
+                        </button>
+                      </div>
+                    )}
+                    <div style={{ fontSize: '0.69rem', color: 'var(--login-muted)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      <span>₹0 due today for trial · Upgrade immediately or schedule downgrade for next renewal inside Subscription &amp; Billing.</span>
+                      <Link href={switchIntentHref('buy')} style={{ color: 'var(--login-accent)', fontWeight: 700, textDecoration: 'none' }}>
+                        Ready to buy now? Switch to Checkout →
+                      </Link>
+                    </div>
                   </div>
-                )}
+                );
+              })()}
+
+              {/* Business Location, Plan/Coupon & Consent */}
+              <div style={{ border: '1px solid var(--login-line)', borderRadius: '0.85rem', padding: '0.8rem 0.95rem', background: 'var(--login-raised)', display: 'grid', gap: '0.6rem' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--login-text)' }}>
+                  Billing Location, Plan Preference &amp; Consent
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.5rem' }}>
+                  <input style={inputStyle} placeholder="State (optional)" value={signupState} onChange={e => setSignupState(e.target.value)} />
+                  <input style={inputStyle} placeholder="District / City" value={signupDistrict} onChange={e => setSignupDistrict(e.target.value)} />
+                  <input style={inputStyle} placeholder="Pincode" maxLength={6} value={signupPincode} onChange={e => setSignupPincode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+                  <input style={inputStyle} placeholder="Coupon Code (optional)" maxLength={40} value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} />
+                </div>
+                <input style={inputStyle} placeholder="Registered Address (optional)" maxLength={240} value={billingAddress} onChange={e => setBillingAddress(e.target.value)} />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.5rem' }}>
+                  <input style={inputStyle} placeholder="Referral code (optional)" maxLength={40} value={referralCode} onChange={e=>setReferralCode(e.target.value.toUpperCase())}/>
+                  <select disabled={!!purchase} style={inputStyle} value={billingCycleMonths} onChange={e => setBillingCycleMonths(Number(e.target.value))}>
+                    <option value={1}>Monthly (0% off)</option>
+                    <option value={3}>Quarterly (5% off)</option>
+                    <option value={6}>Half-Yearly (10% off)</option>
+                    <option value={12}>Yearly (20% off)</option>
+                  </select>
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', color: 'var(--login-text)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} />
+                  I accept the Terms of Service and Privacy Policy (required)
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.73rem', color: 'var(--login-muted)', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={analyticsConsent} onChange={e => setAnalyticsConsent(e.target.checked)} />
+                  Allow anonymized product analytics to help improve onboarding (optional)
+                </label>
               </div>
 
               <button
                 type="submit"
-                disabled={submitting || !isEmailVerified || !hasPasswordLen || !passwordsMatch}
+                disabled={submitting || verifyingOrder || !isEmailVerified || !hasPasswordLen || !passwordsMatch || !termsAccepted || (intentMode === 'buy' ? Boolean(pubCatalog?.isPreview) : policy?.enabled === false)}
                 style={{
                   width: '100%',
                   height: '44px',
@@ -837,23 +1315,103 @@ export default function WorkspaceSignupPage() {
                   color: 'var(--login-on-accent)',
                   fontSize: '0.92rem',
                   fontWeight: 800,
-                  cursor: submitting || !isEmailVerified || !hasPasswordLen || !passwordsMatch ? 'not-allowed' : 'pointer',
-                  opacity: submitting || !isEmailVerified || !hasPasswordLen || !passwordsMatch ? 0.65 : 1,
+                  cursor: submitting || verifyingOrder || !isEmailVerified || !hasPasswordLen || !passwordsMatch || !termsAccepted ? 'not-allowed' : 'pointer',
+                  opacity: submitting || verifyingOrder || !isEmailVerified || !hasPasswordLen || !passwordsMatch || !termsAccepted ? 0.65 : 1,
                 }}
               >
                 {submitting
-                  ? 'Submitting Registration Request...'
-                  : `Request ${trialDays}-Day Free Trial (${trialSeats} Seats)`}
+                  ? (intentMode === 'buy' ? 'Opening Cashfree Checkout...' : 'Submitting Registration Request...')
+                  : intentMode === 'buy' ? 'Pay & Activate Workspace' : `Request ${trialDays}-Day Free Trial`}
               </button>
 
               <p style={{ margin: 0, textAlign: 'center', fontSize: '0.72rem', color: 'var(--login-muted)' }}>
                 <ShieldCheck size={12} style={{ verticalAlign: 'middle', marginRight: '4px', color: 'var(--login-accent)' }} />
-                No payment required for trial • Trial starts after Master Admin approval • Upgrade anytime via Cashfree PG
+                {intentMode === 'buy'
+                  ? 'Workspace, GST Tax Invoice & Payment Receipt activate automatically once Cashfree confirms payment.'
+                  : 'Trial starts after Master Admin approval.'}
               </p>
             </form>
           )}
         </div>
       </section>
+
+      {modalView && pubCatalog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={modalView === 'builder' ? 'Build Custom or Hybrid Plan' : 'Compare All Plans'}
+          onClick={e => { if (e.target === e.currentTarget) setModalView(null); }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            background: 'rgba(15, 23, 42, 0.58)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+        >
+          <div
+            style={{
+              width: 'min(100%, 1180px)',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              background: '#ffffff',
+              color: '#0f172a',
+              borderRadius: '1rem',
+              border: '1px solid #cbd5e1',
+              boxShadow: '0 24px 60px rgba(15, 23, 42, 0.35)',
+              padding: '1rem 1.15rem 1.25rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.75rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.6rem' }}>
+              <strong style={{ fontSize: '1rem' }}>
+                {modalView === 'builder'
+                  ? (planMode === 'hybrid' ? 'Configure Hybrid Plan (Base + Add-ons)' : 'Build Custom Plan')
+                  : 'Compare All Plans & Select'}
+              </strong>
+              <button
+                type="button"
+                onClick={() => setModalView(null)}
+                style={{
+                  padding: '0.35rem 0.75rem',
+                  borderRadius: '0.5rem',
+                  border: '1px solid #cbd5e1',
+                  background: '#f8fafc',
+                  color: '#0f172a',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Close ✕
+              </button>
+            </div>
+            {modalView === 'builder' ? (
+              <PlanWizardClient
+                catalog={pubCatalog}
+                embedded
+                initialMode={planMode}
+                initialPlanId={planMode === 'hybrid' ? (selectedPlanId || 'growth_plus') : ''}
+                initialMonths={billingCycleMonths}
+                onSelectOrder={applyBuilderOrder}
+              />
+            ) : (
+              <SaasPlanMatrix
+                catalog={pubCatalog}
+                defaultView="matrix"
+                months={billingCycleMonths}
+                onMonthsChange={setBillingCycleMonths}
+                onSelectPlan={planId => { setSelectedPlanId(planId); setPlanMode('fixed'); setModalView(null); }}
+                onBuildCustom={() => { setPlanMode('custom'); setModalView('builder'); }}
+                onConfigureHybrid={planId => { setSelectedPlanId(planId); setPlanMode('hybrid'); setModalView('builder'); }}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

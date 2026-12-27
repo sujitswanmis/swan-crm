@@ -15,15 +15,20 @@ import {
   saveSalaryTemplate,
 } from '@/app/actions/payroll';
 
-const inputStyle = {
-  width: '100%',
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const INPUT_BASE_CLS =
+  'box-border rounded-lg border border-solid border-line-strong bg-surface px-2.5 py-[7px] text-[13px] text-ink outline-none focus:border-teal-700 dark:focus:border-teal-400';
+const INPUT_CLS = `${INPUT_BASE_CLS} w-full`;
+const LABEL_SM_CLS = 'mb-[3px] block text-[11px] font-semibold text-ink';
+const LABEL_BOLD_CLS = 'mb-1 block text-[11px] font-bold text-ink';
+const CHECK_CLS = 'border-0 cursor-pointer accent-teal-700 dark:accent-teal-500';
+const BADGE_PF_CLS =
+  'rounded-full border border-solid border-indigo-500/25 bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-300';
+const BADGE_ESI_CLS =
+  'rounded-full border border-solid border-cyan-500/25 bg-cyan-500/12 px-1.5 py-0.5 text-[10px] font-bold text-cyan-700 dark:text-cyan-300';
+const BADGE_PT_CLS =
+  'rounded-full border border-solid border-amber-500/25 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300';
+const BADGE_TDS_CLS =
+  'rounded-full border border-solid border-red-500/25 bg-red-500/12 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-red-700 dark:text-red-300';
 
 export default function SalaryStructuresTab({
   tenantId,
@@ -211,47 +216,35 @@ export default function SalaryStructuresTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="flex flex-col gap-4">
       {/* Templates Strip */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>Reusable Salary Templates</h3>
-            <span style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>Auto-splits Monthly Gross into Basic, HRA, Conveyance, Medical & Special Allowance</span>
+      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3.5">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="m-0 text-sm font-bold text-ink">Reusable Salary Templates</h3>
+            <span className="text-[11px] text-muted">Auto-splits Monthly Gross into Basic, HRA, Conveyance, Medical & Special Allowance</span>
           </div>
           {canWrite && (
             <button
               type="button"
               onClick={() => setShowTemplateModal(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '6px 12px',
-                borderRadius: 8,
-                border: '1px solid #0f766e',
-                background: 'transparent',
-                color: '#0f766e',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-[5px] rounded-lg border border-solid border-teal-700 bg-transparent px-3 py-1.5 text-xs font-bold text-teal-700 transition-colors hover:bg-teal-500/10 dark:border-teal-400 dark:text-teal-300"
             >
               <Plus size={14} /> New Template
             </button>
           )}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2.5">
           {templates.map((t) => (
-            <div key={t.id} style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 9, padding: 10 }}>
-              <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--spc-view-ink, #0f172a)' }}>{t.template_name}</div>
-              <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 4 }}>
+            <div key={t.id} className="min-w-0 rounded-[9px] border border-solid border-line p-2.5">
+              <div className="text-xs font-bold text-ink">{t.template_name}</div>
+              <div className="mt-1 text-[11px] tabular-nums text-muted">
                 Basic {t.basic_pct}% · HRA {t.hra_pct}% · Conv ₹{t.conveyance_fixed} · Med ₹{t.medical_fixed}
               </div>
-              <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                {t.pf_applicable && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 99, background: '#eef2ff', color: '#4338ca' }}>PF</span>}
-                {t.esi_applicable && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 99, background: '#ecfeff', color: '#0e7490' }}>ESI</span>}
-                {t.pt_applicable && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 99, background: '#fef3c7', color: '#b45309' }}>PT</span>}
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {t.pf_applicable && <span className={BADGE_PF_CLS}>PF</span>}
+                {t.esi_applicable && <span className={BADGE_ESI_CLS}>ESI</span>}
+                {t.pt_applicable && <span className={BADGE_PT_CLS}>PT</span>}
               </div>
             </div>
           ))}
@@ -259,40 +252,28 @@ export default function SalaryStructuresTab({
       </div>
 
       {/* Employee CTC Table */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Users size={17} color="#0f766e" />
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>
+      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Users size={17} className="shrink-0 text-teal-700 dark:text-teal-400" />
+            <h3 className="m-0 text-[15px] font-bold text-ink">
               Employee CTC, Bank & Statutory Profiles ({combinedRows.length})
             </h3>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, code, dept..."
-              style={{ ...inputStyle, width: 220 }}
+              className={`${INPUT_BASE_CLS} w-full sm:w-[220px]`}
             />
             {canWrite && (
               <button
                 type="button"
                 disabled={syncing}
                 onClick={handleBulkSync}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 12px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: '#0f766e',
-                  color: '#fff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: syncing ? 'wait' : 'pointer',
-                }}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-teal-700 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-teal-800 disabled:cursor-wait disabled:opacity-75 dark:bg-teal-600 dark:hover:bg-teal-500"
               >
                 <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Sync Active Employees'}
               </button>
@@ -300,76 +281,70 @@ export default function SalaryStructuresTab({
           </div>
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
+        <div className="overflow-x-auto">
           <MobileTableView id="Payroll/SalaryStructures-1" hideToggle={false}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <table className="w-full border-collapse text-xs">
             <thead>
-              <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                <th style={{ padding: '8px 10px' }}>Employee</th>
-                <th style={{ padding: '8px 10px' }}>Dept / Branch</th>
-                <th style={{ padding: '8px 10px', textAlign: 'right' }}>Monthly Gross</th>
-                <th style={{ padding: '8px 10px', textAlign: 'right' }}>Basic / HRA</th>
-                <th style={{ padding: '8px 10px' }}>Statutory Flags</th>
-                <th style={{ padding: '8px 10px' }}>Bank / Mode</th>
-                <th style={{ padding: '8px 10px', textAlign: 'right' }}>Action</th>
+              <tr className="border-0 border-b-2 border-solid border-line text-left text-muted">
+                <th className="px-2.5 py-2">Employee</th>
+                <th className="px-2.5 py-2">Dept / Branch</th>
+                <th className="px-2.5 py-2 text-right">Monthly Gross</th>
+                <th className="px-2.5 py-2 text-right">Basic / HRA</th>
+                <th className="px-2.5 py-2">Statutory Flags</th>
+                <th className="px-2.5 py-2">Bank / Mode</th>
+                <th className="px-2.5 py-2 text-right">Action</th>
               </tr>
             </thead>
             <tbody>
               {combinedRows.map((row) => (
-                <tr key={row.emp_email} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                  <td style={{ padding: '9px 10px' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>
-                      {row.emp_name} {row.emp_code ? <span style={{ fontSize: 11, color: '#64748b' }}>({row.emp_code})</span> : null}
+                <tr key={row.emp_email} className="border-0 border-b border-solid border-line">
+                  <td className="px-2.5 py-[9px]">
+                    <div className="font-bold text-ink">
+                      {row.emp_name} {row.emp_code ? <span className="text-[11px] font-medium text-muted">({row.emp_code})</span> : null}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{row.emp_email}</div>
+                    <div className="text-[11px] text-muted">{row.emp_email}</div>
                   </td>
-                  <td style={{ padding: '9px 10px' }}>
-                    <div>{row.department}</div>
-                    <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{row.branch_name}</div>
+                  <td className="px-2.5 py-[9px]">
+                    <div className="text-ink">{row.department}</div>
+                    <div className="text-[11px] text-muted">{row.branch_name}</div>
                   </td>
-                  <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800, color: Number(row.monthly_gross || 0) > 0 ? '#0f766e' : '#b45309' }}>
+                  <td
+                    className={`px-2.5 py-[9px] text-right font-extrabold tabular-nums ${
+                      Number(row.monthly_gross || 0) > 0
+                        ? 'text-teal-700 dark:text-teal-400'
+                        : 'text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
                     {formatINR(row.monthly_gross || 0)}
-                    {!row.hasProfile && <div style={{ fontSize: 10, fontWeight: 600, color: '#b45309' }}>Not saved yet</div>}
+                    {!row.hasProfile && <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">Not saved yet</div>}
                   </td>
-                  <td style={{ padding: '9px 10px', textAlign: 'right', color: 'var(--spc-view-muted, #475569)' }}>
+                  <td className="px-2.5 py-[9px] text-right tabular-nums text-muted">
                     {row.hasProfile ? `${formatINR(row.basic_amount)} / ${formatINR(row.hra_amount)}` : '—'}
                   </td>
-                  <td style={{ padding: '9px 10px' }}>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      {row.pf_applicable !== false && <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 99, background: '#eef2ff', color: '#4338ca', fontWeight: 700 }}>PF</span>}
-                      {row.esi_applicable !== false && <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 99, background: '#ecfeff', color: '#0e7490', fontWeight: 700 }}>ESI</span>}
-                      {row.pt_applicable && <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 99, background: '#fef3c7', color: '#b45309', fontWeight: 700 }}>PT</span>}
-                      {Number(row.monthly_tds || 0) > 0 && <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 99, background: '#fee2e2', color: '#b91c1c', fontWeight: 700 }}>TDS ₹{row.monthly_tds}</span>}
+                  <td className="px-2.5 py-[9px]">
+                    <div className="flex flex-wrap gap-1">
+                      {row.pf_applicable !== false && <span className={BADGE_PF_CLS}>PF</span>}
+                      {row.esi_applicable !== false && <span className={BADGE_ESI_CLS}>ESI</span>}
+                      {row.pt_applicable && <span className={BADGE_PT_CLS}>PT</span>}
+                      {Number(row.monthly_tds || 0) > 0 && <span className={BADGE_TDS_CLS}>TDS ₹{row.monthly_tds}</span>}
                     </div>
                   </td>
-                  <td style={{ padding: '9px 10px', fontSize: 11 }}>
+                  <td className="px-2.5 py-[9px] text-[11px]">
                     {row.bank_account_number ? (
                       <div>
-                        <span style={{ color: '#15803d', fontWeight: 700 }}>{row.payment_mode || 'NEFT'}</span> · ••••{String(row.bank_account_number).slice(-4)}
-                        <div style={{ color: 'var(--spc-view-muted, #64748b)' }}>{row.bank_ifsc || row.bank_name || ''}</div>
+                        <span className="font-bold text-emerald-700 dark:text-emerald-300">{row.payment_mode || 'NEFT'}</span> · <span className="tabular-nums">••••{String(row.bank_account_number).slice(-4)}</span>
+                        <div className="text-muted">{row.bank_ifsc || row.bank_name || ''}</div>
                       </div>
                     ) : (
-                      <span style={{ color: '#b45309', fontWeight: 600 }}>Bank Pending</span>
+                      <span className="font-semibold text-amber-700 dark:text-amber-300">Bank Pending</span>
                     )}
                   </td>
-                  <td style={{ padding: '9px 10px', textAlign: 'right' }}>
+                  <td className="px-2.5 py-[9px] text-right">
                     {canWrite && (
                       <button
                         type="button"
                         onClick={() => openEditor(row)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          padding: '5px 10px',
-                          borderRadius: 7,
-                          border: '1px solid var(--spc-view-border, #cbd5e1)',
-                          background: 'transparent',
-                          color: 'var(--spc-view-ink, #0f172a)',
-                          fontSize: 11,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] border border-solid border-line-strong bg-transparent px-2.5 py-[5px] text-[11px] font-bold text-ink transition-colors hover:bg-raised"
                       >
                         <Edit3 size={12} /> Configure
                       </button>
@@ -385,38 +360,32 @@ export default function SalaryStructuresTab({
 
       {/* Employee CTC Editor Modal */}
       {editingProfile && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/55 p-4">
           <form
             onSubmit={handleSaveProfile}
-            style={{
-              background: 'var(--spc-view-surface, #fff)',
-              color: 'var(--spc-view-ink, #0f172a)',
-              borderRadius: 14,
-              width: '100%',
-              maxWidth: 780,
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              padding: 20,
-              boxShadow: '0 20px 50px rgba(0,0,0,0.25)',
-            }}
+            className="box-border max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[14px] border border-solid border-line bg-surface p-5 text-ink shadow-[0_20px_50px_rgba(0,0,0,0.25)]"
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, borderBottom: '1px solid var(--spc-view-border, #e2e8f0)', paddingBottom: 10 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Configure Salary & Bank Profile — {editingProfile.emp_name}</h3>
-                <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{editingProfile.emp_email} · {editingProfile.department} · {editingProfile.branch_name}</div>
+            <div className="mb-3.5 flex items-center justify-between gap-3 border-0 border-b border-solid border-line pb-2.5">
+              <div className="min-w-0">
+                <h3 className="m-0 text-base font-extrabold text-ink">Configure Salary & Bank Profile — {editingProfile.emp_name}</h3>
+                <div className="text-[11px] text-muted">{editingProfile.emp_email} · {editingProfile.department} · {editingProfile.branch_name}</div>
               </div>
-              <button type="button" onClick={() => setEditingProfile(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--spc-view-muted, #64748b)' }}>
+              <button
+                type="button"
+                onClick={() => setEditingProfile(null)}
+                className="shrink-0 cursor-pointer border-0 bg-transparent p-1 text-muted hover:text-ink"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 }}>
+            <div className="mb-3.5 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Apply Template</label>
+                <label className={LABEL_BOLD_CLS}>Apply Template</label>
                 <select
                   value={editingProfile.template_id || ''}
                   onChange={(e) => applyTemplateToEditor(e.target.value)}
-                  style={inputStyle}
+                  className={INPUT_CLS}
                 >
                   <option value="">Custom Breakup</option>
                   {templates.map((t) => (
@@ -425,7 +394,7 @@ export default function SalaryStructuresTab({
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Monthly Gross Salary (₹)</label>
+                <label className={LABEL_BOLD_CLS}>Monthly Gross Salary (₹)</label>
                 <input
                   type="number"
                   min="0"
@@ -439,40 +408,40 @@ export default function SalaryStructuresTab({
                       setEditingProfile((p) => ({ ...p, monthly_gross: g }));
                     }
                   }}
-                  style={{ ...inputStyle, fontWeight: 800 }}
+                  className={`${INPUT_CLS} font-extrabold tabular-nums`}
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Effective From (IST)</label>
+                <label className={LABEL_BOLD_CLS}>Effective From (IST)</label>
                 <input
                   type="date"
                   value={editingProfile.effective_from}
                   onChange={(e) => setEditingProfile((p) => ({ ...p, effective_from: e.target.value }))}
-                  style={inputStyle}
+                  className={`${INPUT_CLS} tabular-nums`}
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Date of Joining (Gratuity)</label>
+                <label className={LABEL_BOLD_CLS}>Date of Joining (Gratuity)</label>
                 <input
                   type="date"
                   value={editingProfile.date_of_joining || ''}
                   onChange={(e) => setEditingProfile((p) => ({ ...p, date_of_joining: e.target.value }))}
-                  style={inputStyle}
+                  className={`${INPUT_CLS} tabular-nums`}
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700, display: 'block', marginBottom: 4 }}>Designation</label>
+                <label className={LABEL_BOLD_CLS}>Designation</label>
                 <input
                   type="text"
                   value={editingProfile.designation}
                   onChange={(e) => setEditingProfile((p) => ({ ...p, designation: e.target.value }))}
-                  style={inputStyle}
+                  className={INPUT_CLS}
                 />
               </div>
             </div>
 
-            <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8, color: '#0f766e' }}>Monthly Earnings Breakup (₹)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 14 }}>
+            <div className="mb-2 text-xs font-extrabold text-teal-700 dark:text-teal-400">Monthly Earnings Breakup (₹)</div>
+            <div className="mb-3.5 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2">
               {[
                 ['basic_amount', 'Basic'],
                 ['hra_amount', 'HRA'],
@@ -483,122 +452,126 @@ export default function SalaryStructuresTab({
                 ['other_fixed_allowance', 'Other Fixed'],
               ].map(([k, lbl]) => (
                 <div key={k}>
-                  <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>{lbl}</label>
+                  <label className={LABEL_SM_CLS}>{lbl}</label>
                   <input
                     type="number"
                     min="0"
                     value={editingProfile[k]}
                     onChange={(e) => setEditingProfile((p) => ({ ...p, [k]: Number(e.target.value || 0) }))}
-                    style={inputStyle}
+                    className={`${INPUT_CLS} tabular-nums`}
                   />
                 </div>
               ))}
             </div>
 
-            <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8, color: '#4f46e5' }}>Statutory Applicability & Tax</div>
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 10, fontSize: 12 }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="checkbox" checked={editingProfile.pf_applicable} onChange={(e) => setEditingProfile((p) => ({ ...p, pf_applicable: e.target.checked }))} />
+            <div className="mb-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-400">Statutory Applicability & Tax</div>
+            <div className="mb-2.5 flex flex-wrap gap-4 text-xs text-ink">
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input type="checkbox" className={CHECK_CLS} checked={editingProfile.pf_applicable} onChange={(e) => setEditingProfile((p) => ({ ...p, pf_applicable: e.target.checked }))} />
                 PF Applicable (12%)
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="checkbox" checked={editingProfile.pf_on_actual_basic} onChange={(e) => setEditingProfile((p) => ({ ...p, pf_on_actual_basic: e.target.checked }))} />
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input type="checkbox" className={CHECK_CLS} checked={editingProfile.pf_on_actual_basic} onChange={(e) => setEditingProfile((p) => ({ ...p, pf_on_actual_basic: e.target.checked }))} />
                 PF on Actual Basic (Ignore ₹15k cap)
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="checkbox" checked={editingProfile.esi_applicable} onChange={(e) => setEditingProfile((p) => ({ ...p, esi_applicable: e.target.checked }))} />
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input type="checkbox" className={CHECK_CLS} checked={editingProfile.esi_applicable} onChange={(e) => setEditingProfile((p) => ({ ...p, esi_applicable: e.target.checked }))} />
                 ESI Applicable (≤ ₹21k)
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="checkbox" checked={editingProfile.pt_applicable} onChange={(e) => setEditingProfile((p) => ({ ...p, pt_applicable: e.target.checked }))} />
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input type="checkbox" className={CHECK_CLS} checked={editingProfile.pt_applicable} onChange={(e) => setEditingProfile((p) => ({ ...p, pt_applicable: e.target.checked }))} />
                 Professional Tax (PT)
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="checkbox" checked={editingProfile.gratuity_applicable !== false} onChange={(e) => setEditingProfile((p) => ({ ...p, gratuity_applicable: e.target.checked }))} />
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input type="checkbox" className={CHECK_CLS} checked={editingProfile.gratuity_applicable !== false} onChange={(e) => setEditingProfile((p) => ({ ...p, gratuity_applicable: e.target.checked }))} />
                 Gratuity Eligible (CTC)
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, marginBottom: 14 }}>
+            <div className="mb-3.5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>PT State</label>
-                <select value={editingProfile.pt_state || 'Punjab'} onChange={(e) => setEditingProfile((p) => ({ ...p, pt_state: e.target.value }))} style={inputStyle}>
+                <label className={LABEL_SM_CLS}>PT State</label>
+                <select value={editingProfile.pt_state || 'Punjab'} onChange={(e) => setEditingProfile((p) => ({ ...p, pt_state: e.target.value }))} className={INPUT_CLS}>
                   {INDIAN_PT_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>PT Override (₹, optional)</label>
-                <input type="number" min="0" value={editingProfile.pt_override} onChange={(e) => setEditingProfile((p) => ({ ...p, pt_override: e.target.value }))} placeholder="Auto slab" style={inputStyle} />
+                <label className={LABEL_SM_CLS}>PT Override (₹, optional)</label>
+                <input type="number" min="0" value={editingProfile.pt_override} onChange={(e) => setEditingProfile((p) => ({ ...p, pt_override: e.target.value }))} placeholder="Auto slab" className={`${INPUT_CLS} tabular-nums`} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Monthly TDS (₹)</label>
-                <input type="number" min="0" value={editingProfile.monthly_tds} onChange={(e) => setEditingProfile((p) => ({ ...p, monthly_tds: Number(e.target.value || 0) }))} style={inputStyle} />
+                <label className={LABEL_SM_CLS}>Monthly TDS (₹)</label>
+                <input type="number" min="0" value={editingProfile.monthly_tds} onChange={(e) => setEditingProfile((p) => ({ ...p, monthly_tds: Number(e.target.value || 0) }))} className={`${INPUT_CLS} tabular-nums`} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>PAN Number</label>
-                <input type="text" value={editingProfile.pan_number} onChange={(e) => setEditingProfile((p) => ({ ...p, pan_number: e.target.value.toUpperCase() }))} placeholder="ABCDE1234F" style={inputStyle} />
+                <label className={LABEL_SM_CLS}>PAN Number</label>
+                <input type="text" value={editingProfile.pan_number} onChange={(e) => setEditingProfile((p) => ({ ...p, pan_number: e.target.value.toUpperCase() }))} placeholder="ABCDE1234F" className={INPUT_CLS} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>UAN (PF)</label>
-                <input type="text" value={editingProfile.uan_number} onChange={(e) => setEditingProfile((p) => ({ ...p, uan_number: e.target.value }))} placeholder="12-digit UAN" style={inputStyle} />
+                <label className={LABEL_SM_CLS}>UAN (PF)</label>
+                <input type="text" value={editingProfile.uan_number} onChange={(e) => setEditingProfile((p) => ({ ...p, uan_number: e.target.value }))} placeholder="12-digit UAN" className={`${INPUT_CLS} tabular-nums`} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>ESIC IP No</label>
-                <input type="text" value={editingProfile.esic_number} onChange={(e) => setEditingProfile((p) => ({ ...p, esic_number: e.target.value }))} placeholder="10-digit ESIC" style={inputStyle} />
+                <label className={LABEL_SM_CLS}>ESIC IP No</label>
+                <input type="text" value={editingProfile.esic_number} onChange={(e) => setEditingProfile((p) => ({ ...p, esic_number: e.target.value }))} placeholder="10-digit ESIC" className={`${INPUT_CLS} tabular-nums`} />
               </div>
             </div>
 
-            <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8, color: '#2563eb' }}>Bank & Payout Details</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8, marginBottom: 14 }}>
+            <div className="mb-2 text-xs font-extrabold text-blue-600 dark:text-blue-400">Bank & Payout Details</div>
+            <div className="mb-3.5 grid grid-cols-[repeat(auto-fit,minmax(155px,1fr))] gap-2">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Payment Mode</label>
-                <select value={editingProfile.payment_mode} onChange={(e) => setEditingProfile((p) => ({ ...p, payment_mode: e.target.value }))} style={inputStyle}>
+                <label className={LABEL_SM_CLS}>Payment Mode</label>
+                <select value={editingProfile.payment_mode} onChange={(e) => setEditingProfile((p) => ({ ...p, payment_mode: e.target.value }))} className={INPUT_CLS}>
                   {['NEFT', 'IMPS', 'UPI', 'CASH', 'CHEQUE'].map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Bank Name</label>
-                <input type="text" value={editingProfile.bank_name} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_name: e.target.value }))} placeholder="HDFC / SBI / ICICI" style={inputStyle} />
+                <label className={LABEL_SM_CLS}>Bank Name</label>
+                <input type="text" value={editingProfile.bank_name} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_name: e.target.value }))} placeholder="HDFC / SBI / ICICI" className={INPUT_CLS} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Account Holder</label>
-                <input type="text" value={editingProfile.bank_account_holder} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_account_holder: e.target.value }))} style={inputStyle} />
+                <label className={LABEL_SM_CLS}>Account Holder</label>
+                <input type="text" value={editingProfile.bank_account_holder} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_account_holder: e.target.value }))} className={INPUT_CLS} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Account Number</label>
-                <input type="text" value={editingProfile.bank_account_number} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_account_number: e.target.value }))} style={inputStyle} />
+                <label className={LABEL_SM_CLS}>Account Number</label>
+                <input type="text" value={editingProfile.bank_account_number} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_account_number: e.target.value }))} className={`${INPUT_CLS} tabular-nums`} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>IFSC Code</label>
-                <input type="text" value={editingProfile.bank_ifsc} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_ifsc: e.target.value.toUpperCase() }))} placeholder="HDFC0001234" style={inputStyle} />
+                <label className={LABEL_SM_CLS}>IFSC Code</label>
+                <input type="text" value={editingProfile.bank_ifsc} onChange={(e) => setEditingProfile((p) => ({ ...p, bank_ifsc: e.target.value.toUpperCase() }))} placeholder="HDFC0001234" className={INPUT_CLS} />
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, display: 'block', marginBottom: 3 }}>Revision Note</label>
-                <input type="text" value={editingProfile.revision_note} onChange={(e) => setEditingProfile((p) => ({ ...p, revision_note: e.target.value }))} placeholder="e.g. Annual increment" style={inputStyle} />
+                <label className={LABEL_SM_CLS}>Revision Note</label>
+                <input type="text" value={editingProfile.revision_note} onChange={(e) => setEditingProfile((p) => ({ ...p, revision_note: e.target.value }))} placeholder="e.g. Annual increment" className={INPUT_CLS} />
               </div>
             </div>
 
             {editingProfile.revision_history?.length > 0 && (
-              <div style={{ marginBottom: 14, padding: 10, borderRadius: 8, background: 'var(--spc-view-bg, #f8fafc)', fontSize: 11 }}>
-                <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>
+              <div className="mb-3.5 rounded-lg border border-solid border-line bg-canvas p-2.5 text-[11px]">
+                <div className="mb-1 flex items-center gap-[5px] font-bold text-ink">
                   <History size={12} /> Salary Revision History
                 </div>
                 {editingProfile.revision_history.slice(0, 4).map((h, i) => (
-                  <div key={i} style={{ color: 'var(--spc-view-muted, #475569)' }}>
-                    {h.revised_at_ist}: {formatINR(h.previous_gross)} ➔ <strong>{formatINR(h.new_gross)}</strong> ({h.note || 'Revised'} by {h.revised_by})
+                  <div key={i} className="tabular-nums text-muted">
+                    {h.revised_at_ist}: {formatINR(h.previous_gross)} ➔ <strong className="text-ink">{formatINR(h.new_gross)}</strong> ({h.note || 'Revised'} by {h.revised_by})
                   </div>
                 ))}
               </div>
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" onClick={() => setEditingProfile(null)} style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingProfile(null)}
+                className="cursor-pointer rounded-lg border border-solid border-line-strong bg-transparent px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-raised"
+              >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingProfile}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-teal-700 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-65 dark:bg-teal-600 dark:hover:bg-teal-500"
               >
                 <Save size={14} /> {savingProfile ? 'Saving...' : 'Save CTC Profile'}
               </button>
@@ -609,46 +582,70 @@ export default function SalaryStructuresTab({
 
       {/* Create Template Modal */}
       {showTemplateModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleCreateTemplate} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 480, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Create Salary Structure Template</h3>
-              <button type="button" onClick={() => setShowTemplateModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/55 p-4">
+          <form
+            onSubmit={handleCreateTemplate}
+            className="box-border w-full max-w-[480px] rounded-[14px] border border-solid border-line bg-surface p-5 text-ink shadow-[0_20px_50px_rgba(0,0,0,0.25)]"
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="m-0 text-[15px] font-extrabold text-ink">Create Salary Structure Template</h3>
+              <button
+                type="button"
+                onClick={() => setShowTemplateModal(false)}
+                className="cursor-pointer border-0 bg-transparent p-1 text-muted hover:text-ink"
+              >
+                <X size={18} />
+              </button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <input required placeholder="Template Name (e.g. Plant Worker PF+ESI)" value={tplForm.template_name} onChange={(e) => setTplForm((p) => ({ ...p, template_name: e.target.value }))} style={inputStyle} />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            <div className="flex flex-col gap-2.5">
+              <input
+                required
+                placeholder="Template Name (e.g. Plant Worker PF+ESI)"
+                value={tplForm.template_name}
+                onChange={(e) => setTplForm((p) => ({ ...p, template_name: e.target.value }))}
+                className={INPUT_CLS}
+              />
+              <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600 }}>Basic %</label>
-                  <input type="number" value={tplForm.basic_pct} onChange={(e) => setTplForm((p) => ({ ...p, basic_pct: Number(e.target.value || 0) }))} style={inputStyle} />
+                  <label className={LABEL_SM_CLS}>Basic %</label>
+                  <input type="number" value={tplForm.basic_pct} onChange={(e) => setTplForm((p) => ({ ...p, basic_pct: Number(e.target.value || 0) }))} className={`${INPUT_CLS} tabular-nums`} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600 }}>HRA %</label>
-                  <input type="number" value={tplForm.hra_pct} onChange={(e) => setTplForm((p) => ({ ...p, hra_pct: Number(e.target.value || 0) }))} style={inputStyle} />
+                  <label className={LABEL_SM_CLS}>HRA %</label>
+                  <input type="number" value={tplForm.hra_pct} onChange={(e) => setTplForm((p) => ({ ...p, hra_pct: Number(e.target.value || 0) }))} className={`${INPUT_CLS} tabular-nums`} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 600 }}>DA %</label>
-                  <input type="number" value={tplForm.da_pct} onChange={(e) => setTplForm((p) => ({ ...p, da_pct: Number(e.target.value || 0) }))} style={inputStyle} />
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <div>
-                  <label style={{ fontSize: 11, fontWeight: 600 }}>Conveyance Fixed (₹)</label>
-                  <input type="number" value={tplForm.conveyance_fixed} onChange={(e) => setTplForm((p) => ({ ...p, conveyance_fixed: Number(e.target.value || 0) }))} style={inputStyle} />
-                </div>
-                <div>
-                  <label style={{ fontSize: 11, fontWeight: 600 }}>Medical Fixed (₹)</label>
-                  <input type="number" value={tplForm.medical_fixed} onChange={(e) => setTplForm((p) => ({ ...p, medical_fixed: Number(e.target.value || 0) }))} style={inputStyle} />
+                  <label className={LABEL_SM_CLS}>DA %</label>
+                  <input type="number" value={tplForm.da_pct} onChange={(e) => setTplForm((p) => ({ ...p, da_pct: Number(e.target.value || 0) }))} className={`${INPUT_CLS} tabular-nums`} />
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 14, fontSize: 12 }}>
-                <label><input type="checkbox" checked={tplForm.pf_applicable} onChange={(e) => setTplForm((p) => ({ ...p, pf_applicable: e.target.checked }))} /> PF</label>
-                <label><input type="checkbox" checked={tplForm.esi_applicable} onChange={(e) => setTplForm((p) => ({ ...p, esi_applicable: e.target.checked }))} /> ESI</label>
-                <label><input type="checkbox" checked={tplForm.pt_applicable} onChange={(e) => setTplForm((p) => ({ ...p, pt_applicable: e.target.checked }))} /> PT</label>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={LABEL_SM_CLS}>Conveyance Fixed (₹)</label>
+                  <input type="number" value={tplForm.conveyance_fixed} onChange={(e) => setTplForm((p) => ({ ...p, conveyance_fixed: Number(e.target.value || 0) }))} className={`${INPUT_CLS} tabular-nums`} />
+                </div>
+                <div>
+                  <label className={LABEL_SM_CLS}>Medical Fixed (₹)</label>
+                  <input type="number" value={tplForm.medical_fixed} onChange={(e) => setTplForm((p) => ({ ...p, medical_fixed: Number(e.target.value || 0) }))} className={`${INPUT_CLS} tabular-nums`} />
+                </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-                <button type="button" onClick={() => setShowTemplateModal(false)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-                <button type="submit" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <div className="flex flex-wrap gap-3.5 text-xs text-ink">
+                <label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={CHECK_CLS} checked={tplForm.pf_applicable} onChange={(e) => setTplForm((p) => ({ ...p, pf_applicable: e.target.checked }))} /> PF</label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={CHECK_CLS} checked={tplForm.esi_applicable} onChange={(e) => setTplForm((p) => ({ ...p, esi_applicable: e.target.checked }))} /> ESI</label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={CHECK_CLS} checked={tplForm.pt_applicable} onChange={(e) => setTplForm((p) => ({ ...p, pt_applicable: e.target.checked }))} /> PT</label>
+              </div>
+              <div className="mt-1.5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTemplateModal(false)}
+                  className="cursor-pointer rounded-lg border border-solid border-line-strong bg-transparent px-3 py-[7px] text-xs font-medium text-ink transition-colors hover:bg-raised"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex cursor-pointer items-center gap-[5px] rounded-lg border-0 bg-teal-700 px-3.5 py-[7px] text-xs font-bold text-white transition-colors hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+                >
                   <CheckCircle2 size={14} /> Save Template
                 </button>
               </div>

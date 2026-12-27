@@ -44,7 +44,7 @@ function parseAccessJson(rawAccess) {
   return rawAccess && typeof rawAccess === 'object' ? rawAccess : {};
 }
 
-export function userHasModuleProcessAccess(user, processCode) {
+export function userHasModuleProcessAccess(user, processCode, paidPlan = false) {
   try {
     const access = parseAccessJson(user?.module_access);
     const role = user?.role || '';
@@ -60,7 +60,11 @@ export function userHasModuleProcessAccess(user, processCode) {
         || (code === 'END_CUSTOMER_MASTER' && getSubItemPermissions(access, role, 'party', 'end_customers', 'all').view === true);
     }
     if (!granted) {
-      const mappedTabs = PROCESS_TO_TABS_MAP[code] || [code.toLowerCase()];
+      const tabs = PROCESS_TO_TABS_MAP[code] || [code.toLowerCase()];
+      const mappedTabs = paidPlan
+        ? tabs.filter(tab => !(tab === 'aicallcenter' && code !== 'AI_VOICE_CALL_CENTER') &&
+            !(tab === 'location_master' && code === 'PARTY_MASTER'))
+        : tabs;
       granted = mappedTabs.some(tabId => getModulePermissions(access, role, tabId, 'all').view === true);
     }
     return { hasAccess: granted, isAdmin: false };
@@ -237,9 +241,11 @@ export async function assertTenantModuleSeatsAvailable(adminClient, tenantIdenti
     }
   }
 
-  const enabledEnts = (entRows || []).filter(r => r.is_enabled === true && !SAAS_INTERNAL_KEYS.has(r.module_key));
+  const paidPlan = (entRows || []).some(row => row.module_key === 'PLAN_CONTROL_GEO');
+  const enabledEnts = (entRows || []).filter(r => r.is_enabled === true &&
+    !SAAS_INTERNAL_KEYS.has(r.module_key) && !r.module_key.startsWith('PLAN_CONTROL_'));
   const enabledKeys = new Set(enabledEnts.map(r => r.module_key));
-  if (enabledKeys.has('LEADS_WITH_CALLING')) {
+  if (!paidPlan && enabledKeys.has('LEADS_WITH_CALLING')) {
     enabledKeys.delete('LEADS_ONLY');
     enabledKeys.delete('CALLING_STANDALONE');
   }
@@ -251,11 +257,18 @@ export async function assertTenantModuleSeatsAvailable(adminClient, tenantIdenti
   const baselineOthers = activeTenantUsers.filter(u => !changedUserIds.has(u.user_id));
 
   const violations = [];
+  const seatsFor = code => Number(enabledEnts.find(row => row.module_key === code)?.config_json?.licensed_seats) || 0;
 
   for (const processCode of enabledKeys) {
     const entRow = enabledEnts.find(r => r.module_key === processCode);
     const customSeats = Number(entRow?.config_json?.licensed_seats);
-    const licensedSeats = customSeats > 0 ? customSeats : workspaceSeatLimit;
+    // For paid plans the individual caps include combo seats. Check the union
+    // as well, so a shared seat cannot be split across two different people.
+    const combined = paidPlan && processCode === 'LEADS_WITH_CALLING';
+    const licensedSeats = combined
+      ? Math.min(workspaceSeatLimit, seatsFor('LEADS_ONLY') + seatsFor('CALLING_STANDALONE') - customSeats)
+      : customSeats > 0 ? customSeats : workspaceSeatLimit;
+    const usesSeat = user => userHasModuleProcessAccess(user, processCode, paidPlan).hasAccess;
     if (licensedSeats <= 0) continue;
 
     let anyNewlyGained = false;
@@ -263,10 +276,10 @@ export async function assertTenantModuleSeatsAvailable(adminClient, tenantIdenti
 
     for (const ch of changes) {
       const beforeWasActive = ch.beforeUser ? isSaasUserActive(ch.beforeUser) : false;
-      const beforeHadModule = beforeWasActive && userHasModuleProcessAccess(ch.beforeUser, processCode).hasAccess;
+      const beforeHadModule = beforeWasActive && usesSeat(ch.beforeUser);
 
       const afterIsActive = isSaasUserActive(ch.afterUser);
-      const afterHasModule = afterIsActive && userHasModuleProcessAccess(ch.afterUser, processCode).hasAccess;
+      const afterHasModule = afterIsActive && usesSeat(ch.afterUser);
 
       if (afterHasModule) {
         projectedChangedUsed += 1;
@@ -280,7 +293,7 @@ export async function assertTenantModuleSeatsAvailable(adminClient, tenantIdenti
 
     let baselineUsed = 0;
     for (const u of baselineOthers) {
-      if (userHasModuleProcessAccess(u, processCode).hasAccess) {
+      if (usesSeat(u)) {
         baselineUsed += 1;
       }
     }
@@ -290,12 +303,12 @@ export async function assertTenantModuleSeatsAvailable(adminClient, tenantIdenti
       const cat = catalogList.find(p => p.process_code === processCode);
       const currentUsed = baselineUsed + changes.reduce((sum, ch) => {
         const wasActive = ch.beforeUser ? isSaasUserActive(ch.beforeUser) : false;
-        return sum + (wasActive && userHasModuleProcessAccess(ch.beforeUser, processCode).hasAccess ? 1 : 0);
+        return sum + (wasActive && usesSeat(ch.beforeUser) ? 1 : 0);
       }, 0);
 
       violations.push({
         module_key: processCode,
-        display_name: cat?.display_name || processCode,
+        display_name: combined ? 'Unique Leads and Calling users' : cat?.display_name || processCode,
         current_used: currentUsed,
         projected_used: projectedTotal,
         licensed_seats: licensedSeats

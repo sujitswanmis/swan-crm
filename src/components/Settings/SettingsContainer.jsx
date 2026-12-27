@@ -36,7 +36,7 @@ const THEME_CONFIG_TAB = { id: THEME_CONFIG_ID, label: 'Theme Config', icon: <Pa
 
 const SETTINGS_TABS = [
   { id: 'business', label: 'Business Profile & Branches', icon: <Building2 size={18} /> },
-  { id: 'subscription_billing', label: 'Plan & Billing History', icon: <CreditCard size={18} /> },
+  { id: 'subscription_billing', label: 'Subscription & Billing', icon: <CreditCard size={18} /> },
   { id: 'products', label: 'Product List & Branches', icon: <Package size={18} /> },
   { id: 'party_config', label: 'Party Master Config', icon: <Users size={18} /> },
   { id: 'order_pipeline', label: 'Order to Delivery Config', icon: <Truck size={18} /> },
@@ -154,8 +154,8 @@ export default function SettingsContainer({
     <div data-spc-module-theme className={`w-full h-full flex flex-col ${settingsStyles.workspace}`}>
       {/* Settings Content Area (Full Clean Width) */}
       <div className={`flex-1 overflow-y-auto flex flex-col w-full ${settingsStyles.content}`}>
-        {activeTab === 'business' && <BusinessProfile userCompany={userCompany} />}
-        {activeTab === 'subscription_billing' && (
+        {activeTab === 'business' && <BusinessProfile userCompany={userCompany} billingRole={userRole} billingAccess={moduleAccess} />}
+        {activeTab === 'subscription_billing' && visibleTabs.some(tab => tab.id === activeTab) && (
           <TenantBillingConfig
             tenantId={tenantId}
             userCompany={userCompany}

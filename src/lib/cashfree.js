@@ -153,6 +153,8 @@ export function formatISTTimestamp(value = new Date()) {
 
 export async function createCashfreeOrder({
   orderId,
+  idempotencyKey,
+  expiresAt,
   orderAmount,
   currency = 'INR',
   customer,
@@ -181,6 +183,7 @@ export async function createCashfreeOrder({
     order_id: String(orderId).slice(0, 45),
     order_amount: cleanAmount,
     order_currency: currency,
+    ...(expiresAt ? { order_expiry_time: new Date(expiresAt).toISOString() } : {}),
     customer_details: {
       customer_id: String(customer?.id || 'tenant_admin').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 50),
       customer_name: String(customer?.name || 'Workspace Admin').trim().slice(0, 100),
@@ -194,7 +197,7 @@ export async function createCashfreeOrder({
 
   const response = await fetch(`${creds.baseUrl}/orders`, {
     method: 'POST',
-    headers: cashfreeHeaders(creds),
+    headers: { ...cashfreeHeaders(creds), ...(idempotencyKey ? { 'x-idempotency-key': idempotencyKey } : {}) },
     body: JSON.stringify(body),
     cache: 'no-store',
     signal: AbortSignal.timeout(15000),
@@ -254,7 +257,7 @@ export async function fetchCashfreePayments(orderId) {
  * HMAC-SHA256 using CASHFREE_SECRET_KEY, base64 encoded.
  * NEVER parse/re-serialize rawBody before calling this function.
  */
-export function verifyCashfreeWebhookSignature({ rawBody, timestamp, signature }) {
+export function verifyCashfreeWebhookSignature({ rawBody, timestamp, signature, maxAgeSeconds = null }) {
   const secretKey = String(process.env.CASHFREE_SECRET_KEY || '').trim();
   if (!secretKey) {
     return { valid: false, reason: 'CASHFREE_SECRET_KEY is not configured.' };
@@ -263,6 +266,14 @@ export function verifyCashfreeWebhookSignature({ rawBody, timestamp, signature }
   const sig = String(signature || '').trim();
   if (!ts || !sig || typeof rawBody !== 'string' || rawBody.length === 0) {
     return { valid: false, reason: 'Missing webhook signature headers or body.' };
+  }
+  // Optional replay-window guard when x-webhook-timestamp is epoch ms/s
+  const toleranceSec = maxAgeSeconds ?? Number(process.env.CASHFREE_WEBHOOK_TOLERANCE_SECONDS || 300);
+  if (toleranceSec > 0 && /^\d{10,13}$/.test(ts)) {
+    const tsMs = ts.length === 13 ? Number(ts) : Number(ts) * 1000;
+    if (Math.abs(Date.now() - tsMs) > toleranceSec * 1000) {
+      return { valid: false, reason: 'Webhook timestamp outside allowed tolerance window.' };
+    }
   }
   const signedPayload = `${ts}${rawBody}`;
   const computed = createHmac('sha256', secretKey).update(signedPayload).digest('base64');
@@ -273,4 +284,69 @@ export function verifyCashfreeWebhookSignature({ rawBody, timestamp, signature }
   }
   const matches = timingSafeEqual(bufA, bufB);
   return { valid: matches, reason: matches ? null : 'Signature mismatch.' };
+}
+
+export function verifyCashfreeOrderCurrency(order, expected = 'INR') {
+  const actual = String(order?.order_currency || '').trim().toUpperCase();
+  return actual === String(expected || 'INR').trim().toUpperCase();
+}
+
+export async function createCashfreeRefund({ orderId, refundId, refundAmount, refundNote = '' }) {
+  const creds = getCredentials();
+  const cleanAmount = Math.round(Number(refundAmount) * 100) / 100;
+  if (!Number.isFinite(cleanAmount) || cleanAmount < 1) {
+    throw new Error('Refund amount must be at least ₹1.00.');
+  }
+  const safeOrderId = encodeURIComponent(String(orderId || '').trim());
+  const response = await fetch(`${creds.baseUrl}/orders/${safeOrderId}/refunds`, {
+    method: 'POST',
+    headers: {...cashfreeHeaders(creds),'x-idempotency-key':deterministicUuid('REFUND:'+refundId)},
+    body: JSON.stringify({
+      refund_id: String(refundId || '').slice(0, 40),
+      refund_amount: cleanAmount,
+      ...(refundNote ? { refund_note: String(refundNote).slice(0, 200) } : {}),
+    }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.message || data?.error || `Cashfree refund failed (HTTP ${response.status}).`);
+  }
+  return data;
+}
+
+export async function fetchCashfreeRefunds(orderId) {
+  const creds = getCredentials();
+  const safeOrderId = encodeURIComponent(String(orderId || '').trim());
+  const response = await fetch(`${creds.baseUrl}/orders/${safeOrderId}/refunds`, {
+    method: 'GET',
+    headers: cashfreeHeaders(creds),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(12000),
+  });
+  const data = await response.json().catch(() => []);
+  if (!response.ok) {
+    throw new Error(data?.message || data?.error || `Cashfree refunds fetch failed (HTTP ${response.status}).`);
+  }
+  return Array.isArray(data) ? data : [];
+}
+
+export async function fetchCashfreeSettlements({ startDate = null, endDate = null } = {}) {
+  const creds = getCredentials();
+  const params = new URLSearchParams();
+  if (startDate) params.set('start_date', startDate);
+  if (endDate) params.set('end_date', endDate);
+  const qs = params.toString();
+  const response = await fetch(`${creds.baseUrl}/settlements${qs ? '?' + qs : ''}`, {
+    method: 'GET',
+    headers: cashfreeHeaders(creds),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data?.message || data?.error || `Cashfree settlements fetch failed (HTTP ${response.status}).`);
+  }
+  return data;
 }

@@ -127,32 +127,15 @@ export default function PayrollModule({
   return (
     <div
       data-spc-module-theme
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: '100%',
-        background: 'var(--spc-view-bg, #f8fafc)',
-        color: 'var(--spc-view-ink, #0f172a)',
-      }}
+      className="flex min-h-full flex-col bg-canvas text-ink"
     >
       {/* Top Sub-Tab Navigation Bar */}
       <div
         role="navigation"
         aria-label="Payroll subpages"
-        style={{
-          display: 'flex',
-          flexShrink: 0,
-          minHeight: '54px',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          padding: '10px 18px',
-          background: 'var(--spc-view-surface, #ffffff)',
-          borderBottom: '1px solid var(--spc-view-border, #e2e8f0)',
-          flexWrap: 'wrap',
-        }}
+        className="flex min-h-[54px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-0 border-b border-solid border-line bg-surface px-[18px] py-2.5"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {visibleTabs.map((t) => {
             const isActive = subTab === t.id;
             return (
@@ -161,18 +144,11 @@ export default function PayrollModule({
                 type="button"
                 onClick={() => handleChangeTab(t.id)}
                 aria-current={isActive ? 'page' : undefined}
-                style={{
-                  flexShrink: 0,
-                  padding: '7px 13px',
-                  borderRadius: 8,
-                  border: isActive ? '1px solid #0f766e' : '1px solid var(--spc-view-border, #cbd5e1)',
-                  background: isActive ? '#f0fdfa' : 'var(--spc-view-surface, #ffffff)',
-                  color: isActive ? '#0f766e' : 'var(--spc-view-muted, #475569)',
-                  fontWeight: isActive ? 700 : 500,
-                  fontSize: 12,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
+                className={`shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-solid px-[13px] py-[7px] text-xs transition-colors ${
+                  isActive
+                    ? 'border-teal-700 bg-teal-500/12 font-bold text-teal-700 dark:border-teal-400 dark:text-teal-300'
+                    : 'border-line-strong bg-surface font-medium text-muted hover:bg-raised hover:text-ink'
+                }`}
               >
                 {t.label}
               </button>
@@ -185,20 +161,7 @@ export default function PayrollModule({
           onClick={loadWorkspace}
           disabled={loading}
           title="Refresh Payroll Workspace"
-          style={{
-            flexShrink: 0,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            padding: '6px 11px',
-            borderRadius: 8,
-            border: '1px solid var(--spc-view-border, #cbd5e1)',
-            background: 'transparent',
-            color: 'var(--spc-view-ink, #334155)',
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-[5px] rounded-lg border border-solid border-line-strong bg-transparent px-[11px] py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60"
         >
           <RefreshCw size={13} /> Refresh
         </button>
@@ -208,38 +171,33 @@ export default function PayrollModule({
       {toast && (
         <div
           role="status"
-          style={{
-            margin: '12px 18px 0',
-            padding: '10px 14px',
-            borderRadius: 10,
-            background: toast.type === 'error' ? '#fef2f2' : '#ecfdf5',
-            border: `1px solid ${toast.type === 'error' ? '#fecaca' : '#a7f3d0'}`,
-            color: toast.type === 'error' ? '#991b1b' : '#065f46',
-            fontSize: 13,
-            fontWeight: 600,
-          }}
+          className={`mx-[18px] mt-3 rounded-[10px] border border-solid px-3.5 py-2.5 text-[13px] font-semibold ${
+            toast.type === 'error'
+              ? 'border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300'
+              : 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+          }`}
         >
           {toast.message}
         </div>
       )}
 
       {/* Main Content */}
-      <div style={{ padding: 18, flex: 1 }}>
+      <div className="min-w-0 flex-1 p-[18px]">
         {schemaPending ? (
-          <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: 20, color: '#92400e' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 6 }}>
+          <div className="rounded-xl border border-solid border-amber-500/30 bg-amber-500/12 p-5 text-amber-800 dark:text-amber-300">
+            <div className="mb-1.5 flex items-center gap-2 text-[15px] font-extrabold">
               <AlertTriangle size={18} /> Payroll Database Migration Required
             </div>
-            <div style={{ fontSize: 13 }}>
+            <div className="text-[13px]">
               {errorMsg} Run <code>migrations/72_payroll_core.sql</code> in Supabase SQL Editor and click <strong>Refresh</strong>.
             </div>
           </div>
         ) : errorMsg ? (
-          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: 16, color: '#991b1b', fontSize: 13 }}>
+          <div className="rounded-xl border border-solid border-red-500/30 bg-red-500/12 p-4 text-[13px] text-red-700 dark:text-red-300">
             {errorMsg}
           </div>
         ) : loading && workspace.runs.length === 0 && workspace.profiles.length === 0 ? (
-          <div style={{ padding: 36, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="p-9 text-center text-[13px] text-muted">
             Loading Payroll & Salary Management...
           </div>
         ) : (

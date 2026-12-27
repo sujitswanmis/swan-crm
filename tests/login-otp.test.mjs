@@ -48,7 +48,15 @@ function setup(options = {}) {
     module: loaded, exports: loaded.exports,
     require(name) {
       if (name === '@/utils/supabase/adminClient') return { getAdminClient: () => client };
-      if (name === './adminMessageConfig') return { sendAdminAccountEmailOtp: async (...args) => {
+      if (name === '@/lib/otpCooldown') return {
+        resolveOtpClientIp: async () => '192.0.2.1',
+        checkOtpProgressiveCooldown: async () => ({
+          allowed: !options.cooldown, attemptCount: 0, retryAfterSec: 60, nextCooldownSeconds: 60,
+        }),
+        formatOtpWaitDuration: seconds => `${seconds}s`,
+        recordOtpAuditEvent: async () => {},
+      };
+      if (name === '@/lib/adminEmailOtpInternal') return { sendAdminAccountEmailOtp: async (...args) => {
         calls.mail.push(args);
         if (options.mailThrows) throw new Error('SMTP credentials must not leak');
         return { success: !options.mailFails };
@@ -91,6 +99,14 @@ test('invalid addresses do not perform account lookups or send emails', async ()
     assert.equal(calls.filters.length, 0);
     assert.equal(calls.mail.length, 0);
   }
+});
+
+test('cooldown prevents an additional login email and account lookup', async () => {
+  const { request, calls } = setup({ cooldown: true });
+  const result = await request('employee@example.com');
+  assert.equal(result.success, false);
+  assert.equal(result.retryAfterSeconds, 60);
+  assert.equal(calls.filters.length + calls.links.length + calls.mail.length, 0);
 });
 
 test('email lookup escapes wildcards and PostgREST filter delimiters', async () => {
@@ -146,6 +162,8 @@ const pageCompiled = await swc.transform(pageSource, {
 
 function setupPage({ request, verify } = {}) {
   const slots = [];
+  const effects = [];
+  const timers = new Set();
   let cursor = 0;
   let now = 0;
   let tree;
@@ -153,7 +171,16 @@ function setupPage({ request, verify } = {}) {
   const location = { href: '', search: '' };
   const element = (type, props) => ({ type, props });
   const react = {
-    Suspense: 'suspense', useEffect() {},
+    Suspense: 'suspense',
+    useEffect(fn, deps) {
+      const index = cursor++;
+      const previous = slots[index];
+      if (previous && deps && deps.every((value, i) => Object.is(value, previous.deps[i]))) return;
+      effects.push(() => {
+        previous?.cleanup?.();
+        slots[index] = { deps, cleanup: fn() };
+      });
+    },
     useState(initial) {
       const index = cursor++;
       if (!(index in slots)) slots[index] = initial;
@@ -170,6 +197,9 @@ function setupPage({ request, verify } = {}) {
     module: loaded, exports: loaded.exports,
     Date: { now: () => now }, URLSearchParams, window: { location },
     console: { warn() {} },
+    requestAnimationFrame: fn => fn(),
+    setTimeout: fn => { timers.add(fn); return fn; },
+    clearTimeout: fn => timers.delete(fn),
     require(name) {
       if (name === 'react') return react;
       if (name === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: 'fragment' };
@@ -192,6 +222,7 @@ function setupPage({ request, verify } = {}) {
   function render() {
     cursor = 0;
     tree = loaded.exports.default().props.children.type();
+    for (const effect of effects.splice(0)) effect();
     return tree;
   }
   function nodes(node) {
@@ -214,7 +245,19 @@ function setupPage({ request, verify } = {}) {
     await button('Send Login OTP').props.onClick(); render();
   }
   render();
-  return { calls, location, render, nodes, text: () => text(tree), button, input, enterEmail, send, advance: () => { now += 61_000; } };
+  function advance() {
+    now += 61_000;
+    for (const timer of [...timers]) {
+      timers.delete(timer);
+      timer();
+    }
+    render();
+  }
+  async function settle() {
+    await new Promise(resolve => setImmediate(resolve));
+    render();
+  }
+  return { calls, location, render, nodes, text: () => text(tree), button, input, enterEmail, send, advance, settle };
 }
 
 test('login UI verifies with canonical email and native OTP, then redirects with a session', async () => {
@@ -223,11 +266,14 @@ test('login UI verifies with canonical email and native OTP, then redirects with
   page.input('Enter 6-digit OTP').props.onPaste({ preventDefault() {}, clipboardData: { getData: () => '012 345' } });
   page.render();
   assert.equal(page.input('Enter 6-digit OTP').props.value, '012345');
-  await page.button('Verify & Sign In').props.onClick();
+  await page.settle();
+  assert.equal(page.calls.verify.length, 1);
   assert.equal(page.calls.verify[0].email, 'auth@example.com');
   assert.equal(page.calls.verify[0].token, '012345');
   assert.equal(page.calls.verify[0].type, 'email');
-  assert.equal(page.location.href, '/dashboard');
+  assert.equal(page.location.href, '');
+  await page.button('Login to Workspace').props.onClick();
+  assert.equal(page.location.href, '/home');
 });
 
 test('duplicate sends and resends are blocked; resend clears previously entered code', async () => {
@@ -242,15 +288,18 @@ test('duplicate sends and resends are blocked; resend clears previously entered 
   assert.equal(page.button('Sign in with Password instead').props.disabled, true);
   complete({ success: true, verificationEmail: 'auth@example.com', otpLength: 6 });
   await pending; page.render();
-  await page.button('Resend in 60s').props.onClick();
+  assert.equal(page.button('Resend in 1m').props.disabled, true);
   assert.equal(page.calls.request.length, 1);
-  page.input('Enter 6-digit OTP').props.onChange({ target: { value: '111111' } }); page.render();
+  page.input('Enter 6-digit OTP').props.onChange({ target: { value: '11111' } }); page.render();
+  assert.equal(page.calls.verify.length, 0);
   page.advance();
-  const resend = page.button('Resend in 60s').props.onClick(); page.render();
+  page.button('Resend Code').props.onClick(); page.render();
+  assert.equal(page.calls.request.length, 2);
   assert.equal(page.input('Enter 6-digit OTP').props.value, '');
-  assert.equal(page.button('Verifying Code...').props.disabled, true);
+  assert.equal(page.button('Resend Code').props.disabled, true);
   complete({ success: true, verificationEmail: 'auth@example.com', otpLength: 6 });
-  await resend;
+  await page.settle();
+  assert.equal(page.button('Resend in 1m').props.disabled, true);
 });
 
 test('invalid, expired or incomplete session responses do not redirect and allow retry', async () => {
@@ -258,9 +307,9 @@ test('invalid, expired or incomplete session responses do not redirect and allow
     const page = setupPage({ verify: () => response });
     page.enterEmail(); await page.send();
     page.input('Enter 6-digit OTP').props.onChange({ target: { value: '123456' } }); page.render();
-    await page.button('Verify & Sign In').props.onClick(); page.render();
+    await page.settle();
     assert.equal(page.location.href, '');
-    assert.equal(page.button('Verify & Sign In').props.disabled, false);
+    assert.equal(page.button('Retry Verification').props.disabled, false);
     assert.match(page.text(), response.error ? /invalid or expired/ : /Authentication failed/);
   }
 });
@@ -273,7 +322,10 @@ test('request and verification network failures release loading state', async ()
   const failedVerify = setupPage({ verify: () => { throw new Error('offline'); } });
   failedVerify.enterEmail(); await failedVerify.send();
   failedVerify.input('Enter 6-digit OTP').props.onChange({ target: { value: '123456' } }); failedVerify.render();
-  await failedVerify.button('Verify & Sign In').props.onClick(); failedVerify.render();
-  assert.equal(failedVerify.button('Verify & Sign In').props.disabled, false);
+  await failedVerify.settle();
+  assert.equal(failedVerify.button('Retry Verification').props.disabled, false);
+  await failedVerify.button('Retry Verification').props.onClick();
+  await failedVerify.settle();
+  assert.equal(failedVerify.calls.verify.length, 2);
   assert.equal(failedVerify.location.href, '');
 });

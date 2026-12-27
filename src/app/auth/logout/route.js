@@ -42,12 +42,33 @@ async function markMatchingSessionLoggedOut(supabase, request, reason = '') {
   } catch (_) {}
 }
 
+function getLoginRedirectUrl(request, reason = '') {
+  const baseUrl = new URL(request.url);
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || request.headers.get('host')?.trim();
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+
+  if (host) {
+    baseUrl.host = host;
+  }
+  if (forwardedProto) {
+    baseUrl.protocol = `${forwardedProto}:`;
+  }
+  if (baseUrl.hostname === '0.0.0.0') {
+    baseUrl.hostname = 'localhost';
+  }
+
+  const redirectUrl = new URL('/login', baseUrl.origin);
+  if (reason) redirectUrl.searchParams.set('reason', reason);
+  return redirectUrl;
+}
+
 export async function POST(request) {
   const supabase = await createClient();
   await markMatchingSessionLoggedOut(supabase, request);
   await supabase.auth.signOut({ scope: 'local' });
   
-  return NextResponse.redirect(new URL('/login', request.url));
+  return NextResponse.redirect(getLoginRedirectUrl(request));
 }
 
 export async function GET(request) {
@@ -57,8 +78,5 @@ export async function GET(request) {
   await markMatchingSessionLoggedOut(supabase, request, reason || '');
   await supabase.auth.signOut({ scope: 'local' });
   
-  const redirectUrl = new URL('/login', request.url);
-  if (reason) redirectUrl.searchParams.set('reason', reason);
-
-  return NextResponse.redirect(redirectUrl);
+  return NextResponse.redirect(getLoginRedirectUrl(request, reason || ''));
 }

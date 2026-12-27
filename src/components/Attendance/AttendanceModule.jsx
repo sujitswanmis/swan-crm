@@ -87,7 +87,7 @@ const ALL_ATTENDANCE_TABS = [
 ];
 
 const ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS = {
-  emp_code: 100,
+  emp_code: 128,
   emp_name: 160,
   date: 120,
   email: 180,
@@ -101,7 +101,7 @@ const ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS = {
 };
 
 const ATTENDANCE_TEAM_MIN_COL_WIDTHS = {
-  emp_code: 75,
+  emp_code: 108,
   emp_name: 110,
   date: 90,
   email: 120,
@@ -6036,7 +6036,7 @@ export default function AttendanceModule({
       {activeTab === 'my_leaves' && visibleTabs.some(t => t.id === 'my_leaves') && (
         <div className="flex flex-col gap-2.5">
           {/* Leave Balance Summary KPI Cards */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-2.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-2.5 lux-stagger">
             <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-emerald-600 rounded-xl p-3">
               <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-bold text-muted">Casual Leave (CL)</span>
@@ -6118,7 +6118,7 @@ export default function AttendanceModule({
           {/* Monthly Attendance KPIs & History Matrix */}
           <div className="crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
             {/* KPI Summary Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
+            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 sm:gap-2 mb-2.5 sm:mb-3 lux-stagger">
               <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
                 <span className="text-[10.5px] text-muted block font-semibold tracking-wide">DAYS PRESENT</span>
                 <span className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{historySummary.totalPresent || 0}</span>
@@ -6422,7 +6422,7 @@ export default function AttendanceModule({
 
           {/* Pending Requests Cards / Table */}
           <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
-            <AttendanceGrid id="approvals" widths={{ select: 54, applied: 165, employee: 210, date: 165, type: 140, proposed: 180, reason: 240, status: 145, decision: 238 }}
+            <AttendanceGrid id="approvals" widths={{ select: 54, applied: 165, employee: 240, date: 165, type: 140, proposed: 180, reason: 240, status: 145, decision: 238 }}
               rows={filteredHodRequests} filters={[hodSearchQuery, hodStatusFilter]}>
               {(grid, mapRows) => (
               <MobileTableView id="Attendance/AttendanceModule-3" view={hodViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
@@ -6480,9 +6480,9 @@ export default function AttendanceModule({
                             <div className="font-semibold text-ink">{formatDateIST(r.created_at)}</div>
                             <div className="text-[11px]">{formatTimeIST(r.created_at)} IST</div>
                           </td>
-                          <td className="py-3 px-4">
-                            <div className="font-semibold text-ink">{r.emp_name}</div>
-                            <div className="text-xs text-muted">{r.email} • {r.department || 'General'}</div>
+                          <td className="py-3 px-4 min-w-0">
+                            <div className="font-semibold text-ink truncate max-w-[210px]" title={r.emp_name}>{r.emp_name}</div>
+                            <div className="text-xs text-muted truncate max-w-[210px]" title={`${r.email} • ${r.department || 'General'}`}>{r.email} • {r.department || 'General'}</div>
                           </td>
                           <td className="py-3 px-4 font-semibold text-ink tabular-nums">
                             {r.attendance_date}
@@ -6920,7 +6920,7 @@ export default function AttendanceModule({
           {teamReportView === 'DAILY' && (
             <>
               {/* Summary KPIs */}
-              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 sm:gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 sm:gap-3 lux-stagger">
                 <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">
                     {teamStartDate !== teamEndDate ? 'TOTAL RECORDS' : 'TOTAL EMPLOYEES'}
@@ -6973,7 +6973,7 @@ export default function AttendanceModule({
                       <tr className="bg-canvas border-b border-solid border-line text-muted">
                         <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.emp_code}px` }}>
                           <div className="flex items-center justify-between pr-2">
-                            <span className="whitespace-normal break-words leading-snug text-xs">Emp ID</span>
+                            <span className="whitespace-nowrap leading-snug text-xs">Emp ID</span>
                           </div>
                           <ColumnResizer colKey="emp_code" isResizing={teamResizingCol === 'emp_code'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
@@ -7052,7 +7052,7 @@ export default function AttendanceModule({
                       ) : (
                         mapRows((r, idx) => (
                           <tr key={r.id || `${r.email}_${r.attendance_date}_${idx}`} className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}>
-                            <td className="py-3 px-4 font-bold text-accent font-mono text-[13px] box-border break-all whitespace-normal align-top" style={{ width: `${teamColWidths.emp_code}px` }} title={r.emp_code || '—'}>
+                            <td className="py-3 px-4 font-bold text-accent font-mono text-[13px] box-border whitespace-nowrap tabular-nums overflow-hidden text-ellipsis align-top" style={{ width: `${teamColWidths.emp_code}px` }} title={r.emp_code || '—'}>
                               {r.emp_code || '—'}
                             </td>
                             <td className="py-3 px-4 font-semibold text-ink box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.emp_name}px` }} title={r.emp_name}>
@@ -7118,7 +7118,7 @@ export default function AttendanceModule({
             <div className="flex flex-col gap-5">
               {leaveReportError && <div role="alert" className="p-3 text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-solid border-amber-500/25 rounded-lg text-xs font-medium">{leaveReportError}</div>}
               {/* KPI Summary Cards */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 lux-stagger">
                 <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line">
                   <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Employees</div>
                   <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums">
@@ -7420,7 +7420,7 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_MATRIX' && (
             <>
               {/* Monthly Matrix Summary KPIs */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3 lux-stagger">
                 <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">
                     {attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'ATTENDANCE LAGANE WALE' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'BINA ATTENDANCE WALE' : 'TOTAL EMPLOYEES')}
@@ -7504,13 +7504,13 @@ export default function AttendanceModule({
 
               {/* Monthly Master Matrix Grid Table */}
               <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
-                <AttendanceGrid id="matrix" widths={{ employee: 105, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 56])), p: 65, a: 65, hd: 65, sl: 65, h: 65, wo: 65, l: 65, payable: 115, hours: 100 }}
+                <AttendanceGrid id="matrix" widths={{ employee: 128, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 56])), p: 65, a: 65, hd: 65, sl: 65, h: 65, wo: 65, l: 65, payable: 115, hours: 100 }}
                   rows={filteredMatrixRows} filters={[teamSearchQuery, teamMasterDepartment, attendanceFilterMode, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay]}>
                   {(grid, mapRows) => (
                   <MobileTableView id="Attendance/AttendanceModule-5" view={teamViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
-                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4]" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
                         <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
                         <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
@@ -7558,7 +7558,7 @@ export default function AttendanceModule({
                             key={row.email || idx} 
                             className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                           >
-                            <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums">
+                            <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums whitespace-nowrap overflow-hidden text-ellipsis" title={row.emp_id || '—'}>
                               {row.emp_id || '—'}
                             </td>
                             <td className="py-2 px-3 font-semibold text-ink text-left sticky bg-surface z-[2] min-w-[175px]" style={{ left: grid.width('employee') }}>
@@ -7685,7 +7685,7 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_TIMESHEET' && (
             <>
               {/* Summary KPIs */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-3 lux-stagger">
                 <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
                   <span className="text-[11px] text-muted block font-semibold tracking-wide">TOTAL EMPLOYEES</span>
                   <span className="text-xl font-extrabold text-ink tabular-nums">
@@ -7784,13 +7784,13 @@ export default function AttendanceModule({
                   </div>
                 </div>
 
-                <AttendanceGrid id="timesheet" widths={{ employee: 105, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 128])), total: 122, present: 115, average: 115 }}
+                <AttendanceGrid id="timesheet" widths={{ employee: 128, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 128])), total: 122, present: 115, average: 115 }}
                   rows={timesheetRows} filters={[teamSearchQuery, teamMasterDepartment, attendanceFilterMode, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay, timesheetEmployeeFilter]}>
                   {(grid, mapRows) => (
                   <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
-                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4]" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
                         <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
                         <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
@@ -7848,7 +7848,7 @@ export default function AttendanceModule({
                               key={row.email || idx} 
                               className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                             >
-                              <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums">
+                              <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums whitespace-nowrap overflow-hidden text-ellipsis" title={row.emp_id || '—'}>
                                 {row.emp_id || '—'}
                               </td>
                               <td className="py-2 px-3 font-semibold text-ink text-left sticky bg-surface z-[2] min-w-[175px]" style={{ left: grid.width('employee') }}>

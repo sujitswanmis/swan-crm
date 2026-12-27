@@ -83,7 +83,7 @@ export const USER_MGMT_SUB_ITEMS = [
 export const SETTINGS_COMPANY_TABS = [
   { id: 'business', label: 'Business Profile & Branches' },
   { id: 'departments', label: 'Manage Departments' },
-  { id: 'subscription_billing', label: 'Plan & Billing History' },
+  { id: 'subscription_billing', label: 'Subscription & Billing' },
 ];
 
 export const SETTINGS_SALES_TABS = [

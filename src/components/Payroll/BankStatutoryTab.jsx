@@ -7,14 +7,8 @@ import { formatINR, getMonthLabel } from '@/lib/payrollCalculations';
 import { getPayrollRunDetails } from '@/app/actions/payroll';
 import { exportBankPayoutExcel, exportStatutoryRegisterExcel } from './PayrollExcelExport';
 
-const inputStyle = {
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const inputBaseCls =
+  'box-border px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-[13px] bg-surface text-ink placeholder:text-muted focus:outline-none focus:border-accent';
 
 export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, onToast }) {
   const [selectedRunId, setSelectedRunId] = useState(runs[0]?.id || '');
@@ -79,12 +73,12 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <Landmark size={18} color="#0f766e" />
-          <span style={{ fontWeight: 700, fontSize: 14 }}>Select Payroll Run:</span>
-          <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} style={{ ...inputStyle, minWidth: 230 }}>
+    <div className="flex flex-col gap-3.5">
+      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 flex justify-between items-center flex-wrap gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
+          <Landmark size={18} className="shrink-0 text-teal-700 dark:text-teal-400" />
+          <span className="font-bold text-sm text-ink">Select Payroll Run:</span>
+          <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className={`${inputBaseCls} w-full sm:w-auto sm:min-w-[230px]`}>
             {runs.length === 0 && <option value="">No runs available</option>}
             {runs.map((r) => (
               <option key={r.id} value={r.id}>
@@ -94,12 +88,12 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
           </select>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="flex gap-2 flex-wrap">
           <button
             type="button"
             disabled={!runDetail || loading}
             onClick={handleExportBank}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <Download size={14} /> Bank NEFT/IMPS Excel
           </button>
@@ -107,7 +101,7 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
             type="button"
             disabled={!runDetail || loading}
             onClick={handleExportStatutory}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-indigo-600/45 dark:border-indigo-400/45 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             <FileSpreadsheet size={14} /> Full Statutory Pack (PF / ESI / PT / TDS)
           </button>
@@ -115,73 +109,73 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
       </div>
 
       {/* Statutory Challan Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#0f766e' }}>BANK PAYOUT READY</div>
-          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{formatINR(summary.bankNet)}</div>
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 2 }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+          <div className="text-[11px] font-bold text-teal-700 dark:text-teal-300">BANK PAYOUT READY</div>
+          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.bankNet)}</div>
+          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             {items.length - summary.holdCount} Payable · {summary.holdCount} On Hold
           </div>
         </div>
 
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#4f46e5' }}>TOTAL EPF CHALLAN</div>
-          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{formatINR(summary.pfEe + summary.pfEr)}</div>
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 2 }}>
+        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+          <div className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">TOTAL EPF CHALLAN</div>
+          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pfEe + summary.pfEr)}</div>
+          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             EE: {formatINR(summary.pfEe)} · ER: {formatINR(summary.pfEr)}
           </div>
         </div>
 
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#0891b2' }}>TOTAL ESIC CHALLAN</div>
-          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{formatINR(summary.esiEe + summary.esiEr)}</div>
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 2 }}>
+        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+          <div className="text-[11px] font-bold text-cyan-700 dark:text-cyan-300">TOTAL ESIC CHALLAN</div>
+          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.esiEe + summary.esiEr)}</div>
+          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             EE: {formatINR(summary.esiEe)} · ER: {formatINR(summary.esiEr)}
           </div>
         </div>
 
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#b45309' }}>PT & TDS LIABILITY</div>
-          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 4 }}>{formatINR(summary.pt + summary.tds)}</div>
-          <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)', marginTop: 2 }}>
+        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+          <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">PT & TDS LIABILITY</div>
+          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pt + summary.tds)}</div>
+          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             PT: {formatINR(summary.pt)} · TDS: {formatINR(summary.tds)}
           </div>
         </div>
       </div>
 
       {/* Department Cost Center Table */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <Building2 size={16} color="#475569" />
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Department Cost Center Summary</h3>
+      <div className="bg-surface border border-solid border-line rounded-xl p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <Building2 size={16} className="shrink-0 text-muted" />
+          <h3 className="m-0 text-[15px] font-bold text-ink">Department Cost Center Summary</h3>
         </div>
         {summary.depts.length === 0 ? (
-          <div style={{ fontSize: 13, color: 'var(--spc-view-muted, #64748b)', padding: 16 }}>
+          <div className="text-[13px] text-muted p-4">
             Select a payroll run to view department-wise cost breakdown.
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="overflow-x-auto">
             <MobileTableView id="Payroll/BankStatutory-1" hideToggle={false}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <table className="w-full border-collapse text-xs text-ink">
               <thead>
-                <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                  <th style={{ padding: '8px 10px' }}>Department</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center' }}>Employees</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Gross Earned</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Employer PF + ESI</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Total CTC Outflow</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Net Bank Payout</th>
+                <tr className="border-0 border-b-2 border-solid border-line text-left text-muted">
+                  <th className="px-2.5 py-2 font-semibold whitespace-nowrap">Department</th>
+                  <th className="px-2.5 py-2 font-semibold text-center whitespace-nowrap">Employees</th>
+                  <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Gross Earned</th>
+                  <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Employer PF + ESI</th>
+                  <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Total CTC Outflow</th>
+                  <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Net Bank Payout</th>
                 </tr>
               </thead>
               <tbody>
                 {summary.depts.map((d) => (
-                  <tr key={d.dept} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                    <td style={{ padding: '8px 10px', fontWeight: 700 }}>{d.dept}</td>
-                    <td style={{ padding: '8px 10px', textAlign: 'center' }}>{d.count}</td>
-                    <td style={{ padding: '8px 10px', textAlign: 'right' }}>{formatINR(d.gross)}</td>
-                    <td style={{ padding: '8px 10px', textAlign: 'right' }}>{formatINR(d.erStat)}</td>
-                    <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 700 }}>{formatINR(d.gross + d.erStat)}</td>
-                    <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 800, color: '#0f766e' }}>{formatINR(d.net)}</td>
+                  <tr key={d.dept} className="border-0 border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                    <td className="px-2.5 py-2 font-bold text-ink">{d.dept}</td>
+                    <td className="px-2.5 py-2 text-center tabular-nums">{d.count}</td>
+                    <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">{formatINR(d.gross)}</td>
+                    <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">{formatINR(d.erStat)}</td>
+                    <td className="px-2.5 py-2 text-right font-bold tabular-nums whitespace-nowrap">{formatINR(d.gross + d.erStat)}</td>
+                    <td className="px-2.5 py-2 text-right font-extrabold text-teal-700 dark:text-teal-300 tabular-nums whitespace-nowrap">{formatINR(d.net)}</td>
                   </tr>
                 ))}
               </tbody>

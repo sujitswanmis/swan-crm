@@ -21,6 +21,7 @@ async function getCashfreeSdk(mode) {
  */
 export default function CashfreeCheckoutButton({
   tenantId,
+  checkoutId = null,
   invoiceNumber = null,
   purpose = null,
   overrideMonths = null,
@@ -108,6 +109,7 @@ export default function CashfreeCheckoutButton({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tenantId,
+          checkoutId: checkoutId || undefined,
           invoiceNumber: invoiceNumber || undefined,
           purpose: purpose || undefined,
           overrideMonths: overrideMonths || undefined,

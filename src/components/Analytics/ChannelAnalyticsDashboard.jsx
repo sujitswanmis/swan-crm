@@ -115,10 +115,10 @@ function ActivityChart({ report, rows, compact = false }) {
             <Tooltip
               labelFormatter={day => formatDate(day, fullDate)}
               cursor={{ fill: 'var(--report-raised)' }}
-              contentStyle={{ background: 'var(--report-surface)', borderColor: 'var(--report-line)', borderRadius: 10, color: 'var(--report-text)' }}
+              contentStyle={{ background: 'color-mix(in srgb, var(--report-surface) 88%, transparent)', borderColor: 'var(--report-line)', borderRadius: 10, color: 'var(--report-text)', backdropFilter: 'blur(12px)' }}
             />
-            <Bar dataKey={compact ? 'secondary' : 'value'} name={report.primary} radius={[5, 5, 0, 0]} maxBarSize={34} fill={compact ? 'var(--report-series-secondary)' : 'var(--report-series-primary)'} isAnimationActive={false} />
-            {report.secondary && <Bar dataKey="secondary" name={report.secondary} radius={[5, 5, 0, 0]} maxBarSize={34} fill="var(--report-series-secondary)" isAnimationActive={false} />}
+            <Bar dataKey={compact ? 'secondary' : 'value'} name={report.primary} radius={[5, 5, 0, 0]} maxBarSize={34} fill={compact ? 'var(--report-series-secondary)' : 'var(--report-series-primary)'} isAnimationActive animationDuration={360} />
+            {report.secondary && <Bar dataKey="secondary" name={report.secondary} radius={[5, 5, 0, 0]} maxBarSize={34} fill="var(--report-series-secondary)" isAnimationActive animationDuration={360} />}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -471,7 +471,7 @@ function OrderDeskDashboard({ report, data, request, onOpenOperations }) {
 
   return (
     <>
-      <div className={styles.kpis} aria-label="Calling metrics">
+      <div className={styles.kpis + ' lux-stagger'} aria-label="Calling metrics">
         {report.metrics.map(([key, label, Icon, format = 'count']) => {
           const outcome = outcomeKeys[key];
           const contents = <>
@@ -823,7 +823,7 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
             <OrderDeskDashboard key={cacheKey} data={current} report={report} request={request} onOpenOperations={onOpenOperations} />
           ) : (
             <>
-              <dl className={styles.kpis}>
+              <dl className={styles.kpis + ' lux-stagger'}>
                 {report.metrics.map(([key, label, Icon, format = 'count']) => (
                   <div className={styles.metric} key={key}>
                     <span className={styles.metricIcon}><Icon size={16} aria-hidden="true" /></span>

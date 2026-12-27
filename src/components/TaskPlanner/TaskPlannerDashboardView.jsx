@@ -93,7 +93,7 @@ export default function TaskPlannerDashboardView({
   return (
     <div className="flex flex-col gap-2.5 w-full min-w-0">
       {/* Row 1: 4 Crisp High-Density KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="lux-stagger grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {/* Total Tasks */}
         <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
           <div className="flex justify-between items-center gap-2">

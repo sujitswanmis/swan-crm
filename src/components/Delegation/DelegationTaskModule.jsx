@@ -229,7 +229,7 @@ function DelegationScopePicker({ label, options, value, onChange, showLabel = fa
 
 function DelegationMetrics({ label, metrics }) {
   return (
-    <dl className={styles.metrics} aria-label={label}>
+    <dl className={`${styles.metrics} lux-stagger`} aria-label={label}>
       {metrics.map(metric => (
         <div key={metric.label} className={styles.metric} data-tone={metric.tone}>
           <dt className={styles.metricLabel}>{metric.label}</dt>

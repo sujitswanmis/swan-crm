@@ -1,4 +1,5 @@
 'use client';
+import SubscriptionEntry from '@/components/SaaS/SubscriptionEntry';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {
@@ -23,7 +24,7 @@ const LOCATION_TYPES = [
   { id: 'Sales Territory', label: 'Sales Office / Territory Hub', icon: Compass }
 ];
 
-export default function BusinessProfile({ userCompany = '' }) {
+export default function BusinessProfile({ userCompany = '', billingRole, billingAccess }) {
   const effectiveCompany = userCompany || 'Swan Hosting';
 
   const resolveInitialSubTab = () => {
@@ -347,6 +348,9 @@ export default function BusinessProfile({ userCompany = '' }) {
         <p className="m-0 text-muted text-[0.86rem]">
           Manage your parent organization branding, legal details, and multi-location branch offices / plants.
         </p>
+        {subTab === 'branches' && <SubscriptionEntry role={billingRole} access={billingAccess} section="store">
+          {branches.filter(b => b.is_active === true).length} active · Branch packs
+        </SubscriptionEntry>}
       </div>
 
       {/* Sub-Tab Navigation Bar */}

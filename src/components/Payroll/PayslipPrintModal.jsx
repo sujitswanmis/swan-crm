@@ -78,30 +78,34 @@ export default function PayslipPrintModal({ item, run, settings = {}, onClose })
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: '#ffffff', color: '#0f172a', borderRadius: 14, width: '100%', maxWidth: 820, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.3)' }}>
+    <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-[1px] z-[1100] flex items-center justify-center p-4">
+      <div className="bg-surface text-ink border border-solid border-line rounded-[14px] w-full max-w-[820px] max-h-[92vh] overflow-y-auto shadow-modal">
         {/* Action Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', borderRadius: '14px 14px 0 0' }}>
-          <div style={{ fontWeight: 800, fontSize: 14 }}>
+        <div className="flex justify-between items-center flex-wrap gap-2 px-[18px] py-3 border-0 border-b border-solid border-line bg-raised rounded-t-[14px] sticky top-0 z-10">
+          <div className="font-extrabold text-sm text-ink min-w-0 tabular-nums">
             Payslip Preview · {item.payslip_number || r.run_code || 'DRAFT'}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="flex gap-2 shrink-0">
             <button
               type="button"
               onClick={handlePrint}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
             >
               <Printer size={14} /> Print / Save PDF
             </button>
-            <button type="button" onClick={onClose} style={{ background: '#fff', border: '1px solid #cbd5e1', borderRadius: 8, padding: '6px 8px', cursor: 'pointer' }}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex items-center justify-center bg-surface hover:bg-raised text-ink border border-solid border-line-strong rounded-lg px-2 py-1.5 cursor-pointer transition-colors"
+            >
               <X size={16} />
             </button>
           </div>
         </div>
 
         {/* Printable Document */}
-        <div ref={printRef} style={{ padding: 24 }}>
-          <div style={{ border: '1.5px solid #334155', borderRadius: 8, overflow: 'hidden' }}>
+        <div ref={printRef} className="bg-white text-slate-900 overflow-x-auto" style={{ padding: 24 }}>
+          <div style={{ border: '1.5px solid #334155', borderRadius: 8, overflow: 'hidden', background: '#ffffff', color: '#0f172a' }}>
             {/* Company Header */}
             <div style={{ padding: '14px 18px', background: '#0f172a', color: '#ffffff', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
               <div>

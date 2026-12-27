@@ -1,4 +1,5 @@
 'use client';
+import SubscriptionEntry from '@/components/SaaS/SubscriptionEntry';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
@@ -126,6 +127,7 @@ const USER_FILTER_COLUMNS = [
 ];
 
 export default function UserManageTab({
+  billingRole, billingAccess,
   users = [],
   loading = false,
   departments = [],
@@ -1476,6 +1478,7 @@ export default function UserManageTab({
               <span>Export</span>
             </button>
 
+            <SubscriptionEntry role={billingRole} access={billingAccess} section="users">Manage licences</SubscriptionEntry>
             {/* 5. Add User */}
             <button
               type="button"

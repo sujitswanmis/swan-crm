@@ -12,14 +12,17 @@ import {
 } from '@/lib/payrollCalculations';
 import { createAdvanceOrLoan, updateLoanStatus } from '@/app/actions/payroll';
 
-const inputStyle = {
-  width: '100%',
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
+const INPUT_CLS =
+  'w-full px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-[13px] bg-surface text-ink box-border outline-none focus:border-accent';
+
+const getLoanStatusCls = (status) => {
+  if (status === 'ACTIVE') {
+    return 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25';
+  }
+  if (status === 'CLOSED') {
+    return 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25';
+  }
+  return 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25';
 };
 
 export default function AdvancesLoansTab({
@@ -146,16 +149,16 @@ export default function AdvancesLoansTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Wallet size={18} color="#d97706" />
-            <div>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>
+    <div className="flex flex-col gap-3.5 min-w-0">
+      <div className="bg-surface border border-solid border-line rounded-xl p-4 min-w-0">
+        <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <Wallet size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="min-w-0">
+              <h3 className="m-0 text-[15px] font-bold text-ink">
                 Staff Advances & Loan EMI Ledger ({loans.length})
               </h3>
-              <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>
+              <div className="text-[11px] text-muted">
                 Active EMIs are deducted automatically during Monthly Payroll Runs and settled when Locked.
               </div>
             </div>
@@ -164,7 +167,7 @@ export default function AdvancesLoansTab({
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
             >
               <Plus size={14} /> Issue Advance / Loan
             </button>
@@ -172,63 +175,79 @@ export default function AdvancesLoansTab({
         </div>
 
         {loans.length === 0 ? (
-          <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+          <div className="p-7 text-center text-muted text-[13px]">
             No staff advances or loans recorded yet.
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="overflow-x-auto min-w-0">
             <MobileTableView id="Payroll/AdvancesLoans-1" hideToggle={false}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <table className="w-full border-collapse text-xs">
               <thead>
-                <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                  <th style={{ padding: '8px 10px' }}>Ref / Employee</th>
-                  <th style={{ padding: '8px 10px' }}>Type / Disbursed</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Principal</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Monthly EMI</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Recovered</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Remaining</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'center' }}>Status</th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right' }}>Actions</th>
+                <tr className="border-0 border-b-2 border-solid border-line text-left text-muted">
+                  <th className="px-2.5 py-2">Ref / Employee</th>
+                  <th className="px-2.5 py-2">Type / Disbursed</th>
+                  <th className="px-2.5 py-2 text-right">Principal</th>
+                  <th className="px-2.5 py-2 text-right">Monthly EMI</th>
+                  <th className="px-2.5 py-2 text-right">Recovered</th>
+                  <th className="px-2.5 py-2 text-right">Remaining</th>
+                  <th className="px-2.5 py-2 text-center">Status</th>
+                  <th className="px-2.5 py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loans.map((l) => (
-                  <tr key={l.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                    <td style={{ padding: '9px 10px' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>{l.emp_name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{l.reference_no} · {l.branch_name}</div>
+                  <tr key={l.id} className="border-0 border-b border-solid border-line hover:bg-surface-subtle/60">
+                    <td className="px-2.5 py-[9px]">
+                      <div className="font-bold text-ink">{l.emp_name}</div>
+                      <div className="text-[11px] text-muted tabular-nums">{l.reference_no} · {l.branch_name}</div>
                     </td>
-                    <td style={{ padding: '9px 10px' }}>
-                      <div style={{ fontWeight: 600 }}>{String(l.loan_type || '').replace(/_/g, ' ')}</div>
-                      <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{formatISTDate(l.disbursed_date)} · Start {l.start_month}/{l.start_year}</div>
+                    <td className="px-2.5 py-[9px]">
+                      <div className="font-semibold text-ink">{String(l.loan_type || '').replace(/_/g, ' ')}</div>
+                      <div className="text-[11px] text-muted tabular-nums">{formatISTDate(l.disbursed_date)} · Start {l.start_month}/{l.start_year}</div>
                     </td>
-                    <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 700 }}>{formatINR(l.principal_amount)}</td>
-                    <td style={{ padding: '9px 10px', textAlign: 'right', color: '#4f46e5', fontWeight: 700 }}>{formatINR(l.emi_amount)}/mo</td>
-                    <td style={{ padding: '9px 10px', textAlign: 'right', color: '#15803d' }}>{formatINR(l.recovered_amount)}</td>
-                    <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800, color: Number(l.remaining_balance || 0) > 0 ? '#b45309' : '#15803d' }}>
+                    <td className="px-2.5 py-[9px] text-right font-bold text-ink tabular-nums">{formatINR(l.principal_amount)}</td>
+                    <td className="px-2.5 py-[9px] text-right text-indigo-600 dark:text-indigo-400 font-bold tabular-nums">{formatINR(l.emi_amount)}/mo</td>
+                    <td className="px-2.5 py-[9px] text-right text-emerald-700 dark:text-emerald-300 tabular-nums">{formatINR(l.recovered_amount)}</td>
+                    <td
+                      className={`px-2.5 py-[9px] text-right font-extrabold tabular-nums ${
+                        Number(l.remaining_balance || 0) > 0
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-emerald-700 dark:text-emerald-300'
+                      }`}
+                    >
                       {formatINR(l.remaining_balance)}
                     </td>
-                    <td style={{ padding: '9px 10px', textAlign: 'center' }}>
-                      <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: l.status === 'ACTIVE' ? '#dbeafe' : l.status === 'CLOSED' ? '#dcfce7' : '#fef3c7', color: l.status === 'ACTIVE' ? '#1d4ed8' : l.status === 'CLOSED' ? '#15803d' : '#b45309' }}>
+                    <td className="px-2.5 py-[9px] text-center">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${getLoanStatusCls(l.status)}`}>
                         {l.status}
                       </span>
                     </td>
-                    <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td className="px-2.5 py-[9px] text-right whitespace-nowrap">
                       {canWrite && l.status !== 'CLOSED' && (
                         <>
                           {l.status === 'ACTIVE' ? (
-                            <button type="button" onClick={() => handleToggleStatus(l, 'PAUSED')} title="Pause EMI" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 5 }}>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(l, 'PAUSED')}
+                              title="Pause EMI"
+                              className="px-2 py-1 rounded-md border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink cursor-pointer mr-[5px] inline-flex items-center justify-center"
+                            >
                               <Pause size={12} />
                             </button>
                           ) : (
-                            <button type="button" onClick={() => handleToggleStatus(l, 'ACTIVE')} title="Resume EMI" style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', marginRight: 5 }}>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(l, 'ACTIVE')}
+                              title="Resume EMI"
+                              className="px-2 py-1 rounded-md border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink cursor-pointer mr-[5px] inline-flex items-center justify-center"
+                            >
                               <Play size={12} />
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => { setRepayModal(l); setRepayAmount(String(l.remaining_balance || '')); }}
-                            style={{ padding: '4px 9px', borderRadius: 6, border: '1px solid #0f766e', background: 'transparent', color: '#0f766e', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                            className="px-[9px] py-1 rounded-md border border-solid border-teal-700/60 dark:border-teal-400/60 bg-transparent hover:bg-teal-500/10 text-teal-700 dark:text-teal-300 text-[11px] font-bold cursor-pointer transition-colors"
                           >
                             Settle / Repay
                           </button>
@@ -246,24 +265,33 @@ export default function AdvancesLoansTab({
 
       {/* Issue Advance/Loan Modal */}
       {showCreate && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleCreate} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 480, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Issue Staff Advance / Loan</h3>
-              <button type="button" onClick={() => setShowCreate(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/55 z-[1000] flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreate}
+            className="bg-surface text-ink border border-solid border-line rounded-[14px] w-full max-w-[480px] max-h-[90vh] overflow-y-auto p-5 box-border shadow-2xl"
+          >
+            <div className="flex justify-between items-center mb-3 gap-2">
+              <h3 className="m-0 text-[15px] font-extrabold text-ink">Issue Staff Advance / Loan</h3>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center justify-center rounded-md"
+              >
+                <X size={18} />
+              </button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="flex flex-col gap-2.5">
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Employee</label>
-                <select required value={form.emp_email} onChange={(e) => setForm((p) => ({ ...p, emp_email: e.target.value }))} style={inputStyle}>
+                <label className="text-[11px] font-bold block mb-1 text-ink">Employee</label>
+                <select required value={form.emp_email} onChange={(e) => setForm((p) => ({ ...p, emp_email: e.target.value }))} className={INPUT_CLS}>
                   <option value="">-- Select Employee --</option>
                   {empOptions.map((e) => <option key={e.email} value={e.email}>{e.emp_name} ({e.emp_code || e.email})</option>)}
                 </select>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Type</label>
-                  <select value={form.loan_type} onChange={(e) => setForm((p) => ({ ...p, loan_type: e.target.value }))} style={inputStyle}>
+                  <label className="text-[11px] font-bold block mb-1 text-ink">Type</label>
+                  <select value={form.loan_type} onChange={(e) => setForm((p) => ({ ...p, loan_type: e.target.value }))} className={INPUT_CLS}>
                     <option value="SALARY_ADVANCE">Salary Advance</option>
                     <option value="STAFF_LOAN">Staff Loan</option>
                     <option value="FESTIVAL_ADVANCE">Festival Advance</option>
@@ -271,39 +299,49 @@ export default function AdvancesLoansTab({
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Disbursed Date (IST)</label>
-                  <input type="date" value={form.disbursed_date} onChange={(e) => setForm((p) => ({ ...p, disbursed_date: e.target.value }))} style={inputStyle} />
+                  <label className="text-[11px] font-bold block mb-1 text-ink">Disbursed Date (IST)</label>
+                  <input type="date" value={form.disbursed_date} onChange={(e) => setForm((p) => ({ ...p, disbursed_date: e.target.value }))} className={`${INPUT_CLS} tabular-nums`} />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Principal Amount (₹)</label>
-                  <input required type="number" min="1" value={form.principal_amount} onChange={(e) => setForm((p) => ({ ...p, principal_amount: e.target.value }))} style={inputStyle} />
+                  <label className="text-[11px] font-bold block mb-1 text-ink">Principal Amount (₹)</label>
+                  <input required type="number" min="1" value={form.principal_amount} onChange={(e) => setForm((p) => ({ ...p, principal_amount: e.target.value }))} className={`${INPUT_CLS} tabular-nums`} />
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>Monthly EMI Deduction (₹)</label>
-                  <input required type="number" min="1" value={form.emi_amount} onChange={(e) => setForm((p) => ({ ...p, emi_amount: e.target.value }))} style={inputStyle} />
+                  <label className="text-[11px] font-bold block mb-1 text-ink">Monthly EMI Deduction (₹)</label>
+                  <input required type="number" min="1" value={form.emi_amount} onChange={(e) => setForm((p) => ({ ...p, emi_amount: e.target.value }))} className={`${INPUT_CLS} tabular-nums`} />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>EMI Start Month</label>
-                  <select value={form.start_month} onChange={(e) => setForm((p) => ({ ...p, start_month: Number(e.target.value) }))} style={inputStyle}>
+                  <label className="text-[11px] font-bold block mb-1 text-ink">EMI Start Month</label>
+                  <select value={form.start_month} onChange={(e) => setForm((p) => ({ ...p, start_month: Number(e.target.value) }))} className={INPUT_CLS}>
                     {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, fontWeight: 700 }}>EMI Start Year</label>
-                  <input type="number" value={form.start_year} onChange={(e) => setForm((p) => ({ ...p, start_year: Number(e.target.value) }))} style={inputStyle} />
+                  <label className="text-[11px] font-bold block mb-1 text-ink">EMI Start Year</label>
+                  <input type="number" value={form.start_year} onChange={(e) => setForm((p) => ({ ...p, start_year: Number(e.target.value) }))} className={`${INPUT_CLS} tabular-nums`} />
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 700 }}>Remarks</label>
-                <input type="text" value={form.remarks} onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))} placeholder="Reason / approval reference" style={inputStyle} />
+                <label className="text-[11px] font-bold block mb-1 text-ink">Remarks</label>
+                <input type="text" value={form.remarks} onChange={(e) => setForm((p) => ({ ...p, remarks: e.target.value }))} placeholder="Reason / approval reference" className={INPUT_CLS} />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-                <button type="button" onClick={() => setShowCreate(false)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-                <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <div className="flex justify-end gap-2 mt-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  className="px-3 py-[7px] rounded-lg border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink cursor-pointer text-xs font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-[5px] px-3.5 py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
                   <CheckCircle2 size={14} /> {saving ? 'Saving...' : 'Issue Advance / Loan'}
                 </button>
               </div>
@@ -314,26 +352,60 @@ export default function AdvancesLoansTab({
 
       {/* Manual Repayment Modal */}
       {repayModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <form onSubmit={handleManualRepay} style={{ background: 'var(--spc-view-surface, #fff)', color: 'var(--spc-view-ink, #0f172a)', borderRadius: 14, width: '100%', maxWidth: 420, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Manual Repayment — {repayModal.emp_name}</h3>
-              <button type="button" onClick={() => setRepayModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+        <div className="fixed inset-0 bg-slate-950/55 z-[1000] flex items-center justify-center p-4">
+          <form
+            onSubmit={handleManualRepay}
+            className="bg-surface text-ink border border-solid border-line rounded-[14px] w-full max-w-[420px] max-h-[90vh] overflow-y-auto p-5 box-border shadow-2xl"
+          >
+            <div className="flex justify-between items-center mb-3 gap-2">
+              <h3 className="m-0 text-[15px] font-extrabold text-ink">Manual Repayment — {repayModal.emp_name}</h3>
+              <button
+                type="button"
+                onClick={() => setRepayModal(null)}
+                className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center justify-center rounded-md"
+              >
+                <X size={18} />
+              </button>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--spc-view-muted, #64748b)', marginBottom: 10 }}>
-              Remaining Balance: <strong>{formatINR(repayModal.remaining_balance)}</strong>
+            <div className="text-xs text-muted mb-2.5 tabular-nums">
+              Remaining Balance: <strong className="text-ink">{formatINR(repayModal.remaining_balance)}</strong>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <input required type="number" min="1" max={repayModal.remaining_balance} value={repayAmount} onChange={(e) => setRepayAmount(e.target.value)} placeholder="Repayment Amount (₹)" style={inputStyle} />
-              <select value={repayMode} onChange={(e) => setRepayMode(e.target.value)} style={inputStyle}>
+            <div className="flex flex-col gap-2.5">
+              <input
+                required
+                type="number"
+                min="1"
+                max={repayModal.remaining_balance}
+                value={repayAmount}
+                onChange={(e) => setRepayAmount(e.target.value)}
+                placeholder="Repayment Amount (₹)"
+                className={`${INPUT_CLS} tabular-nums`}
+              />
+              <select value={repayMode} onChange={(e) => setRepayMode(e.target.value)} className={INPUT_CLS}>
                 <option value="MANUAL_BANK">Bank Transfer / UPI</option>
                 <option value="MANUAL_CASH">Cash Settlement</option>
                 <option value="WAIVED">Waived by Management</option>
               </select>
-              <input type="text" value={repayNotes} onChange={(e) => setRepayNotes(e.target.value)} placeholder="UTR / Receipt Note" style={inputStyle} />
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" onClick={() => setRepayModal(null)} style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', background: 'transparent', cursor: 'pointer', fontSize: 12 }}>Cancel</button>
-                <button type="submit" disabled={saving} style={{ padding: '7px 14px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+              <input
+                type="text"
+                value={repayNotes}
+                onChange={(e) => setRepayNotes(e.target.value)}
+                placeholder="UTR / Receipt Note"
+                className={INPUT_CLS}
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRepayModal(null)}
+                  className="px-3 py-[7px] rounded-lg border border-solid border-line-strong bg-transparent hover:bg-surface-subtle text-ink cursor-pointer text-xs font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-3.5 py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
                   {saving ? 'Recording...' : 'Record Settlement'}
                 </button>
               </div>

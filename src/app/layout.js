@@ -4,6 +4,7 @@ import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import DesktopZoomControl from '@/components/DesktopZoomControl';
 import ClientPlatformSync from '@/components/ClientPlatformSync';
 import AppLiveUpdateBanner from '@/components/common/AppLiveUpdateBanner';
+import LuxuryMotionEffects from '@/components/LuxuryMotionEffects';
 
 export const metadata = {
   title: 'SuPuja Creations',
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }) {
         <ClientPlatformSync />
         <PWAInstallPrompt />
         <DesktopZoomControl />
+        <LuxuryMotionEffects />
       </body>
     </html>
   );

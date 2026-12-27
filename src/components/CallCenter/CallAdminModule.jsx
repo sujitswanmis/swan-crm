@@ -1003,7 +1003,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
   return (
     <div data-admin-stack="table">
       {/* Stats bar */}
-      <div data-admin-stats="sip">
+      <div data-admin-stats="sip" className="lux-stagger">
         {[
           { label:'Total Endpoints', value: endpoints.length, color:'#3b82f6', icon: Server },
           { label:'Registered',      value: registered,       color:'#16a34a', icon: Wifi },
@@ -1012,7 +1012,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
           <div key={stat.label}>
             <stat.icon size={16} color={stat.color} />
             <span>{stat.label}</span>
-            <strong>{loading ? '…' : stat.value}</strong>
+            <strong className="tabular-nums">{loading ? '…' : stat.value}</strong>
           </div>
         ))}
       </div>
@@ -2156,7 +2156,7 @@ function TabMonitor({ agents, onRefresh }) {
       </div>
 
       {/* Stats */}
-      <div data-admin-stats="monitor">
+      <div data-admin-stats="monitor" className="lux-stagger">
         {[
           { label:'Total Agents', value: agents.length,           cls:'text-[#3b82f6]' },
           { label:'Available',    value: groups.available.length, cls:'text-[#16a34a]' },
@@ -2709,7 +2709,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
       )}
 
       {/* Stats Cards */}
-      <div data-admin-stats="tenants">
+      <div data-admin-stats="tenants" className="lux-stagger">
         {[
           { label: 'Registered Tenants', value: totalTenants, color: '#3b82f6', icon: Building2 },
           { label: 'BYOC Direct Plivo', value: byocCount, color: '#8b5cf6', icon: KeyRound },

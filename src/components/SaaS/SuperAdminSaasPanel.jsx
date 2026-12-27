@@ -97,6 +97,23 @@ import {
   rejectWorkspaceSignupRequest
 } from '@/app/actions/saasSignup';
 import PlanPricingCalculator from './PlanPricingCalculator';
+import SaasPlanManager from './SaasPlanManager';
+import SaasMasterBillingControl from './SaasMasterBillingControl';
+import SaasMasterGrowthPanel from './SaasMasterGrowthPanel';
+
+const TenantSubscriptionCenter = React.lazy(() => import('./TenantSubscriptionCenter'));
+
+function SubscriptionReview({ tenant }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="crm-saas-card p-3" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer font-semibold">Subscription requests & branch limit · {tenant.name}</summary>
+      {open && <React.Suspense fallback={<small>Loading subscription requests…</small>}>
+        <TenantSubscriptionCenter master tenantId={tenant.id} />
+      </React.Suspense>}
+    </details>
+  );
+}
 
 export function SaasDataTable({ id, children, paginate = true, ...options }) {
   // The invoice sheet is a printable document. Always include every line item.
@@ -557,8 +574,11 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   }, []);
 
   useEffect(() => {
-    loadSignupRequests();
-    loadCashfreeDashboard();
+    const timer = setTimeout(() => {
+      void loadSignupRequests();
+      void loadCashfreeDashboard();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadSignupRequests, loadCashfreeDashboard]);
 
   const handleOpenSignupReview = (req) => {
@@ -1506,6 +1526,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </div>
             ))}
           </dl>
+          <SaasPlanManager />
+          <SaasMasterBillingControl />
+          <SaasMasterGrowthPanel />
           <div className="crm-saas-card p-4 sm:p-5">
             <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
               <div>
@@ -1671,7 +1694,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-extrabold text-sm text-ink inline-flex items-center gap-1.5">
                       <Users size={16} className={pendingSignups.length > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'} />
-                      New Tenant Trial Requests (Manual Approval)
+                      Workspace requests · Trials and paid orders
                     </span>
                     <span
                       className={`text-[11.5px] font-extrabold px-2 py-0.5 rounded-full tabular-nums ${
@@ -1726,7 +1749,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                             <div className="text-xs text-indigo-700 dark:text-indigo-300 truncate">{req.admin_email}</div>
                           </div>
                           <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 whitespace-nowrap tabular-nums">
-                            {req.trial_days || 3}d / {req.requested_seats || 3}u
+                            {req.commercial?.intent==='buy' ? 'Paid order · '+req.commercial.selection.planId+' · '+req.commercial.selection.months+'m' : (req.trial_days||3)+'d'} / {req.requested_seats || 3}u
                           </span>
                         </div>
                         <div className="text-[11px] text-muted">
@@ -1959,6 +1982,9 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           </div>
 
           {/* MODE A: SELECTED TENANT 360° COCKPIT ("SAARI KUNDLI") */}
+          {workspaceMode === 'cockpit' && selectedTenant?.id && !selectedTenant.is_master_hq && (
+            <SubscriptionReview key={selectedTenant.id} tenant={selectedTenant} />
+          )}
           {workspaceMode === 'cockpit' && selectedTenant && (() => {
             const t = selectedTenant;
             const isDefault = t.id === '00000000-0000-0000-0000-000000000001';
@@ -6488,7 +6514,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
           >
             <div className="flex justify-between items-start border-0 border-b border-solid border-line pb-3 mb-3.5">
               <div>
-                <div className="text-[11.5px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase">Manual Trial Approval</div>
+                <div className="text-[11.5px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase">{reviewingSignup.commercial?.intent==='buy'?'Paid order approval':'Manual trial approval'}</div>
                 <h3 className="m-0 mt-0.5 text-lg font-extrabold text-ink">{reviewingSignup.company_name}</h3>
                 <div className="text-xs text-muted tabular-nums">
                   {reviewingSignup.admin_name} • {reviewingSignup.admin_email} • {reviewingSignup.admin_mobile}
@@ -6500,6 +6526,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               </button>
             </div>
 
+            {reviewingSignup.commercial?.intent==='buy' ? <p>Billing draft · {reviewingSignup.commercial.selection.planId} · {reviewingSignup.requested_seats} seats · {reviewingSignup.commercial.selection.branches} branches · {reviewingSignup.commercial.selection.months} months. Access begins after verified payment.</p> : <>
             <div className={`${styles.split} grid grid-cols-2 gap-3 mb-3.5`}>
               <div>
                 <label className="block text-xs font-bold text-ink mb-1">Trial Days (Default 3)</label>
@@ -6549,7 +6576,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 })}
               </div>
             </div>
-
+            </>}
             <div className="mb-3.5">
               <label className="block text-xs font-bold text-muted mb-1">Rejection Reason (if rejecting)</label>
               <input
@@ -6586,7 +6613,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 >
                   {signupBusyId === reviewingSignup.id
                     ? 'Approving...'
-                    : `Approve & Start ${approveDraft.trialDays}d Trial (${approveDraft.userSeats}u)`}
+                    : reviewingSignup.commercial?.intent==='buy' ? 'Approve for payment' : 'Approve trial · '+approveDraft.trialDays+' days'}
                 </button>
               </div>
             </div>

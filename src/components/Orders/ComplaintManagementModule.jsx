@@ -442,18 +442,18 @@ export default function ComplaintManagementModule({
           <h1 className="m-0 text-[15px] font-bold text-ink leading-tight whitespace-nowrap">
             Complaint Management
           </h1>
-          <div className="pl-2 border-0 border-l border-solid border-line flex items-center flex-wrap gap-1.5 text-[11.5px] tabular-nums">
+          <div className="pl-2 border-0 border-l border-solid border-line flex items-center flex-wrap gap-1.5 text-[11.5px] tabular-nums lux-stagger">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/10 border border-solid border-red-500/25 text-red-600 dark:text-red-400 font-semibold">
-              Active: <strong>{kpis.open}</strong>
+              Active: <strong className="tabular-nums">{kpis.open}</strong>
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold">
-              Tech: <strong>{kpis.underService}</strong>
+              Tech: <strong className="tabular-nums">{kpis.underService}</strong>
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold">
-              Closed: <strong>{kpis.closed}</strong>
+              Closed: <strong className="tabular-nums">{kpis.closed}</strong>
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/12 border border-solid border-red-500/30 text-red-600 dark:text-red-400 font-bold">
-              SLA: <strong>{kpis.breached}</strong>
+              SLA: <strong className="tabular-nums">{kpis.breached}</strong>
             </span>
           </div>
         </div>

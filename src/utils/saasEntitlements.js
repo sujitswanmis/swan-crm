@@ -290,13 +290,31 @@ export const UNIVERSAL_TABS = [
   'whatsapp_unofficial'
 ];
 
-/**
- * Check if a tab is entitled for a tenant's subscription plan
- * @param {string} tabId - UI Tab identifier
- * @param {Object} tenantEntitlements - Map of { [moduleKey]: boolean }
- * @param {string} tenantId - Tenant UUID
- * @returns {boolean}
- */
+// Disabled controls are also stored, so Lite has the same marker as Infinite.
+export function hasPaidPlanControls(entitlements) {
+  return Boolean(entitlements && Object.hasOwn(entitlements, 'PLAN_CONTROL_GEO'));
+}
+
+// Only the caller's eligibility goes to the CRM client. Never expose the assignment roster.
+export function applyControlAssignments(entitlements, snapshot, userId) {
+  const resolved = { ...entitlements };
+  if (!snapshot?.workspace || !Array.isArray(snapshot.items)) {
+    for (const key of Object.keys(resolved)) if (key.startsWith('PLAN_CONTROL_')) resolved[key] = false;
+    return resolved;
+  }
+  for (const code of ['GEO', 'STAGES', 'DASHBOARDS', 'BASIC', 'FULL']) {
+    const key = 'PLAN_CONTROL_' + code;
+    if (!resolved[key]) continue;
+    const pool = snapshot?.items?.find(item => item.code === code);
+    const extra = Number(snapshot?.workspace?.quantities?.[code]) > 0;
+    if (pool || extra) {
+      resolved[key] = Boolean(userId && pool?.assigned?.includes(userId));
+    }
+  }
+  return resolved;
+}
+
+/** Check plan eligibility only. The user's permissions are evaluated separately. */
 export function isFeatureEntitled(tabId, tenantEntitlements = null, tenantId = DEFAULT_TENANT_ID) {
   // 0. Primary HQ / Default tenant & Master HQ have unconditional full access to all features
   if (!tenantId || tenantId === DEFAULT_TENANT_ID || MASTER_HQ_TENANT_IDS.has(String(tenantId).trim().toLowerCase())) {
@@ -309,6 +327,18 @@ export function isFeatureEntitled(tabId, tenantEntitlements = null, tenantId = D
   }
 
   const normalizedTab = String(tabId || '').toLowerCase().split('/')[0];
+
+  // New paid catalog only. Role, platform and branch checks still run independently.
+  if (hasPaidPlanControls(tenantEntitlements)) {
+    switch (normalizedTab) {
+      case 'location_master': return true;
+      case 'whatsapp_official': return tenantEntitlements.WHATSAPP_OFFICIAL === true;
+      case 'new_swan_ai': return tenantEntitlements.AI_SUITE === true;
+      case 'aicallcenter': return tenantEntitlements.AI_VOICE_CALL_CENTER === true;
+      case 'analytics':
+      case 'dashboard': return tenantEntitlements.PLAN_CONTROL_BASIC === true || tenantEntitlements.PLAN_CONTROL_FULL === true;
+    }
+  }
 
   // 3. Universal tabs are open to all tenants
   if (UNIVERSAL_TABS.includes(normalizedTab)) {

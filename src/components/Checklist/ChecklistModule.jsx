@@ -2156,7 +2156,7 @@ export default function ChecklistModule({
           {/* KPI METRIC CARDS ROW */}
           {dashboardScope === 'MY_PERFORMANCE' ? (
             /* 1. PERSONAL METRIC CARDS (EMPLOYEE VIEW) */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="lux-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
               {/* Card 1: My Compliance Score */}
               <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2.5 border-blue-500/30 bg-blue-500/5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-2">
@@ -2247,7 +2247,7 @@ export default function ChecklistModule({
             </div>
           ) : (
             /* 2. COMPANY / TEAM METRIC CARDS (ADMIN & MANAGER VIEW) */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+            <div className="lux-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
               {/* Card 1: Company Compliance Score */}
               <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2.5 border-blue-500/30 bg-blue-500/5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-1.5 flex-wrap">
@@ -2736,7 +2736,7 @@ export default function ChecklistModule({
             )}
 
             {/* Row 3: 7 High-Impact KPI Metric Cards (Interactive Clickable Filters) */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
+            <div className="lux-stagger grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
               {/* Card 1: TOTAL SLOTS */}
               <div
                 role="button"

@@ -450,14 +450,15 @@ export default function GlobalSpotlightModal({
 
   return (
     <div
-      className="fixed inset-0 z-[99999] flex items-start justify-center bg-slate-950/65 backdrop-blur-sm px-3 sm:px-4 pt-[6vh] sm:pt-[10vh] pb-6"
+      className="fixed inset-0 z-[99999] flex items-start justify-center bg-slate-950/70 backdrop-blur-md px-3 sm:px-4 pt-[6vh] sm:pt-[10vh] pb-6"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Global workspace search"
-        className="w-full max-w-[680px] max-h-[82vh] sm:max-h-[78vh] flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
+        data-panel-dialog=""
+        className="lux-beam w-full max-w-[680px] max-h-[82vh] sm:max-h-[78vh] flex flex-col overflow-hidden rounded-2xl border border-solid border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}
@@ -508,10 +509,10 @@ export default function GlobalSpotlightModal({
                   data-index={index}
                   onClick={item.action}
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-colors mb-1 border ${
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-all mb-1 border border-solid ${
                     isSelected
-                      ? 'bg-[var(--nav-active-bg)] border-line'
-                      : 'bg-transparent border-transparent'
+                      ? 'bg-[var(--nav-active-bg)] border-accent/35 shadow-sm'
+                      : 'bg-transparent border-transparent hover:bg-raised/60'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">

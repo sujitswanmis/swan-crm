@@ -32,7 +32,12 @@ const accessCode = await compile('src/lib/saasAccess.js');
 const actionsCode = await compile('src/app/actions/saasSubscription.js');
 const entitlements = load(await compile('src/utils/saasEntitlements.js'), {});
 const branches = load(await compile('src/utils/branchAccess.js'), {});
-export const billing = load(billingCode, {});
+const settlementCode = await compile('src/lib/cashfreeSettlement.js');
+const cashfreeCode = await compile('src/lib/cashfree.js');
+const billing = load(billingCode, {});
+const cashfreeMock = load(cashfreeCode, { 'server-only': {}, 'node:crypto': crypto }, { process: { env: {} }, AbortSignal });
+const settlementMod = load(settlementCode, { 'server-only': {}, 'node:crypto': crypto, '@/lib/saasBilling': billing, '@/lib/saasAccess': { SAAS_UUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i }, '@/lib/cashfree': cashfreeMock });
+export { billing };
 
 export function harness(options = {}) {
   const calls = [];
@@ -71,6 +76,9 @@ export function harness(options = {}) {
     '@supabase/supabase-js': { createClient: () => admin },
     'fs/promises': { readFile: async () => '{}', mkdir: async () => {}, writeFile: async () => { throw new Error('Disk writes forbidden in tests'); } }, path,
     'node:crypto': crypto, '@/utils/branchAccess':branches, '@/utils/saasEntitlements': entitlements, '@/lib/saasAccess': access, '@/lib/saasBilling': billing,
+    '@/lib/saasSeatLimits': { computeTenantModuleUsage: () => ({ used_seats: 0, staff_used_seats: 0, admin_used_seats: 0, assigned_users: [] }) },
+    '@/lib/cashfreeSettlement': settlementMod,
+    '@/lib/cashfree': cashfreeMock,
     '@/app/actions/tenantBranches': { saveTenantBranch: async () => options.branchFailure ? { success: false, error: 'Branch unavailable' } : { success: true } }
   }, { process: { cwd: () => '.', env: { NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'test-only' } } });
   return { actions, access, calls, tables, admin };

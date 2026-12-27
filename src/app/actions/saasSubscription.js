@@ -8,6 +8,7 @@ import { formatBranchStandard } from '@/utils/branchAccess';
 import { requireSaasMaster, requireSaasTenant, userBelongsToSaasTenant, isSaasUserActive, SAAS_UUID } from '@/lib/saasAccess';
 import { saasNumber, saasDateKey, saasEndOfDay, saasAddMonths, saasInvoiceAmounts, calculateSaasPrice, computeRenewalPeriodDates, SAAS_CYCLE_MONTHS, SAAS_INTERNAL_KEYS, normalizeSaasSellerProfile } from '@/lib/saasBilling';
 import {
+  applyControlAssignments, hasPaidPlanControls,
   DEFAULT_TENANT_ID,
   DEFAULT_PROCESS_CATALOG,
   DEFAULT_CYCLE_DISCOUNTS
@@ -410,13 +411,31 @@ export async function getTenantSubscription(tenantId = DEFAULT_TENANT_ID) {
     const admin = getAdminClient();
     const target = await resolveSaasTenantUuid(admin, tenantId);
     await requireSaasTenant(admin, target);
-    const [{ data: tenantRow }, { data: sub, error }] = await Promise.all([
+    const [{ data: tenantRow }, { data: originalSubscription, error }] = await Promise.all([
       admin.from('tenants').select('id,name,tenant_code').eq('id', target).maybeSingle(),
       admin.from('tenant_subscriptions').select('*').eq('tenant_id', target).order('created_at', {
         ascending: false
       }).limit(1).maybeSingle()
     ]);
     if (error) throw error;
+    let sub = originalSubscription;
+    // A paid term can begin between daily cron runs. Only an existing verified
+    // scheduled checkout can advance an expired subscription.
+    if (sub?.status === 'ACTIVE' && Date.parse(sub.valid_until) <= Date.now()) {
+      try {
+        const { data: due } = await admin.from('saas_scheduled_changes').select('id')
+          .eq('tenant_id', target).eq('change_kind', 'CYCLE_CHANGE').eq('status', 'SCHEDULED')
+          .lte('effective_at', new Date().toISOString()).limit(1).maybeSingle();
+        if (due?.id) {
+          const { data: outcome } = await admin.rpc('saas_apply_due_term', { p_id: due.id });
+          if (outcome === 'APPLIED') {
+            const { data: renewed } = await admin.from('tenant_subscriptions').select('*')
+              .eq('tenant_id',target).eq('id',sub.id).maybeSingle();
+            if (renewed) sub = renewed;
+          }
+        }
+      } catch { /* Existing expiry handling remains available before migration 84. */ }
+    }
     const isMasterHq = isMasterHqTenant(tenantRow) || isMasterHqTenant(target) || isMasterHqTenant(tenantId);
     if (isMasterHq) {
       return {
@@ -438,6 +457,12 @@ export async function getTenantSubscription(tenantId = DEFAULT_TENANT_ID) {
       subscription: null
     };
     const { daysRemaining, isExpired, isExpiringSoon } = getIstDaysSummary(sub.valid_until);
+    let blocked=sub.plan_name==='PAYMENT_PENDING';
+    if(['SUSPENDED','CANCELLED'].includes(sub.status)){
+      const {data:override}=await admin.from('saas_subscription_changes').select('request_id')
+        .eq('tenant_id',target).contains('change_set',{kind:'lifecycle_override',status:sub.status}).limit(1).maybeSingle();
+      blocked=Boolean(override);
+    }
     const days = daysRemaining ?? 0;
     return {
       success: true,
@@ -446,8 +471,8 @@ export async function getTenantSubscription(tenantId = DEFAULT_TENANT_ID) {
         tenant_name: tenantRow?.name ?? null,
         tenant_code: tenantRow?.tenant_code ?? null,
         days_remaining: days,
-        is_expired: isExpired,
-        is_expiring_soon: isExpiringSoon,
+        is_expired: isExpired || blocked,
+        is_expiring_soon: !blocked && isExpiringSoon,
         is_master_hq: false,
         never_expires: false,
         status: isExpired ? 'EXPIRED' : isExpiringSoon && sub.status === 'ACTIVE' ? 'EXPIRING_SOON' : sub.status
@@ -469,7 +494,7 @@ export async function getTenantEntitlements(tenantId = DEFAULT_TENANT_ID) {
   try {
     const admin = getAdminClient();
     const target = await resolveSaasTenantUuid(admin, tenantId);
-    await requireSaasTenant(admin, target);
+    const actor = await requireSaasTenant(admin, target);
     const [{ data: tenantRow }, { data: rows, error }] = await Promise.all([
       admin.from('tenants').select('id,name,tenant_code').eq('id', target).maybeSingle(),
       admin.from('tenant_entitlements').select('module_key,is_enabled').eq('tenant_id', target)
@@ -480,6 +505,17 @@ export async function getTenantEntitlements(tenantId = DEFAULT_TENANT_ID) {
       DEFAULT_PROCESS_CATALOG.forEach(p => {
         entitlements[p.process_code] = true;
       });
+    } else if (hasPaidPlanControls(entitlements) && !actor.master) {
+      const { data: snapshot, error: snapshotError } = await admin.rpc('saas_center_snapshot', {
+        t: target, since_time: new Date().toISOString(),
+      });
+      return {
+        success: !snapshotError,
+        entitlements: applyControlAssignments(entitlements, snapshotError ? null : snapshot, actor.user.id),
+      };
+    }
+    if (actor.master || isMasterHqTenant(tenantRow) || isMasterHqTenant(target)) {
+      for (const key of Object.keys(entitlements)) if (key.startsWith('PLAN_CONTROL_')) delete entitlements[key];
     }
     return {
       success: true,
@@ -1008,6 +1044,7 @@ export async function createTenantWorkspace({
   cycleCode = 'YEARLY',
   trialDays = 0,
   isDraft = false,
+  pendingPurchase = false,
   dealPrice = null,
   discountPercent = null,
   planPrice = null,
@@ -1032,7 +1069,8 @@ export async function createTenantWorkspace({
         integer: true
       });
     if (!SAAS_CYCLE_MONTHS[cycleCode]) throw new Error('Invalid billing cycle.');
-    const pricing = await calculatePlanPrice({
+    if (pendingPurchase && (!isDraft || days)) throw new Error('Paid order requires a billing draft.');
+    const pricing = pendingPurchase ? {success:true,final_amount:0} : await calculatePlanPrice({
       processCodes,
       userSeats: seats,
       cycleCode
@@ -1127,13 +1165,13 @@ export async function createTenantWorkspace({
     if (!branch?.success) throw new Error(branch?.error || 'Headquarters setup failed. Workspace remains draft; retry this request.');
     const now = new Date(),
       status = isDraft ? 'DRAFT' : days ? 'TRIAL' : 'ACTIVE',
-      expiry = days ? new Date(now.getTime() + days * 86400000) : saasAddMonths(now, SAAS_CYCLE_MONTHS[cycleCode]);
+      expiry = pendingPurchase ? now : days ? new Date(now.getTime() + days * 86400000) : saasAddMonths(now, SAAS_CYCLE_MONTHS[cycleCode]);
     await callSaasRpc(admin, 'saas_finalize_workspace', {
       p_actor_id: actor.user.id,
       p_request_id: key,
       p_admin_user_id: user.id,
       p_subscription: {
-        plan_name: days ? 'FREE_TRIAL' : 'SAAS_MODULAR',
+        plan_name: pendingPurchase ? 'PAYMENT_PENDING' : days ? 'FREE_TRIAL' : 'SAAS_MODULAR',
         user_seat_limit: seats,
         valid_from: now.toISOString(),
         valid_until: expiry.toISOString(),
@@ -1141,7 +1179,7 @@ export async function createTenantWorkspace({
         billing_cycle: days ? 'TRIAL_' + days + 'D' : cycleCode,
         amount
       },
-      p_entitlements: payload.process_codes.map(module_key => ({
+      p_entitlements: pendingPurchase ? [] : payload.process_codes.map(module_key => ({
         module_key,
         config_json: {
           activated_at: now.toISOString(),
@@ -1908,7 +1946,7 @@ export async function getTenantSmtpLimitsMap() {
 export async function extendTenantSubscriptionTrial(tenantId, trialDays = 7) {
   try {
     const admin = getAdminClient();
-    await requireSaasMaster(admin);
+    const actor=await requireSaasMaster(admin);
     const days = saasNumber(trialDays, 'Trial days', {min:1,max:365,integer:true});
     const now = new Date();
     const newExpiry = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
@@ -1921,6 +1959,23 @@ export async function extendTenantSubscriptionTrial(tenantId, trialDays = 7) {
       .limit(1)
       .maybeSingle();
 
+    if(existing?.plan_name==='PAYMENT_PENDING') throw new Error('Complete the pending order first.');
+    if(existing){
+      const {data:term,error}=await admin.from('saas_subscription_items').select('id').eq('tenant_id',tenantId).eq('item_code','WORKSPACE').limit(1).maybeSingle();
+      if(error && !['42P01','PGRST205'].includes(error.code)) throw error;
+      if(term) throw new Error('Use the paid term lifecycle controls for this workspace.');
+    }
+    if(existing){
+      const trial=await admin.from('saas_trial_records').select('status').eq('tenant_id',tenantId).limit(1).maybeSingle();
+      if(trial.error && !['42P01','PGRST205'].includes(trial.error.code)) throw trial.error;
+      if(trial.data){
+        if(!['ACTIVE','EXPIRING','EXPIRED'].includes(trial.data.status)) throw new Error('Trial no longer eligible for extension.');
+        const res=await admin.rpc('saas_set_lifecycle_status',{p_tenant_id:tenantId,p_actor_id:actor.user.id,
+          p_status:'ACTIVE',p_extend_days:days,p_reason:'Master trial extension'});
+        if(res.error) throw res.error;
+        return {success:true,message:'Trial extended by '+days+' days.',validUntil:res.data.validUntil};
+      }
+    }
     if (existing) {
       const { error } = await admin
         .from('tenant_subscriptions')
@@ -2008,6 +2063,10 @@ export async function updateTenantValidityAndStatus({
     }).limit(1).maybeSingle();
     if (error) throw error;
     if (!existing) throw new Error('Complete workspace provisioning first.');
+    const managed=await admin.from('saas_workspace_requests').select('id').eq('approved_tenant_id',tenantId)
+      .not('commercial','is',null).limit(1).maybeSingle();
+    if(managed.error && !['42P01','PGRST205','42703','PGRST204'].includes(managed.error.code)) throw managed.error;
+    if(managed.data) throw new Error('Use the subscription lifecycle controls to keep trial and module dates synchronized.');
     const {
       error: subError
     } = await admin.from('tenant_subscriptions').update({

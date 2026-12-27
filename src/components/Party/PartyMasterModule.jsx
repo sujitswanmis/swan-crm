@@ -2922,15 +2922,18 @@ export default function PartyMasterModule({
                         </td>
 
                         {/* Company & Territory */}
-                        <td className="py-3.5 px-4">
-                          <span className={`inline-block text-[11px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                        <td className="py-3.5 px-4 min-w-0">
+                          <span className={`inline-block max-w-full text-[11px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
                             (p.our_company === 'NSTL' || p.our_company === 'NSTLP')
                               ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35'
                               : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
                           }`}>
                             {(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR')}
                           </span>
-                          <div className="text-[12.5px] text-muted mt-1">
+                          <div
+                            className="text-[12.5px] text-muted mt-1 leading-snug break-words"
+                            title={`${p.state_name || 'Punjab'}${p.district_name ? ` • ${p.district_name}` : ''}`}
+                          >
                             {p.state_name || 'Punjab'}{p.district_name ? ` • ${p.district_name}` : ''}
                           </div>
                         </td>
@@ -2951,14 +2954,26 @@ export default function PartyMasterModule({
 
                         {/* 8-Stage Onboarding Progress Pipeline Stepper */}
                         <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {stagesList.map((stg) => {
+                          <div className="relative inline-flex items-center gap-x-0.5 gap-y-1.5 flex-wrap max-w-full">
+                            {stagesList.map((stg, stgIdx) => {
                               const isNextPending = !isActive && nextStage === stg.id;
                               const audit = p.stage_audit?.[stg.id];
                               const rawStageVal = p.meta_stages?.[stg.id] || p.meta?.stages?.[stg.id] || audit?.status;
                               const isDraft = rawStageVal === 'DRAFT' || audit?.status === 'DRAFT';
                               const isPartial = rawStageVal === 'PARTIAL' || audit?.status === 'PARTIAL';
                               const isConfirmed = (stg.done || rawStageVal === true || audit?.status === 'CONFIRMED') && !isDraft && !isPartial;
+
+                              const prevStg = stgIdx > 0 ? stagesList[stgIdx - 1] : null;
+                              const prevAudit = prevStg ? p.stage_audit?.[prevStg.id] : null;
+                              const prevRawVal = prevStg ? (p.meta_stages?.[prevStg.id] || p.meta?.stages?.[prevStg.id] || prevAudit?.status) : null;
+                              const prevIsDraft = prevRawVal === 'DRAFT' || prevAudit?.status === 'DRAFT';
+                              const prevIsPartial = prevRawVal === 'PARTIAL' || prevAudit?.status === 'PARTIAL';
+                              const prevIsConfirmed = prevStg && (prevStg.done || prevRawVal === true || prevAudit?.status === 'CONFIRMED') && !prevIsDraft && !prevIsPartial;
+                              const connectorCls = prevIsConfirmed
+                                ? 'bg-emerald-500/45'
+                                : prevIsPartial
+                                ? 'bg-amber-500/45'
+                                : 'bg-line';
 
                               const auditInfo = audit
                                 ? (isDraft
@@ -2983,21 +2998,25 @@ export default function PartyMasterModule({
                                 : isDraft
                                 ? 'border-[1.5px] border-dashed border-slate-400 bg-slate-500/15 text-slate-600 dark:text-slate-300 hover:bg-slate-500/25'
                                 : isNextPending
-                                ? 'border-[1.5px] border-solid border-sky-500 bg-sky-500/15 text-sky-700 dark:text-sky-400 shadow-[0_0_6px_rgba(245,158,11,0.3)] hover:bg-sky-500/25'
+                                ? 'border-[1.5px] border-solid border-sky-500 bg-sky-500/15 text-sky-700 dark:text-sky-400 shadow-[0_0_8px_rgba(14,165,233,0.35)] hover:bg-sky-500/25 hover:shadow-[0_0_10px_rgba(14,165,233,0.45)]'
                                 : 'border border-solid border-line bg-canvas text-muted hover:bg-raised hover:text-ink';
 
                               const btnSymbol = isConfirmed ? '✓' : isPartial ? '⚡' : isDraft ? '📝' : '○';
 
                               return (
-                                <button
-                                  key={stg.id}
-                                  type="button"
-                                  onClick={() => resumeWizard(p, stg.id)}
-                                  title={`${stg.title}\n${auditInfo}\nClick to Open / Configure Stage`}
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11.5px] font-bold cursor-pointer transition-all tabular-nums ${stageBtnCls}`}
-                                >
-                                  {btnSymbol} {stg.label}
-                                </button>
+                                <React.Fragment key={stg.id}>
+                                  {stgIdx > 0 && (
+                                    <span aria-hidden="true" className={`w-2 h-[2px] rounded-full shrink-0 ${connectorCls}`} />
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => resumeWizard(p, stg.id)}
+                                    title={`${stg.title}\n${auditInfo}\nClick to Open / Configure Stage`}
+                                    className={`relative z-[1] inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11.5px] font-bold cursor-pointer transition-all tabular-nums ${stageBtnCls}`}
+                                  >
+                                    {btnSymbol} {stg.label}
+                                  </button>
+                                </React.Fragment>
                               );
                             })}
                           </div>
@@ -3542,7 +3561,7 @@ export default function PartyMasterModule({
           {/* ========================================================= */}
           {/* KPI SUMMARY METRICS RIBBON */}
           {/* ========================================================= */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2 mb-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2 mb-2 lux-stagger">
             {/* Card 1: Total Partners */}
             <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-lg bg-sky-500/15 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">

@@ -142,9 +142,25 @@ export function getCallContactsPermissions(moduleAccess, userRole, platformKey =
   };
 }
 
+function limitLocationChanges(permissions, moduleAccess, userRole, moduleId) {
+  if (moduleId === 'location_master' && Object.hasOwn(moduleAccess?._tenantEntitlements || {}, 'PLAN_CONTROL_GEO') &&
+      !checkIsMasterAdmin(moduleAccess, userRole)) {
+    return { ...permissions, edit: false, delete: false, is_manager: false };
+  }
+  return permissions;
+}
+
 export function getModulePermissions(moduleAccess, userRole, moduleId, platformKey = null) {
+  const permissions = resolveModulePermissions(moduleAccess, userRole, moduleId, platformKey);
+  return limitLocationChanges(permissions, moduleAccess, userRole, moduleId);
+}
+
+function resolveModulePermissions(moduleAccess, userRole, moduleId, platformKey) {
   if (moduleId === 'call_contacts') return getCallContactsPermissions(moduleAccess, userRole, platformKey);
   const isMaster = checkIsMasterAdmin(moduleAccess, userRole);
+  if (!isMaster && !planAllowsSubItem(moduleAccess?._tenantEntitlements, moduleId, null)) {
+    return { view: false, add: false, edit: false, delete: false, is_manager: false };
+  }
   if (moduleId === 'saas_master' || moduleId === 'saas_studio') {
     return { view:isMaster, add:isMaster, edit:isMaster, delete:isMaster, is_manager:isMaster };
   }
@@ -241,7 +257,40 @@ export function withOfficialAdminDefaults(access, role) {
   return { ...access, whatsapp_official:{ ...(parent === true ? {view:true} : parent), sub_items } };
 }
 
+// A subscription can only narrow existing role permissions. Legacy workspaces
+// have no control records and keep their pre-catalog behavior.
+export function planAllowsSubItem(entitlements, moduleId, subItemId) {
+  if (!entitlements || !Object.hasOwn(entitlements, 'PLAN_CONTROL_GEO')) return true;
+  const sub = String(subItemId || '').trim().toLowerCase();
+  const has = code => entitlements['PLAN_CONTROL_' + code] === true;
+  if (moduleId === 'whatsapp_official') return entitlements.WHATSAPP_OFFICIAL === true;
+  if (moduleId === 'aicallcenter') return entitlements.AI_VOICE_CALL_CENTER === true;
+  if (['ai','new_swan_ai','aiadmin','aiknowledgebase'].includes(moduleId)) return entitlements.AI_SUITE === true;
+  if (moduleId === 'attendance' && sub === 'geofencing') return has('GEO');
+  if (moduleId === 'user_management_new') {
+    if (sub === 'roles') return has('ROLES');
+    if (sub === 'hierarchy') return has('HIERARCHY');
+    if (sub === 'audit' || sub === 'sessions') return has('AUDIT');
+  }
+  if (moduleId === 'analytics' || moduleId === 'dashboard') {
+    return has('FULL') || (has('BASIC') && (!sub || sub === 'overview'));
+  }
+  if (['leads','party','recruiter','payroll','channel_ops','channel-operations'].includes(moduleId)) {
+    if (sub === 'dashboard' || sub === 'lead_dashboard') return has('DASHBOARDS');
+    if (/^(?:0[1-8]|s\d{2}|c0[1-6])(?:$|\s|-)/.test(sub)) return has('STAGES');
+  }
+  return true;
+}
+
 export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, platformKey = null) {
+  const permissions = resolveSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, platformKey);
+  return limitLocationChanges(permissions, moduleAccess, userRole, moduleId);
+}
+
+function resolveSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, platformKey) {
+  if (!checkIsMasterAdmin(moduleAccess, userRole) && !planAllowsSubItem(moduleAccess?._tenantEntitlements, moduleId, subItemId)) {
+    return { view: false, add: false, edit: false, delete: false, is_manager: false };
+  }
   if (moduleId === 'settings' && subItemId === THEME_CONFIG_ID) {
     return getThemeConfigPermissions(moduleAccess, userRole, platformKey);
   }
@@ -267,6 +316,11 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
     return { view: false, add: false, edit: false, delete: false };
   }
 
+  if (moduleId === 'settings' && subItemId === 'subscription_billing') {
+    const billingAdmin = ['admin', 'tenant_admin', 'superadmin'].includes(String(userRole || '').trim().toLowerCase());
+    const view = isMaster || (billingAdmin && (subRaw === undefined || subRaw === true || subRaw?.view === true));
+    return { view, add: false, edit: false, delete: false };
+  }
   if (officialAction(moduleId,subItemId)) {
     const admin = isMaster || String(userRole || '').trim().toLowerCase() === 'admin';
     const view = isMaster || (subRaw === undefined ? admin : subRaw?.view === true);
@@ -445,11 +499,6 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
       if (moduleId === 'settings' && subItemId === 'complaints_config') {
         return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
       }
-      // Billing & Subscription History in settings is strictly Admin/Manager only by default.
-      if (moduleId === 'settings' && subItemId === 'subscription_billing') {
-        const isPrivileged = isAdmin || parentPerms.is_manager === true;
-        return { view: isPrivileged, add: false, edit: false, delete: false };
-      }
       // If this is holidays in settings, inherit from parent settings view if not explicitly disabled
       if (moduleId === 'settings' && subItemId === 'holidays') {
         return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
@@ -518,9 +567,6 @@ export function getSubItemPermissions(moduleAccess, userRole, moduleId, subItemI
     }
   }
 
-  if (moduleId === 'settings' && subItemId === 'subscription_billing' && !isAdmin && parentPerms.is_manager !== true) {
-    return { view: false, add: false, edit: false, delete: false };
-  }
 
   if (moduleId === 'field_force') {
     if (subItemId === 'device_health' && !isAdmin && parentPerms.is_manager !== true && !isHodOrManager && String(userRole || '').trim().toLowerCase() !== 'hr') {

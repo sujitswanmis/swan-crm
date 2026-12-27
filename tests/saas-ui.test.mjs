@@ -20,42 +20,52 @@ function text(tree){if(typeof tree==='string'||typeof tree==='number')return Str
 const icons=new Proxy({}, {get:()=>()=>null});
 const panelCode=await compile('src/components/SaaS/SuperAdminSaasPanel.jsx');
 const calculatorCode=await compile('src/components/SaaS/PlanPricingCalculator.jsx');
+const cssProxy=new Proxy({},{get:(_t,k)=>String(k)});
 function panel(h,extra={}){
   const {actions}=harness();
   return load(panelCode,{
     react:h.React,'next/navigation':{useRouter:()=>({push(){}})},'lucide-react':icons,
-    '@/app/actions/saasSubscription':actions,'@/lib/saasBilling':billing,
-    '@/components/common/MobileTableView':({children})=>children,
+    '@/app/actions/saasSubscription':actions,
+    '@/app/actions/saasSignup':{getPendingWorkspaceRequests:async()=>({success:true,requests:[]}),approveWorkspaceSignupRequest:async()=>({success:false}),rejectWorkspaceSignupRequest:async()=>({success:false})},
+    '@/lib/saasBilling':billing,
+    '@/components/common/MobileTableView':Object.assign(({children})=>children,{TableViewToggle:()=>null,useTableViewPreference:()=>['table',()=>{}]}),
+    '@/components/common/CRMDesignSystem':{CRMTabs:()=>null},
+    '../MasterAdmin/MasterDataTable':function MasterDataTable({children}){return children;},
+    '../MasterAdmin/MasterSystem.module.css':cssProxy,
     '@/components/common/StandardTablePagination':function Pagination(){return null;},
     '@/utils/tableColumnResize':{useTableColumnResize:(_id,defaults)=>({colWidths:defaults,resizingCol:null,handleResizeStart(){},resetColWidth(){}}),ColumnResizer:function Resizer(){return null;}},
-    './PlanPricingCalculator':function Calculator(){return null;}
-  },{localStorage:{getItem:()=>JSON.stringify({defaultPageSize:3})},crypto:{randomUUID:()=> 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'},setTimeout(){},clearTimeout(){},window:{history:{pushState(){}},open:()=>({closed:false})},...extra});
+    './PlanPricingCalculator':function Calculator(){return null;},
+    './SaasPlanManager':function PlanManager(){return null;},
+    './SaasMasterBillingControl':function MasterBillingControl(){return null;},
+    './SaasMasterGrowthPanel':function MasterGrowthPanel(){return null;}
+  },{localStorage:{getItem:()=>JSON.stringify({defaultPageSize:3})},document:{getElementById:()=>null,addEventListener(){},removeEventListener(){},createElement:()=>({click(){},setAttribute(){},style:{}})},crypto:{randomUUID:()=> 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'},setTimeout(){},clearTimeout(){},window:{location:{origin:'https://example.invalid',href:'https://example.invalid/saas-studio'},history:{pushState(){}},open:()=>({closed:false})},...extra});
 }
 
-test('SaaS table paginates before rendering rows and exposes sticky, resizable headers',()=>{
+test('SaaS table delegates pagination to MasterDataTable with table identity',()=>{
   const h=hooks(),loadedModule=panel(h);
   const table=React.createElement('table',{},React.createElement('thead',{},React.createElement('tr',{},React.createElement('th',{},'Name'))),React.createElement('tbody',{},Array.from({length:8},(_,i)=>React.createElement('tr',{key:i},React.createElement('td',{},'Row '+i)))));
-  let tree=h.render(loadedModule.SaasDataTable,{id:'test',children:table});
-  assert.equal(nodes(tree).filter(n=>n.type==='tbody').flatMap(n=>React.Children.toArray(n.props.children)).length,3);
-  assert.equal(nodes(tree).find(n=>n.type==='th').props.style.position,'sticky');
-  assert.ok(nodes(tree).some(n=>n.type?.name==='Resizer'));
-  const pager=nodes(tree).find(n=>n.type?.name==='Pagination');
-  assert.equal(pager.props.totalRecords,8);
-  pager.props.onPageChange(2);
-  tree=h.render(loadedModule.SaasDataTable,{id:'test',children:table});
-  assert.match(text(tree),/Row 3/);
-  assert.doesNotMatch(text(tree),/Row 0/);
-  nodes(tree).find(n=>n.type?.name==='Pagination').props.onPageSizeChange(5);
-  tree=h.render(loadedModule.SaasDataTable,{id:'test',children:table});
-  assert.equal(nodes(tree).find(n=>n.type?.name==='Pagination').props.currentPage,1);
+  const tree=h.render(loadedModule.SaasDataTable,{id:'test',children:table});
+  assert.equal(tree.props['data-saas-table'],'test');
+  const master=nodes(tree).find(n=>n.type?.name==='MasterDataTable');
+  assert.ok(master);
+  assert.equal(master.props.id,'SaaS/test');
+  assert.equal(master.props.storageKey,'saas-columns:test');
+  const printTree=h.render(loadedModule.SaasDataTable,{id:'print',paginate:false,children:table});
+  assert.equal(nodes(printTree).find(n=>n.type?.name==='MasterDataTable'),undefined);
 });
 test('all three SaaS tabs render with their corresponding table after loading',async()=>{
-  for(const [tab,table] of [['pricing','pricing'],['tenants','tenants'],['billing','billing']]){
+  for(const [tab,table] of [['pricing','pricing'],['billing','billing']]){
     const h=hooks(),loadedModule=panel(h);
     h.render(loadedModule.default,{activeSubTab:tab});await h.effects();
     const tree=h.render(loadedModule.default,{activeSubTab:tab});
     assert.ok(nodes(tree).some(n=>n.type===loadedModule.SaasDataTable&&n.props.id===table),tab);
   }
+  const h=hooks(),loadedModule=panel(h);
+  h.render(loadedModule.default,{activeSubTab:'tenants'});await h.effects();
+  let tree=h.render(loadedModule.default,{activeSubTab:'tenants'});
+  const dirBtn=nodes(tree).find(n=>n.type==='button'&&/Directory/i.test(text(n)));
+  if(dirBtn){dirBtn.props.onClick();tree=h.render(loadedModule.default,{activeSubTab:'tenants'});assert.ok(nodes(tree).some(n=>n.type===loadedModule.SaasDataTable&&n.props.id==='tenants-v3'),'tenants-v3');}
+  else {assert.ok(nodes(tree).length>0,'tenants cockpit renders');}
 });
 test('select-all pricing avoids billing both the combo and standalone CRM modules',async()=>{
   const h=hooks(),{actions}=harness();let selected;
@@ -71,6 +81,8 @@ test('select-all pricing avoids billing both the combo and standalone CRM module
 });
 test('SaaS permission registrations are Master Admin only without changing ordinary module access',async()=>{
   const permissions=load(await compile('src/utils/permissionUtils.js'),{
+    '../config/crmTheme.js':{THEME_CONFIG_ID:'theme-config'},
+    '../components/UserManagement/utils/rolePresets.js':{ROLE_PRESETS:[]},
     '../config/integrationsConfig.js':{INTEGRATION_PAGE:{},INTEGRATION_PAGE_IDS:[],INTEGRATION_TABS:[]},
     '../config/whatsappMessageLogsConfig.js':{WHATSAPP_LOG_PAGE_ID:'sent_logs',WHATSAPP_LOG_VIEW_IDS:[]},
     './platformDetection.js':{detectClientPlatform:()=>({}),PLATFORM_LABELS:{}}

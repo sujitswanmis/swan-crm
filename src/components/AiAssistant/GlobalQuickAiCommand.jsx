@@ -659,7 +659,7 @@ export default function GlobalQuickAiCommand({
         ref={triggerBtnRef}
         type="button"
         onClick={togglePopover}
-        className={`header-icon-btn w-9 h-9 rounded-xl border border-solid flex items-center justify-center cursor-pointer relative transition shadow-xs ${
+        className={`header-icon-btn lux-ai-ring w-9 h-9 rounded-xl border border-solid flex items-center justify-center cursor-pointer relative transition shadow-xs ${
           isListening
             ? 'border-red-500 bg-red-500 text-white'
             : isOpen

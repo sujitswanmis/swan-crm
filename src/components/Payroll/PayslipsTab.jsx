@@ -6,14 +6,8 @@ import { FileText, Printer, CheckCircle2, UserCheck } from 'lucide-react';
 import { formatINR, formatISTDate, getMonthLabel } from '@/lib/payrollCalculations';
 import { getPayrollRunDetails, markPayslipItemPaid } from '@/app/actions/payroll';
 
-const inputStyle = {
-  padding: '7px 10px',
-  borderRadius: 8,
-  border: '1px solid var(--spc-view-border, #cbd5e1)',
-  fontSize: 13,
-  background: 'var(--spc-view-surface, #fff)',
-  color: 'var(--spc-view-ink, #0f172a)',
-};
+const inputBaseCls =
+  'box-border px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-[13px] bg-surface text-ink placeholder:text-muted focus:outline-none focus:border-accent';
 
 export default function PayslipsTab({
   tenantId,
@@ -94,27 +88,19 @@ export default function PayslipsTab({
   }, [runItems, search]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="flex flex-col gap-3.5">
       {/* Toggle Bar */}
-      <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 8 }}>
+      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 flex justify-between items-center flex-wrap gap-2.5">
+        <div className="flex gap-2 flex-wrap">
           {!isSelfOnly && (
             <button
               type="button"
               onClick={() => setViewMode('all')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 13px',
-                borderRadius: 8,
-                border: viewMode === 'all' ? '1px solid #0f766e' : '1px solid var(--spc-view-border, #cbd5e1)',
-                background: viewMode === 'all' ? '#f0fdfa' : 'transparent',
-                color: viewMode === 'all' ? '#0f766e' : 'var(--spc-view-ink, #334155)',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
+              className={`inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+                viewMode === 'all'
+                  ? 'border-teal-700/50 dark:border-teal-400/50 bg-teal-500/12 text-teal-700 dark:text-teal-300'
+                  : 'border-line-strong bg-transparent hover:bg-raised text-ink'
+              }`}
             >
               <FileText size={14} /> Company Payslips
             </button>
@@ -122,27 +108,19 @@ export default function PayslipsTab({
           <button
             type="button"
             onClick={() => setViewMode('mine')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 13px',
-              borderRadius: 8,
-              border: viewMode === 'mine' ? '1px solid #0f766e' : '1px solid var(--spc-view-border, #cbd5e1)',
-              background: viewMode === 'mine' ? '#f0fdfa' : 'transparent',
-              color: viewMode === 'mine' ? '#0f766e' : 'var(--spc-view-ink, #334155)',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            className={`inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+              viewMode === 'mine'
+                ? 'border-teal-700/50 dark:border-teal-400/50 bg-teal-500/12 text-teal-700 dark:text-teal-300'
+                : 'border-line-strong bg-transparent hover:bg-raised text-ink'
+            }`}
           >
             <UserCheck size={14} /> My Payslips ({myPayslips.length})
           </button>
         </div>
 
         {viewMode === 'all' && !isSelfOnly && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} style={{ ...inputStyle, minWidth: 210 }}>
+          <div className="flex gap-2 flex-wrap w-full sm:w-auto">
+            <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className={`${inputBaseCls} w-full sm:w-auto sm:min-w-[210px]`}>
               {runs.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.run_code} · {getMonthLabel(r.year, r.month)} ({r.status})
@@ -154,7 +132,7 @@ export default function PayslipsTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search employee or slip #..."
-              style={{ ...inputStyle, width: 200 }}
+              className={`${inputBaseCls} w-full sm:w-[200px]`}
             />
           </div>
         )}
@@ -162,37 +140,43 @@ export default function PayslipsTab({
 
       {/* Employee Self-Service View */}
       {viewMode === 'mine' ? (
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
-          <h3 style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>
+        <div className="bg-surface border border-solid border-line rounded-xl p-4">
+          <h3 className="m-0 mb-3 text-[15px] font-bold text-ink">
             My Salary Payslips (Locked & Paid)
           </h3>
           {myPayslips.length === 0 ? (
-            <div style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+            <div className="p-7 text-center text-muted text-[13px]">
               No locked or disbursed payslips available for your account yet.
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-3">
               {myPayslips.map((it) => {
                 const r = it.payroll_runs || {};
                 return (
-                  <div key={it.id} style={{ border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontSize: 14 }}>{getMonthLabel(r.year, r.month)}</strong>
-                      <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: it.payment_status === 'PAID' ? '#dcfce7' : '#fef3c7', color: it.payment_status === 'PAID' ? '#15803d' : '#b45309' }}>
+                  <div key={it.id} className="border border-solid border-line bg-surface rounded-[10px] p-3.5 flex flex-col gap-2 min-w-0">
+                    <div className="flex justify-between items-center gap-2">
+                      <strong className="text-sm text-ink tabular-nums">{getMonthLabel(r.year, r.month)}</strong>
+                      <span
+                        className={`text-[10px] font-bold px-[7px] py-0.5 rounded-full whitespace-nowrap border border-solid ${
+                          it.payment_status === 'PAID'
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                            : 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25'
+                        }`}
+                      >
                         {it.payment_status}
                       </span>
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>
+                    <div className="text-[11px] text-muted tabular-nums">
                       Slip #: {it.payslip_number || r.run_code} · Paid Days: {it.payable_days}/{it.days_in_month}
                     </div>
-                    <div style={{ fontSize: 20, fontWeight: 800, color: '#0f766e' }}>{formatINR(it.net_payable)}</div>
-                    <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>
+                    <div className="text-xl font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">{formatINR(it.net_payable)}</div>
+                    <div className="text-[11px] text-muted tabular-nums">
                       Gross {formatINR(it.gross_earnings)} · Deductions {formatINR(it.total_deductions)}
                     </div>
                     <button
                       type="button"
                       onClick={() => onOpenPayslip(it, r)}
-                      style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '7px 12px', borderRadius: 8, border: 'none', background: '#0f766e', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                      className="mt-1 inline-flex items-center justify-center gap-1.5 px-3 py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
                     >
                       <Printer size={13} /> View / Download PDF
                     </button>
@@ -204,53 +188,61 @@ export default function PayslipsTab({
         </div>
       ) : (
         /* HR / Admin All Payslips Table */
-        <div style={{ background: 'var(--spc-view-surface, #fff)', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 12, padding: 16 }}>
+        <div className="bg-surface border border-solid border-line rounded-xl p-4">
           {loading ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>Loading payslips...</div>
+            <div className="p-6 text-center text-muted text-[13px]">Loading payslips...</div>
           ) : filteredRunItems.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)', fontSize: 13 }}>
+            <div className="p-6 text-center text-muted text-[13px]">
               No payslips found for the selected run.
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div className="overflow-x-auto">
               <MobileTableView id="Payroll/Payslips-1" hideToggle={false}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+              <table className="w-full border-collapse text-xs text-ink">
                 <thead>
-                  <tr style={{ borderBottom: '2px solid var(--spc-view-border, #e2e8f0)', textAlign: 'left', color: 'var(--spc-view-muted, #64748b)' }}>
-                    <th style={{ padding: '8px 10px' }}>Slip # / Employee</th>
-                    <th style={{ padding: '8px 10px' }}>Dept</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'center' }}>Payable Days</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Gross</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Deductions</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Net Pay</th>
-                    <th style={{ padding: '8px 10px' }}>Payout / UTR</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}>Actions</th>
+                  <tr className="border-0 border-b-2 border-solid border-line text-left text-muted">
+                    <th className="px-2.5 py-2 font-semibold whitespace-nowrap">Slip # / Employee</th>
+                    <th className="px-2.5 py-2 font-semibold whitespace-nowrap">Dept</th>
+                    <th className="px-2.5 py-2 font-semibold text-center whitespace-nowrap">Payable Days</th>
+                    <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Gross</th>
+                    <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Deductions</th>
+                    <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Net Pay</th>
+                    <th className="px-2.5 py-2 font-semibold whitespace-nowrap">Payout / UTR</th>
+                    <th className="px-2.5 py-2 font-semibold text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredRunItems.map((it) => (
-                    <tr key={it.id} style={{ borderBottom: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: '9px 10px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--spc-view-ink, #0f172a)' }}>{it.emp_name}</div>
-                        <div style={{ fontSize: 10, color: 'var(--spc-view-muted, #64748b)' }}>{it.payslip_number || 'DRAFT'} · {it.emp_code || it.emp_email}</div>
+                    <tr key={it.id} className="border-0 border-b border-solid border-line hover:bg-raised/60 transition-colors">
+                      <td className="px-2.5 py-[9px]">
+                        <div className="font-bold text-ink">{it.emp_name}</div>
+                        <div className="text-[10px] text-muted tabular-nums">{it.payslip_number || 'DRAFT'} · {it.emp_code || it.emp_email}</div>
                       </td>
-                      <td style={{ padding: '9px 10px' }}>{it.department}</td>
-                      <td style={{ padding: '9px 10px', textAlign: 'center' }}>{it.payable_days} / {it.days_in_month}</td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right' }}>{formatINR(it.gross_earnings)}</td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right', color: '#dc2626' }}>{formatINR(it.total_deductions)}</td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 800, color: '#0f766e' }}>{formatINR(it.net_payable)}</td>
-                      <td style={{ padding: '9px 10px', fontSize: 11 }}>
-                        <span style={{ fontWeight: 700, color: it.payment_status === 'PAID' ? '#15803d' : it.is_on_hold ? '#b91c1c' : '#64748b' }}>
+                      <td className="px-2.5 py-[9px]">{it.department}</td>
+                      <td className="px-2.5 py-[9px] text-center tabular-nums whitespace-nowrap">{it.payable_days} / {it.days_in_month}</td>
+                      <td className="px-2.5 py-[9px] text-right tabular-nums whitespace-nowrap">{formatINR(it.gross_earnings)}</td>
+                      <td className="px-2.5 py-[9px] text-right text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap">{formatINR(it.total_deductions)}</td>
+                      <td className="px-2.5 py-[9px] text-right font-extrabold text-teal-700 dark:text-teal-300 tabular-nums whitespace-nowrap">{formatINR(it.net_payable)}</td>
+                      <td className="px-2.5 py-[9px] text-[11px]">
+                        <span
+                          className={`font-bold ${
+                            it.payment_status === 'PAID'
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : it.is_on_hold
+                                ? 'text-rose-700 dark:text-rose-300'
+                                : 'text-muted'
+                          }`}
+                        >
                           {it.is_on_hold ? 'HOLD' : it.payment_status}
                         </span>
-                        {it.payment_utr && <div style={{ fontSize: 10, color: '#64748b' }}>{it.payment_utr} · {formatISTDate(it.paid_at)}</div>}
+                        {it.payment_utr && <div className="text-[10px] text-muted tabular-nums">{it.payment_utr} · {formatISTDate(it.paid_at)}</div>}
                       </td>
-                      <td style={{ padding: '9px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="px-2.5 py-[9px] text-right whitespace-nowrap">
                         {canManage && it.payment_status !== 'PAID' && runDetail && ['LOCKED', 'DISBURSED'].includes(runDetail.status) && (
                           <button
                             type="button"
                             onClick={() => handleMarkPaid(it)}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 9px', borderRadius: 6, border: '1px solid #15803d', background: 'transparent', color: '#15803d', fontSize: 11, fontWeight: 700, cursor: 'pointer', marginRight: 6 }}
+                            className="inline-flex items-center gap-1 px-[9px] py-1 rounded-md border border-solid border-emerald-700/50 dark:border-emerald-400/50 bg-transparent hover:bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer mr-1.5 transition-colors"
                           >
                             <CheckCircle2 size={12} /> {it.is_on_hold ? 'Release & Pay' : 'Mark Paid'}
                           </button>
@@ -258,7 +250,7 @@ export default function PayslipsTab({
                         <button
                           type="button"
                           onClick={() => onOpenPayslip(it, runDetail)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 9px', borderRadius: 6, border: '1px solid #0f766e', background: '#0f766e', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                          className="inline-flex items-center gap-1 px-[9px] py-1 rounded-md border border-solid border-teal-700 dark:border-teal-600 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[11px] font-bold cursor-pointer transition-colors"
                         >
                           <Printer size={12} /> PDF
                         </button>

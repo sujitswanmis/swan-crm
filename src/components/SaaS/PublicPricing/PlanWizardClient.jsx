@@ -1,0 +1,193 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { readOrder, signupPath } from '@/lib/saasCommercial';
+import Link from 'next/link';
+import { runPublicPlanRecommendation } from '@/app/actions/saasPublic';
+import { PublicNav } from './PublicPricingClient';
+import s from './PublicPricing.module.css';
+
+const fmt = v => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(v || 0));
+
+const TOGGLES = [
+  ['needsAttendance', 'Normal Attendance'],
+  ['needsGeoAttendance', 'Geo Attendance (Radius)'],
+  ['needsLiveTracking', 'Live GPS / Field Force'],
+  ['needsCrm', 'Lead Management (CRM)'],
+  ['needsCalling', 'Cloud Calling'],
+  ['needsParty', 'Party Master'],
+  ['needsOrders', 'Daily Order Follow-up'],
+  ['needsComplaints', 'Complaint Management'],
+  ['needsWhatsapp', 'WhatsApp Official'],
+  ['needsRecruitment', 'Recruiter / ATS'],
+  ['needsPayroll', 'Payroll & Salary'],
+  ['needsCompliance', 'Compliance & Assets'],
+  ['needsGst', 'Billing & GST Book'],
+  ['needsAudit', 'Roles / Org Audit Logs'],
+  ['needsAiChat', 'AI Chat & Knowledge Base'],
+  ['needsAiVoice', 'AI Voice Call Center'],
+];
+
+export default function PlanWizardClient({ catalog, embedded = false, initialMode = '', initialPlanId = '', initialMonths = 12, onSelectOrder = null }) {
+  const [answers, setAnswers] = useState({
+    businessType: 'Distribution / Dealer Network',
+    expectedGrowth: 'MODERATE',
+    employees: 15, branches: 3, months: [1, 3, 6, 12].includes(Number(initialMonths)) ? Number(initialMonths) : 12,
+    needsCrm: initialMode !== 'custom', needsAttendance: initialMode !== 'custom', needsCalling: false,
+  });
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(()=>{
+    const params = embedded ? new URLSearchParams() : new URLSearchParams(location.search);
+    const modeParam = embedded ? initialMode : params.get('mode');
+    const monthsParam = Number(embedded ? initialMonths : params.get('months'));
+    const validMonths = [1, 3, 6, 12].includes(monthsParam) ? monthsParam : null;
+    const planParam = embedded ? initialPlanId : params.get('plan');
+    if (!planParam && modeParam === 'custom') {
+      const timer = setTimeout(() => setAnswers(a => ({
+        ...a,
+        ...(validMonths ? { months: validMonths } : {}),
+        needsCrm: false,
+        needsAttendance: false,
+        requiredFeatures: [],
+        baseName: '',
+      })), 0);
+      return () => clearTimeout(timer);
+    }
+    if (!planParam) {
+      if (validMonths && !embedded) {
+        const timer = setTimeout(() => setAnswers(a => ({ ...a, months: validMonths })), 0);
+        return () => clearTimeout(timer);
+      }
+      return;
+    }
+    try {
+      const input = embedded ? { planId: planParam, users: 15, branches: 3, months: Number(initialMonths) || 12 } : readOrder(params);
+      const base = catalog.plans.find(p => p.id === input.planId);
+      if (!base) return;
+      const requiredFeatures = Object.keys(base.access || {}).filter(key => base.access[key] === 'included');
+      const timer = setTimeout(() => setAnswers(a => ({ ...a, employees: input.users, branches: input.branches, months: input.months,
+        needsCrm: false, needsAttendance: false, requiredFeatures, baseName: base.name })), 0);
+      return () => clearTimeout(timer);
+    } catch { /* Keep the editable defaults for invalid links. */ }
+  }, [catalog, embedded, initialMode, initialPlanId, initialMonths]);
+
+  async function calculate(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const res = await runPublicPlanRecommendation(answers);
+      if (!res?.success) { setError(res?.error || 'Could not compute recommendation.'); return; }
+      setResult(res.recommendation);
+    } finally { setBusy(false); }
+  }
+
+  const content = (
+    <>
+      {!embedded && (
+        <section className={s.hero}>
+          <h1>Build Your Plan — Smart Recommendation</h1>
+          <p>Select your team size, branches and required modules. We compare Fixed, Custom and Hybrid options without silently dropping any required feature.</p>
+        </section>
+      )}
+
+      <form onChange={()=>setResult(null)} onSubmit={calculate} className={s.card}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+          <label className={s.field}>Business Type
+            <select value={answers.businessType} onChange={e => setAnswers({ ...answers, businessType: e.target.value })}>
+              <option>Distribution / Dealer Network</option>
+              <option>Manufacturing</option>
+              <option>Services / Agency</option>
+              <option>Retail / Multi-branch</option>
+              <option>Sales / Call Center</option>
+            </select>
+          </label>
+          <label className={s.field}>Expected 12m Growth
+            <select value={answers.expectedGrowth} onChange={e => setAnswers({ ...answers, expectedGrowth: e.target.value })}>
+              <option value="STEADY">Steady</option>
+              <option value="MODERATE">Moderate (2x)</option>
+              <option value="HIGH">High (3x+)</option>
+            </select>
+          </label>
+          <label className={s.field}>Employees
+            <input type="number" min="1" max="10000" value={answers.employees} onChange={e => setAnswers({ ...answers, employees: Math.max(1, Number(e.target.value) || 1) })} />
+          </label>
+          <label className={s.field}>Branches incl. HQ
+            <input type="number" min="1" max="1000" value={answers.branches} onChange={e => setAnswers({ ...answers, branches: Math.max(1, Number(e.target.value) || 1) })} />
+          </label>
+          <label className={s.field}>Billing Cycle
+            <select value={answers.months} onChange={e => setAnswers({ ...answers, months: Number(e.target.value) })}>
+              {(catalog.cycles || []).map(c => <option key={c.months} value={c.months}>{c.name} ({c.discount}% off)</option>)}
+            </select>
+          </label>
+        </div>
+        <div className={s.grid}>
+          {answers.baseName && <p>Keeping all features from {answers.baseName}. <button type="button" onClick={()=>setAnswers({...answers,requiredFeatures:[],baseName:''})}>Clear base</button></p>}
+          {TOGGLES.map(([key, label]) => (
+            <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
+              <input type="checkbox" checked={Boolean(answers[key])} onChange={e => setAnswers({ ...answers, [key]: e.target.checked })} />
+              {label}
+            </label>
+          ))}
+        </div>
+        <button type="submit" className={s.ctaPrimary} disabled={busy}>
+          {busy ? 'Analyzing plans…' : 'Calculate Best Fixed / Custom / Hybrid'}
+        </button>
+      </form>
+
+      {error && <p role="alert" className={s.note}>{error}</p>}
+
+      {result && (
+        <section className={s.section}>
+          <p className={s.note}>{result.reason}</p>
+          <div className={s.grid}>
+            {[
+              ['Lowest Eligible Option', result.lowestEligible],
+              ['Recommended Growth', result.recommendedGrowth],
+              ['Best Fixed Plan', result.bestFixed],
+              ['Best Hybrid Option', result.bestHybrid],
+              ['Custom Per-Module', result.bestCustom],
+            ].filter(([, v]) => Boolean(v)).map(([title, item]) => (
+              <article key={title} className={`${s.card} ${item === result.lowestEligible ? s.featured : ''}`}>
+                <span className={s.pill} style={{ margin: 0 }}>{title}</span>
+                <h3>{item.quote.name} ({item.mode})</h3>
+                <div className={s.price}>{fmt(item.quote.total)}</div>
+                <p className={s.muted}>{item.quote.cycle} incl. 18% GST preview · {item.quote.pack?.mix || 'Included branches'}</p>
+                {onSelectOrder ? (
+                  <button
+                    type="button"
+                    className={s.ctaPrimary}
+                    onClick={() => onSelectOrder({
+                      planId: item.planId,
+                      users: item.quote.users,
+                      branches: item.quote.branches,
+                      months: result.inputs.months,
+                      quantities: item.quantities || {},
+                    })}
+                  >
+                    Use This Plan
+                  </button>
+                ) : (
+                  <Link href={signupPath({planId:item.planId,users:item.quote.users,branches:item.quote.branches,months:result.inputs.months,quantities:item.quantities||{}})} className={s.ctaPrimary}>
+                    Select &amp; Sign Up
+                  </Link>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+
+  if (embedded) return <div>{content}</div>;
+
+  return (
+    <div className={s.page}>
+      <PublicNav />
+      <main className={s.container}>{content}</main>
+    </div>
+  );
+}

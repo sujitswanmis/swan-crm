@@ -1849,6 +1849,24 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
 
   for (const item of queue) {
     try {
+      if (item.entityType === 'saas_tenant_change') {
+        const actor = (await supabaseClient.auth.getUser()).data?.user?.id;
+        if (!actor || actor !== item.payload?.actor) continue;
+        const { replayTenantChange } = await import('./saasTenantLocalDb');
+        await replayTenantChange(item.payload);
+        await removeQueueItem(item.queueId, item);
+        successCount++;
+        continue;
+      }
+      if (item.entityType === 'saas_plan_catalog') {
+        const actor = (await supabaseClient.auth.getUser()).data?.user?.id;
+        if (!actor || actor !== item.payload?.actor) continue;
+        const { replayPlanChange } = await import('./saasPlanLocalDb');
+        await replayPlanChange(item.payload);
+        await removeQueueItem(item.queueId, item);
+        successCount++;
+        continue;
+      }
       if (item.entityType === 'call_contacts') {
         contactsQueueUser ??= (await supabaseClient.auth.getUser()).data?.user?.id || '';
         if (!contactsQueueUser || contactsQueueUser !== item.payload?.scope?.userId) continue;

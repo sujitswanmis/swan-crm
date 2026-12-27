@@ -77,9 +77,28 @@ function LoginFormContent() {
   const [loginOtpSuccessMsg, setLoginOtpSuccessMsg] = useState(null);
   const [loginOtpChallenge, setLoginOtpChallenge] = useState(null);
   const [loginOtpCooldown, setLoginOtpCooldown] = useState(0);
+  const [otpVerifiedUserId, setOtpVerifiedUserId] = useState(null);
+  const [otpCompleting, setOtpCompleting] = useState(false);
+  const [otpStatus, setOtpStatus] = useState('idle'); // 'idle' | 'verifying' | 'verified' | 'failed'
+  const [otpShaking, setOtpShaking] = useState(false);
   const loginOtpBusy = useRef(false);
   const loginOtpResendAt = useRef(0);
+  const otpShakeTimerRef = useRef(null);
+  const lastAutoVerifiedRef = useRef('');
   const loginOtpLength = loginOtpChallenge?.otpLength || 6;
+
+  useEffect(() => () => {
+    if (otpShakeTimerRef.current) clearTimeout(otpShakeTimerRef.current);
+  }, []);
+
+  const triggerOtpShake = () => {
+    setOtpShaking(false);
+    if (otpShakeTimerRef.current) clearTimeout(otpShakeTimerRef.current);
+    requestAnimationFrame(() => {
+      setOtpShaking(true);
+      otpShakeTimerRef.current = setTimeout(() => setOtpShaking(false), 450);
+    });
+  };
 
   useEffect(() => {
     if (loginOtpCooldown <= 0) return;
@@ -284,43 +303,75 @@ function LoginFormContent() {
     }
   };
 
-  const handleVerifyLoginOtp = async () => {
+  const handleVerifyLoginOtp = async (codeOverride = null) => {
+    const codeToVerify = typeof codeOverride === 'string' ? codeOverride : loginOtp;
     if (loginOtpBusy.current) return;
     if (!loginOtpChallenge || loginOtpChallenge.email !== email.trim().toLowerCase()) {
       setError('Please request a login code for this email address.');
       return;
     }
-    if (!new RegExp(`^\\d{${loginOtpLength}}$`).test(loginOtp)) {
+    if (!new RegExp(`^\\d{${loginOtpLength}}$`).test(codeToVerify)) {
       setError(`Please enter the ${loginOtpLength}-digit login verification code sent to your email.`);
       return;
     }
 
+    lastAutoVerifiedRef.current = `${loginOtpChallenge.verificationEmail}:${codeToVerify}`;
     loginOtpBusy.current = true;
     setLoginOtpLoading(true);
+    setOtpStatus('verifying');
     setError(null);
 
     // Verify the provider-issued OTP directly; no process-local cache or token handoff.
     try {
       const { data, error: verifyError } = await supabase.auth.verifyOtp({
         email: loginOtpChallenge.verificationEmail,
-        token: loginOtp,
+        token: codeToVerify,
         type: 'email'
       });
 
       if (verifyError || !data?.user || !data?.session) {
+        setOtpStatus('failed');
+        triggerOtpShake();
         setError(verifyError?.code === 'otp_expired'
           ? 'This code is invalid or expired. Use the latest email code, or request a new one.'
           : verifyError?.message || 'Authentication failed. Please try again.');
         return;
       }
 
-      // Success! Proceed to redirect
-      await completeLoginFlow(data.user.id);
+      // Show genuine verified animation before user clicks Login
+      setLoginOtpSuccessMsg(null);
+      setError(null);
+      setOtpStatus('verified');
+      setOtpVerifiedUserId(data.user.id);
     } catch (authErr) {
+      setOtpStatus('failed');
+      triggerOtpShake();
       setError(authErr.message || 'Login failed. Please try again.');
     } finally {
       loginOtpBusy.current = false;
       setLoginOtpLoading(false);
+    }
+  };
+
+  // Auto-verify immediately once the full OTP code is typed or pasted
+  useEffect(() => {
+    if (mode !== 'login' || loginMethod !== 'otp' || loginOtpStep !== 2) return;
+    if (otpVerifiedUserId || !loginOtpChallenge || loginOtpBusy.current) return;
+    if (loginOtp.length !== loginOtpLength || !new RegExp(`^\\d{${loginOtpLength}}$`).test(loginOtp)) return;
+    const attemptKey = `${loginOtpChallenge.verificationEmail}:${loginOtp}`;
+    if (lastAutoVerifiedRef.current === attemptKey) return;
+    handleVerifyLoginOtp(loginOtp);
+  }, [mode, loginMethod, loginOtpStep, loginOtp, loginOtpLength, loginOtpChallenge, otpVerifiedUserId]);
+
+  const handleContinueAfterOtp = async () => {
+    if (!otpVerifiedUserId || otpCompleting) return;
+    setOtpCompleting(true);
+    setError(null);
+    try {
+      await completeLoginFlow(otpVerifiedUserId);
+    } catch (authErr) {
+      setOtpCompleting(false);
+      setError(authErr.message || 'Login failed. Please try again.');
     }
   };
 
@@ -422,9 +473,11 @@ function LoginFormContent() {
           <div className={styles.modeSwitch}>
             <button
               type="button"
-              disabled={loginOtpLoading}
+              disabled={loginOtpLoading || otpCompleting}
               onClick={() => {
                 setLoginMethod('password');
+                setOtpVerifiedUserId(null);
+                setOtpCompleting(false);
                 setError(null);
               }}
               className={styles.modeButton}
@@ -435,7 +488,7 @@ function LoginFormContent() {
 
             <button
               type="button"
-              disabled={loginOtpLoading}
+              disabled={loginOtpLoading || otpCompleting}
               onClick={() => {
                 setLoginMethod('otp');
                 setError(null);
@@ -443,6 +496,8 @@ function LoginFormContent() {
                 setLoginOtpSuccessMsg(null);
                 setLoginOtpChallenge(null);
                 setLoginOtp('');
+                setOtpVerifiedUserId(null);
+                setOtpCompleting(false);
               }}
               className={styles.modeButton}
               aria-pressed={loginMethod === 'otp'}
@@ -624,6 +679,31 @@ function LoginFormContent() {
                   {loginOtpLoading ? 'Sending Login Code...' : loginOtpCooldown > 0 ? `Send again in ${formatLoginWaitTime(loginOtpCooldown)}` : 'Send Login OTP'}
                 </button>
               </div>
+            ) : otpVerifiedUserId ? (
+              <div className={styles.verifiedPanel} role="status" aria-live="polite">
+                <div className={styles.verifiedBadgeWrap}>
+                  <span className={styles.verifiedRipple} aria-hidden="true" />
+                  <span className={styles.verifiedCircle} aria-hidden="true">
+                    <svg viewBox="0 0 52 52" className={styles.verifiedSvg}>
+                      <path className={styles.verifiedCheck} d="M14 27.5 L22.5 36 L38.5 18" />
+                    </svg>
+                  </span>
+                </div>
+                <h2 className={styles.verifiedTitle}>Email OTP Verified!</h2>
+                <p className={styles.verifiedSub}>
+                  Identity confirmed for <strong>{email}</strong>
+                </p>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={handleContinueAfterOtp}
+                  disabled={otpCompleting}
+                  className={`${styles.primary} ${styles.verifiedBtn}`}
+                >
+                  {otpCompleting ? <RefreshCw size={16} className="animate-spin" /> : <UserCheck size={16} />}
+                  {otpCompleting ? 'Entering Workspace...' : 'Login to Workspace'}
+                </button>
+              </div>
             ) : (
               <div className={styles.formStack}>
                 <div>
@@ -631,30 +711,91 @@ function LoginFormContent() {
                     <label htmlFor="login-otp" className={styles.label}>Enter {loginOtpLength}-Digit Login OTP *</label>
                     <button
                       type="button"
-                      onClick={handleRequestLoginOtp}
+                      onClick={() => {
+                        lastAutoVerifiedRef.current = '';
+                        setOtpStatus('idle');
+                        setOtpVerifiedUserId(null);
+                        setLoginOtp('');
+                        handleRequestLoginOtp();
+                      }}
                       disabled={loginOtpLoading || loginOtpCooldown > 0}
                       className={styles.textButton}
                     >
                       {loginOtpCooldown > 0 ? `Resend in ${formatLoginWaitTime(loginOtpCooldown)}` : 'Resend Code'}
                     </button>
                   </div>
-                  <input
-                    id="login-otp"
-                    type="text"
-                    maxLength={loginOtpLength}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    disabled={loginOtpLoading}
-                    value={loginOtp}
-                    onChange={(e) => setLoginOtp(e.target.value.replace(/\D/g, ''))}
-                    onPaste={(e) => {
-                      e.preventDefault();
-                      setLoginOtp(e.clipboardData.getData('text').replace(/\D/g, '').slice(0, loginOtpLength));
-                    }}
-                    placeholder={`Enter ${loginOtpLength}-digit OTP`}
-                    autoFocus
-                    className={`${styles.field} ${styles.codeField}`}
-                  />
+                  <div className={otpShaking ? styles.otpShake : undefined}>
+                    <input
+                      id="login-otp"
+                      type="text"
+                      maxLength={loginOtpLength}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      disabled={loginOtpLoading}
+                      value={loginOtp}
+                      aria-invalid={otpStatus === 'failed'}
+                      onChange={(e) => {
+                        const next = e.target.value.replace(/\D/g, '');
+                        if (otpStatus === 'failed') {
+                          setOtpStatus('idle');
+                          setError(null);
+                        }
+                        if (next.length < loginOtpLength) {
+                          lastAutoVerifiedRef.current = '';
+                        }
+                        setLoginOtp(next);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && loginOtp.length === loginOtpLength && !loginOtpLoading) {
+                          e.preventDefault();
+                          lastAutoVerifiedRef.current = '';
+                          handleVerifyLoginOtp(loginOtp);
+                        }
+                      }}
+                      onPaste={(e) => {
+                        e.preventDefault();
+                        const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, loginOtpLength);
+                        setOtpStatus('idle');
+                        setError(null);
+                        lastAutoVerifiedRef.current = '';
+                        setLoginOtp(pasted);
+                      }}
+                      placeholder={`Enter ${loginOtpLength}-digit OTP`}
+                      autoFocus
+                      className={`${styles.field} ${styles.codeField} ${otpStatus === 'failed' ? styles.codeFieldFailed : ''}`}
+                    />
+                  </div>
+                  <div className={styles.otpProgressRow} role="status" aria-live="polite">
+                    <div className={styles.otpProgressTrack} aria-hidden="true">
+                      <span
+                        className={
+                          otpStatus === 'failed'
+                            ? styles.otpProgressFillFailed
+                            : otpStatus === 'verifying' || loginOtp.length === loginOtpLength
+                              ? styles.otpProgressFillReady
+                              : styles.otpProgressFill
+                        }
+                        style={{ width: `${Math.min(100, (loginOtp.length / loginOtpLength) * 100)}%` }}
+                      />
+                    </div>
+                    <span
+                      className={
+                        otpStatus === 'failed'
+                          ? styles.otpHintFailed
+                          : otpStatus === 'verifying'
+                            ? styles.otpHintVerifying
+                            : loginOtp.length === loginOtpLength
+                              ? styles.otpHintReady
+                              : styles.otpHint
+                      }
+                    >
+                      {otpStatus === 'verifying'
+                        ? 'Verifying…'
+                        : otpStatus === 'failed'
+                          ? '✗ Failed — try again'
+                          : `${loginOtp.length} / ${loginOtpLength} digits`}
+                    </span>
+                  </div>
                   <div className={styles.recipient}>
                     <span>Sent to: <strong>{email}</strong></span>
                     <button
@@ -665,6 +806,10 @@ function LoginFormContent() {
                         setLoginOtp('');
                         setLoginOtpChallenge(null);
                         setLoginOtpSuccessMsg(null);
+                        setOtpVerifiedUserId(null);
+                        setOtpCompleting(false);
+                        setOtpStatus('idle');
+                        lastAutoVerifiedRef.current = '';
                         setError(null);
                       }}
                       className={styles.textButton}
@@ -676,12 +821,17 @@ function LoginFormContent() {
 
                 <button
                   type="button"
-                  onClick={handleVerifyLoginOtp}
-                  disabled={loginOtpLoading || !loginOtpChallenge || loginOtp.length !== loginOtpLength}
+                  onClick={() => {
+                    if (otpStatus === 'failed' && loginOtp.length === loginOtpLength) {
+                      lastAutoVerifiedRef.current = '';
+                      handleVerifyLoginOtp(loginOtp);
+                    }
+                  }}
+                  disabled={loginOtpLoading || !loginOtpChallenge || loginOtp.length !== loginOtpLength || otpStatus !== 'failed'}
                   className={styles.primary}
                 >
                   {loginOtpLoading ? <RefreshCw size={16} className="animate-spin" /> : <UserCheck size={16} />}
-                  {loginOtpLoading ? 'Verifying Code...' : 'Verify & Sign In'}
+                  {loginOtpLoading ? 'Verifying OTP...' : otpStatus === 'failed' ? 'Retry Verification' : 'Login'}
                 </button>
               </div>
             )}

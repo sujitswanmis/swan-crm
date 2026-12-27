@@ -1,4 +1,5 @@
 'use client';
+import SubscriptionEntry from '@/components/SaaS/SubscriptionEntry';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
@@ -910,6 +911,7 @@ export default function WorkspaceHome({
             <h1 className="spc-home-title text-base leading-tight font-extrabold m-0 tracking-tight text-[var(--spc-home-text,var(--text-primary,#0f172a))] sm:whitespace-nowrap break-words min-w-0">
               {istGreeting}, {userName || 'Colleague'}!
             </h1>
+            {!isMasterAdminUser && <SubscriptionEntry role={userRole} access={moduleAccess} />}
           </div>
           <div className="spc-home-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted min-w-0">
             <span className="spc-home-lead-sep opacity-40">•</span>
@@ -1098,7 +1100,7 @@ export default function WorkspaceHome({
       })()}
 
       {/* 3. Personalized Widget Cards Grid */}
-      <div className="spc-home-widgets grid grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-3.5">
+      <div className="spc-home-widgets lux-stagger grid grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-3.5">
         {/* 👑 EXCLUSIVE MASTER ADMIN COMMAND CENTER (Strictly Master Admin Only) */}
         {isMasterAdminUser && isWidgetVisible('master_command_center') && (
           <div className="col-span-full rounded-2xl border border-solid border-amber-500/30 bg-gradient-to-br from-amber-500/[0.07] via-surface to-indigo-500/[0.06] p-5 shadow-[0_2px_10px_rgba(217,119,6,0.08)] flex flex-col gap-4">

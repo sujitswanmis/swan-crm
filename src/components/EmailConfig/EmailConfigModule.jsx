@@ -1501,6 +1501,7 @@ export default function EmailConfigModule({
                 <span style={{
                   fontSize: '0.74rem',
                   fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
                   padding: '0.2rem 0.6rem',
                   borderRadius: '6px',
                   background: (!isUnlimitedQuota && smtpAccounts.length >= smtpLimit) ? '#fef2f2' : '#ecfdf5',
@@ -3139,7 +3140,7 @@ export default function EmailConfigModule({
         <div className="card" style={{ padding: '0.75rem', borderRadius: '12px' }}>
           
           {/* Top Realtime Tracking Analytics Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div className="lux-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
             {(() => {
               const totalDispatched = logs.length;
               const openedLogs = logs.filter(l => l.opened_at || (l.open_count && l.open_count > 0));
@@ -3154,7 +3155,7 @@ export default function EmailConfigModule({
                       <Send size={14} style={{ color: 'var(--accent-color)' }} />
                       <span>Total Dispatched</span>
                     </div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 700, marginTop: '0.35rem', color: 'var(--text-primary)' }}>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: '0.35rem', color: 'var(--text-primary)' }}>
                       {totalDispatched}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
@@ -3167,7 +3168,7 @@ export default function EmailConfigModule({
                       <Eye size={14} style={{ color: '#16a34a' }} />
                       <span>Opens Recorded</span>
                     </div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 700, marginTop: '0.35rem', color: '#15803d' }}>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: '0.35rem', color: '#15803d' }}>
                       {openedLogs.length} <span style={{ fontSize: '0.85rem', fontWeight: 600, opacity: 0.85 }}>({openRate}%)</span>
                     </div>
                     <div style={{ fontSize: '0.72rem', color: '#166534', marginTop: '0.15rem' }}>
@@ -3180,7 +3181,7 @@ export default function EmailConfigModule({
                       <MousePointer size={14} style={{ color: '#2563eb' }} />
                       <span>Clicks Recorded</span>
                     </div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 700, marginTop: '0.35rem', color: '#1d4ed8' }}>
+                    <div style={{ fontSize: '1.4rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: '0.35rem', color: '#1d4ed8' }}>
                       {clickedLogs.length} <span style={{ fontSize: '0.85rem', fontWeight: 600, opacity: 0.85 }}>({clickRate}%)</span>
                     </div>
                     <div style={{ fontSize: '0.72rem', color: '#1e40af', marginTop: '0.15rem' }}>

@@ -1023,7 +1023,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
       {/* Knowledge Availability Status Summary */}
       <div className="crm-saas-card p-5">
         <h4 className="text-sm font-bold text-view-text m-0 mb-3">Shared Knowledge Base Availability for Voice Calls</h4>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs lux-stagger">
           <div className="p-3.5 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-400">
             <div className="font-bold text-lg tabular-nums">{voiceEligibleDocs.length}</div>
             <div className="mt-0.5 font-medium">Active, Public &amp; Voice-Approved Docs</div>

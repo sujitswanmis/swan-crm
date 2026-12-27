@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import shellStyles from './CRMShell.module.css';
+import SubscriptionEntry from './SaaS/SubscriptionEntry';
 import dynamic from 'next/dynamic';
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS, integrationTabHref, resolveIntegrationTab } from '@/config/integrationsConfig';
 import {
@@ -25,7 +26,7 @@ import pkg from '../../package.json';
 import LeadTable, { MinimizedLeadProfiles, useMinimizedLeadProfiles } from '@/components/LeadTable';
 import GlobalSoftphoneWidget, { SoftphoneHeaderLauncher } from './CallCenter/GlobalSoftphoneWidget';
 import GlobalRecordingDownloader from './CallCenter/GlobalRecordingDownloader';
-import { isFeatureEntitled } from '@/utils/saasEntitlements';
+import { hasPaidPlanControls, isFeatureEntitled } from '@/utils/saasEntitlements';
 import SubscriptionExpiryBanner from './SaaS/SubscriptionExpiryBanner';
 import SubscriptionExpiredModal from './SaaS/SubscriptionExpiredModal';
 import AddonPurchaseModal from './SaaS/AddonPurchaseModal';
@@ -41,6 +42,7 @@ import WorkspaceSkeleton from './WorkspaceSkeleton';
 import SidebarSubmenu from './SidebarSubmenu';
 import ResponsiveTableResizer from './ResponsiveTableResizer';
 import GlobalSpotlightModal from './GlobalSearch/GlobalSpotlightModal';
+import MobileBottomDock from './MobileBottomDock';
 import SessionExpiryTracker from './SessionExpiryTracker';
 import OfflineSyncCenter from './OfflineSyncCenter';
 import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, pruneOldLeadGenerations, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, matchesLeadPreviewStage, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
@@ -55,6 +57,7 @@ import {
   getThemeConfigPermissions,
   getModulePermissions,
   canViewIntegrations,
+  planAllowsSubItem,
   isUserPlatformAllowed,
   isPlatformEntryAllowed,
   getActiveClientPlatformKey,
@@ -130,7 +133,7 @@ const SETTINGS_NAV_GROUPS = [
     items: [
       { id: 'business', label: 'Business Profile & Branches', icon: Building2, color: '#4f46e5' },
       { id: 'departments', label: 'Manage Departments', icon: Layers, color: '#6366f1' },
-      { id: 'subscription_billing', label: 'Plan & Billing History', icon: CreditCard, color: '#7c3aed' },
+      { id: 'subscription_billing', label: 'Subscription & Billing', icon: CreditCard, color: '#7c3aed' },
     ],
   },
   {
@@ -919,7 +922,12 @@ export default function CRMContainer({
     return false;
   });
   
-  const [moduleAccess, setModuleAccess] = useState(initialModuleAccess);
+  const [roleAccess, setModuleAccess] = useState(initialModuleAccess);
+  // Realtime role updates contain no billing data. Retain the server's paid
+  // tenant scope without writing billing flags back into role permissions.
+  const moduleAccess = useMemo(() => hasPaidPlanControls(tenantEntitlements)
+    ? { ...roleAccess, _tenantEntitlements: tenantEntitlements, _tenantId: tenantId }
+    : roleAccess, [roleAccess, tenantEntitlements, tenantId]);
   const [userEmail, setUserEmail] = useState(initialUserEmail);
 
   useEffect(() => {
@@ -1014,6 +1022,8 @@ export default function CRMContainer({
   });
   const effectiveTenantEntitlements = tenantEntitlements || moduleAccess?._tenantEntitlements || null;
   const effectiveTenantId = tenantId || moduleAccess?._tenantId || null;
+  const checkPaidPlan = !isMasterAdmin && hasPaidPlanControls(effectiveTenantEntitlements);
+  const planAllows = (id, sub) => !checkPaidPlan || planAllowsSubItem(effectiveTenantEntitlements, id, sub);
   const isCallingEntitled = isFeatureEntitled('callcenter', effectiveTenantEntitlements, effectiveTenantId);
   const canOpenCallContacts = isCallingEntitled && isTabPermitted('call_contacts', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail);
 
@@ -2489,6 +2499,21 @@ export default function CRMContainer({
       window.removeEventListener('open-saas-billing', handleOpenBilling);
     };
   }, []);
+
+  useEffect(() => {
+    const openSubscription = ({ detail }) => {
+      if (!['overview', 'users', 'store', 'compare'].includes(detail)) return;
+      if (getSubItemPermissions(moduleAccess, userRole, 'settings', 'subscription_billing').view !== true) return;
+      setShowProfileMenu(false);
+      if (window.innerWidth <= 768) setIsSidebarOpen(false);
+      setCurrentSettingSubTab('subscription_billing');
+      setActiveTab('settings');
+      window.history.pushState(null, '', '/settings/subscription_billing?section=' + detail);
+      window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'subscription_billing' }));
+    };
+    window.addEventListener('spc:open-subscription', openSubscription);
+    return () => window.removeEventListener('spc:open-subscription', openSubscription);
+  }, [moduleAccess, userRole]);
 
   const toggleCategory = (categoryName) => {
     if (isSidebarCollapsed) {
@@ -7316,6 +7341,7 @@ export default function CRMContainer({
 
   const ssrSafePlatformKey = isMounted ? null : 'all';
   const canShowSidebarModule = (modId, legacyAllowed = false) => {
+    if (checkPaidPlan && !isFeatureEntitled(modId, effectiveTenantEntitlements, effectiveTenantId)) return false;
     if (isMounted && !isModuleVisibleOnPlatform(modId, moduleAccess, userRole, userEmail)) {
       return false;
     }
@@ -7368,6 +7394,14 @@ export default function CRMContainer({
             getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab, ssrSafePlatformKey).view)))
     : [];
   const selectedAnalyticsChannelPage = getAnalyticsChannelPage(dashboardSubTab);
+  const channelPlanPage = channelOpsSubTab === 'order_pipeline' ? orderPipelineStage :
+    channelOpsSubTab === 'complaints' ? complaintStageFilter : channelOpsSubTab;
+  const selectedPlanPages = {
+    dashboard: dashboardSubTab, leads: leadsFilterStage, recruiter: recruiterFilterStage,
+    attendance: attendanceSubTab, user_management_new: userManagementSubTab, party: partySubTab,
+    channel_ops: channelPlanPage, 'channel-operations': channelPlanPage, payroll: payrollSubTab,
+  };
+  const planPageBlocked = checkPaidPlan && !planAllows(activeTab, selectedPlanPages[activeTab]);
   const activeAnalyticsChannelPage = activeTab === 'dashboard' ? selectedAnalyticsChannelPage : undefined;
   const showAnalyticsChannelPage = allowedAnalyticsChannelPages.includes(activeAnalyticsChannelPage);
   const heading = resolveShellHeading(activeTab, {
@@ -8736,7 +8770,8 @@ export default function CRMContainer({
                                 const isFullAccess = isAdmin || recruiterAccess?.is_manager;
                                 const allowedSteps = recruiterAccess?.assigned_steps || [];
 
-                                const canSeeStage = (stageId) => isFullAccess || allowedSteps.includes(stageId) || recruiterAccess?.sub_items?.[stageId]?.view === true;
+                                const canSeeStage = (stageId) => planAllows('recruiter', stageId) &&
+                                  (isFullAccess || allowedSteps.includes(stageId) || recruiterAccess?.sub_items?.[stageId]?.view === true);
 
                                 const getStageLabel = (stageId, fallbackLabel) => {
                                   if (recruiterPipelineStages && Array.isArray(recruiterPipelineStages)) {
@@ -8759,7 +8794,7 @@ export default function CRMContainer({
                                     {/* Dashboard & All Stages - for admins/managers or assigned */}
                                     {(isFullAccess || canSeeStage('dashboard') || canSeeStage('all_stages')) && (
                                       <>
-                                        {(isFullAccess || canSeeStage('dashboard')) && (
+                                        {canSeeStage('dashboard') && (
                                           <button
                                             onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage('dashboard'); }}
                                             className="submenu-item"
@@ -9073,9 +9108,11 @@ export default function CRMContainer({
                             <div className="submenu-inner">
                               {(() => {
                                 const canSeePartySub = (subId) => (userRole === 'admin' || userRole === 'Admin') || isMasterAdmin || !moduleAccess?.party?.sub_items || moduleAccess.party.sub_items[subId]?.view !== false;
+                                const canOpenPartySub = subId => canSeePartySub(subId) && (!checkPaidPlan ||
+                                  getSubItemPermissions(moduleAccess, userRole, 'party', subId, ssrSafePlatformKey).view);
                                 return (
                                   <>
-                                    {canSeePartySub('dashboard') && (
+                                    {canOpenPartySub('dashboard') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('dashboard')}
                                         className="submenu-item"
@@ -9085,7 +9122,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('all_party_stage') && (
+                                    {canOpenPartySub('all_party_stage') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('all_party_stage')}
                                         className="submenu-item"
@@ -9095,7 +9132,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s00') && (
+                                    {canOpenPartySub('s00') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s00')}
                                         className="submenu-item flex items-center justify-between"
@@ -9110,7 +9147,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s01') && (
+                                    {canOpenPartySub('s01') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s01')}
                                         className="submenu-item"
@@ -9120,7 +9157,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s02') && (
+                                    {canOpenPartySub('s02') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s02')}
                                         className="submenu-item"
@@ -9130,7 +9167,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s03') && (
+                                    {canOpenPartySub('s03') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s03')}
                                         className="submenu-item"
@@ -9140,7 +9177,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s04') && (
+                                    {canOpenPartySub('s04') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s04')}
                                         className="submenu-item"
@@ -9150,7 +9187,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s05') && (
+                                    {canOpenPartySub('s05') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s05')}
                                         className="submenu-item"
@@ -9160,7 +9197,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s06') && (
+                                    {canOpenPartySub('s06') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s06')}
                                         className="submenu-item"
@@ -9170,7 +9207,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s07') && (
+                                    {canOpenPartySub('s07') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s07')}
                                         className="submenu-item"
@@ -9180,7 +9217,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('s08') && (
+                                    {canOpenPartySub('s08') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('s08')}
                                         className="submenu-item"
@@ -9190,7 +9227,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('report') && (
+                                    {canOpenPartySub('report') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('report')}
                                         className="submenu-item"
@@ -9200,7 +9237,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('hierarchy_tree') && (
+                                    {canOpenPartySub('hierarchy_tree') && (
                                       <button
                                         onClick={() => handlePartySubTabChange('hierarchy_tree')}
                                         className="submenu-item"
@@ -9210,7 +9247,7 @@ export default function CRMContainer({
                                       </button>
                                     )}
 
-                                    {canSeePartySub('end_customers') && isFeatureEntitled('end_customers', effectiveTenantEntitlements, effectiveTenantId) && (
+                                    {canOpenPartySub('end_customers') && isFeatureEntitled('end_customers', effectiveTenantEntitlements, effectiveTenantId) && (
                                       <button
                                         onClick={() => handlePartySubTabChange('end_customers')}
                                         className="submenu-item"
@@ -9292,7 +9329,7 @@ export default function CRMContainer({
                                         { id: 'S11', label: 'S11 - Ready for Dispatch' },
                                         { id: 'S12', label: 'S12 - Dispatch Material' },
                                         { id: 'S13', label: 'S13 - Material Delivered (POD)' }
-                                      ].map(stg => (
+                                      ].filter(stg => planAllows('channel_ops', stg.id)).map(stg => (
                                         <button
                                           key={stg.id}
                                           onClick={() => handlePipelineStageSelect(stg.id)}
@@ -9380,7 +9417,7 @@ export default function CRMContainer({
                                 { id: 'C04', label: 'C04 - On-Site Job Card' },
                                 { id: 'C05', label: 'C05 - Customer OTP Verification' },
                                 { id: 'C06', label: 'C06 - Quality Audit & Closed' }
-                              ].map(stg => (
+                              ].filter(stg => planAllows('channel_ops', stg.id)).map(stg => (
                                 <button
                                   key={stg.id}
                                   onClick={() => handleComplaintStageSelect(stg.id)}
@@ -9987,6 +10024,9 @@ export default function CRMContainer({
                     const isSettingItemVisible = (item) => {
                       if (item.id === THEME_CONFIG_ID) return canViewThemeConfig;
                       if (!canShowExistingSettings) return false;
+                      if (item.id === 'subscription_billing') {
+                        return getSubItemPermissions(moduleAccess, userRole, 'settings', item.id, ssrSafePlatformKey).view === true;
+                      }
                       if (isMounted && !isPlatformEntryAllowed(moduleAccess?.settings?.sub_items?.[item.id]?.platforms, moduleAccess?.settings?.platforms)) return false;
                       if (userRole === 'admin' || userRole === 'Admin') return true;
                       if (INTEGRATION_PAGE_IDS.includes(item.id)) {
@@ -11795,6 +11835,20 @@ export default function CRMContainer({
                       >
                         <Bell size={16} className="text-accent" /> Notification Preferences
                       </button>
+                      {!isMasterAdmin && (
+                        <SubscriptionEntry
+                          role={userRole}
+                          access={moduleAccess}
+                          employee={!canManageSaaSBilling}
+                          actor={userId}
+                          tenantId={effectiveTenantId}
+                          entitlements={effectiveTenantEntitlements}
+                          dataFlat
+                          className="profile-menu-item w-full flex items-center gap-2 py-2.5 px-4 bg-transparent hover:bg-canvas border-0 cursor-pointer text-ink text-[0.84rem] font-semibold text-left transition-colors"
+                        >
+                          <CreditCard size={16} className="text-accent shrink-0" /> Subscription &amp; Billing
+                        </SubscriptionEntry>
+                      )}
                       <button
                         type="button"
                         data-flat="true"
@@ -11894,6 +11948,13 @@ export default function CRMContainer({
             />
           ) : (
             <React.Suspense fallback={<WorkspaceSkeleton variant={activeTab === 'leads' ? 'table' : 'default'} />}>
+              {planPageBlocked && (
+                <section className="crm-saas-card p-6" role="status">
+                  <h2>This view needs a plan feature or an assigned licence.</h2>
+                  <p>Select an available view in the sidebar or contact your workspace administrator.</p>
+                  <button type="button" className="btn-primary" onClick={() => handleTabChange('home')}>Go to Home</button>
+                </section>
+              )}
               {/* Home Workspace */}
               <KeepAliveTab 
                 isActive={activeTab === 'home'} 
@@ -12017,7 +12078,7 @@ export default function CRMContainer({
               {/* Dashboard */}
               <KeepAliveTab 
                 isActive={activeTab === 'dashboard' && !activeAnalyticsChannelPage}
-                isVisited={isTabPermitted('dashboard', moduleAccess, userRole) && visitedTabs.has('dashboard')}
+                isVisited={planAllows('dashboard', dashboardSubTab) && isTabPermitted('dashboard', moduleAccess, userRole) && visitedTabs.has('dashboard')}
               >
                 <ErrorBoundary>
                   <AnalyticsDashboard 
@@ -12087,7 +12148,7 @@ export default function CRMContainer({
               {/* Leads Database */}
               <KeepAliveTab 
                 isActive={activeTab === 'leads'} 
-                isVisited={isTabPermitted('leads', moduleAccess, userRole) && visitedTabs.has('leads')}
+                isVisited={planAllows('leads', leadsFilterStage) && isTabPermitted('leads', moduleAccess, userRole) && visitedTabs.has('leads')}
               >
                 <ErrorBoundary>
                   {loadingLeads && (!leads || leads.length === 0) ? (
@@ -12152,7 +12213,7 @@ export default function CRMContainer({
               {/* Recruiter */}
               <KeepAliveTab 
                 isActive={activeTab === 'recruiter'} 
-                isVisited={isTabPermitted('recruiter', moduleAccess, userRole) && visitedTabs.has('recruiter')}
+                isVisited={planAllows('recruiter', recruiterFilterStage) && isTabPermitted('recruiter', moduleAccess, userRole) && visitedTabs.has('recruiter')}
               >
                 <ErrorBoundary>
                   <RecruiterDashboard 
@@ -12183,7 +12244,7 @@ export default function CRMContainer({
               {/* Smart Attendance & Regularization */}
               <KeepAliveTab 
                 isActive={activeTab === 'attendance'} 
-                isVisited={isTabPermitted('attendance', moduleAccess, userRole) && visitedTabs.has('attendance')}
+                isVisited={planAllows('attendance', attendanceSubTab) && isTabPermitted('attendance', moduleAccess, userRole) && visitedTabs.has('attendance')}
               >
                 <ErrorBoundary>
                   <AttendanceModule 
@@ -12538,7 +12599,7 @@ export default function CRMContainer({
               {/* User Management (New Preview) */}
               <KeepAliveTab 
                 isActive={activeTab === 'user_management_new'} 
-                isVisited={isTabPermitted('user_management_new', moduleAccess, userRole) && (visitedTabs.has('user_management_new') || activeTab === 'user_management_new')}
+                isVisited={planAllows('user_management_new', userManagementSubTab) && isTabPermitted('user_management_new', moduleAccess, userRole) && (visitedTabs.has('user_management_new') || activeTab === 'user_management_new')}
               >
                 <ErrorBoundary>
                   <UserManagementContainer 
@@ -12588,7 +12649,7 @@ export default function CRMContainer({
               {/* Party Master */}
               <KeepAliveTab 
                 isActive={activeTab === 'party'} 
-                isVisited={isTabPermitted('party', moduleAccess, userRole) && (visitedTabs.has('party') || activeTab === 'party')}
+                isVisited={planAllows('party', partySubTab) && isTabPermitted('party', moduleAccess, userRole) && (visitedTabs.has('party') || activeTab === 'party')}
               >
                 <ErrorBoundary>
                   <PartyMasterModule 
@@ -12611,7 +12672,7 @@ export default function CRMContainer({
               {/* Channel Operations */}
               <KeepAliveTab 
                 isActive={activeTab === 'channel_ops' || activeTab === 'channel-operations'}
-                isVisited={isTabPermitted('channel_ops', moduleAccess, userRole) && (visitedTabs.has('channel_ops') || visitedTabs.has('channel-operations') || activeTab === 'channel_ops' || activeTab === 'channel-operations')}
+                isVisited={planAllows('channel_ops', channelPlanPage) && isTabPermitted('channel_ops', moduleAccess, userRole) && (visitedTabs.has('channel_ops') || visitedTabs.has('channel-operations') || activeTab === 'channel_ops' || activeTab === 'channel-operations')}
               >
                 <ErrorBoundary>
                   <ChannelOperationsModule 
@@ -12683,7 +12744,7 @@ export default function CRMContainer({
               {/* Payroll & Salary Management (Standalone Attendance-Linked HR Module) */}
               <KeepAliveTab
                 isActive={activeTab === 'payroll'}
-                isVisited={isTabPermitted('payroll', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) && (visitedTabs.has('payroll') || activeTab === 'payroll')}
+                isVisited={planAllows('payroll', payrollSubTab) && isTabPermitted('payroll', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) && (visitedTabs.has('payroll') || activeTab === 'payroll')}
               >
                 <ErrorBoundary>
                   <PayrollModule
@@ -12916,6 +12977,15 @@ export default function CRMContainer({
       {!isThemePreview && <GlobalRecordingDownloader />}
       {!isThemePreview && userId && <ErrorBoundary key={`broadcast-${userId}`} fallback={null}><BroadcastNotificationReceiver key={userId} userId={userId} /></ErrorBoundary>}
       {!isThemePreview && userId && <ErrorBoundary key={`push-bridge-${userId}`} fallback={null}><PushNotificationBridge key={userId} userId={userId} company={userCompany || 'TNT00001'} /></ErrorBoundary>}
+
+      {!isThemePreview && (
+        <MobileBottomDock
+          activeTab={activeTab}
+          onNavigate={(tab) => handleTabChange(tab)}
+          onOpenMenu={() => setIsSidebarOpen(true)}
+          canShowTab={(id) => id === 'home' || canShowSidebarModule(id, isTabPermitted(id, moduleAccess, userRole, tenantEntitlements, tenantId, userEmail))}
+        />
+      )}
 
       {/* Intelligent Global Spotlight Command Palette */}
       <GlobalSpotlightModal

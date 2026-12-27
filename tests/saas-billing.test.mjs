@@ -24,7 +24,7 @@ test('negative, fractional seats and out-of-range discounts are rejected', () =>
 });
 test('failed billing RPC never returns payment success or makes separate writes', async () => {
   const { actions, calls } = harness({ rpc: async () => ({ data: null, error: { message: 'Ledger failed' } }) });
-  const result = await actions.recordPaymentAndGenerateInvoice({ tenantId: TENANT, amount: 100, requestId: REQUEST });
+  const result = await actions.recordPaymentAndGenerateInvoice({ tenantId: TENANT, amount: 100, transactionId: 'UTR_TEST_001', requestId: REQUEST });
   assert.equal(result.success, false);
   assert.match(result.error, /Ledger failed/);
   assert.equal(calls.filter(q => ['insert','upsert','update'].includes(q.operation)).length, 0);

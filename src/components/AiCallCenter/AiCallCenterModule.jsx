@@ -270,7 +270,7 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5 lux-stagger">
           <MetricBox label="Completed Calls" value={campaignCount('completed_calls')} />
           <MetricBox label="Interested" value={campaignCount('interested_count')} />
           <MetricBox label="Callbacks" value={campaignCount('callback_count')} />
@@ -2238,7 +2238,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
             </button>
           )}
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lux-stagger">
           <MetricBox label="Pending" value={pendingCount} />
           <MetricBox label="Dialing" value={dialingCount} />
           <MetricBox label="Completed" value={completedCount} />
