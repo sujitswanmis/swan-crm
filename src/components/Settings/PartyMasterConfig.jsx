@@ -250,17 +250,17 @@ export default function PartyMasterConfig({
   return (
     <div data-settings-page="" className="min-w-0 w-full box-border flex flex-col gap-5 p-0">
       {/* Header bar */}
-      <div data-panel-toolbar="" className="flex flex-wrap justify-between items-center gap-4 pb-5 border-b border-solid border-line">
+      <div data-panel-toolbar="" className="flex flex-wrap justify-between items-center gap-3 md:gap-4 pb-3.5 md:pb-5 border-b border-solid border-line">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <div className="h-[38px] w-[38px] rounded-xl bg-blue-500/10 text-accent flex items-center justify-center shrink-0">
               <Users size={20} />
             </div>
             <div className="min-w-0">
-              <h2 className="m-0 text-[1.25rem] font-semibold text-ink">
+              <h2 className="m-0 text-base md:text-[1.25rem] font-semibold text-ink">
                 Party Master &amp; Channel Network Config
               </h2>
-              <p className="m-0 text-[0.85rem] text-muted">
+              <p className="hidden md:block m-0 text-[0.85rem] text-muted">
                 Tenants aur branches ke anusar Partner numbering, tiers, onboarding stages, order frequency aur commercial terms configure karein
               </p>
             </div>
@@ -268,13 +268,13 @@ export default function PartyMasterConfig({
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 md:gap-2.5 flex-wrap w-full md:w-auto">
           {/* Tenant Selector */}
           {isMaster ? (
-            <div className="flex items-center gap-1.5">
-              <span className="text-[0.8rem] text-muted font-medium">Tenant:</span>
+            <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
+              <span className="text-[0.8rem] text-muted font-medium shrink-0">Tenant:</span>
               <select
-                className="crm-saas-input border border-solid bg-surface px-3 py-2 text-[0.85rem] font-medium text-ink cursor-pointer tabular-nums"
+                className="crm-saas-input w-full sm:w-auto min-w-0 flex-1 border border-solid bg-surface px-3 py-2 text-[0.85rem] font-medium text-ink cursor-pointer tabular-nums"
                 value={selectedTenant}
                 onChange={(e) => {
                   setSelectedTenant(e.target.value);
@@ -293,7 +293,7 @@ export default function PartyMasterConfig({
           )}
 
           {/* Branch Selector */}
-          <div className="flex items-center gap-1.5 min-w-[240px]">
+          <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0 sm:min-w-[240px]">
             <span className="text-[0.8rem] text-muted font-medium whitespace-nowrap">Branch Scope:</span>
             <UniversalBranchSelect
               mode="filter"
@@ -357,7 +357,7 @@ export default function PartyMasterConfig({
       )}
 
       {/* Tabs navigation */}
-      <div className="flex gap-1.5 border-b border-solid border-line overflow-x-auto pb-1">
+      <div className="flex gap-1.5 border-b border-solid border-line flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-1 max-w-full">
         {CONFIG_TABS.map(tab => {
           const isActive = activeTab === tab.id;
           return (
@@ -365,7 +365,7 @@ export default function PartyMasterConfig({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-[0.85rem] border-0 border-b-2 border-solid rounded-t-lg cursor-pointer whitespace-nowrap transition-all ${
+              className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 md:py-2.5 text-[0.8125rem] md:text-[0.85rem] border-0 border-b-2 border-solid rounded-t-lg cursor-pointer whitespace-nowrap transition-all ${
                 isActive
                   ? 'font-semibold text-accent bg-blue-500/10 border-b-accent'
                   : 'font-medium text-muted bg-transparent border-b-transparent hover:text-ink hover:bg-raised'
@@ -382,7 +382,7 @@ export default function PartyMasterConfig({
       {activeTab === 'numbering' && (
         <div className="flex flex-col gap-5">
           {/* Live Preview Card */}
-          <div className="rounded-2xl border border-solid border-slate-800 bg-slate-950 p-5 text-slate-50 flex flex-col gap-3">
+          <div className="rounded-2xl border border-solid border-slate-800 bg-slate-950 p-3 md:p-5 text-slate-50 flex flex-col gap-3">
             <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-[0.75rem] text-slate-400 uppercase tracking-wider font-semibold">
                 Live Format Preview (Branch: NSMLR)
@@ -414,7 +414,7 @@ export default function PartyMasterConfig({
           {/* Form Settings Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Universal Code Settings */}
-            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 flex flex-col gap-4 min-w-0">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-5 flex flex-col gap-3.5 md:gap-4 min-w-0">
               <h4 className="m-0 text-[0.95rem] font-semibold text-ink flex items-center gap-2">
                 <Hash size={16} className="text-accent shrink-0" />
                 Universal Party Code Rules
@@ -482,7 +482,7 @@ export default function PartyMasterConfig({
             </div>
 
             {/* Channel Category Code Prefixes */}
-            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 flex flex-col gap-4 min-w-0">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-5 flex flex-col gap-3.5 md:gap-4 min-w-0">
               <h4 className="m-0 text-[0.95rem] font-semibold text-ink flex items-center gap-2">
                 <Users size={16} className="text-[var(--spc-view-success)] shrink-0" />
                 Channel Code Prefixes
@@ -573,7 +573,7 @@ export default function PartyMasterConfig({
             {(config?.tiers || []).map(tier => (
               <div
                 key={tier.id}
-                className={`crm-saas-card rounded-2xl border border-solid p-5 flex flex-col gap-4 ${
+                className={`crm-saas-card rounded-2xl border border-solid p-3 md:p-5 flex flex-col gap-3.5 md:gap-4 ${
                   tier.enabled
                     ? 'border-line-strong bg-surface'
                     : 'border-line bg-raised opacity-85'
@@ -672,7 +672,7 @@ export default function PartyMasterConfig({
             {(config?.stages || []).map((stage, idx) => (
               <div
                 data-panel-toolbar=""
-                className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl px-5 py-4 flex items-center justify-between flex-wrap gap-4"
+                className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl px-3 py-3 md:px-5 md:py-4 flex items-center justify-between flex-wrap gap-3 md:gap-4"
                 key={stage.id}
               >
                 <div className="flex items-center gap-3 flex-[1_1_300px] min-w-0">
@@ -739,7 +739,7 @@ export default function PartyMasterConfig({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 flex flex-col gap-4 min-w-0">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-5 flex flex-col gap-3.5 md:gap-4 min-w-0">
               <h4 className="m-0 text-[0.95rem] font-semibold text-ink flex items-center gap-2">
                 <Truck size={16} className="text-accent shrink-0" />
                 Default Billing Route

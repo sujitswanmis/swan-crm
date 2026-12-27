@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import SearchableProductSelect from '@/components/common/SearchableProductSelect';
@@ -763,11 +764,11 @@ export default function DailyFollowupQueueTable({
     <div className="w-full">
       {/* Unified Bar 2: Queue / Ledger Toggle + Inline KPI Chips + Single Refresh + Table/Tiles */}
       <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex items-center justify-between flex-wrap gap-2">
-        <div className="crm-saas-pill-track shrink-0">
+        <div className="crm-saas-pill-track shrink-0 max-w-full overflow-x-auto no-scrollbar flex-nowrap">
           <button
             type="button"
             onClick={() => setViewMode('QUEUE')}
-            className={`border-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer transition tabular-nums whitespace-nowrap ${
+            className={`border-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer transition tabular-nums whitespace-nowrap shrink-0 ${
               viewMode === 'QUEUE'
                 ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                 : 'bg-transparent text-muted hover:text-ink font-medium'
@@ -780,7 +781,7 @@ export default function DailyFollowupQueueTable({
           <button
             type="button"
             onClick={() => setViewMode('LEDGER')}
-            className={`border-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer transition tabular-nums whitespace-nowrap ${
+            className={`border-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer transition tabular-nums whitespace-nowrap shrink-0 ${
               viewMode === 'LEDGER'
                 ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                 : 'bg-transparent text-muted hover:text-ink font-medium'
@@ -793,11 +794,11 @@ export default function DailyFollowupQueueTable({
 
         {/* Inline Compact KPI Chips */}
         {viewMode === 'QUEUE' ? (
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar max-w-full md:flex-wrap">
             <button
               type="button"
               onClick={() => setStatusFilter('DUE_TODAY')}
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+              className={`text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap shrink-0 ${
                 statusFilter === 'DUE_TODAY'
                   ? 'bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/55 ring-1 ring-sky-500/30'
                   : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25 hover:bg-sky-500/15'
@@ -808,7 +809,7 @@ export default function DailyFollowupQueueTable({
             <button
               type="button"
               onClick={() => setStatusFilter('OVERDUE')}
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+              className={`text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap shrink-0 ${
                 statusFilter === 'OVERDUE'
                   ? 'bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/55 ring-1 ring-red-500/30'
                   : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/25 hover:bg-red-500/15'
@@ -819,7 +820,7 @@ export default function DailyFollowupQueueTable({
             <button
               type="button"
               onClick={() => setStatusFilter('COMPLETED_TODAY')}
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+              className={`text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap shrink-0 ${
                 statusFilter === 'COMPLETED_TODAY'
                   ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/55 ring-1 ring-emerald-500/30'
                   : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 hover:bg-emerald-500/15'
@@ -830,7 +831,7 @@ export default function DailyFollowupQueueTable({
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap ${
+              className={`text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid tabular-nums cursor-pointer transition whitespace-nowrap shrink-0 ${
                 statusFilter === 'ALL'
                   ? 'bg-violet-500/20 text-violet-700 dark:text-violet-300 border-violet-500/55 ring-1 ring-violet-500/30'
                   : 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/25 hover:bg-violet-500/15'
@@ -840,23 +841,23 @@ export default function DailyFollowupQueueTable({
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-line bg-raised text-ink tabular-nums whitespace-nowrap">
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar max-w-full md:flex-wrap">
+            <span className="text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-line bg-raised text-ink tabular-nums whitespace-nowrap shrink-0">
               Calls: {ledgerMetrics.totalCalls}
             </span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 tabular-nums whitespace-nowrap">
+            <span className="text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 tabular-nums whitespace-nowrap shrink-0">
               Orders: {ledgerMetrics.orderCount} (₹{ledgerMetrics.totalValue.toLocaleString('en-IN')})
             </span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-line bg-canvas text-muted tabular-nums whitespace-nowrap">
+            <span className="text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-line bg-canvas text-muted tabular-nums whitespace-nowrap shrink-0">
               No Order: {ledgerMetrics.noOrders}
             </span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap">
+            <span className="text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 tabular-nums whitespace-nowrap shrink-0">
               Callbacks: {ledgerMetrics.callbacks}
             </span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 tabular-nums whitespace-nowrap">
+            <span className="text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 tabular-nums whitespace-nowrap shrink-0">
               Unreachable: {ledgerMetrics.unreachable}
             </span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 tabular-nums whitespace-nowrap">
+            <span className="text-[12px] md:text-[11px] font-bold px-2 py-0.5 rounded-full border border-solid border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 tabular-nums whitespace-nowrap shrink-0">
               Conv: {ledgerMetrics.conversionRate}%
             </span>
           </div>
@@ -932,12 +933,12 @@ export default function DailyFollowupQueueTable({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 sm:gap-1.5 sm:flex-wrap w-full sm:w-auto">
               {/* Status Filter */}
               <select
                 value={statusFilter}
                 onChange={e => setStatusFilter(e.target.value)}
-                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+                className="w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
               >
                 <option value="DUE_TODAY">Due Today ({kpis.dueToday})</option>
                 <option value="OVERDUE">Overdue ({kpis.overdue})</option>
@@ -949,7 +950,7 @@ export default function DailyFollowupQueueTable({
               <select
                 value={tierFilter}
                 onChange={e => setTierFilter(e.target.value)}
-                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+                className="w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All Tiers</option>
                 <option value="Distributor">Distributor</option>
@@ -961,7 +962,7 @@ export default function DailyFollowupQueueTable({
               <select
                 value={stateFilter}
                 onChange={e => handleStateChange(e.target.value)}
-                className={`px-2 py-1 border border-solid rounded-lg text-ink text-xs outline-none focus:border-accent transition ${
+                className={`w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 border border-solid rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition ${
                   stateFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
                 }`}
               >
@@ -975,7 +976,7 @@ export default function DailyFollowupQueueTable({
               <select
                 value={districtFilter}
                 onChange={e => setDistrictFilter(e.target.value)}
-                className={`px-2 py-1 border border-solid rounded-lg text-ink text-xs outline-none focus:border-accent transition ${
+                className={`w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 border border-solid rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition ${
                   districtFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
                 }`}
               >
@@ -991,7 +992,7 @@ export default function DailyFollowupQueueTable({
               <select
                 value={billingTypeFilter}
                 onChange={e => setBillingTypeFilter(e.target.value)}
-                className={`px-2 py-1 border border-solid rounded-lg text-ink text-xs outline-none focus:border-accent transition ${
+                className={`w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 border border-solid rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition ${
                   billingTypeFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
                 }`}
               >
@@ -1006,7 +1007,7 @@ export default function DailyFollowupQueueTable({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-solid border-line bg-canvas hover:bg-raised text-muted hover:text-ink text-xs font-semibold cursor-pointer transition-colors"
+                  className="w-fit sm:w-auto inline-flex items-center gap-1 px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-lg border border-solid border-line bg-canvas hover:bg-raised text-muted hover:text-ink text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                   title="Reset all filters to default"
                 >
                   <RefreshCw size={11} /> Reset
@@ -1070,7 +1071,13 @@ export default function DailyFollowupQueueTable({
                       return (
                         <tr key={item.party_id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
                           <td className="px-3 py-2">
-                            <div className={`font-extrabold text-[0.84rem] tabular-nums ${p?.party_type === 'Distributor' ? 'text-sky-600 dark:text-sky-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                            <div className="md:hidden mb-0.5">
+                              <MobileCopyId
+                                value={p?.distributor_code || p?.dealer_code || p?.party_universal_code}
+                                className={p?.party_type === 'Distributor' ? 'text-sky-600 dark:text-sky-400' : 'text-emerald-600 dark:text-emerald-400'}
+                              />
+                            </div>
+                            <div className={`hidden md:block font-extrabold text-[0.84rem] tabular-nums ${p?.party_type === 'Distributor' ? 'text-sky-600 dark:text-sky-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                               {p?.distributor_code || p?.dealer_code || p?.party_universal_code}
                             </div>
                             <div className="flex items-center gap-1 mt-0.5 flex-wrap">
@@ -1277,7 +1284,7 @@ export default function DailyFollowupQueueTable({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-1.5 sm:flex-wrap w-full sm:w-auto">
               {/* Quick Date Presets */}
               <DateRangePicker
                 preset={ledgerDatePreset}
@@ -1292,7 +1299,7 @@ export default function DailyFollowupQueueTable({
               <select
                 value={ledgerOutcomeFilter}
                 onChange={e => { setLedgerOutcomeFilter(e.target.value); setLedgerPage(1); }}
-                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+                className="w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All Outcomes ({todayLedger.length})</option>
                 <option value="ORDER_PLACED">Order Placed ({ledgerMetrics.orderCount})</option>
@@ -1393,7 +1400,8 @@ export default function DailyFollowupQueueTable({
                           <td className="px-3 py-2 text-[0.78rem]">
                             {log.is_order_placed ? (
                               <div>
-                                <span className="font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">#{log.generated_order_no}</span>
+                                <MobileCopyId value={log.generated_order_no} prefix="#" className="md:hidden text-sky-600 dark:text-sky-400" />
+                                <span className="hidden md:inline font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">#{log.generated_order_no}</span>
                                 {Array.isArray(log.order_line_items) && log.order_line_items.length > 0 && (
                                   <div className="text-[0.72rem] text-muted mt-0.5 tabular-nums">
                                     {log.order_line_items.map(it => `${it.product} (x${it.qty})`).join(', ')}

@@ -56,13 +56,13 @@ export default function PayrollDashboardTab({
   return (
     <div className="flex flex-col gap-4">
       {/* KPI Cards */}
-      <div className="lux-stagger grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-3">
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted">Latest Net Payout</span>
+      <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-2 md:gap-3">
+        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
+          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">Latest Net Payout</span>
             <IndianRupee size={18} className="shrink-0 text-teal-700 dark:text-teal-400" />
           </div>
-          <div className="text-[22px] font-extrabold tabular-nums text-ink">
+          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
             {formatINR(latestRun?.total_net_pay || 0)}
           </div>
           <div className="mt-1 text-[11px] tabular-nums text-muted">
@@ -70,12 +70,12 @@ export default function PayrollDashboardTab({
           </div>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted">Gross & Employer Statutory</span>
+        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
+          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">Gross & Employer Statutory</span>
             <ShieldCheck size={18} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
           </div>
-          <div className="text-[22px] font-extrabold tabular-nums text-ink">
+          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
             {formatINR(Number(latestRun?.total_gross || 0) + Number(latestRun?.total_employer_statutory || 0))}
           </div>
           <div className="mt-1 text-[11px] tabular-nums text-muted">
@@ -83,12 +83,12 @@ export default function PayrollDashboardTab({
           </div>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted">CTC Configured Staff</span>
+        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
+          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">CTC Configured Staff</span>
             <Users size={18} className="shrink-0 text-blue-600 dark:text-blue-400" />
           </div>
-          <div className="text-[22px] font-extrabold tabular-nums text-ink">
+          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
             {configuredCount} / {Math.max(employees.length, profiles.length)}
           </div>
           <div className={`mt-1 text-[11px] tabular-nums ${unconfiguredEmps > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
@@ -96,12 +96,12 @@ export default function PayrollDashboardTab({
           </div>
         </div>
 
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-muted">Active Staff Advances / Loans</span>
+        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
+          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">Active Staff Advances / Loans</span>
             <Wallet size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
           </div>
-          <div className="text-[22px] font-extrabold tabular-nums text-ink">
+          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
             {formatINR(totalLoanOutstanding)}
           </div>
           <div className="mt-1 text-[11px] tabular-nums text-muted">
@@ -132,9 +132,9 @@ export default function PayrollDashboardTab({
       )}
 
       {/* Quick Actions + Trend Grid */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3 md:gap-4">
         {/* Recent Runs */}
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
+        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3 md:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="m-0 text-[15px] font-bold text-ink">Recent Monthly Payroll Runs</h3>
             <button
@@ -186,8 +186,8 @@ export default function PayrollDashboardTab({
         </div>
 
         {/* Month-on-Month Trend & Quick Links */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
+        <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+          <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3 md:p-4">
             <h3 className="m-0 mb-3 text-[15px] font-bold text-ink">
               Payroll Payout Trend (Last 6 Runs)
             </h3>
@@ -220,7 +220,7 @@ export default function PayrollDashboardTab({
             )}
           </div>
 
-          <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
+          <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3 md:p-4">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <h3 className="m-0 text-sm font-bold text-ink">Recent Payroll Activity</h3>
               <button

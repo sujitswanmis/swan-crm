@@ -2,6 +2,7 @@
 
 import styles from '@/components/Sales/SalesWorkspace.module.css';
 import MobileTableView from '@/components/common/MobileTableView';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import { usePathname, useSearchParams } from 'next/navigation';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -266,14 +267,14 @@ export default function EndCustomerMasterModule({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="m-0 text-lg sm:text-xl font-extrabold text-ink">
+              <h2 className="m-0 text-[16px] sm:text-xl font-extrabold text-ink">
                 End Customer Master Directory
               </h2>
               <span className="text-xs px-2 py-0.5 bg-blue-600/10 text-blue-600 dark:text-blue-400 rounded-md font-bold tabular-nums">
                 {customers.length} Registered Owners
               </span>
             </div>
-            <p className="mt-1 mb-0 text-xs text-muted">
+            <p className="hidden md:block mt-1 mb-0 text-xs text-muted">
               Retail consumer registry mapped to authorized channel dealers, chassis numbers, live warranty status, and service history.
             </p>
           </div>
@@ -333,15 +334,15 @@ export default function EndCustomerMasterModule({
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
           {/* Warranty Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted font-semibold">Warranty:</span>
+          <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
+            <span className="text-xs text-muted font-semibold shrink-0 min-w-[60px] sm:min-w-0">Warranty:</span>
             <select
               aria-label={salesView ? 'Warranty status' : undefined}
               value={warrantyFilter}
               onChange={e => setWarrantyFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+              className="flex-1 min-w-0 w-full sm:flex-none sm:w-auto px-2.5 py-2 sm:py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
             >
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active Warranty</option>
@@ -352,13 +353,13 @@ export default function EndCustomerMasterModule({
           </div>
 
           {/* Linked Dealer Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted font-semibold">Dealer:</span>
+          <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
+            <span className="text-xs text-muted font-semibold shrink-0 min-w-[60px] sm:min-w-0">Dealer:</span>
             <select
               aria-label={salesView ? 'Dealer' : undefined}
               value={dealerFilter}
               onChange={e => setDealerFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs w-full sm:w-auto sm:max-w-[190px] outline-none focus:border-accent transition"
+              className="flex-1 min-w-0 w-full sm:flex-none sm:w-auto sm:max-w-[190px] px-2.5 py-2 sm:py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
             >
               <option value="ALL">All Channel Dealers</option>
               {parties.map(p => (
@@ -371,13 +372,13 @@ export default function EndCustomerMasterModule({
 
           {/* State Filter (Location Master Synced) */}
           {availableStates.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted font-semibold">State:</span>
+            <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto">
+              <span className="text-xs text-muted font-semibold shrink-0 min-w-[60px] sm:min-w-0">State:</span>
               <select
                 aria-label={salesView ? 'State' : undefined}
                 value={stateFilter}
                 onChange={e => setStateFilter(e.target.value)}
-                className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+                className="flex-1 min-w-0 w-full sm:flex-none sm:w-auto px-2.5 py-2 sm:py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All States</option>
                 {availableStates.map(st => (
@@ -504,7 +505,10 @@ export default function EndCustomerMasterModule({
 
                       {/* Customer ID */}
                       <td className="px-3 py-3">
-                        <div className="flex items-center gap-1.5">
+                        <div className="md:hidden">
+                          <MobileCopyId value={cust.customer_code} className="text-accent" />
+                        </div>
+                        <div className="hidden md:flex items-center gap-1.5">
                           <span className="font-bold text-accent font-mono text-[0.82rem] tabular-nums">
                             {cust.customer_code}
                           </span>

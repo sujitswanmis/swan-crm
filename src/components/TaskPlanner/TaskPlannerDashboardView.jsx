@@ -93,34 +93,34 @@ export default function TaskPlannerDashboardView({
   return (
     <div className="flex flex-col gap-2.5 w-full min-w-0">
       {/* Row 1: 4 Crisp High-Density KPI Cards */}
-      <div className="lux-stagger grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="lux-stagger grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-2.5">
         {/* Total Tasks */}
-        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
+        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
           <div className="flex justify-between items-center gap-2">
-            <span className="text-[11.5px] font-semibold text-muted">Planned Workload</span>
+            <span className="text-xs md:text-[11.5px] font-semibold text-muted">Planned Workload</span>
             <div className="p-1 rounded-md bg-raised text-muted shrink-0">
               <CalendarCheck size={14} />
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
-            <span className="text-xl font-bold text-ink">{stats.total}</span>
-            <span className="text-[11px] text-muted">
+            <span className="text-lg md:text-xl font-bold text-ink">{stats.total}</span>
+            <span className="text-xs md:text-[11px] text-muted">
               <strong className="text-ink">{estHours}h</strong> ({stats.totalEstMinutes}m)
             </span>
           </div>
         </div>
 
         {/* Completed Rate */}
-        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
-          <div className="flex justify-between items-center gap-2">
-            <span className="text-[11.5px] font-semibold text-[var(--task-success)]">Completed Tasks</span>
+        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
+          <div className="flex justify-between items-center flex-wrap md:flex-nowrap gap-1 md:gap-2">
+            <span className="text-xs md:text-[11.5px] font-semibold text-[var(--task-success)]">Completed Tasks</span>
             <span className={`${healthLabel.badgeClass} border border-solid px-1.5 py-0.5 rounded text-[10px] font-semibold truncate max-w-[130px]`}>
               ● {healthLabel.text}
             </span>
           </div>
           <div className="mt-1">
             <div className="flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-xl font-bold text-[var(--task-success)]">
+              <span className="text-lg md:text-xl font-bold text-[var(--task-success)]">
                 {stats.completed}
               </span>
               <span className="text-xs font-semibold text-[var(--task-success)]">
@@ -134,42 +134,42 @@ export default function TaskPlannerDashboardView({
         </div>
 
         {/* In Progress */}
-        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
+        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
           <div className="flex justify-between items-center gap-2">
-            <span className="text-[11.5px] font-semibold text-[var(--task-warning)]">In Progress</span>
+            <span className="text-xs md:text-[11.5px] font-semibold text-[var(--task-warning)]">In Progress</span>
             <div className="p-1 rounded-md bg-[var(--task-warning-bg)] text-[var(--task-warning)] shrink-0">
               <Clock size={14} />
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="text-xl font-bold text-[var(--task-warning)] tabular-nums">
+            <span className="text-lg md:text-xl font-bold text-[var(--task-warning)] tabular-nums">
               {stats.inProgress}
             </span>
-            <span className="text-[11px] text-muted">Active execution</span>
+            <span className="text-xs md:text-[11px] text-muted">Active execution</span>
           </div>
         </div>
 
         {/* Carried Forward */}
-        <div className="crm-saas-card px-3.5 py-2.5 flex flex-col justify-between">
+        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
           <div className="flex justify-between items-center gap-2">
-            <span className="text-[11.5px] font-semibold text-[var(--task-violet)]">Carried Forward</span>
+            <span className="text-xs md:text-[11.5px] font-semibold text-[var(--task-violet)]">Carried Forward</span>
             <div className="p-1 rounded-md bg-[var(--task-violet-bg)] text-[var(--task-violet)] shrink-0">
               <ArrowUpRight size={14} />
             </div>
           </div>
           <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="text-xl font-bold text-[var(--task-violet)] tabular-nums">
+            <span className="text-lg md:text-xl font-bold text-[var(--task-violet)] tabular-nums">
               {stats.carriedForward}
             </span>
-            <span className="text-[11px] text-muted">Rescheduled spillover</span>
+            <span className="text-xs md:text-[11px] text-muted">Rescheduled spillover</span>
           </div>
         </div>
       </div>
 
       {/* Row 2: Balanced 2x2 Bento Analytics Grid (zero orphan gap) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 md:gap-2.5">
         {/* Card 1: Time Estimation vs Actual Time Logged */}
-        <div className="crm-saas-card p-3 flex flex-col justify-between">
+        <div className="crm-saas-card p-2.5 md:p-3 flex flex-col justify-between">
           <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-1.5">
               <Clock size={15} className="text-[var(--task-accent)] shrink-0" />
@@ -200,7 +200,7 @@ export default function TaskPlannerDashboardView({
             </div>
           </div>
 
-          <div className="px-2.5 py-1.5 rounded-lg bg-raised text-[11.5px] text-muted flex items-center justify-between gap-2 tabular-nums">
+          <div className="px-2.5 py-1.5 rounded-lg bg-raised text-xs md:text-[11.5px] text-muted flex flex-wrap sm:flex-nowrap items-center justify-between gap-1 sm:gap-2 tabular-nums">
             <span>Time Variance Status:</span>
             <strong className={timeDiff >= 0 ? 'text-[var(--task-success)]' : 'text-[var(--task-danger)]'}>
               {timeDiff >= 0 ? `+${timeDiff.toFixed(1)} hrs saved or pending` : `${Math.abs(timeDiff).toFixed(1)} hrs overtime`}
@@ -209,7 +209,7 @@ export default function TaskPlannerDashboardView({
         </div>
 
         {/* Card 2: Work Source Breakdown (Self vs Inward Tasks) */}
-        <div className="crm-saas-card p-3 flex flex-col justify-between">
+        <div className="crm-saas-card p-2.5 md:p-3 flex flex-col justify-between">
           <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-1.5">
               <Users size={15} className="text-[var(--task-accent)] shrink-0" />
@@ -224,7 +224,7 @@ export default function TaskPlannerDashboardView({
 
           {/* Stacked Ratio Bar */}
           <div className="mb-2.5">
-            <div className="flex justify-between text-[11px] font-semibold mb-1 tabular-nums">
+            <div className="flex justify-between flex-wrap gap-1 text-xs md:text-[11px] font-semibold mb-1 tabular-nums">
               <span className="text-[var(--task-info)]">🙋 Self Created ({selfPercent}%)</span>
               <span className="text-[var(--task-success)]">👥 Inward / Assigned ({inwardPercent}%)</span>
             </div>
@@ -252,7 +252,7 @@ export default function TaskPlannerDashboardView({
         </div>
 
         {/* Card 3: Inward Request Channels */}
-        <div className="crm-saas-card p-3">
+        <div className="crm-saas-card p-2.5 md:p-3">
           <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-1.5">
               <MessageSquare size={15} className="text-[var(--task-accent)] shrink-0" />
@@ -265,44 +265,44 @@ export default function TaskPlannerDashboardView({
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
-              <div className="text-[10.5px] text-muted">🗣️ Verbal</div>
+              <div className="text-xs md:text-[10.5px] text-muted">🗣️ Verbal</div>
               <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.VERBAL || 0}
               </div>
             </div>
 
             <div className="p-2 rounded-lg bg-[var(--task-success-bg)] border border-solid border-[var(--task-success-border)] text-center">
-              <div className="text-[10.5px] text-[var(--task-success)]">💬 WhatsApp</div>
+              <div className="text-xs md:text-[10.5px] text-[var(--task-success)]">💬 WhatsApp</div>
               <div className="text-base font-bold text-[var(--task-success)] mt-0.5 tabular-nums">
                 {stats.channels?.WHATSAPP || 0}
               </div>
             </div>
 
             <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
-              <div className="text-[10.5px] text-muted">🤝 Meeting</div>
+              <div className="text-xs md:text-[10.5px] text-muted">🤝 Meeting</div>
               <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.MEETING || 0}
               </div>
             </div>
 
             <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
-              <div className="text-[10.5px] text-muted">📞 Phone</div>
+              <div className="text-xs md:text-[10.5px] text-muted">📞 Phone</div>
               <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.PHONE || 0}
               </div>
             </div>
 
             <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
-              <div className="text-[10.5px] text-muted">✉️ Email</div>
+              <div className="text-xs md:text-[10.5px] text-muted">✉️ Email</div>
               <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.EMAIL || 0}
               </div>
             </div>
 
             <div className="p-2 rounded-lg bg-raised border border-solid border-line text-center">
-              <div className="text-[10.5px] text-muted">📌 Other</div>
+              <div className="text-xs md:text-[10.5px] text-muted">📌 Other</div>
               <div className="text-base font-bold text-ink mt-0.5 tabular-nums">
                 {stats.channels?.OTHER || 0}
               </div>
@@ -311,7 +311,7 @@ export default function TaskPlannerDashboardView({
         </div>
 
         {/* Card 4: Priority & Urgency Distribution */}
-        <div className="crm-saas-card p-3">
+        <div className="crm-saas-card p-2.5 md:p-3">
           <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-1.5">
               <Flame size={15} className="text-[var(--task-danger)] shrink-0" />
@@ -324,7 +324,7 @@ export default function TaskPlannerDashboardView({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {/* Urgent & Important */}
             <div className="px-2.5 py-2 rounded-lg bg-[var(--task-danger-bg)] border border-solid border-[var(--task-danger-border)] flex items-center justify-between gap-2">
               <div className="min-w-0">

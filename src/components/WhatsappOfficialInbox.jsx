@@ -215,7 +215,7 @@ function Composer({ target, sender, phone, scope, ask, refresh, inbound, allowed
 
   return (
     <div className="wao-compose">
-      <div className="wao-compose-modes" role="group" aria-label="Message type">
+      <div className="wao-compose-modes max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! no-scrollbar [&_button]:shrink-0" role="group" aria-label="Message type">
         {MODES.map(m => {
           const Icon = m.icon;
           const locked = m.requiresWindow && !open;
@@ -243,7 +243,7 @@ function Composer({ target, sender, phone, scope, ask, refresh, inbound, allowed
       {['image', 'video', 'document', 'audio'].includes(mode) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
           <div className="wao-compose-row">
-            <input aria-label="Media HTTPS URL" placeholder={`Paste public HTTPS ${mode} URL or ${mode === 'audio' ? 'record / upload →' : 'upload →'}`} value={mediaUrl}
+            <input aria-label="Media HTTPS URL" className="w-full sm:w-auto min-w-0" placeholder={`Paste public HTTPS ${mode} URL or ${mode === 'audio' ? 'record / upload →' : 'upload →'}`} value={mediaUrl}
               onChange={e => setMediaUrl(e.target.value)} style={{ flex: '1 1 240px', height: 38 }} />
             {mode === 'audio' && (
               !recording ? (
@@ -286,11 +286,11 @@ function Composer({ target, sender, phone, scope, ask, refresh, inbound, allowed
       {mode === 'template' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="wao-compose-row">
-            <select aria-label="Approved template" value={templateId} onChange={e => { setTemplateId(e.target.value); setTplValues([]); }} style={{ flex: '2 1 220px' }}>
+            <select aria-label="Approved template" className="w-full sm:w-auto min-w-0" value={templateId} onChange={e => { setTemplateId(e.target.value); setTplValues([]); }} style={{ flex: '2 1 220px' }}>
               <option value="">{workspaceTemplates.length ? 'Select approved template…' : 'No templates in this workspace'}</option>
               {workspaceTemplates.map(t => <option key={t.id} value={t.id}>{t.campaign_name || t.template_name}</option>)}
             </select>
-            <input aria-label="Template language" placeholder="Language (e.g. en_US)" value={language} onChange={e => setLanguage(e.target.value)} style={{ flex: '1 1 130px', maxWidth: 160 }} />
+            <input aria-label="Template language" className="w-full sm:w-auto min-w-0" placeholder="Language (e.g. en_US)" value={language} onChange={e => setLanguage(e.target.value)} style={{ flex: '1 1 130px', maxWidth: 160 }} />
             <button type="button" className="wao-primary" disabled={busy || !selectedTpl} onClick={send}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 38 }}>
               <Send size={14} /> {busy ? 'Sending…' : 'Send template'}
@@ -546,10 +546,10 @@ export default function WhatsappOfficialInbox({ target, scope, permissions, ask,
 
   return <>
     <CRMToolbar style={{ gap: '0.55rem', padding: '10px 14px', alignItems: 'center' }}>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', flex: '1 1 auto', minWidth: 0 }}>
+      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto flex-1 min-w-0">
         {scopeControls}
       </div>
-      <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginLeft: 'auto' }}>
+      <div className="inline-flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
         <span style={{
           display: 'inline-flex', alignItems: 'center', gap: '0.35rem', height: '38px', padding: '0 0.7rem',
           borderRadius: '9px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)',
@@ -664,7 +664,7 @@ export default function WhatsappOfficialInbox({ target, scope, permissions, ask,
               </button>
             )}
           </div>
-          <div className="wao-filter-pills" role="group" aria-label="Filter conversations">
+          <div className="wao-filter-pills max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! no-scrollbar [&_button]:shrink-0" role="group" aria-label="Filter conversations">
             {[['all', 'All'], ['unassigned', 'Unassigned'], ['mine', 'Mine']].map(([id, label]) => (
               <button key={id} type="button" aria-pressed={filterMode === id} onClick={() => setFilterMode(id)}>{label}</button>
             ))}
@@ -692,8 +692,8 @@ export default function WhatsappOfficialInbox({ target, scope, permissions, ask,
           <div className="wao-chat-head">
             <div className="wao-chat-head-meta">
               <span className="wao-avatar">{initials(activeThread?.name || phone)}</span>
-              <div>
-                <strong style={{ display: 'block', fontSize: '.95rem' }}>{activeThread?.name ? `${activeThread.name} (+${phone})` : `+${phone}`}</strong>
+              <div className="min-w-0">
+                <strong className="block text-[0.95rem] break-all sm:break-normal">{activeThread?.name ? `${activeThread.name} (+${phone})` : `+${phone}`}</strong>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
                   <span className="wao-pill" data-tone={remaining ? 'open' : 'closed'}>
                     {remaining ? `24h Window · ${remaining}` : 'Window Closed · Use Template'}
@@ -702,10 +702,10 @@ export default function WhatsappOfficialInbox({ target, scope, permissions, ask,
                 </div>
               </div>
             </div>
-            <div className="wao-chat-head-actions">
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '.78rem', fontWeight: 600 }}>
-                <UserCheck size={14} />
-                <select aria-label="Assign conversation" disabled={assigning || !permissions.edit}
+            <div className="wao-chat-head-actions w-full sm:w-auto">
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold w-full sm:w-auto min-w-0">
+                <UserCheck size={14} className="shrink-0" />
+                <select aria-label="Assign conversation" className="w-full sm:w-auto min-w-0" disabled={assigning || !permissions.edit}
                   value={activeThread?.assignedTo || ''} onChange={e => handleAssign(e.target.value)}
                   style={{ padding: '6px 10px', fontSize: '.78rem' }}>
                   <option value="">Unassigned</option>

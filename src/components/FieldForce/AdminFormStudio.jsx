@@ -536,18 +536,18 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
         <div className="min-w-0">
           <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2 mb-2 px-3 py-2">
             <div className="min-w-0">
-              <h1 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
+              <h1 className="text-base md:text-xl font-bold m-0 text-ink flex items-center gap-2">
                 <Layers size={22} className="text-blue-500 shrink-0" />
                 <span>Custom Form Studio &amp; Dynamic Data Tables</span>
               </h1>
-              <p className="mt-1 mb-0 text-[13px] text-muted">
+              <p className="mt-1 mb-0 text-[13px] text-muted hidden md:block">
                 TrackWick-compatible multi-stage form designer (Assignee, Start, Complete) with 36 predefined field types.
               </p>
             </div>
             <button
               type="button"
               onClick={() => handleOpenDesigner(null)}
-              className="crm-saas-btn-primary border-0 bg-accent hover:bg-accent-hover text-white px-4 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer inline-flex items-center gap-2 shadow-xs transition shrink-0"
+              className="crm-saas-btn-primary border-0 bg-accent hover:bg-accent-hover text-white px-4 py-2.5 rounded-lg text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-2 shadow-xs transition w-full md:w-auto shrink-0"
             >
               <Plus size={16} /> <span>Create New Form</span>
             </button>
@@ -656,11 +656,11 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
             </div>
 
             {/* Right Controls */}
-            <div className="flex items-center flex-wrap gap-2">
+            <div className="flex items-center flex-wrap gap-2 w-full md:w-auto">
               <select
                 value={formStatus}
                 onChange={(e) => setFormStatus(e.target.value)}
-                className="crm-saas-input px-2.5 py-1.5 rounded-md border border-solid border-line text-xs font-semibold bg-surface text-ink"
+                className="crm-saas-input flex-1 md:flex-none px-2.5 py-1.5 rounded-md border border-solid border-line text-xs font-semibold bg-surface text-ink"
               >
                 <option value="PUBLISHED">Status: Published</option>
                 <option value="DRAFT">Status: Draft</option>
@@ -671,7 +671,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                 type="button"
                 onClick={handleSaveForm}
                 disabled={saveLoading}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 px-4 py-[7px] rounded-md text-[13px] font-semibold cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-60"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white border-0 px-4 py-[7px] rounded-md text-[13px] font-semibold cursor-pointer flex items-center gap-1.5 shadow-xs transition-colors disabled:opacity-60 shrink-0"
               >
                 <Save size={15} />
                 {saveLoading ? 'Saving...' : 'Save & Publish Form'}
@@ -713,8 +713,8 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
 
               {/* IF IN SETTING MODE: LEFT NAVIGATION LIST (Details, Reminders, Filters, Workflow, Audit) */}
               {topStudioMode === 'setting' && (
-                <div className="flex flex-wrap gap-1 p-2 @min-[960px]:flex-col">
-                  <div className="text-[11px] font-semibold text-muted px-2.5 py-1">
+                <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1 p-2 @min-[960px]:flex-col">
+                  <div className="hidden md:block text-[11px] font-semibold text-muted px-2.5 py-1">
                     FORM TYPE: <b>Task</b>
                   </div>
                   {[
@@ -731,7 +731,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                         key={tab.id}
                         type="button"
                         onClick={() => setSettingTab(tab.id)}
-                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-md border-0 text-[13px] cursor-pointer text-left transition-colors ${
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-md border-0 text-[13px] cursor-pointer text-left shrink-0 whitespace-nowrap transition-colors ${
                           isSel
                             ? 'bg-blue-500/12 text-blue-600 dark:text-blue-300 font-bold'
                             : 'bg-transparent text-muted hover:bg-raised hover:text-ink font-medium'
@@ -794,7 +794,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                 <div className="crm-saas-card p-3">
 
                   {/* 3 STAGE TABS: Complete | Start | Assignee */}
-                  <div className="flex items-center gap-2.5 flex-wrap border-b border-solid border-line pb-2 mb-4">
+                  <div className="flex items-center gap-2.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap border-b border-solid border-line pb-2 mb-4">
                     {[
                       { id: 'complete', label: 'Complete', count: completeFields.length },
                       { id: 'start', label: 'Start', count: startFields.length },
@@ -809,7 +809,7 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                             setDesignerStage(st.id);
                             setSelectedFieldIdx(0);
                           }}
-                          className={`bg-transparent border-0 border-b-[2.5px] border-solid px-1.5 pt-1 pb-2 cursor-pointer text-[14px] flex items-center gap-1.5 transition-colors ${
+                          className={`bg-transparent border-0 border-b-[2.5px] border-solid px-1.5 pt-1 pb-2 cursor-pointer text-[14px] flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors ${
                             isAct
                               ? 'font-bold text-blue-600 dark:text-blue-400 border-b-blue-500'
                               : 'font-medium text-muted hover:text-ink border-b-transparent'
@@ -1031,13 +1031,13 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                     <div className="flex flex-col gap-2.5">
                       <h3 className="text-base font-bold m-0 text-ink">Task Reminders</h3>
 
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
                         {['ALL_TASKS', 'FOLLOW_UP_ONLY'].map(mode => (
                           <button
                             key={mode}
                             type="button"
                             onClick={() => setReminders(r => ({ ...r, appliesTo: mode }))}
-                            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border border-solid transition-colors ${
+                            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer border border-solid shrink-0 whitespace-nowrap transition-colors ${
                               reminders.appliesTo === mode
                                 ? 'border-blue-500/50 bg-blue-500/12 text-blue-600 dark:text-blue-300'
                                 : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
@@ -1455,10 +1455,10 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                 <ArrowLeft size={16} />
               </button>
               <div>
-                <h1 className="text-lg font-bold m-0 text-ink">
+                <h1 className="text-base md:text-lg font-bold m-0 text-ink">
                   {activeForm?.title} — Data Table &amp; Audit
                 </h1>
-                <div className="text-xs text-muted">
+                <div className="text-xs text-muted hidden md:block">
                   Live dynamic responses submitted by field executives from ground
                 </div>
               </div>

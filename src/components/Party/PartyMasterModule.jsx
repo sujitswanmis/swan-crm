@@ -1,6 +1,7 @@
 'use client';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
@@ -2559,30 +2560,30 @@ export default function PartyMasterModule({
           <div className="bg-surface px-3 py-2.5 rounded-xl mb-2 border border-line flex justify-between items-center flex-wrap gap-2 shadow-xs">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 tracking-wide">
+                <span className="hidden md:inline-flex text-[11px] font-extrabold px-2.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 tracking-wide">
                   STAGE PIPELINE MATRIX
                 </span>
-                <h2 className="text-lg sm:text-xl font-extrabold m-0 text-ink inline-flex items-center gap-2">
+                <h2 className="text-[16px] sm:text-xl font-extrabold m-0 text-ink inline-flex items-center gap-2">
                   <Layers size={20} className="text-violet-500 shrink-0" />
                   <span>All Party Stage Pipeline</span>
                 </h2>
               </div>
-              <p className="text-muted text-[13px] mt-1.5 mb-0">
+              <p className="hidden md:block text-muted text-[13px] mt-1.5 mb-0">
                 End-to-end stage tracker across all onboarding phases (S00 to S08). Monitor progress, identify bottlenecks, and resume pending stages directly.
               </p>
             </div>
-            <div className="flex gap-2.5 items-center flex-wrap">
+            <div className="flex gap-2 sm:gap-2.5 items-center flex-wrap w-full sm:w-auto">
               <button
                 type="button"
                 onClick={startNewPartyWizard}
-                className="crm-saas-btn-primary px-4 py-2.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white border-0 rounded-lg font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition"
+                className="crm-saas-btn-primary px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white border-0 rounded-lg font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition"
               >
                 <Plus size={16} /> <span>New Channel Partner</span>
               </button>
               <button
                 type="button"
                 onClick={() => switchTab('report')}
-                className="crm-saas-btn-secondary px-4 py-2.5 bg-surface border border-solid border-line hover:border-accent/50 rounded-lg text-ink font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
+                className="crm-saas-btn-secondary px-3.5 py-2 sm:px-4 sm:py-2.5 bg-surface border border-solid border-line hover:border-accent/50 rounded-lg text-ink font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
               >
                 <span>Party Master Report</span> <ArrowRight size={14} className="shrink-0" />
               </button>
@@ -2590,7 +2591,7 @@ export default function PartyMasterModule({
           </div>
 
           {/* Stage Filter Navigation Pills */}
-          <div className="flex gap-2 overflow-x-auto pb-1 mb-2">
+          <div className="flex flex-nowrap gap-2 overflow-x-auto whitespace-nowrap no-scrollbar pb-1 mb-2">
             {[
               { id: 'ALL', label: 'All Parties', count: stageCounts.all, color: '#38bdf8' },
               { id: 'S00', label: 'S00 Transferred', count: stageCounts.s00, color: '#ef4444' },
@@ -2621,7 +2622,7 @@ export default function PartyMasterModule({
                     background: isSelected ? `${stage.color}22` : 'var(--bg-surface)',
                     color: isSelected ? stage.color : 'var(--text-secondary)'
                   }}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13px] cursor-pointer whitespace-nowrap transition shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border-solid text-[13px] cursor-pointer whitespace-nowrap transition shrink-0 ${
                     isSelected ? 'font-extrabold' : 'font-semibold'
                   }`}
                 >
@@ -2631,7 +2632,7 @@ export default function PartyMasterModule({
                       background: isSelected ? stage.color : 'var(--bg-primary)',
                       color: isSelected ? '#ffffff' : 'var(--text-primary)'
                     }}
-                    className="px-1.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums"
+                    className="px-1.5 py-0.5 rounded-full text-[12px] md:text-[11px] font-extrabold tabular-nums"
                   >
                     {stage.count}
                   </span>
@@ -2641,9 +2642,9 @@ export default function PartyMasterModule({
           </div>
 
           {/* Filters & Search Controls Bar (Single Compact Responsive Row) */}
-          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-wrap gap-2 items-center justify-between">
-            <div className="flex flex-wrap gap-2 items-center flex-[1_1_680px]">
-              <div className="relative min-w-[min(100%,210px)] flex-[1_1_230px] max-w-[320px]">
+          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:items-center justify-between">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 sm:items-center sm:flex-[1_1_680px] w-full sm:w-auto">
+              <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[min(100%,210px)] sm:flex-[1_1_230px] sm:max-w-[320px]">
                 <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
@@ -2654,7 +2655,7 @@ export default function PartyMasterModule({
                 />
               </div>
 
-              <div className="min-w-[min(100%,200px)] max-w-[260px]">
+              <div className="w-full sm:w-auto min-w-0 sm:min-w-[min(100%,200px)] sm:max-w-[260px]">
                 <UniversalBranchSelect
                   mode="filter"
                   value={allStageCompanyFilter}
@@ -2674,7 +2675,7 @@ export default function PartyMasterModule({
               <select
                 value={allStageTierFilter}
                 onChange={e => { setAllStageTierFilter(e.target.value); setAllStageCurrentPage(1); }}
-                className="crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs cursor-pointer"
               >
                 <option value="ALL">All Channel Tiers</option>
                 {availableStageTiers.map(tier => (
@@ -2687,7 +2688,7 @@ export default function PartyMasterModule({
               <select
                 value={allStageStateFilter}
                 onChange={e => handleSharedStageStateChange(e.target.value)}
-                className="crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs cursor-pointer"
               >
                 <option value="ALL">All States ({availableReportStates.length})</option>
                 {availableReportStates.map(st => (
@@ -2699,7 +2700,7 @@ export default function PartyMasterModule({
                 value={allStageStateFilter === 'ALL' ? 'ALL' : allStageDistrictFilter}
                 onChange={e => { setAllStageDistrictFilter(e.target.value); setAllStageCurrentPage(1); }}
                 disabled={allStageStateFilter === 'ALL'}
-                className={`crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-xs ${
+                className={`crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-[13px] sm:text-xs ${
                   allStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
                 }`}
                 title={allStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${allStageStateFilter}`}
@@ -2715,7 +2716,7 @@ export default function PartyMasterModule({
               <select
                 value={allStageStatusFilter}
                 onChange={e => { setAllStageStatusFilter(e.target.value); setAllStageCurrentPage(1); }}
-                className="crm-saas-input py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-xs cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs cursor-pointer"
               >
                 <option value="ALL">All Statuses (Active &amp; Draft)</option>
                 <option value="Active">Active Verified Only</option>
@@ -2723,12 +2724,12 @@ export default function PartyMasterModule({
               </select>
             </div>
 
-            <div className="flex gap-2 items-center flex-wrap">
+            <div className="flex gap-2 items-center justify-between sm:justify-start flex-wrap w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleResetAllStageFilters}
                 title="Clear all active filters"
-                className={`inline-flex items-center gap-1.5 py-[7px] px-3 rounded-lg border border-solid cursor-pointer font-bold text-xs transition-colors ${
+                className={`inline-flex items-center gap-1.5 py-[6px] sm:py-[7px] px-2.5 sm:px-3 rounded-lg border border-solid cursor-pointer font-bold text-xs whitespace-nowrap shrink-0 transition-colors ${
                   allStageActiveFilterCount > 0
                     ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40 hover:bg-red-500/25'
                     : 'bg-transparent text-muted border-line hover:bg-raised hover:text-ink'
@@ -2860,7 +2861,13 @@ export default function PartyMasterModule({
 
                         {/* Code & Tier */}
                         <td className="py-3.5 px-4">
-                          <div className={`font-extrabold text-[14.5px] tabular-nums ${
+                          <div className="md:hidden">
+                            <MobileCopyId
+                              value={p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code || 'UNASSIGNED'}
+                              className={isDist ? 'text-sky-600 dark:text-sky-400' : isDealer ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}
+                            />
+                          </div>
+                          <div className={`hidden md:block font-extrabold text-[14.5px] tabular-nums ${
                             isDist ? 'text-sky-600 dark:text-sky-400' : isDealer ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
                           }`}>
                             {p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code || 'UNASSIGNED'}
@@ -3101,10 +3108,10 @@ export default function PartyMasterModule({
           <div className="crm-saas-card px-3 py-2.5 mb-2 flex justify-between items-center flex-wrap gap-2">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[12px] font-extrabold px-2.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400 border border-solid border-red-500/30 tracking-wide">STAGE S00</span>
-                <h2 className="text-xl font-extrabold m-0 text-ink">Transferred to Party Master (Leads from Stage 08)</h2>
+                <span className="hidden md:inline-flex text-[12px] font-extrabold px-2.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400 border border-solid border-red-500/30 tracking-wide">STAGE S00</span>
+                <h2 className="text-[16px] sm:text-xl font-extrabold m-0 text-ink">Transferred to Party Master (Leads from Stage 08)</h2>
               </div>
-              <p className="text-muted text-[13.5px] mt-1.5 mb-0">
+              <p className="hidden md:block text-muted text-[13.5px] mt-1.5 mb-0">
                 Converted leads transferred from <strong>Lead Data &gt; 08 - Transfer to Party</strong>. Review, confirm and advance directly to <strong>S01 Party Master Creation</strong>.
               </p>
             </div>
@@ -3131,8 +3138,8 @@ export default function PartyMasterModule({
           </div>
 
           {/* S00 Search & Status Filter Controls Bar */}
-          <div className="crm-saas-card px-3 py-2.5 mb-2 flex justify-between items-center flex-wrap gap-2">
-            <div className="flex items-center gap-2 flex-[1_1_300px] max-w-[500px]">
+          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-col sm:flex-row sm:justify-between sm:items-center sm:flex-wrap gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-[1_1_300px] sm:max-w-[500px]">
               <div className="relative w-full">
                 <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
@@ -3145,8 +3152,8 @@ export default function PartyMasterModule({
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="min-w-[min(100%,200px)] max-w-[260px]">
+            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 sm:gap-2.5 sm:flex-wrap w-full sm:w-auto">
+              <div className="w-full sm:w-auto min-w-0 sm:min-w-[min(100%,200px)] sm:max-w-[260px]">
                 <UniversalBranchSelect
                   mode="filter"
                   value={sharedStageCompanyFilter}
@@ -3166,7 +3173,7 @@ export default function PartyMasterModule({
               <select
                 value={s00StatusFilter}
                 onChange={e => { setS00StatusFilter(e.target.value); setS00CurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Status ({transferredLeads.length})</option>
                 <option value="PENDING">⏳ Pending Confirmation ({transferredLeads.filter(l => l.transfer_status !== 'CONFIRMED').length})</option>
@@ -3176,7 +3183,7 @@ export default function PartyMasterModule({
               <select
                 value={sharedStageTierFilter}
                 onChange={e => { setSharedStageTierFilter(e.target.value); setS00CurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Channel Tiers</option>
                 {availableStageTiers.map(tier => (
@@ -3187,7 +3194,7 @@ export default function PartyMasterModule({
               <select
                 value={sharedStageStateFilter}
                 onChange={e => handleSharedStageStateChange(e.target.value)}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All States ({availableReportStates.length})</option>
                 {availableReportStates.map(st => (
@@ -3199,7 +3206,7 @@ export default function PartyMasterModule({
                 value={sharedStageStateFilter === 'ALL' ? 'ALL' : sharedStageDistrictFilter}
                 onChange={e => { setSharedStageDistrictFilter(e.target.value); setS00CurrentPage(1); }}
                 disabled={sharedStageStateFilter === 'ALL'}
-                className={`crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-[13px] ${
+                className={`crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-[13px] ${
                   sharedStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
                 }`}
                 title={sharedStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${sharedStageStateFilter}`}
@@ -3224,7 +3231,7 @@ export default function PartyMasterModule({
                     setSharedStageDistrictFilter('ALL');
                     setS00CurrentPage(1);
                   }}
-                  className="py-[7px] px-3 bg-transparent hover:bg-raised border border-solid border-line rounded-[7px] text-muted hover:text-ink text-xs font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors"
+                  className="w-fit sm:w-auto py-[6px] sm:py-[7px] px-3 bg-transparent hover:bg-raised border border-solid border-line rounded-[7px] text-muted hover:text-ink text-xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
                 >
                   <RotateCcw size={13} /> Reset
                 </button>
@@ -3648,7 +3655,7 @@ export default function PartyMasterModule({
           <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-col gap-2">
             {/* Top Row: Search and Action Buttons */}
             <div className="flex flex-wrap gap-2 items-center justify-between">
-              <div className="relative flex-[1_1_320px] max-w-[480px]">
+              <div className="relative w-full sm:w-auto sm:flex-[1_1_320px] sm:max-w-[480px]">
                 <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   type="text"
@@ -3792,7 +3799,7 @@ export default function PartyMasterModule({
             </div>
 
             {/* Bottom Row: Filters Grid */}
-            <div className="flex gap-2.5 flex-wrap items-center">
+            <div className="grid grid-cols-1 sm:flex gap-2 sm:gap-2.5 sm:flex-wrap sm:items-center">
               {/* Company Filter */}
               <div className="min-w-0 w-full sm:w-auto sm:min-w-[175px]">
                 <UniversalBranchSelect
@@ -3813,7 +3820,7 @@ export default function PartyMasterModule({
               <select
                 value={typeFilter}
                 onChange={e => { setTypeFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Party Tiers</option>
                 <option value="Distributor">Level 1: Distributor</option>
@@ -3825,7 +3832,7 @@ export default function PartyMasterModule({
               <select
                 value={stateFilter}
                 onChange={e => { setStateFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All States ({availableReportStates.length})</option>
                 {availableReportStates.map(st => (
@@ -3837,7 +3844,7 @@ export default function PartyMasterModule({
               <select
                 value={billingFilter}
                 onChange={e => { setBillingFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Billing Routes</option>
                 <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
@@ -3849,7 +3856,7 @@ export default function PartyMasterModule({
               <select
                 value={stageFilter}
                 onChange={e => { setStageFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Stages (S01 - S08)</option>
                 <option value="S01">Stage S01: Profile / Creation</option>
@@ -3866,7 +3873,7 @@ export default function PartyMasterModule({
               <select
                 value={statusFilter}
                 onChange={e => { setStatusFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
               >
                 <option value="ALL">All Onboarded Partners (Excludes S00 Leads)</option>
                 <option value="Active">Active Partners Only</option>

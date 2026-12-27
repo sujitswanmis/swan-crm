@@ -80,20 +80,20 @@ export default function TestMessage({ onNavigateToLiveChat }) {
   };
 
   return (
-    <div style={{ flex: 1, padding: '2rem', overflowY: 'auto' }}>
+    <div className="flex-1 overflow-y-auto p-3.5 md:p-8">
       
       {/* Top Header */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800 }}>Test WhatsApp Message Dispatch</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.3rem 0 0 0' }}>
+      <div className="mb-4 md:mb-6">
+        <h2 className="m-0 text-[16px] md:text-[1.35rem] font-extrabold">Test WhatsApp Message Dispatch</h2>
+        <p className="m-0 text-[12px] md:text-[0.85rem]" style={{ color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
           Test direct outbound WhatsApp messaging through your linked AK Nexus / unofficial gateway instances.
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(400px, 1.2fr) minmax(300px, 0.8fr)', gap: '1.5rem' }}>
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:grid-cols-[minmax(400px,1.2fr)_minmax(300px,0.8fr)] gap-4 md:gap-6">
         
         {/* Left: Test Message Form */}
-        <div className="card" style={{ padding: '1.75rem', borderRadius: '12px' }}>
+        <div className="card p-4 md:p-7" style={{ borderRadius: '12px' }}>
           <form onSubmit={handleSend}>
             
             {/* Instance Selector */}
@@ -101,12 +101,13 @@ export default function TestMessage({ onNavigateToLiveChat }) {
               <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.4rem' }}>
                 Select WhatsApp Instance / Account *
               </label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className="flex gap-2 items-center min-w-0">
                 <select
                   value={selectedInstanceId}
                   onChange={(e) => setSelectedInstanceId(e.target.value)}
                   disabled={fetchingInstances || instances.length === 0}
-                  style={{ flex: 1, padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: 'var(--bg-surface)' }}
+                  className="flex-1 min-w-0"
+                  style={{ padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.85rem', background: 'var(--bg-surface)' }}
                 >
                   {instances.length === 0 ? (
                     <option value="">No instances found. Create one in Instance Management.</option>
@@ -260,7 +261,7 @@ export default function TestMessage({ onNavigateToLiveChat }) {
                 </div>
               )}
               {response.success && onNavigateToLiveChat && (
-                <div style={{ marginTop: '0.75rem', paddingTop: '0.65rem', borderTop: '1px solid #bbf7d0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="flex flex-wrap items-center justify-between gap-2" style={{ marginTop: '0.75rem', paddingTop: '0.65rem', borderTop: '1px solid #bbf7d0' }}>
                   <span style={{ fontSize: '0.75rem', color: '#166534', fontWeight: 500 }}>
                     Synced to Live Chat Inbox!
                   </span>
@@ -332,8 +333,8 @@ export default function TestMessage({ onNavigateToLiveChat }) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {history.map(item => (
                   <div key={item.id} style={{ padding: '0.6rem', borderRadius: '6px', background: 'var(--th-filtered-bg)', border: '1px solid var(--border-light)', fontSize: '0.78rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: '0.2rem' }}>
-                      <span style={{ color: '#059669' }}>+{item.number}</span>
+                    <div className="flex flex-wrap justify-between gap-1" style={{ fontWeight: 700, marginBottom: '0.2rem' }}>
+                      <span style={{ color: '#059669', whiteSpace: 'nowrap' }}>+{item.number}</span>
                       <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem' }}>{item.time}</span>
                     </div>
                     <div style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

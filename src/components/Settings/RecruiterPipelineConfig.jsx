@@ -395,16 +395,16 @@ export default function RecruiterPipelineConfig({
   return (
     <div data-settings-page="" className="min-w-0 w-full p-0 box-border bg-transparent">
       {/* Top Header Card */}
-      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface px-5 py-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface p-3 md:px-5 md:py-4 mb-3.5 md:mb-4 flex flex-wrap items-center justify-between gap-3 md:gap-4">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] flex items-center justify-center shrink-0">
             <Users size={20} />
           </div>
           <div className="min-w-0">
-            <h2 className="m-0 text-xl font-bold text-view-text tracking-tight">
+            <h2 className="m-0 text-base md:text-xl font-bold text-view-text tracking-tight">
               Recruiter Stages &amp; TAT SLA Configuration Studio
             </h2>
-            <p className="m-0 mt-0.5 text-[13px] text-view-muted">
+            <p className="hidden md:block m-0 mt-0.5 text-[13px] text-view-muted">
               Configure all recruitment pipeline stages (S00–S12), Planned vs Actual TAT SLA models, incharge assignments, candidate status options, and recruiter workload limits.
             </p>
           </div>
@@ -451,7 +451,7 @@ export default function RecruiterPipelineConfig({
       )}
 
       {/* Scope Selectors: Company & Branch */}
-      <div className="crm-saas-card bg-view-surface p-4 sm:p-5 mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
+      <div className="crm-saas-card bg-view-surface p-3 md:p-5 mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3 md:gap-4">
         {/* Company / Tenant Scope (Standardized Tenant Code) */}
         <div className="min-w-0 w-full sm:w-auto sm:min-w-[220px]">
           <label className="text-xs font-bold text-view-muted block mb-1.5">
@@ -519,12 +519,12 @@ export default function RecruiterPipelineConfig({
       </div>
 
       {/* Configuration Studio Subtabs */}
-      <div className="w-full overflow-x-auto pb-1 mb-4">
-        <div className="crm-saas-pill-track inline-flex flex-wrap gap-1 p-1">
+      <div className="w-full overflow-x-auto no-scrollbar pb-1 mb-4">
+        <div className="crm-saas-pill-track inline-flex flex-nowrap whitespace-nowrap gap-1 p-1 md:flex-wrap">
           <button
             type="button"
             onClick={() => setActiveTab('stages')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition-all border border-solid ${
+            className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg text-[13px] cursor-pointer transition-all border border-solid ${
               activeTab === 'stages'
                 ? 'bg-view-surface border-view-border text-view-text font-semibold shadow-xs'
                 : 'bg-transparent border-transparent text-view-muted font-medium hover:text-view-text hover:bg-view-surface/60'
@@ -546,7 +546,7 @@ export default function RecruiterPipelineConfig({
           <button
             type="button"
             onClick={() => setActiveTab('workload')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] cursor-pointer transition-all border border-solid ${
+            className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg text-[13px] cursor-pointer transition-all border border-solid ${
               activeTab === 'workload'
                 ? 'bg-view-surface border-view-border text-view-text font-semibold shadow-xs'
                 : 'bg-transparent border-transparent text-view-muted font-medium hover:text-view-text hover:bg-view-surface/60'
@@ -569,7 +569,7 @@ export default function RecruiterPipelineConfig({
 
       {/* TAB 2: Recruiter Workload Limits */}
       {activeTab === 'workload' && (
-        <div className="crm-saas-card bg-view-surface p-5 mb-5">
+        <div className="crm-saas-card bg-view-surface p-3 md:p-5 mb-5">
           <div className="mb-4">
             <h3 className="m-0 mb-1 text-base font-bold text-view-text">
               Recruiter Workload Limits
@@ -738,7 +738,7 @@ export default function RecruiterPipelineConfig({
           return (
             <div
               key={stage.id}
-              className={`crm-saas-card bg-view-surface p-5 transition-all ${
+              className={`crm-saas-card bg-view-surface p-3 md:p-5 transition-all ${
                 isEnabled
                   ? 'border border-solid border-view-border'
                   : 'border border-dashed border-view-border opacity-65 shadow-none'
@@ -760,7 +760,7 @@ export default function RecruiterPipelineConfig({
 
                   {/* Stage Name Input */}
                   <input
-                    className="crm-saas-input border border-solid text-sm font-bold px-3 py-1.5 min-w-[220px] sm:min-w-[260px]"
+                    className="crm-saas-input border border-solid text-sm font-bold px-3 py-1.5 w-full sm:w-auto min-w-0 sm:min-w-[220px] md:min-w-[260px]"
                     type="text"
                     value={stage.name || ''}
                     onChange={(e) => handleStageChange(stage.id, 'name', e.target.value)}
@@ -976,7 +976,7 @@ export default function RecruiterPipelineConfig({
       <div className="mt-6 flex justify-end items-center gap-4">
         <button
           type="button"
-          className="crm-saas-btn-primary border-0 flex items-center gap-2 px-7 py-2.5 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+          className="crm-saas-btn-primary w-full sm:w-auto justify-center border-0 flex items-center gap-2 px-7 py-2.5 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
           onClick={handleSaveConfig}
           disabled={saving || loading}
         >

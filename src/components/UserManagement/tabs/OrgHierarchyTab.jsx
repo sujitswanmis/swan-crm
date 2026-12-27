@@ -169,55 +169,55 @@ export default function OrgHierarchyTab({
     <div className="flex flex-col gap-2.5 w-full">
       {/* 4 Compact Org Health KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <div className="crm-saas-card px-3 py-2 flex items-center justify-between gap-2.5">
+        <div className="crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5">
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Total Staff</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Total Staff</div>
             <div className="mt-0.5 text-lg font-extrabold text-ink tabular-nums leading-tight">{branchScopedStaff.length}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
             <Users size={16} />
           </div>
         </div>
 
-        <div className="crm-saas-card px-3 py-2 flex items-center justify-between gap-2.5">
+        <div className="crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5">
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">HOD Teams</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">HOD Teams</div>
             <div className="mt-0.5 text-lg font-extrabold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">{hodHierarchy.length}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/25 flex items-center justify-center shrink-0">
             <Shield size={16} />
           </div>
         </div>
 
-        <div className="crm-saas-card px-3 py-2 flex items-center justify-between gap-2.5">
+        <div className="crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5">
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Reporting Managers</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Reporting Managers</div>
             <div className="mt-0.5 text-lg font-extrabold text-sky-700 dark:text-sky-300 tabular-nums leading-tight">{Object.keys(managerHierarchy).length}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25 flex items-center justify-center shrink-0">
             <Network size={16} />
           </div>
         </div>
 
-        <div className={`crm-saas-card px-3 py-2 flex items-center justify-between gap-2.5 ${
+        <div className={`crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 ${
           unmappedStaff.length > 0 ? '!border-amber-500/35' : '!border-emerald-500/30'
         }`}>
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Mapping Health</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Mapping Health</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className={`text-lg font-extrabold tabular-nums leading-tight ${
                 unmappedStaff.length > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'
               }`}>
                 {unmappedStaff.length}
               </span>
-              <span className={`text-[10.5px] font-semibold ${
+              <span className={`text-[11px] md:text-[10.5px] font-semibold ${
                 unmappedStaff.length > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'
               }`}>
                 {unmappedStaff.length > 0 ? 'Unmapped' : 'All Mapped'}
               </span>
             </div>
           </div>
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-solid ${
+          <div className={`w-7 h-7 md:w-8 md:h-8 rounded-lg flex items-center justify-center shrink-0 border border-solid ${
             unmappedStaff.length > 0
               ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
               : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
@@ -228,7 +228,7 @@ export default function OrgHierarchyTab({
       </div>
 
       {/* Single-Row Command Bar: Search + Branch + Dept + Reset (Left) | Expand / Collapse (Right) */}
-      <div className="crm-saas-card px-3 py-2 flex flex-wrap items-center gap-2">
+      <div className="crm-saas-card px-2.5 py-2 md:px-3 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[300px]">
           <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
@@ -236,7 +236,7 @@ export default function OrgHierarchyTab({
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search manager, HOD or team member..."
-            className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
+            className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
           />
           {searchQuery && (
             <button
@@ -251,7 +251,7 @@ export default function OrgHierarchyTab({
           )}
         </div>
 
-        <div className="w-full sm:w-[180px]">
+        <div className="w-full sm:w-[180px] min-w-0">
           <UniversalBranchSelect
             mode="filter"
             valueField="name"
@@ -274,7 +274,7 @@ export default function OrgHierarchyTab({
           onChange={e => setSelectedDept(e.target.value)}
           aria-label="Filter Hierarchy by Department"
           title="Filter by Department"
-          className={`h-8 py-0 rounded-lg border border-solid px-2.5 text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[200px] ${
+          className={`h-8 py-0 rounded-lg border border-solid px-2.5 text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[200px] min-w-0 ${
             selectedDept !== 'All'
               ? 'border-accent bg-accent/10 text-accent'
               : 'border-line bg-canvas text-ink'
@@ -355,7 +355,7 @@ export default function OrgHierarchyTab({
                         data-flat="true"
                         aria-expanded={isOpen}
                         onClick={() => setExpandedHods(previous => ({ ...previous, [key]: !isOpen }))}
-                        className={`w-full px-3.5 py-2.5 border-0 bg-canvas/40 hover:bg-canvas/70 flex items-center justify-between gap-2.5 cursor-pointer text-ink transition ${
+                        className={`w-full px-2.5 py-2 md:px-3.5 md:py-2.5 border-0 bg-canvas/40 hover:bg-canvas/70 flex items-center justify-between gap-2.5 cursor-pointer text-ink transition ${
                           isOpen ? 'border-b border-solid border-line' : ''
                         }`}
                       >
@@ -369,7 +369,7 @@ export default function OrgHierarchyTab({
                           <div className="min-w-0 text-left">
                             <div className="font-bold text-[13px] text-ink truncate">{hodLabel}</div>
                             {(hod.emp_designation || hod.emp_department) && (
-                              <div className="text-[11px] text-muted truncate">
+                              <div className="text-[12px] md:text-[11px] text-muted truncate">
                                 {hod.emp_designation || hod.emp_department}
                               </div>
                             )}
@@ -381,21 +381,21 @@ export default function OrgHierarchyTab({
                       </button>
 
                       {isOpen && (
-                        <div className="ml-5 my-2 pl-3.5 pr-3 border-l-2 border-solid border-violet-500/30 flex flex-col gap-1.5">
+                        <div className="ml-2.5 md:ml-5 my-2 pl-2.5 md:pl-3.5 pr-2 md:pr-3 border-l-2 border-solid border-violet-500/30 flex flex-col gap-1.5">
                           {reports.map(report => {
                             const repLabel = report.emp_name || report.email;
                             return (
                               <div
                                 key={report.user_id || report.email}
-                                className="px-2.5 py-1.5 rounded-lg border border-solid border-line/70 bg-canvas/40 hover:border-line-strong flex items-center justify-between gap-2 transition"
+                                className="px-2.5 py-1.5 rounded-lg border border-solid border-line/70 bg-canvas/40 hover:border-line-strong flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 transition"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   <div className="w-6 h-6 rounded-md bg-surface border border-solid border-line text-[10px] font-bold text-ink flex items-center justify-center shrink-0">
                                     {getInitials(repLabel)}
                                   </div>
                                   <div className="min-w-0">
-                                    <div className="text-[12px] font-semibold text-ink truncate">{repLabel}</div>
-                                    <div className="text-[11px] text-muted truncate tabular-nums">
+                                    <div className="text-[12.5px] md:text-[12px] font-semibold text-ink truncate">{repLabel}</div>
+                                    <div className="text-[12px] md:text-[11px] text-muted whitespace-normal break-words md:truncate tabular-nums">
                                       {report.emp_id ? `#${report.emp_id} • ` : ''}{report.emp_designation || report.emp_department || 'Staff'}
                                     </div>
                                   </div>
@@ -404,7 +404,7 @@ export default function OrgHierarchyTab({
                                   type="button"
                                   data-flat="true"
                                   onClick={() => onEditUser(report)}
-                                  className="px-2.5 py-1 rounded-md border border-solid border-line bg-surface hover:border-accent hover:text-accent text-muted text-[11px] font-semibold cursor-pointer transition shrink-0"
+                                  className="px-2.5 py-1 rounded-md border border-solid border-line bg-surface hover:border-accent hover:text-accent text-muted text-[12px] md:text-[11px] font-semibold cursor-pointer transition shrink-0"
                                 >
                                   Edit Mapping
                                 </button>
@@ -449,7 +449,7 @@ export default function OrgHierarchyTab({
                         data-flat="true"
                         aria-expanded={isOpen}
                         onClick={() => toggleManager(mgrName)}
-                        className={`w-full px-3.5 py-2.5 border-0 bg-canvas/40 hover:bg-canvas/70 flex items-center justify-between gap-2.5 cursor-pointer text-ink transition ${
+                        className={`w-full px-2.5 py-2 md:px-3.5 md:py-2.5 border-0 bg-canvas/40 hover:bg-canvas/70 flex items-center justify-between gap-2.5 cursor-pointer text-ink transition ${
                           isOpen ? 'border-b border-solid border-line' : ''
                         }`}
                       >
@@ -468,21 +468,21 @@ export default function OrgHierarchyTab({
                       </button>
 
                       {isOpen && (
-                        <div className="ml-5 my-2 pl-3.5 pr-3 border-l-2 border-solid border-accent/30 flex flex-col gap-1.5">
+                        <div className="ml-2.5 md:ml-5 my-2 pl-2.5 md:pl-3.5 pr-2 md:pr-3 border-l-2 border-solid border-accent/30 flex flex-col gap-1.5">
                           {directReports.map((sub, idx) => {
                             const subLabel = sub.emp_name || sub.email;
                             return (
                               <div
                                 key={sub.user_id || idx}
-                                className="px-2.5 py-1.5 rounded-lg border border-solid border-line/70 bg-canvas/40 hover:border-line-strong flex justify-between items-center gap-2 transition"
+                                className="px-2.5 py-1.5 rounded-lg border border-solid border-line/70 bg-canvas/40 hover:border-line-strong flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 transition"
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   <div className="w-6 h-6 rounded-md bg-surface border border-solid border-line text-[10px] font-bold text-ink flex items-center justify-center shrink-0">
                                     {getInitials(subLabel)}
                                   </div>
                                   <div className="min-w-0">
-                                    <div className="font-semibold text-[12px] text-ink truncate">{subLabel}</div>
-                                    <div className="text-[11px] text-muted truncate tabular-nums">
+                                    <div className="font-semibold text-[12.5px] md:text-[12px] text-ink truncate">{subLabel}</div>
+                                    <div className="text-[12px] md:text-[11px] text-muted whitespace-normal break-words md:truncate tabular-nums">
                                       {sub.emp_id ? `#${sub.emp_id} • ` : ''}{sub.emp_designation || sub.emp_department || 'Staff'}
                                     </div>
                                   </div>
@@ -491,7 +491,7 @@ export default function OrgHierarchyTab({
                                   type="button"
                                   data-flat="true"
                                   onClick={() => onEditUser(sub)}
-                                  className="px-2.5 py-1 rounded-md border border-solid border-line bg-surface hover:border-accent hover:text-accent text-muted text-[11px] font-semibold cursor-pointer transition shrink-0"
+                                  className="px-2.5 py-1 rounded-md border border-solid border-line bg-surface hover:border-accent hover:text-accent text-muted text-[12px] md:text-[11px] font-semibold cursor-pointer transition shrink-0"
                                 >
                                   Edit Mapping
                                 </button>
@@ -512,7 +512,7 @@ export default function OrgHierarchyTab({
         <div className="flex flex-col gap-3.5 min-w-0">
           {/* Department Breakdown */}
           <div className="crm-saas-card overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-solid border-line bg-canvas/40 flex items-center justify-between gap-2">
+            <div className="px-3 py-2 md:px-4 md:py-2.5 border-b border-solid border-line bg-canvas/40 flex items-center justify-between gap-2">
               <h4 className="m-0 text-[13px] font-bold text-ink inline-flex items-center gap-1.5">
                 <Building size={15} className="text-accent" />
                 <span>Department Headcounts</span>
@@ -557,7 +557,7 @@ export default function OrgHierarchyTab({
           {/* Unmapped Staff Card */}
           {unmappedStaff.length > 0 && (
             <div className="crm-saas-card !border-amber-500/35 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-solid border-amber-500/25 bg-amber-500/12 flex items-center justify-between gap-2">
+              <div className="px-3 py-2 md:px-4 md:py-2.5 border-b border-solid border-amber-500/25 bg-amber-500/12 flex items-center justify-between gap-2">
                 <h4 className="m-0 text-[13px] font-bold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
                   <AlertTriangle size={15} />
                   <span>Unmapped Staff ({unmappedStaff.length})</span>
@@ -569,11 +569,11 @@ export default function OrgHierarchyTab({
                 {unmappedStaff.map(u => (
                   <div
                     key={u.user_id}
-                    className="flex justify-between items-center gap-2 px-3 py-2 rounded-lg border border-solid border-amber-500/25 bg-amber-500/10"
+                    className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-2 px-3 py-2 rounded-lg border border-solid border-amber-500/25 bg-amber-500/10"
                   >
                     <div className="min-w-0">
-                      <div className="font-semibold text-[12px] text-ink truncate">{u.emp_name || u.email}</div>
-                      <div className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                      <div className="font-semibold text-[12.5px] md:text-[12px] text-ink truncate">{u.emp_name || u.email}</div>
+                      <div className="text-[12px] md:text-[11px] font-medium text-amber-700 dark:text-amber-300">
                         {!u.primary_reporting_person ? 'Missing Reporting Manager' : 'Missing HOD'}
                       </div>
                     </div>

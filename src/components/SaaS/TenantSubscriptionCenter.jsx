@@ -54,37 +54,37 @@ function Activity({data,master,send,busy}) {
   const reviews=new Map(history.filter(r=>r.change_set.kind==='review').map(r=>[r.change_set.request,r.change_set]));
   const allowed=reason.trim().length>=3 && !busy;
   return <>
-    {master && <article className={s.card}>
-      <label>Reason for review or override<input value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label>
-      {w && <div className={s.row}>
-        <label>Branch limit for current term · {data.branches} active / {w.branchLimit ?? 'Unlimited'}
-          <input type="number" min="1" value={limit} onChange={e=>setLimit(e.target.value)}/></label>
-        <button disabled={!allowed || !Number.isInteger(+limit) || +limit<1} onClick={()=>send({kind:'override',item:w.id,limit:+limit,reason})}>Override limit</button>
+    {master && <article className={`${s.card} max-md:p-3! max-md:gap-2!`}>
+      <label className="min-w-0 max-md:w-full">Reason for review or override<input className="w-full min-w-0" value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label>
+      {w && <div className={`${s.row} max-md:flex-col max-md:items-stretch`}>
+        <label className="min-w-0 max-md:w-full">Branch limit for current term · {data.branches} active / {w.branchLimit ?? 'Unlimited'}
+          <input className="w-full sm:w-auto min-w-0" type="number" min="1" value={limit} onChange={e=>setLimit(e.target.value)}/></label>
+        <button type="button" className="max-md:w-full" disabled={!allowed || !Number.isInteger(+limit) || +limit<1} onClick={()=>send({kind:'override',item:w.id,limit:+limit,reason})}>Override limit</button>
       </div>}
     </article>}
-    {!data.history.length && <p>No subscription changes recorded yet.</p>}
+    {!data.history.length && <p className="m-0 max-md:text-[13px]">No subscription changes recorded yet.</p>}
     {history.slice(0,shown).map(row=>{
       const c=row.change_set;
       const review=reviews.get(row.request_id);
       const request=['submit','request_self'].includes(c.kind);
-      return <article key={row.request_id} className={s.card}>
-        <div className={s.line}><b>{titles[c.kind]} {request && '· '+(review?.status || 'Pending review')}</b>
-          <span>{displayDate(row.created_at)} IST</span></div>
-        <small>Ref {row.request_id} · By {row.actor_id}</small>
-        {c.quote && <div className={s.row}><span>{c.quote.name} · {c.quote.cycle} · {formatINR(c.quote.total)}</span>
-          <button onClick={()=>downloadQuote(c)}>Download quotation</button></div>}
+      return <article key={row.request_id} className={`${s.card} max-md:p-3! max-md:gap-1.5! max-md:rounded-xl!`}>
+        <div className={`${s.line} max-md:gap-1`}><b>{titles[c.kind]} {request && '· '+(review?.status || 'Pending review')}</b>
+          <span className="max-md:text-xs">{displayDate(row.created_at)} IST</span></div>
+        <small className="max-md:text-[11px] break-all">Ref {row.request_id} · By {row.actor_id}</small>
+        {c.quote && <div className={`${s.row} max-md:flex-col max-md:items-stretch`}><span>{c.quote.name} · {c.quote.cycle} · {formatINR(c.quote.total)}</span>
+          <button type="button" className="max-md:w-full max-md:text-xs!" onClick={()=>downloadQuote(c)}>Download quotation</button></div>}
         {c.kind==='m3_activated' && <span>{c.taxInvoiceNumber} · {formatINR(c.totalPaise/100)} · Effective {displayDate(c.validFrom)}</span>}
         {c.feature && <span>{c.feature} · {c.need}</span>}
         {c.reason && <span>{c.status || 'Limit '+c.limit} · {c.reason} {c.request && '· '+c.request}</span>}
         {(c.from || c.to) && <span>{c.item} · {c.from} → {c.to || 'Released'}</span>}
         {master && request && !review && <div className={s.row}>{['reviewed','declined'].map(status=>
-          <button key={status} disabled={!allowed} onClick={()=>send({kind:'review',request:row.request_id,status,reason})}>
+          <button type="button" key={status} className="max-md:flex-1 max-md:text-xs!" disabled={!allowed} onClick={()=>send({kind:'review',request:row.request_id,status,reason})}>
             {status==='reviewed'?'Mark reviewed':'Decline'}</button>)}</div>}
       </article>;
     })}
-    {shown<history.length ? <button onClick={()=>setShown(n=>n+12)}>Show more</button> :
-      !end && data.history.length===200 && <button disabled={loading} onClick={earlier}>Load earlier changes</button>}
-    {error && <p role="alert">{error}</p>}
+    {shown<history.length ? <button type="button" className="max-md:w-full" onClick={()=>setShown(n=>n+12)}>Show more</button> :
+      !end && data.history.length===200 && <button type="button" className="max-md:w-full" disabled={loading} onClick={earlier}>Load earlier changes</button>}
+    {error && <p className="m-0 max-md:text-[13px]" role="alert">{error}</p>}
   </>;
 }
 
@@ -95,21 +95,21 @@ function Summary({data,go}) {
   const expired=expiry && Date.parse(expiry)<=data.checkedAt;
   const cap=w?.users ?? c?.user_seat_limit;
   return <>
-    <div className={s.grid}>
-      <article className={s.card}><small>Current subscription</small>
-        <strong>{data.catalog.plans.find(p=>p.id===w?.planId)?.name || w?.planId || c?.plan_name || 'Existing plan'}</strong>
-        <span>{cycle?cycle.name+' · '+cycle.discount+'% off':c?.billing_cycle || 'See invoice terms'}</span>
-        <button onClick={()=>go('compare')}>Compare options</button></article>
-      <article className={s.card}><small>{expired?'Expired':'Valid until'} · IST</small>
-        <strong>{displayDate(expiry)}</strong><span>{expired?'Renew to restore service':c?.status || 'See billing details'}</span>
-        <button onClick={()=>go('invoices')}>Invoices & renewal</button></article>
-      <article className={s.card}><small>Active users / seats</small><strong>{active ?? '—'} / {cap ?? '—'}</strong>
-        <span>{cap && active>=cap?'Seat limit reached':'Workspace seats'}</span><button onClick={()=>go('users')}>Manage licences</button></article>
-      <article className={s.card}><small>Active branches incl. HQ</small><strong>{branches ?? '—'} / {w?w.branchLimit ?? 'Unlimited':'Legacy'}</strong>
-        <span>{w?.branchLimit && branches>=w.branchLimit?'Branch limit reached':'Recurring packs per company'}</span>
-        <button onClick={()=>go('store')}>Explore branch packs</button></article>
+    <div className={`${s.grid} max-md:grid-cols-2! max-md:gap-2!`}>
+      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">Current subscription</small>
+        <strong className="max-md:text-[15px]! max-md:leading-tight!">{data.catalog.plans.find(p=>p.id===w?.planId)?.name || w?.planId || c?.plan_name || 'Existing plan'}</strong>
+        <span className="max-md:text-xs">{cycle?cycle.name+' · '+cycle.discount+'% off':c?.billing_cycle || 'See invoice terms'}</span>
+        <button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('compare')}>Compare options</button></article>
+      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">{expired?'Expired':'Valid until'} · IST</small>
+        <strong className="max-md:text-[15px]! max-md:leading-tight!">{displayDate(expiry)}</strong><span className="max-md:text-xs">{expired?'Renew to restore service':c?.status || 'See billing details'}</span>
+        <button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('invoices')}>Invoices & renewal</button></article>
+      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">Active users / seats</small><strong className="max-md:text-[15px]! max-md:leading-tight!">{active ?? '—'} / {cap ?? '—'}</strong>
+        <span className="max-md:text-xs">{cap && active>=cap?'Seat limit reached':'Workspace seats'}</span><button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('users')}>Manage licences</button></article>
+      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">Active branches incl. HQ</small><strong className="max-md:text-[15px]! max-md:leading-tight!">{branches ?? '—'} / {w?w.branchLimit ?? 'Unlimited':'Legacy'}</strong>
+        <span className="max-md:text-xs">{w?.branchLimit && branches>=w.branchLimit?'Branch limit reached':'Recurring packs per company'}</span>
+        <button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('store')}>Explore branch packs</button></article>
     </div>
-    {data.items.map(item=><div className={s.line} key={item.id}><b>{item.code}</b><span>{item.assigned.length} of {item.quantity} seats used</span></div>)}
+    {data.items.map(item=><div className={`${s.line} max-md:text-[13px]`} key={item.id}><b>{item.code}</b><span>{item.assigned.length} of {item.quantity} seats used</span></div>)}
   </>;
 }
 
@@ -171,35 +171,52 @@ export default function TenantSubscriptionCenter({tenantId,master=false,children
   }
   const builder=['compare','build','store'].includes(section);
   return <div className={s.center}>
-    {master && <div className={s.line}><h2>Subscription requests</h2>
-      <button onClick={()=>refresh.current?.()}>Refresh</button></div>}
-    {!master && <div className={s.tabBar}>
-      <nav className={s.row}>{Object.entries(sections).map(([id,label])=>
-        <button key={id} aria-pressed={section===id} onClick={()=>{go(id);setNotice('');}}>{label}</button>)}</nav>
-      <button className={s.refreshBtn} onClick={()=>refresh.current?.()}>Refresh</button>
+    <style dangerouslySetInnerHTML={{ __html: `
+      @media (max-width: 767.98px) {
+        .tsc-builder-wrap { width: 100%; min-width: 0; max-width: 100%; }
+        .tsc-builder-wrap article { min-width: 0; max-width: 100%; padding: 12px 10px 10px; box-sizing: border-box; }
+        .tsc-builder-wrap article button { width: 100%; max-width: 100%; min-width: 0; white-space: normal; word-break: break-word; overflow-wrap: anywhere; line-height: 1.25; padding: 8px 10px; box-sizing: border-box; }
+        .tsc-builder-wrap table button, .tsc-builder-wrap table a { white-space: normal; word-break: break-word; line-height: 1.2; padding: 6px 4px; box-sizing: border-box; max-width: 100%; }
+        .tsc-builder-wrap [role="group"], .tsc-builder-wrap > div > div[class*="row"] { flex-wrap: nowrap !important; overflow-x: auto !important; white-space: nowrap; scrollbar-width: none; max-width: 100%; padding-bottom: 2px; }
+        .tsc-builder-wrap [role="group"]::-webkit-scrollbar, .tsc-builder-wrap > div > div[class*="row"]::-webkit-scrollbar { display: none; }
+        .tsc-builder-wrap [role="group"] > button, .tsc-builder-wrap > div > div[class*="row"] > button { flex: 0 0 auto !important; white-space: nowrap !important; }
+        .tsc-builder-wrap select, .tsc-builder-wrap input[type="search"], .tsc-builder-wrap input[type="number"], .tsc-builder-wrap input[type="text"] { min-width: 0; max-width: 100%; box-sizing: border-box; }
+        .tsc-builder-wrap [class*="featuredGrid"] { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
+        .tsc-builder-wrap [class*="controlsRight"] { width: 100%; }
+        .tsc-builder-wrap [class*="controlsRight"] > * { width: 100%; min-width: 0; }
+        .tsc-builder-wrap [class*="actionStripBtns"] { width: 100%; }
+        .tsc-builder-wrap [class*="actionStripBtns"] > button { flex: 1 1 auto; white-space: normal; }
+      }
+    ` }} />
+    {master && <div className={s.line}><h2 className="m-0 max-md:text-[16px]!">Subscription requests</h2>
+      <button type="button" className="shrink-0 max-md:text-xs! max-md:px-2.5! max-md:py-1.5!" onClick={()=>refresh.current?.()}>Refresh</button></div>}
+    {!master && <div className={`${s.tabBar} max-md:gap-1.5`}>
+      <nav className={`${s.row} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap`}>{Object.entries(sections).map(([id,label])=>
+        <button type="button" key={id} aria-pressed={section===id} className="shrink-0 max-md:text-xs! max-md:px-2.5! max-md:py-1.5! max-md:min-h-[34px]!" onClick={()=>{go(id);setNotice('');}}>{label}</button>)}</nav>
+      <button type="button" className={`${s.refreshBtn} shrink-0 max-md:text-xs! max-md:px-2.5! max-md:py-1.5! max-md:min-h-[34px]!`} onClick={()=>refresh.current?.()}>Refresh</button>
     </div>}
-    {error && <p role="alert">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {error && <p className="m-0 max-md:text-[13px]" role="alert">{error}</p>}
+    {notice && <p className="m-0 max-md:text-[13px]" role="status">{notice}</p>}
     {!data && !error && <small>Checking current subscription…</small>}
-    {data && (data.pending || !data.revision) && <p>Preview only for new plans. Publication or workspace setup is pending. Existing invoices remain available.</p>}
-    {data?.scheduled && <p role="status">{data.scheduled.change_kind.replace('_',' ')} · {displayDate(data.scheduled.effective_at)} · {data.scheduled.status} {data.scheduled.resolution_note}</p>}
+    {data && (data.pending || !data.revision) && <p className="m-0 max-md:text-[13px]">Preview only for new plans. Publication or workspace setup is pending. Existing invoices remain available.</p>}
+    {data?.scheduled && <p className="m-0 max-md:text-[13px]" role="status">{data.scheduled.change_kind.replace('_',' ')} · {displayDate(data.scheduled.effective_at)} · {data.scheduled.status} {data.scheduled.resolution_note}</p>}
     {data?.reminder && data.current?.valid_until && displayDate(data.reminder.cycle_expiry_date)===displayDate(data.current.valid_until)
-      && <p role="status">Renewal reminder · {displayDate(data.current.valid_until)} IST</p>}
+      && <p className="m-0 max-md:text-[13px]" role="status">Renewal reminder · {displayDate(data.current.valid_until)} IST</p>}
     {data && (master || section==='history') && <Activity data={data} master={master} send={send} busy={busy}/>}
     {data && !master && ['overview','usage'].includes(section) && <Summary data={data} go={go}/>}
-    {data?.order && !data.workspace && !master && section==='overview' && <article className={s.card}>
-      <h3>Review your order · {data.order.planId}</h3>
-      <p>{data.order.users} users · {data.order.branches} branches · {data.order.months} months</p>
-      <button type="button" onClick={()=>setCheckoutSelection(data.order)}>Review total &amp; pay</button>
+    {data?.order && !data.workspace && !master && section==='overview' && <article className={`${s.card} max-md:p-3! max-md:gap-2! max-md:rounded-xl!`}>
+      <h3 className="m-0 max-md:text-[15px]!">Review your order · {data.order.planId}</h3>
+      <p className="m-0 max-md:text-[13px]">{data.order.users} users · {data.order.branches} branches · {data.order.months} months</p>
+      <button type="button" className="max-md:w-full" onClick={()=>setCheckoutSelection(data.order)}>Review total &amp; pay</button>
     </article>}
     {data && !master && section==='overview' && <TenantOnboardingWizard tenantId={tenantId} entitlements={data.enabled || {}}/>}
-    {data && !master && section==='usage' && <><p>Branch limits count active locations including HQ. Inactive branches retain their history. For legacy usage see Billing &amp; Invoices.</p><SaasUsageBillingPanel tenantId={tenantId} onCheckout={setCheckoutSelection}/></>}
+    {data && !master && section==='usage' && <><p className="m-0 max-md:text-[13px]">Branch limits count active locations including HQ. Inactive branches retain their history. For legacy usage see Billing &amp; Invoices.</p><SaasUsageBillingPanel tenantId={tenantId} onCheckout={setCheckoutSelection}/></>}
     {data && !master && section==='users' && <TenantLicences data={data} send={send} busy={busy} go={go}/>}
-    {data && !master && (builder || openedBuilder) && data.catalog.plans.length>0 && <div hidden={!builder}>
+    {data && !master && (builder || openedBuilder) && data.catalog.plans.length>0 && <div hidden={!builder} className="tsc-builder-wrap w-full min-w-0">
       <TenantPlanBuilder key={data.actor} data={data} section={section} go={go} send={send} busy={busy} onCheckout={sel=>setCheckoutSelection(sel)}/>
     </div>}
     {data && !master && checkoutSelection && <SaasCheckoutPanel key={JSON.stringify(checkoutSelection)} tenantId={tenantId} selection={checkoutSelection} onClose={()=>setCheckoutSelection(null)} onPaid={()=>{setCheckoutSelection(null);setSection('invoices');refresh.current?.();}}/>}
-    {builder && data && !data.catalog.plans.length && <p>No public plans available.</p>}
+    {builder && data && !data.catalog.plans.length && <p className="m-0 max-md:text-[13px]">No public plans available.</p>}
     {!master && section==='invoices' && <>{children}<SaasBillingDocuments tenantId={tenantId}/></>}
   </div>;
 }

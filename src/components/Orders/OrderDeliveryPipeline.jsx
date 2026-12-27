@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { getOrderPipelineConfig } from '@/app/actions/orderPipelineConfig';
 import { getSubItemPermissions, checkIsAdminRole } from '@/utils/permissionUtils';
@@ -530,7 +531,7 @@ export default function OrderDeliveryPipeline({
   return (
     <div className="flex flex-col gap-2">
       {/* 13-Stage Visual Progress Bar Strip */}
-      <div className="crm-saas-card px-2.5 py-1.5 overflow-x-auto flex items-center gap-1.5">
+      <div className="crm-saas-card px-2.5 py-1.5 overflow-x-auto no-scrollbar flex flex-nowrap items-center gap-1.5">
         {/* All Orders Tab (Rendered if user has all_orders view or is Admin) */}
         {(checkIsAdminRole(userRole) || allOrdersPerm.view !== false) && (
           <div
@@ -539,7 +540,7 @@ export default function OrderDeliveryPipeline({
               background: stageFilter === 'ALL' ? 'var(--spc-view-action,var(--accent-color))' : 'var(--bg-primary)',
               color: stageFilter === 'ALL' ? 'var(--crm-theme-on-accent,#ffffff)' : 'var(--text-primary)'
             }}
-            className="px-2.5 py-1 rounded-lg border border-solid border-line cursor-pointer text-xs font-extrabold whitespace-nowrap flex items-center gap-1.5 transition"
+            className="px-2.5 py-1 rounded-lg border border-solid border-line cursor-pointer text-xs font-extrabold whitespace-nowrap shrink-0 flex items-center gap-1.5 transition"
           >
             <span>All Orders</span>
             <span
@@ -547,7 +548,7 @@ export default function OrderDeliveryPipeline({
                 background: stageFilter === 'ALL' ? 'rgba(255,255,255,0.2)' : 'var(--spc-view-raised)',
                 color: stageFilter === 'ALL' ? 'var(--crm-theme-on-accent,#ffffff)' : 'var(--text-primary)'
               }}
-              className="text-[11px] px-1.5 py-0.5 rounded-full tabular-nums"
+              className="text-[12px] md:text-[11px] px-1.5 py-0.5 rounded-full tabular-nums"
             >
               {stageCounts.ALL}
             </span>
@@ -565,14 +566,14 @@ export default function OrderDeliveryPipeline({
                 background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))` : 'var(--bg-primary)',
                 border: isSelected ? `2px solid ${st.color}` : '1px solid var(--border-light)'
               }}
-              className="px-2 py-1 rounded-lg border-solid cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
+              className="px-2 py-1 rounded-lg border-solid cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 transition"
             >
               <span
                 style={{
                   color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))`,
                   background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 13%, var(--spc-view-surface))`
                 }}
-                className="text-[11px] font-extrabold px-1.5 py-0.5 rounded tabular-nums"
+                className="text-[12px] md:text-[11px] font-extrabold px-1.5 py-0.5 rounded tabular-nums"
               >
                 {st.id}
               </span>
@@ -589,7 +590,7 @@ export default function OrderDeliveryPipeline({
                   background: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))` : 'var(--spc-view-raised)',
                   color: isSelected ? `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 30%, var(--spc-view-text))` : 'var(--text-primary)'
                 }}
-                className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
+                className="text-[12px] md:text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
               >
                 {count}
               </span>
@@ -605,7 +606,7 @@ export default function OrderDeliveryPipeline({
               border: stageFilter === 'CANCELLED' ? '2px solid var(--spc-view-danger-border)' : '1px solid var(--border-light)',
               color: 'var(--spc-view-danger)'
             }}
-            className="px-2 py-1 rounded-lg border-solid cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition"
+            className="px-2 py-1 rounded-lg border-solid cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 transition"
           >
             <span className="text-xs font-extrabold">
               Cancelled
@@ -615,7 +616,7 @@ export default function OrderDeliveryPipeline({
                 background: 'var(--spc-view-danger-fill)',
                 color: '#ffffff'
               }}
-              className="text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
+              className="text-[12px] md:text-[11px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
             >
               {stageCounts.CANCELLED}
             </span>
@@ -649,21 +650,11 @@ export default function OrderDeliveryPipeline({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Quick Date Presets Dropdown */}
-          <DateRangePicker
-            preset={pipelineDatePreset}
-            startDate={pipelineStartDate}
-            endDate={pipelineEndDate}
-            allowAllTime={true}
-            title="Filter Order Pipeline by Date"
-            onChange={handleDateRangeChange}
-          />
-
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-1.5 sm:flex-wrap w-full sm:w-auto">
           <select
             value={stageFilter}
             onChange={e => setStageFilter(e.target.value)}
-            className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+            className="w-full sm:w-auto sm:order-2 px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
           >
             <option value="ALL">All Stages ({stageCounts.ALL})</option>
             {stages.map(s => (
@@ -672,17 +663,31 @@ export default function OrderDeliveryPipeline({
             <option value="CANCELLED">Cancelled Orders ({stageCounts.CANCELLED || 0})</option>
           </select>
 
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
-          >
-            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh</span>
-          </button>
+          <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto sm:contents">
+            {/* Quick Date Presets Dropdown */}
+            <DateRangePicker
+              preset={pipelineDatePreset}
+              startDate={pipelineStartDate}
+              endDate={pipelineEndDate}
+              allowAllTime={true}
+              title="Filter Order Pipeline by Date"
+              onChange={handleDateRangeChange}
+            />
 
-          <TableViewToggle view={pipelineView} onChange={setPipelineView} style={{ marginLeft: 0 }} />
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={loading}
+              className="sm:order-3 px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+
+            <div className="sm:order-4">
+              <TableViewToggle view={pipelineView} onChange={setPipelineView} style={{ marginLeft: 0 }} />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -721,7 +726,10 @@ export default function OrderDeliveryPipeline({
                     <tr key={order.id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
                       {/* Order # */}
                       <td className="px-3 py-2">
-                        <div className="font-extrabold text-[var(--spc-view-info)] text-[0.9rem] tabular-nums">
+                        <div className="md:hidden">
+                          <MobileCopyId value={order.order_number} className="text-[13px] text-[var(--spc-view-info)]" />
+                        </div>
+                        <div className="hidden md:block font-extrabold text-[var(--spc-view-info)] text-[0.9rem] tabular-nums">
                           {order.order_number}
                         </div>
                         <div className="text-[0.72rem] text-muted mt-0.5 tabular-nums">

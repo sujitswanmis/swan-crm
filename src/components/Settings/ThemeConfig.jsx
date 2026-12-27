@@ -1007,13 +1007,13 @@ export default function ThemeConfig({
   return (
     <section aria-labelledby="theme-config-heading" className="grid min-w-0 gap-4 content-start">
 
-      <header className="crm-saas-card p-4 flex items-center gap-3">
-        <span aria-hidden="true" className="grid place-items-center shrink-0 w-11 h-11 rounded-xl text-accent bg-raised border border-solid border-line">
+      <header className="crm-saas-card p-3 md:p-4 flex items-center gap-3">
+        <span aria-hidden="true" className="grid place-items-center shrink-0 w-10 h-10 md:w-11 md:h-11 rounded-xl text-accent bg-raised border border-solid border-line">
           <Palette size={20} />
         </span>
         <div>
-          <h1 id="theme-config-heading" className="m-0 mb-0.5 text-[1.4rem] font-bold text-ink">Theme Config</h1>
-          <p className={DESCRIPTION_CLASS}>Choose how the CRM looks across your sessions.</p>
+          <h1 id="theme-config-heading" className="m-0 mb-0.5 text-lg md:text-[1.4rem] font-bold text-ink">Theme Config</h1>
+          <p className={`${DESCRIPTION_CLASS} hidden md:block`}>Choose how the CRM looks across your sessions.</p>
         </div>
       </header>
 

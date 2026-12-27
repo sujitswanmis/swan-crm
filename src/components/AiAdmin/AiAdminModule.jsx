@@ -729,15 +729,15 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
   return (
     <div className="w-full">
-      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-xl bg-accent flex items-center justify-center text-white shadow-xs shrink-0">
-            <Bot size={24} />
+      <div className="mb-4 md:mb-6 flex items-center justify-between flex-wrap gap-2.5 md:gap-4">
+        <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0">
+          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-accent flex items-center justify-center text-white shadow-xs shrink-0">
+            <Bot size={22} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-ink text-xl font-bold m-0 truncate">AI Admin Dashboard</h2>
-            <div className="flex items-center gap-2.5 mt-1 flex-wrap">
-              <p className="text-muted m-0 text-sm">Monitor and manage AI token usage, model access &amp; API keys</p>
+            <h2 className="text-ink text-base md:text-xl font-bold m-0 truncate">AI Admin Dashboard</h2>
+            <div className="flex items-center gap-2 md:gap-2.5 mt-1 flex-wrap">
+              <p className="hidden md:block text-muted m-0 text-sm">Monitor and manage AI token usage, model access &amp; API keys</p>
               {effectiveWorkspace && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 text-accent text-xs font-semibold border border-solid border-blue-500/20">
                   <Building2 size={13} className="shrink-0" />
@@ -759,7 +759,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
         </div>
       </div>
 
-      <div role="tablist" aria-label="AI admin sections" onKeyDown={handleSectionKeyDown} className="flex items-center gap-1.5 mb-5 border-b border-solid border-line overflow-x-auto">
+      <div role="tablist" aria-label="AI admin sections" onKeyDown={handleSectionKeyDown} className="flex flex-nowrap items-center gap-1.5 mb-4 md:mb-5 border-0 border-b border-solid border-line overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
         {visibleTabs.map(({ id, label, Icon }) => {
           const selected = activeSection === id;
           return (
@@ -773,7 +773,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               aria-controls={`ai-admin-${id}-panel`}
               tabIndex={selected ? 0 : -1}
               onClick={() => switchSection(id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 border-0 border-b-[3px] border-solid text-sm cursor-pointer rounded-t-lg whitespace-nowrap transition shrink-0 ${
+              className={`inline-flex items-center gap-1.5 md:gap-2 px-3 py-2 md:px-4 md:py-2.5 border-0 border-b-[3px] border-solid text-xs md:text-sm cursor-pointer rounded-t-lg whitespace-nowrap transition shrink-0 ${
                 selected
                   ? 'border-b-accent text-accent bg-surface font-bold'
                   : 'border-b-transparent text-muted bg-transparent font-semibold hover:bg-surface/60 hover:text-ink'
@@ -800,21 +800,21 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
       <div id="ai-admin-models-panel" role="tabpanel" aria-labelledby="ai-admin-models-tab" hidden={activeSection !== 'models' || !visibleTabs.some(vt => vt.id === 'models')}>
       {/* Multi-Provider AI API Keys & Workspace Setup Card */}
-      <div className="crm-saas-card p-5 mb-7">
+      <div className="crm-saas-card p-3.5 md:p-5 mb-5 md:mb-7">
         {/* Card Header */}
-        <div className={`flex justify-between items-center flex-wrap gap-3 ${isConfigExpanded ? 'mb-5' : 'mb-0'}`}>
+        <div className={`flex justify-between items-center flex-wrap gap-3 ${isConfigExpanded ? 'mb-4 md:mb-5' : 'mb-0'}`}>
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
               <Key size={20} />
             </div>
             <div>
-              <div className="font-bold text-base text-ink flex items-center gap-2 flex-wrap">
+              <div className="font-bold text-[15px] md:text-base text-ink flex items-center gap-2 flex-wrap">
                 Available AI Providers
                 <span className="text-[11.5px] px-2 py-0.5 rounded-full bg-raised border border-solid border-line text-muted font-medium">
                   Workspace Scoped
                 </span>
               </div>
-              <div className="text-xs text-muted mt-0.5">
+              <div className="hidden md:block text-xs text-muted mt-0.5">
                 Workspace keys and active system API keys for <strong>{effectiveWorkspace}</strong> appear here.
               </div>
             </div>
@@ -892,7 +892,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
               <div className="text-sm font-semibold text-ink mb-2">
                 Primary Active AI Engine:
               </div>
-              <div className="flex gap-3 flex-wrap">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 md:gap-3">
                 {AI_PROVIDERS.filter(provider => availableProviderIds.includes(provider.id)).map(p => {
                   const isSelected = aiConfig.active_provider === p.id;
                   return (
@@ -900,7 +900,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       key={p.id}
                       type="button"
                       onClick={() => setAiConfig(prev => ({ ...prev, active_provider: p.id }))}
-                      className={`flex-1 min-w-0 sm:min-w-[200px] px-3.5 py-2.5 rounded-xl cursor-pointer text-left transition ${
+                      className={`w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-[200px] px-3 py-2 md:px-3.5 md:py-2.5 rounded-xl cursor-pointer text-left transition ${
                         isSelected
                           ? 'border-2 border-solid border-accent bg-blue-500/10'
                           : 'border border-solid border-line bg-surface hover:bg-raised'
@@ -927,7 +927,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
             </div>}
 
             {/* Provider Grid Cards */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3 md:gap-4">
               
               {/* 1. OpenAI (ChatGPT) Card */}
               {(availableProviderIds.includes('openai') || addingProvider === 'openai') && (
@@ -1218,13 +1218,13 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
             </div>
 
             {/* Real-Time Voice AI Providers (STT, TTS, Plivo Koyal & India-Region Compliance) */}
-            <div className="mt-6 p-4 sm:p-5 rounded-xl border border-solid border-line bg-canvas">
-              <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+            <div className="mt-5 md:mt-6 p-3.5 sm:p-5 rounded-xl border border-solid border-line bg-canvas">
+              <div className="flex justify-between items-center flex-wrap gap-2.5 md:gap-3 mb-3.5 md:mb-4">
                 <div>
                   <div className="font-bold text-[15px] text-ink flex items-center gap-2">
                     <Mic size={17} className="text-blue-600 dark:text-blue-400 shrink-0" /> Real-Time Voice AI Setup (STT, TTS, Plivo Koyal &amp; India Region)
                   </div>
-                  <div className="text-xs text-muted mt-1">
+                  <div className="hidden md:block text-xs text-muted mt-1">
                     Shared voice provider settings reused by AI Voice Call Center agents without duplicating credentials.
                   </div>
                 </div>
@@ -1239,7 +1239,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                 )}
               </div>
 
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(290px,1fr))] gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(290px,1fr))] gap-3 md:gap-4">
                 {/* Streaming STT */}
                 <div className="crm-saas-card p-3.5 flex flex-col gap-2.5">
                   <div className="font-bold text-sm text-ink flex items-center gap-1.5">
@@ -1450,7 +1450,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
             </button>
           )}
         </div>
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-3 sm:ml-auto">
           <div className="text-xs text-muted font-medium tabular-nums whitespace-nowrap">
             {filteredUsers.length === users.length
               ? `${users.length} users`
@@ -1764,17 +1764,17 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
       </div>
 
       <div id="ai-admin-billing-panel" role="tabpanel" aria-labelledby="ai-admin-billing-tab" hidden={activeSection !== 'billing' || !visibleTabs.some(vt => vt.id === 'billing')}>
-        <div className="crm-saas-card p-5 space-y-5">
+        <div className="crm-saas-card p-3.5 md:p-5 space-y-4 md:space-y-5">
           {/* Header & Controls */}
-          <div className="flex justify-between items-start flex-wrap gap-4">
+          <div className="flex justify-between items-start flex-wrap gap-3 md:gap-4">
             <div>
-              <h3 className="m-0 text-lg font-bold text-ink">API Usage & Billing</h3>
-              <p className="mt-1 mb-0 text-muted text-sm">
+              <h3 className="m-0 text-base md:text-lg font-bold text-ink">API Usage & Billing</h3>
+              <p className="hidden md:block mt-1 mb-0 text-muted text-sm">
                 OpenAI exact spend &amp; usage (via Read-only Admin Key), estimated prepaid wallet tracker, and live CRM Chat/Voice consumption.
               </p>
             </div>
-            <div className="flex items-center flex-wrap gap-2">
-              <div className="relative min-w-[200px] sm:min-w-[230px]">
+            <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[230px]">
                 <Search size={14} className="text-muted pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -1833,7 +1833,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                     <Key size={15} />
                     Workspace Billing &amp; Wallet Setup
                   </div>
-                  <p className="text-xs text-muted mt-1 mb-0">
+                  <p className="hidden md:block text-xs text-muted mt-1 mb-0">
                     Each workspace configures its own Read-only OpenAI Admin Key (<code className="text-[11px]">sk-admin-…</code>) and manual wallet snapshot. Secrets are never returned to the browser.
                   </p>
                 </div>
@@ -2010,37 +2010,37 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                 </div>
 
                 {/* Top 4 KPI Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                  <div className="p-4 rounded-xl bg-raised border border-solid border-line">
-                    <div className="flex items-center justify-between text-xs text-muted">
+                <div className="grid grid-cols-2 gap-2 md:gap-3.5 lg:grid-cols-4">
+                  <div className="p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line">
+                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
                       <span>OpenAI Spend ({billing.rangeLabel || 'MTD'})</span>
-                      <BarChart3 size={14} />
+                      <BarChart3 size={14} className="shrink-0" />
                     </div>
-                    <div className="text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    <div className="text-lg md:text-2xl font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
                       {oai?.status === 'ready' ? USD_FORMAT.format(oai.monthAmount || 0) : '—'}
                     </div>
-                    <div className="text-[11px] text-muted mt-1">
+                    <div className="text-xs md:text-[11px] text-muted mt-1">
                       {oai?.status === 'ready'
                         ? `Latest day: ${oai.latestDay ? USD_FORMAT.format(oai.latestDay.amount) : 'No bucket yet'}`
                         : 'Connect Admin Key to sync'}
                     </div>
                   </div>
 
-                  <div className={`p-4 rounded-xl border border-solid ${
+                  <div className={`p-2.5 md:p-4 rounded-xl border border-solid ${
                     wallet.isLowBalance
                       ? 'bg-amber-500/10 border-amber-500/40'
                       : 'bg-raised border-line'
                   }`}>
-                    <div className="flex items-center justify-between text-xs text-muted">
+                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
                       <span>Est. OpenAI Wallet</span>
-                      <Wallet size={14} />
+                      <Wallet size={14} className="shrink-0" />
                     </div>
-                    <div className={`text-2xl font-bold mt-1.5 tabular-nums ${wallet.isLowBalance ? 'text-amber-700 dark:text-amber-400' : 'text-ink'}`}>
+                    <div className={`text-lg md:text-2xl font-bold mt-1 md:mt-1.5 tabular-nums ${wallet.isLowBalance ? 'text-amber-700 dark:text-amber-400' : 'text-ink'}`}>
                       {wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
                         ? USD_FORMAT.format(wallet.estimatedRemainingUsd)
                         : 'Not set'}
                     </div>
-                    <div className="text-[11px] text-muted mt-1 flex items-center justify-between gap-1">
+                    <div className="text-xs md:text-[11px] text-muted mt-1 flex items-center justify-between gap-1">
                       <span>
                         {wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
                           ? (wallet.spendSinceWalletUsd !== null ? `Spent ${USD_FORMAT.format(wallet.spendSinceWalletUsd)} since check` : 'Connect Admin Key to deduct')
@@ -2050,28 +2050,28 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-raised border border-solid border-line">
-                    <div className="flex items-center justify-between text-xs text-muted">
+                  <div className="p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line">
+                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
                       <span>CRM Chatbot Tokens</span>
-                      <Zap size={14} />
+                      <Zap size={14} className="shrink-0" />
                     </div>
-                    <div className="text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    <div className="text-lg md:text-2xl font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
                       {chat ? NUM_FORMAT.format(chat.totalTokens) : '0'}
                     </div>
-                    <div className="text-[11px] text-muted mt-1">
+                    <div className="text-xs md:text-[11px] text-muted mt-1">
                       {chat ? `${chat.activeUsers} active users · ${chatPct}% of ${NUM_FORMAT.format(chat.totalLimit)} limit` : 'No chat usage logged'}
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-raised border border-solid border-line">
-                    <div className="flex items-center justify-between text-xs text-muted">
+                  <div className="p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line">
+                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
                       <span>AI Voice Calls ({billing.rangeLabel || 'MTD'})</span>
-                      <Mic size={14} />
+                      <Mic size={14} className="shrink-0" />
                     </div>
-                    <div className="text-2xl font-bold text-ink mt-1.5 tabular-nums">
+                    <div className="text-lg md:text-2xl font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
                       {voice ? NUM_FORMAT.format(voice.calls) : '0'}
                     </div>
-                    <div className="text-[11px] text-muted mt-1 tabular-nums">
+                    <div className="text-xs md:text-[11px] text-muted mt-1 tabular-nums">
                       {voice ? `${formatDurationShort(voice.plivoSeconds)} talk · Est. ${USD_FORMAT.format(voice.estimatedCostUsd || 0)}` : 'No voice usage logged'}
                     </div>
                   </div>
@@ -2127,28 +2127,28 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       </span>
                     </div>
                     {voice ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                        <div className="p-2.5 rounded-lg bg-raised">
+                      <div className="grid grid-cols-2 gap-2 md:gap-2.5 sm:grid-cols-3 text-xs">
+                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
                           <div className="text-muted">Total Calls</div>
                           <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.calls)}</div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-raised">
+                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
                           <div className="text-muted">LLM Tokens</div>
                           <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.llmTokens)}</div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-raised">
+                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
                           <div className="text-muted">Est. Cost</div>
                           <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{USD_FORMAT.format(voice.estimatedCostUsd || 0)}</div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-raised">
+                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
                           <div className="text-muted">STT Audio</div>
                           <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{formatDurationShort(voice.sttSeconds)}</div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-raised">
+                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
                           <div className="text-muted">TTS Chars</div>
                           <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.ttsChars)}</div>
                         </div>
-                        <div className="p-2.5 rounded-lg bg-raised">
+                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
                           <div className="text-muted">Plivo Talk Time</div>
                           <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{formatDurationShort(voice.plivoSeconds)}</div>
                         </div>
@@ -2191,33 +2191,33 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
                           {report.status === 'ready' ? (
                             <div className="space-y-4">
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                              <div className="grid grid-cols-2 gap-2 md:gap-2.5 sm:grid-cols-4">
+                                <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
                                   <div className="text-muted text-xs">Latest available day</div>
-                                  <div className="text-ink font-bold text-lg mt-1 tabular-nums">
+                                  <div className="text-ink font-bold text-base md:text-lg mt-1 tabular-nums">
                                     {report.latestDay ? USD_FORMAT.format(report.latestDay.amount) : 'No report yet'}
                                   </div>
                                 </div>
-                                <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
                                   <div className="text-muted text-xs">{billing.rangeLabel || 'Month to date'}</div>
-                                  <div className="text-ink font-bold text-lg mt-1 tabular-nums">
+                                  <div className="text-ink font-bold text-base md:text-lg mt-1 tabular-nums">
                                     {USD_FORMAT.format(report.monthAmount || 0)}
                                   </div>
                                 </div>
                                 {usage?.completions && (
                                   <>
-                                    <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                    <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
                                       <div className="text-muted text-xs">API Tokens (In / Out)</div>
-                                      <div className="text-ink font-bold text-sm mt-1 tabular-nums">
+                                      <div className="text-ink font-bold text-xs md:text-sm mt-1 tabular-nums">
                                         {NUM_FORMAT.format(usage.completions.inputTokens)} / {NUM_FORMAT.format(usage.completions.outputTokens)}
                                       </div>
-                                      <div className="text-[11px] text-muted mt-0.5 tabular-nums">
+                                      <div className="text-xs md:text-[11px] text-muted mt-0.5 tabular-nums">
                                         Cached: {NUM_FORMAT.format(usage.completions.cachedTokens)}
                                       </div>
                                     </div>
-                                    <div className="p-3 bg-raised border border-solid border-line rounded-xl">
+                                    <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
                                       <div className="text-muted text-xs">API Requests</div>
-                                      <div className="text-ink font-bold text-lg mt-1 tabular-nums">
+                                      <div className="text-ink font-bold text-base md:text-lg mt-1 tabular-nums">
                                         {NUM_FORMAT.format(usage.completions.requests)}
                                       </div>
                                     </div>

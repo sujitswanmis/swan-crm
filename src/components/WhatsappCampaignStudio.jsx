@@ -959,22 +959,18 @@ export default function WhatsappCampaignStudio({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         
         {/* Top Hero Banner with Summary & + Add Campaign Button */}
-        <div style={{
+        <div
+          className="p-3.5 md:px-6 md:py-5 flex flex-wrap justify-between items-center gap-3 md:gap-4"
+          style={{
           background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(37, 99, 235, 0.05) 100%)',
           border: '1px solid var(--border-light)',
           borderRadius: '12px',
-          padding: '1.25rem 1.5rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '1rem',
           boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
         }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.25rem' }}>
-              <span style={{ fontSize: '1.4rem' }}>📢</span>
-              <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+          <div className="min-w-0">
+            <div className="flex items-center flex-wrap gap-2 md:gap-[0.65rem] mb-0 md:mb-1">
+              <span style={{ fontSize: '1.25rem' }}>📢</span>
+              <h2 className="m-0 text-base md:text-xl font-extrabold" style={{ color: 'var(--text-primary)' }}>
                 WhatsApp Broadcast Campaigns
               </h2>
               <span style={{ 
@@ -989,13 +985,13 @@ export default function WhatsappCampaignStudio({
                 Live Multi-Branch Studio
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            <p className="hidden md:block m-0 text-[0.84rem]" style={{ color: 'var(--text-secondary)' }}>
               Track past, active and scheduled broadcasts to Party Master, Leads, End Customers, or Employees with automated anti-ban throttling.
             </p>
           </div>
 
           {/* Action Bar: Queue Runner, Refresh & + Add Campaign Pop-up Trigger */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div className="flex items-center flex-wrap gap-2 md:gap-3 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleRunScheduledQueue}
@@ -1088,64 +1084,58 @@ export default function WhatsappCampaignStudio({
         )}
 
         {/* Quick Stats Metrics Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
-          <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(37, 99, 235, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+        <div className="grid grid-cols-2 gap-2 md:gap-[0.85rem] md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(37, 99, 235, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
               📢
             </div>
-            <div>
-              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Total Campaigns</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>{campaignsList.length}</div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Total Campaigns</div>
+              <div className="text-base md:text-[1.15rem] font-extrabold tabular-nums" style={{ color: 'var(--text-primary)' }}>{campaignsList.length}</div>
             </div>
           </div>
 
-          <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
               ✅
             </div>
-            <div>
-              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Delivered Messages</div>
-              <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#059669' }}>
+            <div className="min-w-0">
+              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Delivered Messages</div>
+              <div className="text-base md:text-[1.15rem] font-extrabold tabular-nums" style={{ color: '#059669' }}>
                 {campaignsList.reduce((acc, c) => acc + (c.sentCount || 0), 0).toLocaleString()}
               </div>
             </div>
           </div>
 
-          <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(245, 158, 11, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(245, 158, 11, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
               🛡️
             </div>
-            <div>
-              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Anti-Spam Daily Cap</div>
-              <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>Max 3 msgs/day per contact</div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Anti-Spam Daily Cap</div>
+              <div className="text-xs md:text-[0.88rem] font-extrabold" style={{ color: 'var(--text-primary)' }}>Max 3 msgs/day per contact</div>
             </div>
           </div>
 
-          <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(139, 92, 246, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
+            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(139, 92, 246, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
               🔄
             </div>
-            <div>
-              <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Smart Auto-Retry</div>
-              <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-primary)' }}>3 Attempts over 3 Days</div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Smart Auto-Retry</div>
+              <div className="text-xs md:text-[0.88rem] font-extrabold" style={{ color: 'var(--text-primary)' }}>3 Attempts over 3 Days</div>
             </div>
           </div>
         </div>
 
         {/* Table Filters Bar */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.75rem',
-          padding: '0.75rem 1rem',
+        <div className="flex justify-between items-center flex-wrap gap-2.5 md:gap-3 p-2.5 md:px-4 md:py-3" style={{
           backgroundColor: 'var(--bg-surface)',
           border: '1px solid var(--border-light)',
           borderRadius: '10px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '220px' }}>
-            <Search size={15} color="var(--text-secondary)" />
+          <div className="flex items-center gap-2 w-full sm:w-auto min-w-0 sm:flex-1 sm:min-w-[220px]">
+            <Search size={15} color="var(--text-secondary)" className="shrink-0" />
             <input
               type="text"
               placeholder="Search campaigns by name, template, or branch..."
@@ -1167,12 +1157,12 @@ export default function WhatsappCampaignStudio({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Status:</span>
+          <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+            <span className="text-xs font-bold shrink-0" style={{ color: 'var(--text-secondary)' }}>Status:</span>
             <select
               value={campaignStatusFilter}
               onChange={e => { setCampaignStatusFilter(e.target.value); setCurrentPage(1); }}
-              className={crmStyles.field}
+              className={`${crmStyles.field} w-full sm:w-auto min-w-0`}
               style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 600 }}
             >
               <option value="ALL">All Statuses</option>
@@ -1393,7 +1383,7 @@ export default function WhatsappCampaignStudio({
           MODAL POP-UP: 3-STAGE MULTI-BRANCH CAMPAIGN CREATION WIZARD & DRAFT
           ========================================================================= */}
       {isCreateModalOpen && (
-        <div style={{
+        <div className="p-2 md:p-5" style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -1404,8 +1394,7 @@ export default function WhatsappCampaignStudio({
           zIndex: 99999,
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1.25rem'
+          justifyContent: 'center'
         }} onClick={() => setIsCreateModalOpen(false)}>
           <div style={{
             backgroundColor: 'var(--bg-surface)',
@@ -1421,30 +1410,24 @@ export default function WhatsappCampaignStudio({
           }} onClick={e => e.stopPropagation()}>
             
             {/* Modal Header: Title, Stage Pills, Save Draft & Close */}
-            <div style={{
-              padding: '1rem 1.5rem',
+            <div className="p-3 md:px-6 md:py-4 flex flex-wrap justify-between items-center gap-2.5 md:gap-4" style={{
               borderBottom: '1px solid var(--border-light)',
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              backgroundColor: 'var(--th-bg)',
-              gap: '1rem'
+              backgroundColor: 'var(--th-bg)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <span style={{ fontSize: '1.4rem' }}>📢</span>
+                <span style={{ fontSize: '1.25rem' }}>📢</span>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <h3 className="m-0 text-base md:text-[1.12rem] font-extrabold" style={{ color: 'var(--text-primary)' }}>
                     Create WhatsApp Broadcast Campaign
                   </h3>
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                  <div className="hidden md:block text-[0.74rem]" style={{ color: 'var(--text-secondary)' }}>
                     Multi-Branch Audience Filtering & Anti-Spam Dispatch
                   </div>
                 </div>
               </div>
 
               {/* Wizard Stage Pills */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5 md:gap-2 max-w-full w-full md:w-auto">
                 {[
                   { stage: 1, label: 'Stage 1: Audience & Filter' },
                   { stage: 2, label: 'Stage 2: Template Setting' },
@@ -1461,6 +1444,7 @@ export default function WhatsappCampaignStudio({
                           setWizardStage(s.stage);
                         }
                       }}
+                      className="shrink-0 whitespace-nowrap"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1535,7 +1519,7 @@ export default function WhatsappCampaignStudio({
             )}
 
             {/* Modal Body: Scrollable Wizard Stages */}
-            <div style={{ padding: '1.25rem 1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="p-3 md:px-6 md:py-5 overflow-y-auto flex-1 flex flex-col gap-3 md:gap-5">
               
               {/* -------------------------------------------------------------
                   STAGE 1: TARGET AUDIENCE & SMART MULTI-FILTERING
@@ -1544,14 +1528,10 @@ export default function WhatsappCampaignStudio({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                   
                   {/* Campaign Header: Name & Target Branch */}
-                  <div style={{
+                  <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3 md:gap-5 p-3 md:px-5 md:py-[1.15rem]" style={{
                     background: 'var(--bg-surface)',
                     border: '1px solid var(--border-light)',
-                    borderRadius: '10px',
-                    padding: '1.15rem 1.25rem',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                    gap: '1.25rem'
+                    borderRadius: '10px'
                   }}>
                     <div>
                       <label style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.35rem' }}>
@@ -1598,7 +1578,7 @@ export default function WhatsappCampaignStudio({
                       </span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
+                    <div className="grid grid-cols-2 gap-2 md:gap-3 md:grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
                       {AUDIENCE_TYPES.map(aud => {
                         const isSelected = selectedAudience === aud.id;
                         const count = stats[aud.countKey] || 0;
@@ -1606,17 +1586,14 @@ export default function WhatsappCampaignStudio({
                           <div 
                             key={aud.id}
                             onClick={() => handleSelectAudience(aud.id)}
+                            className="p-2.5 md:px-[1.15rem] md:py-4 flex flex-col gap-1.5"
                             style={{
-                              padding: '1rem 1.15rem',
                               borderRadius: '10px',
                               border: isSelected ? `2px solid ${aud.color}` : '1px solid var(--border-light)',
                               backgroundColor: isSelected ? `${aud.color}0c` : 'var(--bg-surface)',
                               cursor: 'pointer',
                               transition: 'all 0.15s ease',
                               position: 'relative',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '0.35rem',
                               boxShadow: isSelected ? `0 4px 15px ${aud.color}25` : 'none'
                             }}
                           >
@@ -1693,14 +1670,8 @@ export default function WhatsappCampaignStudio({
                     </div>
 
                     {/* Filter Table Header */}
-                    <div style={{
-                      display: 'grid',
-                      gridTemplateColumns: '180px 140px 1fr 40px',
-                      gap: '0.75rem',
-                      fontSize: '0.76rem',
-                      fontWeight: 700,
-                      color: 'var(--text-secondary)',
-                      padding: '0 0.25rem'
+                    <div className="hidden md:grid md:grid-cols-[180px_140px_1fr_40px] gap-3 text-[0.76rem] font-bold px-1" style={{
+                      color: 'var(--text-secondary)'
                     }}>
                       <div>Filter</div>
                       <div>Condition*</div>
@@ -1724,12 +1695,7 @@ export default function WhatsappCampaignStudio({
                         const hasNoValues = !rule.values || rule.values.length === 0;
 
                         return (
-                          <div key={rule.id} style={{
-                            display: 'grid',
-                            gridTemplateColumns: '180px 140px 1fr 40px',
-                            gap: '0.75rem',
-                            alignItems: 'start'
-                          }}>
+                          <div key={rule.id} className="grid grid-cols-1 md:grid-cols-[180px_140px_1fr_40px] gap-2 md:gap-3 items-start p-2.5 md:p-0 rounded-lg md:rounded-none border border-solid border-line md:border-0">
                             {/* 1. Filter Field Dropdown */}
                             <div>
                               <select
@@ -2150,7 +2116,7 @@ export default function WhatsappCampaignStudio({
               {wizardStage === 2 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                   
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
+                  <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(360px,1fr))] gap-3 md:gap-5">
                     
                     {/* Left Column: Template Selection & Priority */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -2419,13 +2385,14 @@ export default function WhatsappCampaignStudio({
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                       <input
                         type="text"
                         placeholder="10-digit mobile"
                         value={testPhone}
                         onChange={e => setTestPhone(e.target.value)}
-                        style={{ width: '150px', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.84rem' }}
+                        className="w-full sm:w-[150px] min-w-0"
+                        style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.84rem' }}
                       />
                       <button
                         type="button"
@@ -2454,14 +2421,10 @@ export default function WhatsappCampaignStudio({
                   )}
 
                   {/* Schedule Send Mode & Speed Controls */}
-                  <div style={{
+                  <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3 md:gap-5 p-3 md:px-5 md:py-[1.15rem]" style={{
                     background: 'var(--bg-surface)',
                     border: '1px solid var(--border-light)',
-                    borderRadius: '10px',
-                    padding: '1.15rem 1.25rem',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                    gap: '1.25rem'
+                    borderRadius: '10px'
                   }}>
                     {/* Schedule Mode */}
                     <div>
@@ -2469,7 +2432,7 @@ export default function WhatsappCampaignStudio({
                         <Clock size={15} color="var(--accent-color, #2563eb)" /> Campaign Schedule (Send Time)
                       </label>
 
-                      <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                      <div className="flex flex-col sm:flex-row gap-2 md:gap-3 mb-3">
                         <label style={{
                           flex: 1,
                           padding: '0.6rem 0.85rem',
@@ -2529,7 +2492,7 @@ export default function WhatsappCampaignStudio({
                         <Gauge size={15} color="var(--accent-color, #2563eb)" /> Anti-Ban Throttle Speed
                       </label>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem', marginBottom: '0.65rem' }}>
+                      <div className="grid grid-cols-3 gap-1.5 md:gap-2 mb-2.5">
                         {[
                           { id: 'safe', label: '🛡️ Safe Pace', speed: '~40 msgs/min', desc: 'Recommended' },
                           { id: 'standard', label: '⚡ Standard', speed: '~75 msgs/min', desc: 'Warm WABA' },
@@ -2606,7 +2569,7 @@ export default function WhatsappCampaignStudio({
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <div className="flex items-center flex-wrap gap-2 md:gap-2.5 w-full sm:w-auto">
                         <button
                           type="button"
                           onClick={handleSaveDraft}
@@ -2660,7 +2623,7 @@ export default function WhatsappCampaignStudio({
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem', fontSize: '0.8rem', padding: '0.75rem', borderRadius: '8px', backgroundColor: 'var(--th-bg)' }}>
+                    <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2 md:gap-2.5 text-xs md:text-[0.8rem] p-2.5 md:p-3 rounded-lg" style={{ backgroundColor: 'var(--th-bg)' }}>
                       <div><strong>Campaign:</strong> {campaignName || 'Standard Broadcast'}</div>
                       <div><strong>Target Audience:</strong> {AUDIENCE_TYPES.find(a => a.id === selectedAudience)?.label}</div>
                       <div><strong>Sub-Filter:</strong> {activeSubFiltersText}</div>

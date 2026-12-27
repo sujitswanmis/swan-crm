@@ -447,13 +447,13 @@ export default function FieldDeviceHealthAudit({
                 iOS: {allPolicies?.ios?.latest_version_name || 'v1.0 (2.5.1486)'}
               </span>
             </div>
-            <div className="text-xs text-muted mt-0.5">
+            <div className="text-xs text-muted mt-0.5 hidden md:block">
               Review app versions, location permissions, GPS and battery settings across devices.
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 md:gap-2 flex-wrap w-full md:w-auto">
           <a
             href={policy.download_url || '/api/public/android-apk'}
             target="_blank"
@@ -519,13 +519,13 @@ export default function FieldDeviceHealthAudit({
               <div className="text-[13px] font-extrabold text-blue-600 dark:text-blue-400">
                 Universal Multi-Platform App Governance Policy (Real-Time Supabase Sync)
               </div>
-              <div className="text-[11px] text-muted mt-0.5">
+              <div className="text-[11px] text-muted mt-0.5 hidden md:block">
                 Configure live mandatory &amp; optional upgrade thresholds across Android, Windows Desktop, and Apple iOS.
               </div>
             </div>
 
             {/* Platform Selector Tabs */}
-            <div className="crm-saas-pill-track flex gap-1.5">
+            <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1.5 max-w-full">
               {[
                 { id: 'android', label: 'Android APK', icon: <Smartphone size={14} /> },
                 { id: 'windows', label: 'Windows Desktop', icon: <Monitor size={14} /> },
@@ -537,7 +537,7 @@ export default function FieldDeviceHealthAudit({
                     key={p.id}
                     type="button"
                     onClick={() => handlePlatformTabSwitch(p.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-[5px] rounded-md text-xs font-bold border border-solid cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-[5px] rounded-md text-xs font-bold border border-solid cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
                       isActive
                         ? 'border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
                         : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
@@ -626,81 +626,81 @@ export default function FieldDeviceHealthAudit({
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-2 mb-2">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] mb-2">
         <button
           type="button"
           onClick={() => { setStatusFilter('ALL'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive text-left bg-surface px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive text-left bg-surface p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer ${
             statusFilter === 'ALL' ? 'border-blue-500 ring-1 ring-blue-500/40' : 'border-line'
           }`}
         >
-          <div className="text-[11px] font-bold text-muted uppercase tracking-wide">TOTAL STAFF</div>
-          <div className="text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.total}</div>
+          <div className="text-xs md:text-[11px] leading-tight font-bold text-muted uppercase tracking-wide">TOTAL STAFF</div>
+          <div className="text-xl md:text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.total}</div>
         </button>
 
         <button
           type="button"
           onClick={() => { setStatusFilter('HEALTHY'); setCurrentPage(1); }}
-          className={`text-left bg-emerald-500/10 hover:bg-emerald-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+          className={`text-left bg-emerald-500/10 hover:bg-emerald-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
             statusFilter === 'HEALTHY' ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'border-emerald-500/30'
           }`}
         >
-          <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <ShieldCheck size={13} /> TRACKING READY
+          <div className="text-xs md:text-[11px] leading-tight font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-[5px] uppercase tracking-wide">
+            <ShieldCheck size={13} className="shrink-0" /> TRACKING READY
           </div>
-          <div className="text-[22px] font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">{summaryCounts.healthy}</div>
+          <div className="text-xl md:text-[22px] font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">{summaryCounts.healthy}</div>
         </button>
 
         <button
           type="button"
           onClick={() => { setStatusFilter('NEEDS_PERMISSION_FIX'); setCurrentPage(1); }}
-          className={`text-left bg-amber-500/10 hover:bg-amber-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+          className={`text-left bg-amber-500/10 hover:bg-amber-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
             statusFilter === 'NEEDS_PERMISSION_FIX' ? 'border-amber-500 ring-1 ring-amber-500/40' : 'border-amber-500/30'
           }`}
         >
-          <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <Settings size={13} /> PERMISSION / BATTERY FIX
+          <div className="text-xs md:text-[11px] leading-tight font-bold text-amber-600 dark:text-amber-400 flex items-center gap-[5px] uppercase tracking-wide">
+            <Settings size={13} className="shrink-0" /> PERMISSION / BATTERY FIX
           </div>
-          <div className="text-[22px] font-extrabold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">{summaryCounts.needsPermissionFix}</div>
+          <div className="text-xl md:text-[22px] font-extrabold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">{summaryCounts.needsPermissionFix}</div>
         </button>
 
         <button
           type="button"
           onClick={() => { setStatusFilter('FORCE_UPGRADE'); setCurrentPage(1); }}
-          className={`text-left bg-red-500/10 hover:bg-red-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+          className={`text-left bg-red-500/10 hover:bg-red-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
             statusFilter === 'FORCE_UPGRADE' ? 'border-red-500 ring-1 ring-red-500/40' : 'border-red-500/30'
           }`}
         >
-          <div className="text-[11px] font-bold text-red-600 dark:text-red-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <AlertTriangle size={13} /> OLD APK (v&le;3 / OUTDATED)
+          <div className="text-xs md:text-[11px] leading-tight font-bold text-red-600 dark:text-red-400 flex items-center gap-[5px] uppercase tracking-wide">
+            <AlertTriangle size={13} className="shrink-0" /> OLD APK (v&le;3 / OUTDATED)
           </div>
-          <div className="text-[22px] font-extrabold text-red-700 dark:text-red-300 mt-0.5 tabular-nums">{summaryCounts.outdatedApk}</div>
+          <div className="text-xl md:text-[22px] font-extrabold text-red-700 dark:text-red-300 mt-0.5 tabular-nums">{summaryCounts.outdatedApk}</div>
         </button>
 
         <button
           type="button"
           onClick={() => { setStatusFilter('BROWSER_ONLY'); setCurrentPage(1); }}
-          className={`text-left bg-orange-500/10 hover:bg-orange-500/15 px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+          className={`text-left bg-orange-500/10 hover:bg-orange-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
             statusFilter === 'BROWSER_ONLY' ? 'border-orange-500 ring-1 ring-orange-500/40' : 'border-orange-500/30'
           }`}
         >
-          <div className="text-[11px] font-bold text-orange-600 dark:text-orange-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <Smartphone size={13} /> BROWSER ONLY (NO APK)
+          <div className="text-xs md:text-[11px] leading-tight font-bold text-orange-600 dark:text-orange-400 flex items-center gap-[5px] uppercase tracking-wide">
+            <Smartphone size={13} className="shrink-0" /> BROWSER ONLY (NO APK)
           </div>
-          <div className="text-[22px] font-extrabold text-orange-700 dark:text-orange-300 mt-0.5 tabular-nums">{summaryCounts.browserOnly}</div>
+          <div className="text-xl md:text-[22px] font-extrabold text-orange-700 dark:text-orange-300 mt-0.5 tabular-nums">{summaryCounts.browserOnly}</div>
         </button>
 
         <button
           type="button"
           onClick={() => { setStatusFilter('OFFLINE'); setCurrentPage(1); }}
-          className={`text-left bg-canvas hover:bg-raised px-3 py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
+          className={`text-left bg-canvas hover:bg-raised p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
             statusFilter === 'OFFLINE' ? 'border-line-strong ring-1 ring-slate-500/40' : 'border-line'
           }`}
         >
-          <div className="text-[11px] font-bold text-muted flex items-center gap-[5px] uppercase tracking-wide">
-            <WifiOff size={13} /> OFFLINE / IDLE
+          <div className="text-xs md:text-[11px] leading-tight font-bold text-muted flex items-center gap-[5px] uppercase tracking-wide">
+            <WifiOff size={13} className="shrink-0" /> OFFLINE / IDLE
           </div>
-          <div className="text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.offline}</div>
+          <div className="text-xl md:text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.offline}</div>
         </button>
       </div>
 
@@ -716,7 +716,7 @@ export default function FieldDeviceHealthAudit({
                 setCurrentPage(1);
                 setLoading(true);
               }}
-              className="crm-saas-input px-2.5 py-[7px] rounded-lg border border-solid border-line text-xs font-semibold bg-canvas text-ink min-w-0 flex-[1_1_200px]"
+              className="crm-saas-input w-full sm:w-auto px-2.5 py-[7px] rounded-lg border border-solid border-line text-xs font-semibold bg-canvas text-ink min-w-0 sm:flex-[1_1_200px]"
               title="Select Tenant / Company (MasterAdmin)"
             >
               <option value="ALL">All Tenants (Master Overview)</option>
@@ -761,7 +761,7 @@ export default function FieldDeviceHealthAudit({
             />
           </div>
 
-          <div className="relative flex-[1_1_220px] min-w-0">
+          <div className="relative w-full sm:w-auto sm:flex-[1_1_220px] min-w-0">
             <Search size={14} className="text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -774,12 +774,12 @@ export default function FieldDeviceHealthAudit({
         </div>
 
         {isMasterScope && availableTenants.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap pb-0.5">
-            <span className="text-[11.5px] font-bold text-muted mr-1">Company:</span>
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-0.5">
+            <span className="text-[11.5px] font-bold text-muted mr-1 shrink-0">Company:</span>
             <button
               type="button"
               onClick={() => { setSelectedTenantCode('ALL'); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
-              className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer transition-colors tabular-nums ${
+              className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer shrink-0 whitespace-nowrap transition-colors tabular-nums ${
                 (selectedTenantCode === 'ALL' || !selectedTenantCode)
                   ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
                   : 'bg-raised text-muted hover:text-ink'
@@ -795,7 +795,7 @@ export default function FieldDeviceHealthAudit({
                   key={t.tenantCode}
                   type="button"
                   onClick={() => { setSelectedTenantCode(t.tenantCode); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
-                  className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer transition-colors tabular-nums ${
+                  className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer shrink-0 whitespace-nowrap transition-colors tabular-nums ${
                     active
                       ? 'bg-accent text-white'
                       : 'bg-raised text-muted hover:text-ink'
@@ -808,7 +808,7 @@ export default function FieldDeviceHealthAudit({
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
           {STATUS_FILTER_TABS.map((tab) => {
             const active = statusFilter === tab.id;
             return (
@@ -816,7 +816,7 @@ export default function FieldDeviceHealthAudit({
                 key={tab.id}
                 type="button"
                 onClick={() => { setStatusFilter(tab.id); setCurrentPage(1); }}
-                className={`px-[11px] py-[5px] rounded-full text-[11.5px] border border-solid cursor-pointer transition-colors ${
+                className={`px-[11px] py-[5px] rounded-full text-[11.5px] border border-solid cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
                   active
                     ? 'font-bold border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
                     : 'font-semibold border-line bg-surface text-muted hover:text-ink hover:bg-raised'

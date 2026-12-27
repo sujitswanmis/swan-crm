@@ -774,7 +774,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
             <Monitor size={24} className="text-accent shrink-0" />
             Employee Shift Monitoring & Inactivity Rules
           </h2>
-          <p className="m-0 text-muted text-[0.9rem]">
+          <p className="hidden md:block m-0 text-muted text-[0.9rem]">
             9-Hour (540 mins) Active Working Goal + Custom Breaks & Inactivity Policy Manager.
           </p>
         </div>
@@ -809,7 +809,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
       {/* ========================================================================= */}
       {/* 3-TAB SWITCHER NAVIGATION */}
       {/* ========================================================================= */}
-      <div className="crm-saas-pill-track flex-wrap w-fit max-w-full">
+      <div className="crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full md:w-fit max-w-full">
         <button
           type="button"
           onClick={() => handleTabChange('report')}
@@ -1677,7 +1677,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               </div>
 
               {/* 2. Compact 4 KPI Stats Row */}
-              <div className="bg-view-raised px-5 py-2.5 border-b border-solid border-view-border grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2.5">
+              <div className="bg-view-raised px-3 md:px-5 py-2 md:py-2.5 border-b border-solid border-view-border grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2 md:gap-2.5">
                 <div className="flex items-center gap-2.5 px-2.5 py-1.5 bg-view-surface rounded-[10px] border border-solid border-orange-500/30">
                   <span className="text-[1.3rem]">☕</span>
                   <div>

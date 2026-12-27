@@ -7,6 +7,7 @@ import {
   mapCashfreePaymentMode,
 } from '@/lib/cashfree';
 import { cycleCodes } from '@/lib/saasCommercial';
+import { addMonthsIST } from '@/lib/saasMoney';
 import { sendAdminAccountEmailOtp } from '@/lib/adminEmailOtpInternal';
 
 function getSignupCipherKey(slot = 'int') {
@@ -311,7 +312,10 @@ export async function settlePublicPaidSignupOrder(admin, merchantOrderId, { webh
     // Create & activate M3 checkout (issues immutable GST Tax Invoice + Receipt + M2 WORKSPACE item)
     const { data: taxConfig } = await admin.from('saas_tax_config').select('*').eq('id', 'DEFAULT').single();
     const bd = row.breakdown_json || {};
-    const nowIso = new Date().toISOString();
+    const nowDate = new Date();
+    const nowIso = nowDate.toISOString();
+    const termMonths = Math.max(1, Math.min(120, Math.floor(Number(sel.months || 12))));
+    const termEndIso = addMonthsIST(nowDate, termMonths).toISOString();
     const chkPayload = {
       catalog_revision: row.catalog_revision,
       purchase_kind: wsPayload.planId === 'custom' ? 'CUSTOM_PLAN' : Object.values(wsPayload.quantities || {}).some(v => Number(v) > 0) ? 'HYBRID_PLAN' : 'NEW_SUBSCRIPTION',
@@ -319,7 +323,7 @@ export async function settlePublicPaidSignupOrder(admin, merchantOrderId, { webh
       breakdown_json: bd,
       workspace_payload_json: wsPayload,
       term_start_ist: nowIso,
-      term_end_ist: new Date(Date.now() + Math.max(1, Number(sel.months || 12)) * 30 * 86400000).toISOString(),
+      term_end_ist: termEndIso,
       subtotal_paise: Number(bd.subtotalPaise || 0),
       discount_paise: Number(bd.discountPaise || 0),
       setup_paise: Number(bd.setupPaise || 0),

@@ -219,16 +219,16 @@ export default function RolesPermissionsTab({
   return (
     <div className="flex flex-col gap-2.5 w-full lg:h-[calc(100vh-145px)] min-h-[520px]">
       {/* Sleek Compact Header */}
-      <div className="crm-saas-card px-3.5 py-2 flex justify-between items-center flex-wrap gap-2 shrink-0">
+      <div className="crm-saas-card px-3 py-2 md:px-3.5 flex justify-between items-center flex-wrap gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
             <Shield size={16} />
           </div>
-          <span className="text-[14px] font-bold text-ink">Role-Based Access Control (RBAC)</span>
-          <span className="text-[11px] font-semibold text-ink bg-canvas px-2 py-0.5 rounded-full border border-solid border-line tabular-nums">
+          <span className="text-[15px] md:text-[14px] font-bold text-ink">Role-Based Access Control (RBAC)</span>
+          <span className="text-[12px] md:text-[11px] font-semibold text-ink bg-canvas px-2 py-0.5 rounded-full border border-solid border-line tabular-nums">
             {roleProfiles.length} Roles
           </span>
-          <span className="text-[11px] font-semibold text-muted bg-canvas px-2 py-0.5 rounded-full border border-solid border-line tabular-nums inline-flex items-center gap-1">
+          <span className="text-[12px] md:text-[11px] font-semibold text-muted bg-canvas px-2 py-0.5 rounded-full border border-solid border-line tabular-nums inline-flex items-center gap-1">
             <Users size={11} />
             {totalInternalStaff} Staff Assigned
           </span>
@@ -281,7 +281,7 @@ export default function RolesPermissionsTab({
       {/* Responsive Master-Detail RBAC Studio */}
       <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)] gap-3 flex-1 min-h-0">
         {/* Left Column: Role Profiles List */}
-        <div className="crm-saas-card flex flex-col min-h-0 max-h-[380px] lg:max-h-none overflow-hidden">
+        <div className="crm-saas-card flex flex-col min-h-0 max-h-[300px] md:max-h-[380px] lg:max-h-none overflow-hidden">
           <div className="px-3 py-2.5 border-b border-solid border-line bg-canvas/40 flex flex-col gap-2 shrink-0">
             <div className="flex justify-between items-center">
               <span className="text-[11px] font-bold text-muted uppercase tracking-wider tabular-nums">
@@ -295,7 +295,7 @@ export default function RolesPermissionsTab({
                 value={roleSearchQuery}
                 onChange={e => setRoleSearchQuery(e.target.value)}
                 placeholder="Search roles..."
-                className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-surface pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
+                className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-surface pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
               />
               {roleSearchQuery && (
                 <button
@@ -373,7 +373,7 @@ export default function RolesPermissionsTab({
                       {count}
                     </span>
                   </div>
-                  <p className="m-0 text-[11px] text-muted truncate">
+                  <p className="m-0 text-[12px] md:text-[11px] text-muted truncate">
                     {preset.description}
                   </p>
                 </button>
@@ -385,7 +385,7 @@ export default function RolesPermissionsTab({
         {/* Right Column: Selected Role Capabilities & Assigned Staff */}
         <div className="crm-saas-card flex flex-col min-h-0 overflow-hidden">
           {/* Role Hero Header */}
-          <div className="px-4 py-3 border-b border-solid border-line bg-canvas/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="px-3 py-2.5 md:px-4 md:py-3 border-b border-solid border-line bg-canvas/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
@@ -460,13 +460,13 @@ export default function RolesPermissionsTab({
           </div>
 
           {/* Sub-tab Segmented Bar */}
-          <div className="px-4 pt-2.5 pb-1.5 shrink-0">
-            <div className="crm-saas-pill-track">
+          <div className="px-3 md:px-4 pt-2.5 pb-1.5 shrink-0">
+            <div className="crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full min-w-0">
               <button
                 type="button"
                 data-flat="true"
                 onClick={() => setActiveRightTab('capabilities')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-solid text-[12px] cursor-pointer transition ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-solid text-[12px] cursor-pointer transition shrink-0 whitespace-nowrap ${
                   activeRightTab === 'capabilities'
                     ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                     : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
@@ -479,7 +479,7 @@ export default function RolesPermissionsTab({
                 type="button"
                 data-flat="true"
                 onClick={() => setActiveRightTab('staff')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-solid text-[12px] cursor-pointer transition ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-solid text-[12px] cursor-pointer transition shrink-0 whitespace-nowrap ${
                   activeRightTab === 'staff'
                     ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                     : 'border-transparent bg-transparent text-muted hover:text-ink font-medium'
@@ -500,7 +500,7 @@ export default function RolesPermissionsTab({
 
           {/* Tab 1: Capabilities Overview */}
           {activeRightTab === 'capabilities' && (
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 pt-1 flex flex-col gap-4">
+            <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 md:px-4 md:pb-4 pt-1 flex flex-col gap-4">
               {/* Modules & Subpages Section */}
               <div>
                 <div className="text-[12px] font-bold text-ink mb-2 flex items-center gap-2">
@@ -572,7 +572,7 @@ export default function RolesPermissionsTab({
                   {powerEntries.map(([key, val]) => (
                     <div
                       key={key}
-                      className={`flex items-center gap-1.5 rounded-lg border border-solid px-2.5 py-1.5 text-[11.5px] font-medium ${
+                      className={`flex items-center gap-1.5 rounded-lg border border-solid px-2.5 py-1.5 text-[12px] md:text-[11.5px] font-medium ${
                         val
                           ? 'border-emerald-500/25 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                           : 'border-line bg-canvas/60 text-muted opacity-65'
@@ -591,7 +591,7 @@ export default function RolesPermissionsTab({
 
           {/* Tab 2: Assigned Staff Members */}
           {activeRightTab === 'staff' && (
-            <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 pt-1 flex flex-col gap-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 md:px-4 md:pb-4 pt-1 flex flex-col gap-2.5">
               {/* Search Staff */}
               <div className="relative shrink-0">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -600,7 +600,7 @@ export default function RolesPermissionsTab({
                   value={searchUserQuery}
                   onChange={e => setSearchUserQuery(e.target.value)}
                   placeholder="Search staff members to customize permissions..."
-                  className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
+                  className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
                 />
                 {searchUserQuery && (
                   <button
@@ -629,23 +629,23 @@ export default function RolesPermissionsTab({
                     return (
                       <div
                         key={u.user_id}
-                        className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border border-solid border-line bg-canvas/50 hover:border-line-strong transition"
+                        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 md:gap-2.5 px-2.5 py-2 md:px-3 rounded-xl border border-solid border-line bg-canvas/50 hover:border-line-strong transition"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-7 h-7 rounded-lg bg-accent/12 text-accent text-[11px] font-bold flex items-center justify-center shrink-0">
                             {ini}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[12.5px] text-ink truncate">
+                            <div className="font-semibold text-[13px] md:text-[12.5px] text-ink truncate">
                               {nameStr}
                             </div>
-                            <div className="text-[11px] text-muted truncate">
+                            <div className="text-[12px] md:text-[11px] text-muted truncate">
                               {u.emp_designation || u.emp_department || 'Staff'}
                               {u.module_access?.role_template_name ? ` • Role: ${u.module_access.role_template_name}` : ''}
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end w-full sm:w-auto">
                           {currentPreset.custom && canManageRoles && (
                             currentPreset.isDraft ? (
                               <span className="px-2 py-1 rounded-lg border border-solid border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10.5px] font-semibold">

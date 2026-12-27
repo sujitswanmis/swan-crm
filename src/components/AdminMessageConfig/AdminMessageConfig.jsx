@@ -139,18 +139,18 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
       {masterView ? (
         <div className="mb-4">
           <h2 className="m-0 text-lg font-bold">Platform messaging &amp; OTPs</h2>
-          <p className="text-sm text-muted mt-1 mb-0">Manage delivery channels for verification codes, password resets and staff alerts.</p>
+          <p className="hidden md:block text-sm text-muted mt-1 mb-0">Manage delivery channels for verification codes, password resets and staff alerts.</p>
         </div>
       ) : (
-      <div className="bg-gradient-to-br from-indigo-900 to-indigo-700 p-5 sm:p-7 rounded-2xl text-white mb-6 flex justify-between items-center flex-wrap gap-4 shadow-lg">
+      <div className="bg-gradient-to-br from-indigo-900 to-indigo-700 p-3.5 md:p-7 rounded-2xl text-white mb-4 md:mb-6 flex justify-between items-center flex-wrap gap-3 md:gap-4 shadow-lg">
         <div>
           <div className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide mb-2">
             <ShieldCheck size={14} /> <span>SUPUJA CREATIONS &bull; ADMIN INFRASTRUCTURE</span>
           </div>
-          <h1 className="text-2xl font-extrabold m-0 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-extrabold m-0 tracking-tight">
             Admin Message Configuration
           </h1>
-          <p className="mt-1.5 mb-0 text-sm text-white/90">
+          <p className="hidden md:block mt-1.5 mb-0 text-sm text-white/90">
             Configure internal system messaging channels for Employee Account Creation, Password Reset Links, Verification OTPs, and Staff Security Alerts.
           </p>
         </div>
@@ -163,7 +163,7 @@ export default function AdminMessageConfig({ moduleAccess = {}, userRole = 'admi
           <p className="text-sm m-0">You do not have permission to view any sub-tabs under Admin Message Config.</p>
         </div>
       ) : (
-        <div className={masterView ? 'crm-saas-pill-track w-full overflow-x-auto mb-4' : 'flex gap-2 border-b border-line mb-6 overflow-x-auto'}>
+        <div className={masterView ? 'crm-saas-pill-track w-full overflow-x-auto no-scrollbar flex-nowrap mb-4' : 'flex gap-2 border-b border-line mb-4 md:mb-6 overflow-x-auto no-scrollbar flex-nowrap'}>
           {visibleTabs.map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;

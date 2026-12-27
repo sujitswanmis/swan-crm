@@ -273,12 +273,12 @@ export default function PayrollAttendanceTab({
   return (
     <div className="flex flex-col gap-3.5 min-w-0">
       {/* Top Control & Sub-Section Switcher */}
-      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 flex justify-between items-center flex-wrap gap-2.5 min-w-0">
-        <div className="flex gap-2 flex-wrap items-center">
+      <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 flex justify-between items-center flex-wrap gap-2.5 min-w-0">
+        <div className="flex gap-1.5 md:gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center w-full md:w-auto">
           <button
             type="button"
             onClick={() => setViewSection('matrix')}
-            className={`inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
               viewSection === 'matrix'
                 ? 'border-teal-600/60 dark:border-teal-400/60 bg-teal-500/12 text-teal-700 dark:text-teal-300'
                 : 'border-line-strong bg-transparent text-ink hover:bg-surface-subtle'
@@ -290,7 +290,7 @@ export default function PayrollAttendanceTab({
           <button
             type="button"
             onClick={() => setViewSection('regularizations')}
-            className={`inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
               viewSection === 'regularizations'
                 ? 'border-amber-600/60 dark:border-amber-400/60 bg-amber-500/12 text-amber-700 dark:text-amber-300'
                 : 'border-line-strong bg-transparent text-ink hover:bg-surface-subtle'
@@ -302,7 +302,7 @@ export default function PayrollAttendanceTab({
           <button
             type="button"
             onClick={() => setViewSection('leaves')}
-            className={`inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
               viewSection === 'leaves'
                 ? 'border-blue-600/60 dark:border-blue-400/60 bg-blue-500/12 text-blue-700 dark:text-blue-300'
                 : 'border-line-strong bg-transparent text-ink hover:bg-surface-subtle'
@@ -312,11 +312,11 @@ export default function PayrollAttendanceTab({
           </button>
         </div>
 
-        <div className="flex gap-2 flex-wrap items-center">
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={INPUT_CLS}>
+        <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
+          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={`${INPUT_CLS} w-full sm:w-auto min-w-0`}>
             {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={INPUT_CLS}>
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={`${INPUT_CLS} w-full sm:w-auto min-w-0`}>
             {[istNow.year - 1, istNow.year, istNow.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
           <button
@@ -330,7 +330,7 @@ export default function PayrollAttendanceTab({
           <button
             type="button"
             onClick={onGoRunPayroll}
-            className="inline-flex items-center gap-[5px] px-[13px] py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
+            className="inline-flex items-center justify-center gap-[5px] w-full sm:w-auto px-[13px] py-[7px] rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
           >
             <PlayCircle size={13} /> Proceed to Salary Run ➔
           </button>
@@ -339,18 +339,18 @@ export default function PayrollAttendanceTab({
 
       {/* SECTION 1: Monthly Matrix with Direct Correction */}
       {viewSection === 'matrix' && (
-        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
           <div className="flex justify-between items-center mb-2.5 flex-wrap gap-2">
-            <div className="text-xs text-muted">
+            <div className="hidden md:block text-xs text-muted">
               <strong>Tip:</strong> Click any day cell (<code>P / HD / A</code>) to directly correct attendance right here without leaving Payroll.
             </div>
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0">
               <select
                 aria-label="Attendance status filter"
                 value={attendanceFilterMode}
                 onChange={(e) => setAttendanceFilterMode(e.target.value)}
                 title="Filter by Attendance Status: All, Attendance Marked, or Attendance Not Marked"
-                className={`${INPUT_CLS} font-bold min-w-[220px] max-w-full`}
+                className={`${INPUT_CLS} font-bold w-full sm:w-auto min-w-0 sm:min-w-[220px] max-w-full`}
               >
                 <option value="ALL">📊 Attendance: All Status ({matrixPunchCounts.total})</option>
                 <option value="ACTIVE_PUNCH_ONLY">🟢 Attendance Marked ({matrixPunchCounts.active})</option>
@@ -360,7 +360,7 @@ export default function PayrollAttendanceTab({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search employee, code, dept..."
-                className={`${INPUT_CLS} w-[210px] max-w-full`}
+                className={`${INPUT_CLS} w-full sm:w-[210px] min-w-0 max-w-full`}
               />
             </div>
           </div>

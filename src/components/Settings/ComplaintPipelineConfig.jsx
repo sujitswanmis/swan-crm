@@ -406,16 +406,16 @@ export default function ComplaintPipelineConfig({
   return (
     <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-5">
       {/* Header Banner - Matching Order to Delivery Pipeline Config Style */}
-      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface px-6 py-5 flex justify-between items-center flex-wrap gap-4">
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface p-3 md:px-6 md:py-5 flex justify-between items-center flex-wrap gap-3 md:gap-4">
         <div className="flex items-center gap-2.5">
           <div className="w-[38px] h-[38px] rounded-[10px] bg-rose-500/15 flex items-center justify-center text-[var(--spc-view-danger)] shrink-0">
             <ShieldAlert size={22} />
           </div>
           <div>
-            <h2 className="m-0 text-[1.2rem] font-extrabold text-ink">
+            <h2 className="m-0 text-base md:text-[1.2rem] font-extrabold text-ink">
               Complaint Management Pipeline Configuration
             </h2>
-            <p className="m-0 mt-0.5 text-[0.82rem] text-muted">
+            <p className="hidden md:block m-0 mt-0.5 text-[0.82rem] text-muted">
               Customize 6 lifecycle stages, 8 category SLAs, technician assignment, and digital proof policies per Tenant &amp; Branch.
             </p>
           </div>
@@ -465,16 +465,16 @@ export default function ComplaintPipelineConfig({
       </div>
 
       {/* Scope Selector Bar (Tenant Code & Branch Code) */}
-      <div className="crm-saas-card bg-view-surface px-5 py-4 flex gap-5 flex-wrap items-center">
+      <div className="crm-saas-card bg-view-surface p-3 md:px-5 md:py-4 flex gap-3 md:gap-5 flex-wrap items-center">
         {/* Tenant Scope */}
-        <div className="flex items-center gap-2 flex-[1_1_280px] min-w-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto sm:flex-[1_1_280px] min-w-0">
           <Building2 size={16} className="text-[var(--spc-view-info)] shrink-0" />
           <span className="text-[0.82rem] font-bold text-muted whitespace-nowrap">
             Tenant / Company:
           </span>
           {isMaster ? (
             <select
-              className="crm-saas-input flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-line text-ink text-[0.84rem] font-bold"
+              className="crm-saas-input w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-line text-ink text-[0.84rem] font-bold"
               value={selectedTenant}
               onChange={e => {
                 setSelectedTenant(e.target.value);
@@ -498,13 +498,13 @@ export default function ComplaintPipelineConfig({
         </div>
 
         {/* Branch Scope */}
-        <div className="flex items-center gap-2 flex-[1_1_340px] min-w-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto sm:flex-[1_1_340px] min-w-0">
           <Layers size={16} className="text-accent shrink-0" />
           <span className="text-[0.82rem] font-bold text-muted whitespace-nowrap">
             Branch / Plant Scope:
           </span>
           <select
-            className="crm-saas-input flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-line text-ink text-[0.84rem] font-bold"
+            className="crm-saas-input w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-line text-ink text-[0.84rem] font-bold"
             value={selectedBranch}
             onChange={e => setSelectedBranch(e.target.value)}
           >
@@ -525,7 +525,7 @@ export default function ComplaintPipelineConfig({
       )}
 
       {/* Global Commercial & Field Service Policy Rules Card */}
-      <div className="crm-saas-card bg-view-surface p-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-5">
+      <div className="crm-saas-card bg-view-surface p-3 md:p-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3.5 md:gap-5">
         {/* TAT Mode */}
         <div className="flex flex-col gap-1.5">
           <label className="text-[0.82rem] font-bold text-ink">
@@ -594,7 +594,7 @@ export default function ComplaintPipelineConfig({
 
       {/* 8-Categories & SLA Auto-Routing Section */}
       <div className="crm-saas-card bg-view-surface overflow-hidden">
-        <div data-panel-toolbar="" className="px-5 py-4 border-b border-solid border-line flex justify-between items-center flex-wrap gap-2">
+        <div data-panel-toolbar="" className="px-3 py-3 md:px-5 md:py-4 border-b border-solid border-line flex justify-between items-center flex-wrap gap-2">
           <div>
             <h3 className="m-0 text-[0.98rem] font-extrabold text-ink">
               8 Complaint Categories &amp; Department Routing Matrix
@@ -677,7 +677,7 @@ export default function ComplaintPipelineConfig({
 
       {/* 6-Stages Configuration List - EXACT SAME TABLE AS OrderPipelineConfig */}
       <div className="crm-saas-card bg-view-surface overflow-hidden">
-        <div data-panel-toolbar="" className="px-5 py-4 border-b border-solid border-line flex justify-between items-center flex-wrap gap-2">
+        <div data-panel-toolbar="" className="px-3 py-3 md:px-5 md:py-4 border-b border-solid border-line flex justify-between items-center flex-wrap gap-2">
           <div>
             <h3 className="m-0 text-[0.98rem] font-extrabold text-ink">
               6-Stage Master Complaint Lifecycle Flow
@@ -692,7 +692,7 @@ export default function ComplaintPipelineConfig({
         </div>
 
         {/* 3-Tier Execution Control Banner */}
-        <div className="mx-5 my-3.5 px-4 py-3 bg-blue-500/10 border border-solid border-blue-500/25 rounded-xl flex items-start gap-3 text-[0.8rem] text-muted">
+        <div className="mx-3 my-3 md:mx-5 md:my-3.5 px-3 py-2.5 md:px-4 md:py-3 bg-blue-500/10 border border-solid border-blue-500/25 rounded-xl flex items-start gap-3 text-[0.8rem] text-muted">
           <ShieldCheck size={18} className="text-[var(--spc-view-info)] shrink-0 mt-0.5" />
           <div>
             <strong className="text-ink">3-Tier Stage Execution Control &amp; Permission Matrix Fallback:</strong>
@@ -925,7 +925,7 @@ export default function ComplaintPipelineConfig({
         <div className="crm-saas-modal-backdrop z-[1000]">
           <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[640px] max-h-[90vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div data-panel-toolbar="" className="px-6 py-5 border-b border-solid border-line flex justify-between items-center gap-3">
+            <div data-panel-toolbar="" className="p-3.5 md:px-6 md:py-5 border-b border-solid border-line flex justify-between items-center gap-3">
               <div>
                 <h3 className="m-0 text-[1.1rem] font-extrabold text-ink">
                   Dynamic Fields: {editingStage.id} — {editingStage.name}
@@ -944,7 +944,7 @@ export default function ComplaintPipelineConfig({
             </div>
 
             {/* Modal Content */}
-            <div className="px-6 py-5 overflow-y-auto flex flex-col gap-5">
+            <div className="p-3.5 md:px-6 md:py-5 overflow-y-auto flex flex-col gap-4 md:gap-5">
               {/* Existing Fields List */}
               <div>
                 <label className="text-[0.82rem] font-bold text-ink mb-2 block tabular-nums">
@@ -992,7 +992,7 @@ export default function ComplaintPipelineConfig({
                   Add New Custom Field
                 </div>
 
-                <div data-form-grid="" className="grid grid-cols-2 gap-3">
+                <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-[0.76rem] font-semibold text-muted block mb-1">
                       Field Label *
@@ -1037,7 +1037,7 @@ export default function ComplaintPipelineConfig({
                   </div>
                 )}
 
-                <div data-form-grid="" className="grid grid-cols-2 gap-3">
+                <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-[0.76rem] font-semibold text-muted block mb-1">
                       Placeholder Text
@@ -1089,7 +1089,7 @@ export default function ComplaintPipelineConfig({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 border-t border-solid border-line flex justify-end bg-surface">
+            <div className="p-3.5 md:px-6 md:py-4 border-t border-solid border-line flex justify-end bg-surface">
               <button
                 className="crm-saas-btn-primary border-0 px-5 py-2 text-[0.84rem] font-bold cursor-pointer"
                 type="button"

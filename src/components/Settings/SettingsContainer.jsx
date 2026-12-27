@@ -25,11 +25,11 @@ import HolidaysConfig from './HolidaysConfig';
 import { filterVisibleSubTabs } from '@/utils/permissionUtils';
 
 const IntegrationsContainer = dynamic(() => import('./Integrations/IntegrationsContainer'), {
-  loading: () => <div className="p-8 text-sm text-muted">Loading integrations…</div>,
+  loading: () => <div className="p-4 md:p-8 text-sm text-muted">Loading integrations…</div>,
 });
 
 const ThemeConfig = dynamic(() => import('./ThemeConfig'), {
-  loading: () => <div role="status" className="p-8 text-sm text-muted">Loading theme settings…</div>,
+  loading: () => <div role="status" className="p-4 md:p-8 text-sm text-muted">Loading theme settings…</div>,
 });
 
 const THEME_CONFIG_TAB = { id: THEME_CONFIG_ID, label: 'Theme Config', icon: <Palette size={18} /> };
@@ -143,8 +143,8 @@ export default function SettingsContainer({
 
   if (visibleTabs.length === 0) {
     return (
-      <div className="crm-saas-card p-8 sm:p-12 my-8 mx-auto max-w-[600px] text-center text-muted rounded-2xl border border-solid border-line bg-surface">
-        <h3 className="text-rose-600 dark:text-rose-400 font-bold text-lg m-0 mb-2">Access Denied</h3>
+      <div className="crm-saas-card p-4 md:p-12 my-4 md:my-8 mx-auto max-w-[600px] text-center text-muted rounded-2xl border border-solid border-line bg-surface">
+        <h3 className="text-rose-600 dark:text-rose-400 font-bold text-base md:text-lg m-0 mb-2">Access Denied</h3>
         <p className="text-sm m-0">You do not have permission to view any settings pages.</p>
       </div>
     );
@@ -183,7 +183,7 @@ export default function SettingsContainer({
         {activeTab === 'data' && <DataManagement />}
         {activeTab === 'media' && <FileMedia />}
         {activeTab === THEME_CONFIG_ID && visibleTabs.some(tab => tab.id === THEME_CONFIG_ID) && (
-          <ErrorBoundary fallback={<div role="alert" className="p-8 text-sm text-rose-600 dark:text-rose-400">Theme Config could not be displayed.</div>}>
+          <ErrorBoundary fallback={<div role="alert" className="p-4 md:p-8 text-sm text-rose-600 dark:text-rose-400">Theme Config could not be displayed.</div>}>
             <ThemeConfig
               themePreferences={themePreferences}
               onSaveTheme={onSaveTheme}
@@ -196,7 +196,7 @@ export default function SettingsContainer({
           </ErrorBoundary>
         )}
         {activeTab === INTEGRATION_PAGE.id && visibleTabs.some(tab => tab.id === activeTab) && (
-          <ErrorBoundary fallback={<div className="p-8 text-sm text-rose-600 dark:text-rose-400">Integrations could not be displayed. Other CRM pages remain available.</div>}>
+          <ErrorBoundary fallback={<div className="p-4 md:p-8 text-sm text-rose-600 dark:text-rose-400">Integrations could not be displayed. Other CRM pages remain available.</div>}>
             <IntegrationsContainer moduleAccess={moduleAccess} userRole={userRole} />
           </ErrorBoundary>
         )}

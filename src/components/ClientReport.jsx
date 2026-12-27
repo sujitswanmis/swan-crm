@@ -252,7 +252,7 @@ function ColumnDataManagerModal({
             <h3 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
               <Sliders size={20} className="text-accent shrink-0" /> Column Data Manager & Bulk Editor
             </h3>
-            <p className="mt-1 mb-0 text-xs text-muted">
+            <p className="hidden md:block mt-1 mb-0 text-xs text-muted">
               Bulk update or find-and-replace values across any column in this report.
             </p>
           </div>
@@ -262,11 +262,11 @@ function ColumnDataManagerModal({
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex border-0 border-b border-solid border-line bg-surface">
+        <div className="flex overflow-x-auto whitespace-nowrap no-scrollbar border-0 border-b border-solid border-line bg-surface">
           <button
             type="button"
             onClick={() => setActiveTab('bulk')}
-            className={`flex-1 py-3 px-4 border-0 border-b-[3px] border-solid cursor-pointer text-sm flex items-center justify-center gap-1.5 transition-colors ${
+            className={`shrink-0 whitespace-nowrap flex-1 py-3 px-4 border-0 border-b-[3px] border-solid cursor-pointer text-sm flex items-center justify-center gap-1.5 transition-colors ${
               activeTab === 'bulk'
                 ? 'bg-surface border-accent font-bold text-accent'
                 : 'bg-raised border-transparent font-medium text-muted hover:text-ink'
@@ -277,7 +277,7 @@ function ColumnDataManagerModal({
           <button
             type="button"
             onClick={() => setActiveTab('find_replace')}
-            className={`flex-1 py-3 px-4 border-0 border-b-[3px] border-solid cursor-pointer text-sm flex items-center justify-center gap-1.5 transition-colors ${
+            className={`shrink-0 whitespace-nowrap flex-1 py-3 px-4 border-0 border-b-[3px] border-solid cursor-pointer text-sm flex items-center justify-center gap-1.5 transition-colors ${
               activeTab === 'find_replace'
                 ? 'bg-surface border-accent font-bold text-accent'
                 : 'bg-raised border-transparent font-medium text-muted hover:text-ink'
@@ -1459,22 +1459,22 @@ export default function ClientReport({
     <div className="crm-saas-card overflow-hidden flex flex-col h-[calc(100vh-120px)]">
       
       {/* Header & Controls */}
-      <div className="p-4 sm:p-6 border-0 border-b border-solid border-line flex flex-wrap justify-between items-start gap-4">
+      <div className="p-3.5 md:p-6 border-0 border-b border-solid border-line flex flex-wrap justify-between items-start gap-3 md:gap-4">
         <div>
-          <h2 className="m-0 mb-1 text-lg sm:text-xl font-bold text-ink">Lead Registered Report</h2>
-          <p className="m-0 text-xs sm:text-sm text-muted tabular-nums">Total Records: {leads.length}</p>
+          <h2 className="m-0 mb-1 text-[16px] md:text-xl font-bold text-ink">Lead Registered Report</h2>
+          <p className="m-0 text-[13px] md:text-sm text-muted tabular-nums">Total Records: {leads.length}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 items-center relative max-w-full w-full lg:w-auto">
+        <div className="flex flex-wrap gap-2 md:gap-2.5 items-center relative max-w-full w-full lg:w-auto">
           
-          <div className="relative">
+          <div className="relative w-full md:w-auto">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input 
               type="text" 
               placeholder="Search all data..." 
               value={globalSearch}
               onChange={(e) => { setGlobalSearch(e.target.value); setCurrentPage(1); }}
-              className="crm-saas-input w-[min(85vw,260px)] sm:w-64 pl-9 pr-3 py-2 text-sm"
+              className="crm-saas-input w-full md:w-64 pl-9 pr-3 py-2 text-sm border border-solid border-line"
             />
           </div>
 
@@ -1595,7 +1595,7 @@ export default function ClientReport({
           )}
 
           {selectedRows.length > 0 && (canAssign || canDelete || canManageData) && (
-            <div className="flex flex-wrap gap-2 items-center bg-raised px-2.5 py-1.5 rounded-lg border border-solid border-line">
+            <div className="w-full md:w-auto flex flex-wrap gap-2 items-center bg-raised px-2.5 py-1.5 rounded-lg border border-solid border-line">
               {canAssign && (
                 <>
                   <SearchableEmployeeSelect 
@@ -1852,14 +1852,14 @@ export default function ClientReport({
       </div>
 
       {/* Pagination Controls */}
-      <div className="px-6 py-4 border-0 border-t border-solid border-line flex justify-between items-center bg-raised flex-wrap gap-4">
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted">Rows per page:</span>
+      <div className="px-3.5 py-3 md:px-6 md:py-4 border-0 border-t border-solid border-line flex justify-between items-center bg-raised flex-wrap gap-3 md:gap-4">
+        <div className="flex items-center gap-3 md:gap-4 flex-wrap w-full md:w-auto">
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <span className="shrink-0 text-[13px] md:text-sm text-muted">Rows per page:</span>
             <select 
               value={itemsPerPage} 
               onChange={e => { setItemsPerPage(e.target.value); setCurrentPage(1); }}
-              className="crm-saas-input px-2 py-1 text-sm tabular-nums"
+              className="crm-saas-input w-full md:w-auto border border-solid border-line px-2 py-1.5 md:py-1 text-sm tabular-nums"
             >
               {(() => {
                 const currentSize = itemsPerPage;
@@ -1875,13 +1875,13 @@ export default function ClientReport({
               })()}
             </select>
           </div>
-          <div className="text-sm text-muted tabular-nums">
+          <div className="text-[13px] md:text-sm text-muted tabular-nums">
             Showing {filteredLeads.length === 0 ? 0 : ((currentPage - 1) * numericItemsPerPage) + 1} to {Math.min(currentPage * numericItemsPerPage, filteredLeads.length)} of {filteredLeads.length} entries
           </div>
         </div>
         
         {itemsPerPage !== 'All' && totalPages > 1 && (
-          <div className="flex gap-1 items-center">
+          <div className="flex gap-1 items-center max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
             <button 
               type="button"
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 

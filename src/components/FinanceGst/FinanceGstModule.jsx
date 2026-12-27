@@ -1004,7 +1004,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
   }
 
   return (
-    <div className="w-full max-w-none box-border px-3.5 py-2.5 flex flex-col gap-3">
+    <div className="w-full max-w-none box-border px-2.5 py-2 md:px-3.5 md:py-2.5 flex flex-col gap-3">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -1017,11 +1017,11 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       )}
 
       {/* Header Bar */}
-      <div className="crm-saas-card p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="crm-saas-card p-3 md:p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <Building2 size={20} className="text-teal-600 dark:text-teal-400 shrink-0" />
-            <h2 className="m-0 text-[19px] font-extrabold text-ink tracking-tight">
+            <h2 className="m-0 text-[16px] md:text-[19px] font-extrabold text-ink tracking-tight">
               Billing &amp; GST Book
             </h2>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25 tabular-nums">
@@ -1045,12 +1045,12 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center w-full md:w-auto">
           <input
             type="month"
             value={monthKey}
             onChange={(e) => setMonthKey(e.target.value)}
-            className="crm-saas-input border border-solid border-line-strong px-2.5 py-1.5 text-[13px] tabular-nums"
+            className="crm-saas-input border border-solid border-line-strong px-2.5 py-1.5 text-[13px] w-full sm:w-auto min-w-0 tabular-nums"
           />
           {canWrite && (
             <>
@@ -1109,7 +1109,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       )}
 
       {/* Full-Width Wrapping Navigation Pills */}
-      <div className="crm-saas-pill-track flex flex-wrap w-full gap-1 p-1.5 box-border">
+      <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full gap-1 p-1.5 box-border">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -1118,7 +1118,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               key={t.id}
               type="button"
               onClick={() => selectSubTab(t.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border-0 text-[12.5px] whitespace-nowrap cursor-pointer transition-all ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border-0 text-[12.5px] whitespace-nowrap cursor-pointer transition-all ${
                 active
                   ? 'bg-accent text-white font-semibold shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink hover:bg-surface/80 font-medium'
@@ -1133,7 +1133,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 1: DASHBOARD ================= */}
       {activeTab === 'dashboard' && (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3 lux-stagger">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] md:gap-3 lux-stagger">
             {[
               {
                 label: `Sales (${monthKey})`,
@@ -1160,16 +1160,16 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                 accentCls: 'border-l-rose-600',
               },
             ].map((kpi) => (
-              <div key={kpi.label} className={`crm-saas-card crm-saas-card-interactive p-4 border-l-4 ${kpi.accentCls}`}>
-                <div className="text-xs text-muted font-semibold">{kpi.label}</div>
-                <div className="text-[22px] font-extrabold text-ink mt-1 tabular-nums">{kpi.value}</div>
-                <div className="text-[11.5px] text-muted mt-1 tabular-nums">{kpi.sub}</div>
+              <div key={kpi.label} className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 border-l-4 ${kpi.accentCls}`}>
+                <div className="text-xs text-muted font-semibold leading-tight">{kpi.label}</div>
+                <div className="text-[16px] sm:text-[19px] md:text-[22px] font-extrabold text-ink mt-1 tabular-nums break-words">{kpi.value}</div>
+                <div className="text-xs md:text-[11.5px] text-muted mt-1 tabular-nums leading-snug">{kpi.sub}</div>
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3.5">
-            <div className="crm-saas-card p-4">
+          <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3.5">
+            <div className="crm-saas-card p-3 md:p-4">
               <h3 className="m-0 mb-2.5 text-[15px] font-bold text-ink">Quick Daily Actions</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
@@ -1203,7 +1203,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               </div>
             </div>
 
-            <div className="crm-saas-card p-4">
+            <div className="crm-saas-card p-3 md:p-4">
               <h3 className="m-0 mb-2.5 text-[15px] font-bold text-ink">GST Breakdown ({monthKey})</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[13px] tabular-nums">
                 <div className="bg-raised border border-solid border-line p-3 rounded-xl flex flex-col gap-0.5 text-ink">
@@ -1236,7 +1236,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search invoice no or customer..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:max-w-[320px]`}
+              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[320px]`}
             />
             {canWrite && (
               <button
@@ -1260,7 +1260,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search credit/debit note..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:max-w-[300px]`}
+              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[300px]`}
             />
             {canWrite && (
               <div className="flex gap-2 flex-wrap">
@@ -1300,7 +1300,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search vendor bill or supplier..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:max-w-[320px]`}
+              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[320px]`}
             />
             {canWrite && (
               <button
@@ -1324,7 +1324,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               placeholder="Search expense category or payee..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:max-w-[320px]`}
+              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[320px]`}
             />
             {canWrite && (
               <button
@@ -1453,14 +1453,14 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {activeTab === 'parties' && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2.5 justify-between items-center">
-            <div className="flex gap-2 flex-wrap items-center">
+            <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
               <input
                 placeholder="Search name, GSTIN, mobile..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                className="crm-saas-input border border-solid border-line-strong px-2.5 py-2 text-[13px] w-full sm:w-[240px]"
+                className="crm-saas-input border border-solid border-line-strong px-2.5 py-2 text-[13px] w-full sm:w-[240px] min-w-0"
               />
-              <div className="crm-saas-pill-track">
+              <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full md:flex-wrap">
                 {['ALL', 'CUSTOMER', 'VENDOR'].map((f) => {
                   const active = partyFilter === f;
                   return (
@@ -1468,7 +1468,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                       key={f}
                       type="button"
                       onClick={() => setPartyFilter(f)}
-                      className={`px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer transition-all ${
+                      className={`shrink-0 px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer transition-all ${
                         active
                           ? 'bg-surface text-ink font-semibold shadow-xs'
                           : 'bg-transparent text-muted hover:text-ink font-medium'
@@ -1621,10 +1621,10 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 10: CA MONTHLY REPORT ================= */}
       {activeTab === 'ca_report' && (
         <div className="flex flex-col gap-3.5">
-          <div className="crm-saas-card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="crm-saas-card p-3 md:p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="m-0 text-base font-extrabold text-ink">CA Monthly GST Filing Pack ({monthKey})</h3>
-              <div className="text-[12.5px] text-muted mt-1">
+              <h3 className="m-0 text-[15px] md:text-base font-extrabold text-ink">CA Monthly GST Filing Pack ({monthKey})</h3>
+              <div className="hidden md:block text-[12.5px] text-muted mt-1">
                 Is Excel mein 6 clean sheets hain: <strong className="text-ink">GST Summary</strong>,{' '}
                 <strong className="text-ink">Sales Register (GSTR-1)</strong>,{' '}
                 <strong className="text-ink">Purchase &amp; ITC Register</strong>,{' '}
@@ -1650,12 +1650,12 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             </div>
           </div>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-3 lux-stagger">
-            <div className="crm-saas-card p-4">
-              <div className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] md:gap-3 lux-stagger">
+            <div className="crm-saas-card p-2.5 md:p-4">
+              <div className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide leading-tight">
                 GSTR-1 PREP (OUTWARD SALES)
               </div>
-              <div className="text-[22px] font-extrabold text-ink mt-1.5 tabular-nums">
+              <div className="text-[17px] md:text-[22px] font-extrabold text-ink mt-1.5 tabular-nums break-words">
                 {formatINR(summary.monthSalesTotal)}
               </div>
               <div className="text-xs text-muted mt-1.5 leading-relaxed tabular-nums">
@@ -1666,11 +1666,11 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                 Output IGST: {formatINR(summary.monthOutputIgst)}
               </div>
             </div>
-            <div className="crm-saas-card p-4">
-              <div className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wide">
+            <div className="crm-saas-card p-2.5 md:p-4">
+              <div className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wide leading-tight">
                 GSTR-2B / INPUT ITC (ELIGIBLE ONLY)
               </div>
-              <div className="text-[22px] font-extrabold text-ink mt-1.5 tabular-nums">
+              <div className="text-[17px] md:text-[22px] font-extrabold text-ink mt-1.5 tabular-nums break-words">
                 {formatINR(summary.totalEligibleItc)}
               </div>
               <div className="text-xs text-muted mt-1.5 leading-relaxed tabular-nums">
@@ -1681,11 +1681,11 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                 <em>Ineligible / Pending Review bills are excluded automatically.</em>
               </div>
             </div>
-            <div className="crm-saas-card p-4">
-              <div className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wide">
+            <div className="crm-saas-card p-2.5 md:p-4 col-span-2 md:col-span-1">
+              <div className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wide leading-tight">
                 ESTIMATED NET GST PAYABLE (GSTR-3B)
               </div>
-              <div className="text-[22px] font-extrabold text-ink mt-1.5 tabular-nums">
+              <div className="text-[17px] md:text-[22px] font-extrabold text-ink mt-1.5 tabular-nums break-words">
                 {formatINR(summary.netGstPayable)}
               </div>
               <div className="text-xs text-muted mt-1.5 leading-relaxed tabular-nums">
@@ -1700,8 +1700,8 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
 
       {/* ================= TAB 11: GST & BANK SETUP ================= */}
       {activeTab === 'setup' && profileForm && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-4">
-          <form onSubmit={handleSaveProfile} className="crm-saas-card p-4 flex flex-col gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-4">
+          <form onSubmit={handleSaveProfile} className="crm-saas-card p-3 md:p-4 flex flex-col gap-3">
             <h3 className="m-0 text-base font-extrabold text-ink">Company GSTIN, Address &amp; Bank Details</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
@@ -1857,14 +1857,14 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
           </form>
 
           {/* HSN / SAC Tax Master */}
-          <div className="crm-saas-card p-4 flex flex-col gap-3">
-            <h3 className="m-0 text-base font-extrabold text-ink">HSN / SAC &amp; Variable GST Rates</h3>
+          <div className="crm-saas-card p-3 md:p-4 flex flex-col gap-3">
+            <h3 className="m-0 text-[15px] md:text-base font-extrabold text-ink">HSN / SAC &amp; Variable GST Rates</h3>
             {canWrite && (
-              <form onSubmit={handleSaveTaxCode} className="grid grid-cols-[85px_100px_1fr_85px_auto] gap-1.5 items-center">
+              <form onSubmit={handleSaveTaxCode} className="grid grid-cols-2 md:grid-cols-[85px_100px_1fr_85px_auto] gap-2 md:gap-1.5 items-center">
                 <select
                   value={taxForm.code_type}
                   onChange={(e) => setTaxForm({ ...taxForm, code_type: e.target.value, supply_type: e.target.value === 'HSN' ? 'GOODS' : 'SERVICES' })}
-                  className={INPUT_CLS}
+                  className={`${INPUT_CLS} min-w-0`}
                 >
                   <option value="SAC">SAC</option>
                   <option value="HSN">HSN</option>
@@ -1874,19 +1874,19 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                   placeholder="Code"
                   value={taxForm.code}
                   onChange={(e) => setTaxForm({ ...taxForm, code: e.target.value })}
-                  className={`${INPUT_CLS} font-mono tabular-nums`}
+                  className={`${INPUT_CLS} min-w-0 font-mono tabular-nums`}
                 />
                 <input
                   required
                   placeholder="Service / Item description"
                   value={taxForm.description}
                   onChange={(e) => setTaxForm({ ...taxForm, description: e.target.value })}
-                  className={INPUT_CLS}
+                  className={`${INPUT_CLS} col-span-2 md:col-span-1 min-w-0`}
                 />
                 <select
                   value={taxForm.gst_rate}
                   onChange={(e) => setTaxForm({ ...taxForm, gst_rate: Number(e.target.value) })}
-                  className={`${INPUT_CLS} tabular-nums`}
+                  className={`${INPUT_CLS} min-w-0 tabular-nums`}
                 >
                   {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
                 </select>
@@ -1933,7 +1933,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             className="crm-saas-modal w-full max-w-[960px] max-h-[92vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 bg-surface border-b border-solid border-line flex justify-between items-center">
+            <div className="px-3.5 py-3 md:px-5 md:py-3.5 bg-surface border-b border-solid border-line flex justify-between items-center">
               <strong className="text-[15px] font-bold text-ink">New {DOC_TYPE_META[docModalType]?.label}</strong>
               <button
                 type="button"
@@ -1945,9 +1945,9 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto flex flex-col gap-3.5">
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2.5">
-                <div className="col-span-2">
+            <div className="p-3.5 md:p-5 overflow-y-auto flex flex-col gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2.5">
+                <div className="col-span-full md:col-span-2">
                   <label className="block text-xs font-semibold text-muted mb-1">
                     {DOC_TYPE_META[docModalType]?.side === 'SALES'
                       ? 'Customer (Search Party or Walk-in Name) *'
@@ -2199,7 +2199,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               </div>
 
               {/* Notes & Totals Preview */}
-              <div className="grid grid-cols-[1.2fr_1fr] gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-3.5">
                 <div className="flex flex-col gap-2">
                   <input
                     placeholder="E-Way Bill No (Optional, for Goods > ₹50,000)"
@@ -2249,7 +2249,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-solid border-line bg-surface flex justify-end gap-2">
+            <div className="px-3.5 py-3 md:px-5 md:py-3 border-t border-solid border-line bg-surface flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDocModalType(null)}

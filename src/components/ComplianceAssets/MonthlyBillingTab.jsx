@@ -442,39 +442,39 @@ export default function MonthlyBillingTab({
       )}
 
       {/* Top KPI Cards */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-4">
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-red-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-red-700 uppercase tracking-wider">Total Outstanding Bills</div>
-          <div className="text-[24px] font-extrabold tracking-tight text-red-600 mt-2 tabular-nums">{formatINR(kpis.totalOutstanding, 2)}</div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{kpis.unpaidCount} unpaid invoice(s)</div>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(215px,1fr))] md:gap-4">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-red-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-red-700 uppercase tracking-wider leading-tight">Total Outstanding Bills</div>
+          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-red-600 mt-1.5 md:mt-2 tabular-nums break-words">{formatINR(kpis.totalOutstanding, 2)}</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{kpis.unpaidCount} unpaid invoice(s)</div>
         </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-orange-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-orange-700 uppercase tracking-wider">Due / Overdue (≤ 7d)</div>
-          <div className="text-[24px] font-extrabold tracking-tight text-orange-600 mt-2 tabular-nums">{formatINR(kpis.dueSoonAmt, 2)}</div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{kpis.dueSoonCount} immediate action bill(s)</div>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-orange-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-orange-700 uppercase tracking-wider leading-tight">Due / Overdue (≤ 7d)</div>
+          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-orange-600 mt-1.5 md:mt-2 tabular-nums break-words">{formatINR(kpis.dueSoonAmt, 2)}</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{kpis.dueSoonCount} immediate action bill(s)</div>
         </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-emerald-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Total Paid Recorded</div>
-          <div className="text-[24px] font-extrabold tracking-tight text-emerald-600 mt-2 tabular-nums">{formatINR(kpis.totalPaid, 2)}</div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{filteredInvoices.length} total invoice cycle(s)</div>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-emerald-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider leading-tight">Total Paid Recorded</div>
+          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-emerald-600 mt-1.5 md:mt-2 tabular-nums break-words">{formatINR(kpis.totalPaid, 2)}</div>
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{filteredInvoices.length} total invoice cycle(s)</div>
         </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-indigo-200 rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Accounts &amp; Registered SIMs</div>
-          <div className="text-[24px] font-extrabold tracking-tight text-indigo-600 mt-2 tabular-nums">
-            {billingAccounts.length} <span className="text-sm font-bold">{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-indigo-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider leading-tight">Accounts &amp; Registered SIMs</div>
+          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-indigo-600 mt-1.5 md:mt-2 tabular-nums break-words">
+            {billingAccounts.length} <span className="text-xs md:text-sm font-bold">{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
           </div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 tabular-nums">{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
+          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
             className="text-indigo-600 font-semibold underline cursor-pointer bg-transparent border-0 p-0 disabled:text-inherit disabled:no-underline disabled:cursor-default"
             onClick={() => setSimDrillAccount({ unlinked: true, account_name: 'Unlinked SIMs' })}>{simIndex.unlinked.length} unlinked</button></div>
         </div>
       </div>
 
       {/* Billing Accounts Master Strip */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex justify-between items-center flex-wrap gap-3 pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
           <div>
             <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Monthly Billing Accounts (Airtel / Vi / Jio / Utility)</h3>
-            <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
+            <div className="hidden md:block text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
               Billable ID wise master accounts — kisi card par click karke uska monthly ledger filter karein.
             </div>
           </div>
@@ -505,14 +505,14 @@ export default function MonthlyBillingTab({
             No monthly billing account configured yet. Click <strong>Add Billing Account</strong> (e.g. Airtel Business · Billable ID 1221665183) or use <strong>Import Excel</strong> to auto-create from Airtel portal CSV/XLSX.
           </div>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
             {accountSummaryList.map((acc) => {
               const selected = accountFilter === acc.id;
               return (
                 <div
                   key={acc.id}
                   onClick={() => setAccountFilter(selected ? 'ALL' : acc.id)}
-                  className={`cursor-pointer p-4 rounded-xl border-solid flex flex-col gap-2 transition-all duration-150 ${
+                  className={`cursor-pointer p-3 md:p-4 rounded-xl border-solid flex flex-col gap-2 transition-all duration-150 ${
                     selected
                       ? 'border-2 border-indigo-600 bg-[var(--spc-view-info-bg,#eff6ff)] shadow-sm'
                       : 'border border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/70 hover:bg-[var(--spc-view-surface,#fff)] hover:shadow-sm'
@@ -592,13 +592,13 @@ export default function MonthlyBillingTab({
 
       {/* Month-on-Month Spend Comparison Chart */}
       {monthlySpendBars.list.length > 0 && (
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="flex justify-between items-center flex-wrap gap-2 pb-3 mb-3 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--spc-view-text,#0f172a)]">
               <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center"><BarChart3 size={15} /></span>
               Month-on-Month Spend Trend ({monthlySpendBars.list.length} Cycles)
             </div>
-            <span className="text-[11px] text-[var(--spc-view-muted,#64748b)]">Green/Blue: Paid · Red Bar Tip: Outstanding</span>
+            <span className="hidden md:inline text-[11px] text-[var(--spc-view-muted,#64748b)]">Green/Blue: Paid · Red Bar Tip: Outstanding</span>
           </div>
           <div
             className="grid gap-2.5 items-end px-1 pt-2 pb-1 overflow-x-auto overflow-y-hidden"
@@ -626,7 +626,7 @@ export default function MonthlyBillingTab({
       )}
 
       {/* Monthly Invoices Ledger Table */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
           <div className="flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 inline-flex items-center justify-center shrink-0">
@@ -639,26 +639,26 @@ export default function MonthlyBillingTab({
               </span>
             </h3>
           </div>
-          <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex flex-wrap gap-2 items-center w-full md:w-auto">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Invoice ID, Billable ID, UTR..."
-              className={`${inputClass} w-full sm:w-[230px]`}
+              className={`${inputClass} w-full sm:w-[230px] min-w-0`}
             />
-            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className={`${inputClass} w-full sm:w-[190px]`}>
+            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className={`${inputClass} w-full sm:w-[190px] min-w-0`}>
               <option value="ALL">All Billing Accounts</option>
               {billingAccounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.account_name} ({a.billable_id})</option>
               ))}
             </select>
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)]">
+            <label className="inline-flex items-center justify-between sm:justify-start gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)] w-full sm:w-auto min-w-0">
               Cycle from
-              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className={`${inputClass} w-[140px]`} />
+              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className={`${inputClass} flex-1 sm:flex-none sm:w-[140px] min-w-0`} />
             </label>
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)]">
+            <label className="inline-flex items-center justify-between sm:justify-start gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)] w-full sm:w-auto min-w-0">
               To
-              <input type="date" min={startDate} value={endDate} onChange={e => setEndDate(e.target.value)} className={`${inputClass} w-[140px]`} />
+              <input type="date" min={startDate} value={endDate} onChange={e => setEndDate(e.target.value)} className={`${inputClass} flex-1 sm:flex-none sm:w-[140px] min-w-0`} />
             </label>
             <button
               type="button"
@@ -679,7 +679,7 @@ export default function MonthlyBillingTab({
                 All dates
               </button>
             )}
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[145px]`}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[145px] min-w-0`}>
               <option value="ALL">All Statuses</option>
               <option value="OUTSTANDING">Outstanding</option>
               <option value="OVERDUE">Overdue</option>
@@ -923,8 +923,8 @@ export default function MonthlyBillingTab({
 
       {/* Add / Edit Billing Account Modal */}
       {accountModal && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
-          <form onSubmit={handleSaveAccount} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[660px] max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleSaveAccount} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[660px] max-h-[90vh] overflow-y-auto p-4 md:p-6">
             <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">{accountModal.id ? 'Edit Billing Account' : 'Add Monthly Billing Account'}</h3>
               <button type="button" onClick={() => setAccountModal(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
@@ -1006,8 +1006,8 @@ export default function MonthlyBillingTab({
 
       {/* Log / Edit Monthly Bill Modal */}
       {invoiceModal && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
-          <form onSubmit={handleSaveInvoice} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[700px] max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleSaveInvoice} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[700px] max-h-[90vh] overflow-y-auto p-4 md:p-6">
             <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">{invoiceModal.id ? `Edit Bill — ${invoiceModal.invoice_id}` : 'Log New Monthly Bill'}</h3>
               <button type="button" onClick={() => setInvoiceModal(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>

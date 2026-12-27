@@ -90,13 +90,13 @@ export default function PayslipsTab({
   return (
     <div className="flex flex-col gap-3.5">
       {/* Toggle Bar */}
-      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 flex justify-between items-center flex-wrap gap-2.5">
-        <div className="flex gap-2 flex-wrap">
+      <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 flex justify-between items-center flex-wrap gap-2.5">
+        <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full sm:w-auto">
           {!isSelfOnly && (
             <button
               type="button"
               onClick={() => setViewMode('all')}
-              className={`inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
                 viewMode === 'all'
                   ? 'border-teal-700/50 dark:border-teal-400/50 bg-teal-500/12 text-teal-700 dark:text-teal-300'
                   : 'border-line-strong bg-transparent hover:bg-raised text-ink'
@@ -108,7 +108,7 @@ export default function PayslipsTab({
           <button
             type="button"
             onClick={() => setViewMode('mine')}
-            className={`inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-lg border border-solid text-xs font-bold cursor-pointer transition-colors ${
               viewMode === 'mine'
                 ? 'border-teal-700/50 dark:border-teal-400/50 bg-teal-500/12 text-teal-700 dark:text-teal-300'
                 : 'border-line-strong bg-transparent hover:bg-raised text-ink'
@@ -120,7 +120,7 @@ export default function PayslipsTab({
 
         {viewMode === 'all' && !isSelfOnly && (
           <div className="flex gap-2 flex-wrap w-full sm:w-auto">
-            <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className={`${inputBaseCls} w-full sm:w-auto sm:min-w-[210px]`}>
+            <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className={`${inputBaseCls} w-full sm:w-auto min-w-0 sm:min-w-[210px]`}>
               {runs.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.run_code} · {getMonthLabel(r.year, r.month)} ({r.status})
@@ -132,7 +132,7 @@ export default function PayslipsTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search employee or slip #..."
-              className={`${inputBaseCls} w-full sm:w-[200px]`}
+              className={`${inputBaseCls} w-full sm:w-[200px] min-w-0`}
             />
           </div>
         )}
@@ -140,7 +140,7 @@ export default function PayslipsTab({
 
       {/* Employee Self-Service View */}
       {viewMode === 'mine' ? (
-        <div className="bg-surface border border-solid border-line rounded-xl p-4">
+        <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-4">
           <h3 className="m-0 mb-3 text-[15px] font-bold text-ink">
             My Salary Payslips (Locked & Paid)
           </h3>
@@ -188,7 +188,7 @@ export default function PayslipsTab({
         </div>
       ) : (
         /* HR / Admin All Payslips Table */
-        <div className="bg-surface border border-solid border-line rounded-xl p-4">
+        <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-4">
           {loading ? (
             <div className="p-6 text-center text-muted text-[13px]">Loading payslips...</div>
           ) : filteredRunItems.length === 0 ? (

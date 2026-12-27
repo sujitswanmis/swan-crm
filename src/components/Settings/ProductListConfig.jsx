@@ -1429,7 +1429,7 @@ export default function ProductListConfig({ userCompany = '' }) {
                   {effectiveCompany}
                 </span>
               </div>
-              <p className="m-0 mt-1 text-[0.825rem] text-view-muted">
+              <p className="hidden md:block m-0 mt-1 text-[0.825rem] text-view-muted">
                 Manage items, machinery, spare parts, rates, and stock allocations across all workspace branches.
               </p>
             </div>
@@ -1520,26 +1520,26 @@ export default function ProductListConfig({ userCompany = '' }) {
         </div>
 
         {/* Quick Summary Pill Bar */}
-        <div className="mt-5 grid grid-cols-2 gap-3.5 border-0 border-t border-solid border-view-border pt-4 lg:grid-cols-4">
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-view-border bg-view-raised px-3.5 py-2.5">
+        <div className="mt-3 md:mt-5 grid grid-cols-2 gap-2 md:gap-3.5 border-0 border-t border-solid border-view-border pt-3 md:pt-4 lg:grid-cols-4">
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-view-border bg-view-raised px-2.5 py-2 md:px-3.5 md:py-2.5">
             <div className="text-xs font-semibold text-view-muted">Total Products</div>
-            <div className="mt-0.5 text-xl font-bold tabular-nums text-view-text">{products.length}</div>
+            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-view-text">{products.length}</div>
           </div>
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-3.5 py-2.5">
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-2.5 py-2 md:px-3.5 md:py-2.5">
             <div className="text-xs font-semibold text-[var(--spc-view-success)]">Active Catalog</div>
-            <div className="mt-0.5 text-xl font-bold tabular-nums text-[var(--spc-view-success)]">
+            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-[var(--spc-view-success)]">
               {products.filter(p => p.is_active !== false).length}
             </div>
           </div>
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-3.5 py-2.5">
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-2.5 py-2 md:px-3.5 md:py-2.5">
             <div className="text-xs font-semibold text-[var(--spc-view-info)]">Registered Branches</div>
-            <div className="mt-0.5 text-xl font-bold tabular-nums text-[var(--spc-view-info)]">
+            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-[var(--spc-view-info)]">
               {branches.length > 0 ? branches.length : 1}
             </div>
           </div>
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-violet-border)] bg-[var(--spc-view-violet-bg)] px-3.5 py-2.5">
+          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-violet-border)] bg-[var(--spc-view-violet-bg)] px-2.5 py-2 md:px-3.5 md:py-2.5">
             <div className="text-xs font-semibold text-[var(--spc-view-violet)]">Product Categories</div>
-            <div className="mt-0.5 text-xl font-bold tabular-nums text-[var(--spc-view-violet)]">
+            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-[var(--spc-view-violet)]">
               {new Set(products.map(p => p.category || 'General')).size}
             </div>
           </div>
@@ -1547,9 +1547,9 @@ export default function ProductListConfig({ userCompany = '' }) {
       </div>
 
       {/* Filter and Control Bar */}
-      <div className="crm-saas-card mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-solid border-view-border bg-view-surface px-5 py-3.5 shadow-xs">
+      <div className="crm-saas-card mb-3 md:mb-4 flex flex-wrap items-center gap-2 md:gap-3 rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2.5 md:px-5 md:py-3.5 shadow-xs">
         {/* Search */}
-        <div className="flex min-w-[220px] flex-1 basis-[240px] items-center gap-2 rounded-xl border border-solid border-view-border bg-view-raised px-3 py-1.5 focus-within:border-accent">
+        <div className="flex w-full sm:w-auto sm:min-w-[220px] flex-1 sm:basis-[240px] items-center gap-2 rounded-xl border border-solid border-view-border bg-view-raised px-3 py-1.5 focus-within:border-accent">
           <Search size={16} className="shrink-0 text-view-muted" />
           <input
             type="text"

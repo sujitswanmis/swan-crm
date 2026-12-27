@@ -838,7 +838,7 @@ export default function WorkspaceHome({
             )}
           </div>
           {description && (
-            <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
+            <p className="hidden md:block mt-2 mb-0 text-xs leading-relaxed text-muted">
               {description}
             </p>
           )}
@@ -914,12 +914,12 @@ export default function WorkspaceHome({
             {!isMasterAdminUser && <SubscriptionEntry role={userRole} access={moduleAccess} />}
           </div>
           <div className="spc-home-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted min-w-0">
-            <span className="spc-home-lead-sep opacity-40">•</span>
-            <span className="inline-flex items-center gap-1.5 font-medium tabular-nums min-w-0 max-w-full">
+            <span className="spc-home-lead-sep hidden md:inline opacity-40">•</span>
+            <span className="hidden md:inline-flex items-center gap-1.5 font-medium tabular-nums min-w-0 max-w-full">
               <Clock className="spc-home-accent-icon text-blue-500 shrink-0" size={12} />
               <span className="truncate sm:whitespace-nowrap">{istTimeStr || 'IST'}</span>
             </span>
-            <span className="hidden sm:inline opacity-40">•</span>
+            <span className="hidden md:inline opacity-40">•</span>
             <span
               className={`spc-home-role font-bold px-2.5 py-0.5 rounded-full text-[10px] tracking-wide whitespace-nowrap shrink-0 border border-solid ${
                 isMasterAdminUser
@@ -1040,7 +1040,7 @@ export default function WorkspaceHome({
                       </div>
                       {quickControls}
                     </div>
-                    <div className="mobile-scroll-row flex flex-wrap items-center gap-1.5">
+                    <div className="mobile-scroll-row no-scrollbar min-w-0 max-w-full flex flex-wrap items-center gap-1.5">
                       {visibleActions.map(btn => (
                         <button
                           key={btn.id}
@@ -1076,7 +1076,7 @@ export default function WorkspaceHome({
                       </div>
                       {visibleActions.length === 0 && quickControls}
                     </div>
-                    <div className="mobile-scroll-row flex flex-wrap items-center gap-1.5">
+                    <div className="mobile-scroll-row no-scrollbar min-w-0 max-w-full flex flex-wrap items-center gap-1.5">
                       {visiblePages.map(btn => (
                         <button
                           key={btn.id}
@@ -1100,10 +1100,10 @@ export default function WorkspaceHome({
       })()}
 
       {/* 3. Personalized Widget Cards Grid */}
-      <div className="spc-home-widgets lux-stagger grid grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-3.5">
+      <div className="spc-home-widgets lux-stagger grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-2.5 md:gap-3.5">
         {/* 👑 EXCLUSIVE MASTER ADMIN COMMAND CENTER (Strictly Master Admin Only) */}
         {isMasterAdminUser && isWidgetVisible('master_command_center') && (
-          <div className="col-span-full rounded-2xl border border-solid border-amber-500/30 bg-gradient-to-br from-amber-500/[0.07] via-surface to-indigo-500/[0.06] p-5 shadow-[0_2px_10px_rgba(217,119,6,0.08)] flex flex-col gap-4">
+          <div className="col-span-full min-w-0 rounded-2xl border border-solid border-amber-500/30 bg-gradient-to-br from-amber-500/[0.07] via-surface to-indigo-500/[0.06] p-3.5 md:p-5 shadow-[0_2px_10px_rgba(217,119,6,0.08)] flex flex-col gap-3 md:gap-4">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 text-white flex items-center justify-center shadow-sm shrink-0">
@@ -1147,7 +1147,7 @@ export default function WorkspaceHome({
             </div>
 
             {/* Live SaaS Telemetry KPIs */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5 md:gap-3">
               {[
                 {
                   label: 'Client Workspaces',
@@ -1182,18 +1182,18 @@ export default function WorkspaceHome({
                   key={kpi.label}
                   type="button"
                   onClick={kpi.onClick}
-                  className="text-left px-3.5 py-3 rounded-xl bg-surface border border-solid cursor-pointer flex flex-col gap-1 transition-all duration-150 hover:shadow-md hover:-translate-y-0.5"
+                  className="min-w-0 text-left px-3 py-2.5 md:px-3.5 md:py-3 rounded-xl bg-surface border border-solid cursor-pointer flex flex-col gap-1 transition-all duration-150 hover:shadow-md hover:-translate-y-0.5"
                   style={{ borderColor: `${kpi.color}35` }}
                 >
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-muted uppercase tracking-wide">
-                    <span>{kpi.label}</span>
-                    <ArrowUpRight size={12} style={{ color: kpi.color }} />
+                  <div className="flex items-center justify-between gap-1 text-[12px] md:text-[11px] font-semibold text-muted uppercase tracking-wide">
+                    <span className="truncate">{kpi.label}</span>
+                    <ArrowUpRight size={12} className="shrink-0" style={{ color: kpi.color }} />
                   </div>
-                  <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-xl font-extrabold tabular-nums tracking-tight" style={{ color: kpi.color }}>
+                  <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2 mt-0.5">
+                    <span className="text-lg md:text-xl font-extrabold tabular-nums tracking-tight" style={{ color: kpi.color }}>
                       {kpi.value}
                     </span>
-                    <span className="text-[11px] text-muted font-medium">
+                    <span className="text-[12px] md:text-[11px] text-muted font-medium">
                       {kpi.sub}
                     </span>
                   </div>
@@ -1203,8 +1203,8 @@ export default function WorkspaceHome({
 
             {/* Live Client Workspaces Pulse Chips */}
             {masterMetrics.topClients.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-muted mr-1">
+              <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5 max-w-full">
+                <span className="shrink-0 text-[12px] md:text-[11px] font-semibold text-muted mr-1">
                   Live Workspaces:
                 </span>
                 {masterMetrics.topClients.map(t => {
@@ -1219,7 +1219,7 @@ export default function WorkspaceHome({
                       type="button"
                       onClick={() => onNavigate('saas_master', 'tenants')}
                       title={`${t.name} (${t.tenant_code || 'Tenant'}) — ${t.status} • ${t.active_users_count || 0}/${t.user_seat_limit || 0} seats`}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-raised border border-solid text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[11px] font-semibold cursor-pointer transition-colors"
+                      className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-raised border border-solid text-[var(--spc-home-text,var(--text-primary,#0f172a))] text-[12px] md:text-[11px] font-semibold cursor-pointer transition-colors"
                       style={{ borderColor: `${statusCol}40` }}
                     >
                       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: statusCol }} />
@@ -1239,7 +1239,7 @@ export default function WorkspaceHome({
             )}
 
             {/* Master System Direct Launchpad */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-3 border-0 border-t border-solid border-line">
+            <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5 pt-3 border-0 border-t border-solid border-line max-w-full">
               {[
                 { label: 'Workspaces 360°', tab: 'saas_master', sub: 'tenants', col: '#d97706' },
                 { label: 'Pricing Catalog', tab: 'saas_master', sub: 'pricing', col: '#d97706' },
@@ -1260,7 +1260,7 @@ export default function WorkspaceHome({
                   key={link.label}
                   type="button"
                   onClick={() => onNavigate(link.tab, link.sub)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid text-[11px] font-semibold cursor-pointer transition-all hover:-translate-y-px"
+                  className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid text-[12px] md:text-[11px] font-semibold cursor-pointer transition-all hover:-translate-y-px"
                   style={{
                     backgroundColor: `${link.col}12`,
                     borderColor: `${link.col}30`,
@@ -1466,7 +1466,7 @@ export default function WorkspaceHome({
                   TASKS
                 </span>
               </div>
-              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
+              <p className="hidden md:block mt-2 mb-0 text-xs leading-relaxed text-muted">
                 View employee-to-employee delegation tasks, pending approvals, and upcoming deadlines.
               </p>
             </div>
@@ -1514,7 +1514,7 @@ export default function WorkspaceHome({
                   S01–S13 ↗
                 </button>
               </div>
-              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
+              <p className="hidden md:block mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Track order confirmation, PI, balance payments, production status, and POD delivery.
               </p>
 
@@ -1582,7 +1582,7 @@ export default function WorkspaceHome({
                   ALL LEADS ↗
                 </button>
               </div>
-              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
+              <p className="hidden md:block mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Access live CRM leads, stage-wise sales conversions (01–08), customer interactions, and follow-ups.
               </p>
 
@@ -1652,7 +1652,7 @@ export default function WorkspaceHome({
                   C01–C06 ↗
                 </button>
               </div>
-              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
+              <p className="hidden md:block mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Ticket triage, root-cause RCA, service engineer deputation and OTP closure.
               </p>
 
@@ -1720,7 +1720,7 @@ export default function WorkspaceHome({
                   S00–S12 ↗
                 </button>
               </div>
-              <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
+              <p className="hidden md:block mt-2 mb-0 text-xs leading-relaxed text-muted">
                 Candidate interview stages, shortlist evaluations, LOI letters and onboardings.
               </p>
 
@@ -2090,7 +2090,7 @@ export default function WorkspaceHome({
                   </button>
                 </div>
                 {card.description && (
-                  <p className="mt-2 mb-0 text-xs leading-relaxed text-muted">
+                  <p className="hidden md:block mt-2 mb-0 text-xs leading-relaxed text-muted">
                     {card.description}
                   </p>
                 )}

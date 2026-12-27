@@ -219,18 +219,18 @@ export default function GratuityLeaveEncashmentTab({
       )}
 
       {/* Header & Summary */}
-      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 flex justify-between items-center flex-wrap gap-2.5">
+      <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-3.5 flex justify-between items-center flex-wrap gap-2.5">
         <div className="min-w-0">
           <div className="font-extrabold text-[15px] text-ink">Gratuity Eligibility & Leave Encashment Workbench</div>
-          <div className="text-[11px] text-muted mt-0.5">
+          <div className="hidden md:block text-[11px] text-muted mt-0.5">
             Formula: Gratuity = <code className="font-mono">(Basic+DA) × 15/26 × Years</code> (min {overview.settings?.gratuity_min_years ?? 5} yrs) · Leave Encashment = <code className="font-mono">{overview.settings?.leave_encashment_formula || 'BASIC_DA_26'}</code>
           </div>
         </div>
-        <div className="flex gap-2 flex-wrap items-center">
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={`${inputBaseCls} w-[95px] tabular-nums`}>
+        <div className="flex gap-2 flex-wrap items-center w-full sm:w-auto">
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={`${inputBaseCls} w-full sm:w-[95px] min-w-0 tabular-nums`}>
             {[istNow.year - 1, istNow.year, istNow.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search employee..." className={`${inputBaseCls} w-full sm:w-[190px]`} />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search employee..." className={`${inputBaseCls} w-full sm:w-[190px] min-w-0`} />
           <button type="button" onClick={loadData} disabled={loading} className="inline-flex items-center gap-[5px] px-[11px] py-[7px] rounded-lg border border-solid border-line-strong bg-transparent hover:bg-raised text-ink text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
             <RefreshCw size={13} /> Refresh
           </button>
@@ -238,7 +238,7 @@ export default function GratuityLeaveEncashmentTab({
       </div>
 
       {/* Unified Eligibility & Balance Roster */}
-      <div className="bg-surface border border-solid border-line rounded-xl p-4">
+      <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-4">
         {loading ? (
           <div className="p-6 text-center text-muted text-[13px]">Calculating tenure & leave balances...</div>
         ) : (
@@ -309,8 +309,8 @@ export default function GratuityLeaveEncashmentTab({
       </div>
 
       {/* Queued / Settled Ledgers */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-surface border border-solid border-line rounded-xl p-4 min-w-0">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+        <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-4 min-w-0">
           <h3 className="m-0 mb-2.5 text-sm font-bold text-ink">Leave Encashment Queue ({overview.encashments?.length || 0})</h3>
           {(overview.encashments || []).length === 0 ? (
             <div className="text-xs text-muted">No leave encashments queued yet.</div>
@@ -331,7 +331,7 @@ export default function GratuityLeaveEncashmentTab({
           )}
         </div>
 
-        <div className="bg-surface border border-solid border-line rounded-xl p-4 min-w-0">
+        <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-4 min-w-0">
           <h3 className="m-0 mb-2.5 text-sm font-bold text-ink">Gratuity Settlement Queue ({overview.gratuityClaims?.length || 0})</h3>
           {(overview.gratuityClaims || []).length === 0 ? (
             <div className="text-xs text-muted">No gratuity payouts queued yet.</div>

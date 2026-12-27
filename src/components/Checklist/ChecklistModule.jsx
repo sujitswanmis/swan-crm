@@ -1951,7 +1951,7 @@ export default function ChecklistModule({
             >
               <CheckSquare size={17} />
             </div>
-            <h1 className="text-lg sm:text-xl font-bold m-0 leading-tight tracking-tight">Smart Checklist Management</h1>
+            <h1 className="text-base md:text-xl font-bold m-0 leading-tight tracking-tight">Smart Checklist Management</h1>
             <span
               style={{
                 background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
@@ -1964,7 +1964,7 @@ export default function ChecklistModule({
               <span>Workspace: {userCompany || 'Default'}</span>
             </span>
           </div>
-          <p style={{ color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.82))' }} className="mt-0.5 mb-0 text-xs sm:text-[13px] leading-snug">
+          <p style={{ color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.82))' }} className="hidden md:block mt-0.5 mb-0 text-xs sm:text-[13px] leading-snug">
             Daily, Weekly, 15-Day, Monthly, Quarterly, 6-Month, &amp; 1-Year Recurring Operations Engine
           </p>
         </div>
@@ -2012,8 +2012,8 @@ export default function ChecklistModule({
 
       {/* Frequency Pill Bar (for My Checklists, Templates, Compliance) */}
       {activeTab !== 'dashboard' && (
-        <div className="crm-saas-card px-3.5 py-2.5 flex gap-1.5 flex-wrap items-center">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted mr-1.5">
+        <div className="crm-saas-card px-2.5 py-2 md:px-3.5 md:py-2.5 flex gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center">
+          <span className="hidden md:inline text-[11px] font-bold uppercase tracking-wider text-muted mr-1.5 shrink-0">
             Schedule Frequencies
           </span>
 
@@ -2021,7 +2021,7 @@ export default function ChecklistModule({
           <button
             type="button"
             onClick={() => setSelectedFrequency('ALL')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
+            className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
               selectedFrequency === 'ALL'
                 ? 'bg-accent text-white border-accent shadow-xs'
                 : 'bg-raised text-ink border-line hover:bg-surface'
@@ -2038,7 +2038,7 @@ export default function ChecklistModule({
                 key={freq.id}
                 type="button"
                 onClick={() => setSelectedFrequency(freq.id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
+                className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
                   isSelected
                     ? 'text-white shadow-xs'
                     : 'bg-raised text-ink border-line hover:bg-surface'
@@ -2069,10 +2069,10 @@ export default function ChecklistModule({
                 <TrendingUp size={20} />
               </div>
               <div className="min-w-0">
-                <h2 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
+                <h2 className="m-0 text-[15px] md:text-lg font-bold text-ink tracking-tight">
                   Checklist Performance &amp; Compliance Analytics
                 </h2>
-                <p className="mt-0.5 mb-0 text-xs sm:text-[13px] text-muted">
+                <p className="hidden md:block mt-0.5 mb-0 text-xs sm:text-[13px] text-muted">
                   {dashboardScope === 'MY_PERFORMANCE'
                     ? `Personal compliance score, on-time punctuality & completion rate for ${userName}`
                     : `Company-wide accountability overview, team rankings & department compliance`}
@@ -2156,16 +2156,16 @@ export default function ChecklistModule({
           {/* KPI METRIC CARDS ROW */}
           {dashboardScope === 'MY_PERFORMANCE' ? (
             /* 1. PERSONAL METRIC CARDS (EMPLOYEE VIEW) */
-            <div className="lux-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="lux-stagger grid grid-cols-2 gap-2 md:gap-3.5 lg:grid-cols-5">
               {/* Card 1: My Compliance Score */}
-              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2.5 border-blue-500/30 bg-blue-500/5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-2">
+              <div className="col-span-2 md:col-span-1 crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2.5 border-blue-500/30 bg-blue-500/5">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-2">
                   <span>🏆 My Compliance</span>
-                  <span className="text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full whitespace-nowrap">
+                  <span className="text-[11px] md:text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full whitespace-nowrap">
                     {analyticsData.myScore >= 90 ? '🌟 Star' : analyticsData.myScore >= 75 ? '👍 Good' : '🚨 Low'}
                   </span>
                 </div>
-                <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
+                <div className="text-2xl md:text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
                   {analyticsData.myScore}%
                 </div>
                 <div className="w-full h-1.5 bg-blue-500/20 rounded-full overflow-hidden">
@@ -2176,89 +2176,89 @@ export default function ChecklistModule({
                     style={{ width: `${analyticsData.myScore}%` }}
                   />
                 </div>
-                <div className="text-[11px] text-muted tabular-nums">
+                <div className="text-xs md:text-[11px] text-muted tabular-nums">
                   {analyticsData.myCompleted} completed out of {analyticsData.myAssigned} assigned
                 </div>
               </div>
 
               {/* Card 2: Total Assigned */}
-              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                  <Layers size={14} className="text-blue-500" /> My Assigned Slots
+              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                  <Layers size={14} className="text-blue-500 shrink-0" /> My Assigned Slots
                 </div>
-                <div className="text-3xl font-extrabold text-ink tabular-nums tracking-tight">
+                <div className="text-xl md:text-3xl font-extrabold text-ink tabular-nums tracking-tight">
                   {analyticsData.myAssigned}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Scheduled slots for you
                 </div>
               </div>
 
               {/* Card 3: Completed On-Time */}
-              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 border-emerald-500/30 bg-emerald-500/5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-emerald-500" /> Completed On-Time
+              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 border-emerald-500/30 bg-emerald-500/5">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" /> Completed On-Time
                 </div>
-                <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
+                <div className="text-xl md:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
                   {analyticsData.myCompletedOnTime}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Submitted within buffer window
                 </div>
               </div>
 
               {/* Card 4: Completed Late */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
                 analyticsData.myCompletedLate > 0 ? 'border-amber-500/35 bg-amber-500/5' : ''
               }`}>
-                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                   analyticsData.myCompletedLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
                 }`}>
-                  <Clock size={14} className={analyticsData.myCompletedLate > 0 ? 'text-amber-500' : 'text-muted'} /> Completed Late
+                  <Clock size={14} className={analyticsData.myCompletedLate > 0 ? 'text-amber-500 shrink-0' : 'text-muted shrink-0'} /> Completed Late
                 </div>
-                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
                   analyticsData.myCompletedLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
                 }`}>
                   {analyticsData.myCompletedLate}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Submitted past buffer window
                 </div>
               </div>
 
               {/* Card 5: Missed / Expired Slots */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
                 analyticsData.myMissedToday > 0 ? 'border-red-500/35 bg-red-500/5' : ''
               }`}>
-                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                   analyticsData.myMissedToday > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
                 }`}>
-                  <AlertTriangle size={14} className={analyticsData.myMissedToday > 0 ? 'text-red-500' : 'text-muted'} /> Missed / Expired
+                  <AlertTriangle size={14} className={analyticsData.myMissedToday > 0 ? 'text-red-500 shrink-0' : 'text-muted shrink-0'} /> Missed / Expired
                 </div>
-                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
                   analyticsData.myMissedToday > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'
                 }`}>
                   {analyticsData.myMissedToday}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Slots expired without submission
                 </div>
               </div>
             </div>
           ) : (
             /* 2. COMPANY / TEAM METRIC CARDS (ADMIN & MANAGER VIEW) */
-            <div className="lux-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
+            <div className="lux-stagger grid grid-cols-2 gap-2 md:gap-3.5 lg:grid-cols-3 xl:grid-cols-6">
               {/* Card 1: Company Compliance Score */}
-              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2.5 border-blue-500/30 bg-blue-500/5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2.5 border-blue-500/30 bg-blue-500/5">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-1.5 flex-wrap">
                   <span>🏢 Compliance</span>
-                  <span className={`text-[10px] font-bold text-white px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                  <span className={`text-[11px] md:text-[10px] font-bold text-white px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
                     analyticsData.companyScore >= 90 ? 'bg-emerald-600' : analyticsData.companyScore >= 75 ? 'bg-amber-600' : 'bg-red-600'
                   }`}>
                     {analyticsData.companyScore >= 90 ? '🌟 Healthy' : analyticsData.companyScore >= 75 ? '⚠️ Moderate' : '🚨 Critical'}
                   </span>
                 </div>
-                <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
+                <div className="text-xl md:text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
                   {analyticsData.companyScore}%
                 </div>
                 <div className="w-full h-1.5 bg-blue-500/20 rounded-full overflow-hidden">
@@ -2269,84 +2269,84 @@ export default function ChecklistModule({
                     style={{ width: `${analyticsData.companyScore}%` }}
                   />
                 </div>
-                <div className="text-[11px] text-muted tabular-nums">
+                <div className="text-xs md:text-[11px] text-muted tabular-nums">
                   {analyticsData.companyCompleted} done / {analyticsData.totalCompanyAssigned} assigned
                 </div>
               </div>
 
               {/* Card 2: Total Assigned */}
-              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                  <Layers size={14} className="text-blue-500" /> Total Assigned
+              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                  <Layers size={14} className="text-blue-500 shrink-0" /> Total Assigned
                 </div>
-                <div className="text-3xl font-extrabold text-ink tabular-nums tracking-tight">
+                <div className="text-xl md:text-3xl font-extrabold text-ink tabular-nums tracking-tight">
                   {analyticsData.totalCompanyAssigned}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Across all active staff
                 </div>
               </div>
 
               {/* Card 3: Total On-Time Completed */}
-              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 border-emerald-500/30 bg-emerald-500/5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-emerald-500" /> On-Time
+              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 border-emerald-500/30 bg-emerald-500/5">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" /> On-Time
                 </div>
-                <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
+                <div className="text-xl md:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
                   {analyticsData.totalCompanyOnTime ?? 0}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Inside buffer window
                 </div>
               </div>
 
               {/* Card 4: Total Late Completed */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
                 (analyticsData.totalCompanyLate || 0) > 0 ? 'border-amber-500/35 bg-amber-500/5' : ''
               }`}>
-                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                   (analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
                 }`}>
-                  <Clock size={14} className={(analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-500' : 'text-muted'} /> Late / Delayed
+                  <Clock size={14} className={(analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-500 shrink-0' : 'text-muted shrink-0'} /> Late / Delayed
                 </div>
-                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
                   (analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
                 }`}>
                   {analyticsData.totalCompanyLate ?? 0}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   After buffer window
                 </div>
               </div>
 
               {/* Card 5: Total Missed */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2 ${
+              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
                 analyticsData.companyMissed > 0 ? 'border-red-500/35 bg-red-500/5' : ''
               }`}>
-                <div className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
                   analyticsData.companyMissed > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
                 }`}>
-                  <AlertTriangle size={14} className={analyticsData.companyMissed > 0 ? 'text-red-500' : 'text-muted'} /> Total Missed
+                  <AlertTriangle size={14} className={analyticsData.companyMissed > 0 ? 'text-red-500 shrink-0' : 'text-muted shrink-0'} /> Total Missed
                 </div>
-                <div className={`text-3xl font-extrabold tabular-nums tracking-tight ${
+                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
                   analyticsData.companyMissed > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'
                 }`}>
                   {analyticsData.companyMissed}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Expired without filling
                 </div>
               </div>
 
               {/* Card 6: Active Participating Employees */}
-              <div className="crm-saas-card crm-saas-card-interactive p-4 flex flex-col justify-between gap-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                  <User size={14} className="text-indigo-500" /> Assigned Staff
+              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
+                  <User size={14} className="text-indigo-500 shrink-0" /> Assigned Staff
                 </div>
-                <div className="text-3xl font-extrabold text-ink tabular-nums tracking-tight">
+                <div className="text-xl md:text-3xl font-extrabold text-ink tabular-nums tracking-tight">
                   {analyticsData.activeEmployeesCount}
                 </div>
-                <div className="text-[11px] text-muted">
+                <div className="text-xs md:text-[11px] text-muted">
                   Employees with checklists
                 </div>
               </div>
@@ -2509,25 +2509,25 @@ export default function ChecklistModule({
                     <h3 className="m-0 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
                       <Award size={18} className="text-amber-500" /> Employee Compliance Leaderboard &amp; Accountability Ranking
                     </h3>
-                    <p className="mt-0.5 mb-0 text-xs text-muted">
+                    <p className="hidden md:block mt-0.5 mb-0 text-xs text-muted">
                       Rankings based on overall checklist completion rate &amp; on-time punctuality in the selected timeframe
                     </p>
                   </div>
 
                   {/* Search and score filter */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="relative flex items-center">
+                  <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
+                    <div className="relative flex items-center w-full sm:w-auto">
                       <Search size={14} className="absolute left-3 text-muted pointer-events-none" />
                       <input
                         type="text"
                         placeholder="Search employee..."
                         value={dashboardSearchEmployee}
                         onChange={(e) => setDashboardSearchEmployee(e.target.value)}
-                        className="crm-saas-input pl-8 pr-3 py-1.5 text-xs w-48 sm:w-56"
+                        className="crm-saas-input pl-8 pr-3 py-1.5 text-xs w-full sm:w-48 md:w-56"
                       />
                     </div>
 
-                    <div className="crm-saas-pill-track">
+                    <div className="crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full">
                       {[
                         { id: 'ALL', label: 'All Staff' },
                         { id: 'HIGH', label: '⭐ >90%' },
@@ -2538,7 +2538,7 @@ export default function ChecklistModule({
                           key={f.id}
                           type="button"
                           onClick={() => setDashboardLeaderboardScoreFilter(f.id)}
-                          className={`border-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-all ${
+                          className={`shrink-0 whitespace-nowrap border-0 rounded-lg px-2.5 py-1 text-xs md:text-[11px] font-semibold cursor-pointer transition-all ${
                             dashboardLeaderboardScoreFilter === f.id
                               ? 'bg-surface text-ink shadow-xs'
                               : 'bg-transparent text-muted hover:text-ink'
@@ -2655,7 +2655,7 @@ export default function ChecklistModule({
           {/* ========================================================================= */}
           {/* 1. TOP SECTION: CHECKLIST DASHBOARD & DATE NAVIGATOR                      */}
           {/* ========================================================================= */}
-          <div className="crm-saas-card p-4 sm:p-5 flex flex-col gap-3.5">
+          <div className="crm-saas-card p-3 md:p-5 flex flex-col gap-2.5 md:gap-3.5">
             {/* Row 1: Title + Quick Date Navigation Bar */}
             <div className="flex justify-between items-center flex-wrap gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
@@ -2663,10 +2663,10 @@ export default function ChecklistModule({
                   📊
                 </div>
                 <div className="min-w-0">
-                  <h2 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
+                  <h2 className="m-0 text-[15px] md:text-lg font-bold text-ink tracking-tight">
                     Checklist Execution Dashboard
                   </h2>
-                  <p className="mt-0.5 mb-0 text-xs text-muted">
+                  <p className="hidden md:block mt-0.5 mb-0 text-xs text-muted">
                     Live time-window schedule monitoring &amp; daily compliance rate for {userName}
                   </p>
                 </div>
@@ -2736,33 +2736,33 @@ export default function ChecklistModule({
             )}
 
             {/* Row 3: 7 High-Impact KPI Metric Cards (Interactive Clickable Filters) */}
-            <div className="lux-stagger grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
+            <div className="lux-stagger grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-2.5 lg:grid-cols-7">
               {/* Card 1: TOTAL SLOTS */}
               <div
                 role="button"
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter('ALL')}
                 title="Click to show all scheduled slots"
-                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
                   dashboardStatusFilter === 'ALL'
                     ? 'bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
                     : 'bg-raised border-line hover:border-indigo-500/40'
                 }`}
               >
-                <div className={`text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
+                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
                   dashboardStatusFilter === 'ALL' ? 'text-indigo-600 dark:text-indigo-400' : 'text-muted'
                 }`}>
                   <span className="inline-flex items-center gap-1"><span>📋</span> Total</span>
                   {dashboardStatusFilter === 'ALL' && (
-                    <span className="text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
+                    <span className="text-[10px] md:text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div className={`text-xl font-extrabold tabular-nums ${
+                <div className={`text-lg md:text-xl font-extrabold tabular-nums ${
                   dashboardStatusFilter === 'ALL' ? 'text-indigo-600 dark:text-indigo-400' : 'text-ink'
                 }`}>
                   {dashboardMetrics.total}
                 </div>
-                <div className="text-[11px] text-muted">Scheduled slots</div>
+                <div className="text-xs md:text-[11px] text-muted">Scheduled slots</div>
               </div>
 
               {/* Card 2: Open Now (Active On-Time) */}
@@ -2771,7 +2771,7 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'OPEN_NOW' ? 'ALL' : 'OPEN_NOW')}
                 title="Click to filter by open checklists in buffer window"
-                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
                   dashboardStatusFilter === 'OPEN_NOW'
                     ? 'bg-emerald-500/15 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
                     : dashboardMetrics.openOnTime > 0
@@ -2779,16 +2779,16 @@ export default function ChecklistModule({
                       : 'bg-raised border-line hover:border-emerald-500/40'
                 }`}
               >
-                <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
                   <span className="inline-flex items-center gap-1"><span>🟢</span> Open</span>
                   {dashboardStatusFilter === 'OPEN_NOW' && (
-                    <span className="text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
+                    <span className="text-[10px] md:text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div className="text-lg md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {dashboardMetrics.openOnTime}
                 </div>
-                <div className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">In buffer window</div>
+                <div className="text-xs md:text-[11px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">In buffer window</div>
               </div>
 
               {/* Card 3: Late Allowed */}
@@ -2797,7 +2797,7 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'LATE_ALLOWED' ? 'ALL' : 'LATE_ALLOWED')}
                 title="Click to filter by late allowed checklists"
-                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
                   dashboardStatusFilter === 'LATE_ALLOWED'
                     ? 'bg-amber-500/15 border-amber-600 ring-2 ring-amber-500/25 shadow-xs'
                     : dashboardMetrics.activeDelayed > 0
@@ -2805,22 +2805,22 @@ export default function ChecklistModule({
                       : 'bg-raised border-line hover:border-amber-500/40'
                 }`}
               >
-                <div className={`text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
+                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
                   dashboardMetrics.activeDelayed > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-muted'
                 }`}>
                   <span className="inline-flex items-center gap-1">
                     <Clock size={12} className={dashboardMetrics.activeDelayed > 0 ? 'text-amber-500' : 'text-muted'} /> Late
                   </span>
                   {dashboardStatusFilter === 'LATE_ALLOWED' && (
-                    <span className="text-[9px] bg-amber-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
+                    <span className="text-[10px] md:text-[9px] bg-amber-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div className={`text-xl font-extrabold tabular-nums ${
+                <div className={`text-lg md:text-xl font-extrabold tabular-nums ${
                   dashboardMetrics.activeDelayed > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
                 }`}>
                   {dashboardMetrics.activeDelayed}
                 </div>
-                <div className="text-[11px] text-muted">Fill with delay tag</div>
+                <div className="text-xs md:text-[11px] text-muted">Fill with delay tag</div>
               </div>
 
               {/* Card 4: Completed */}
@@ -2829,22 +2829,22 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
                 title="Click to filter by completed checklists"
-                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
                   dashboardStatusFilter === 'COMPLETED'
                     ? 'bg-emerald-500/15 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
                     : 'bg-emerald-500/6 border-emerald-500/25 hover:border-emerald-500/50'
                 }`}
               >
-                <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
                   <span className="inline-flex items-center gap-1"><span>✓</span> Done</span>
                   {dashboardStatusFilter === 'COMPLETED' && (
-                    <span className="text-[9px] bg-emerald-700 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
+                    <span className="text-[10px] md:text-[9px] bg-emerald-700 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div className="text-lg md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {dashboardMetrics.completed}
                 </div>
-                <div className="text-[11px] text-muted tabular-nums">
+                <div className="text-xs md:text-[11px] text-muted tabular-nums">
                   {dashboardMetrics.completedOnTime} on-time • {dashboardMetrics.completedLate} late
                 </div>
               </div>
@@ -2855,22 +2855,22 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'UPCOMING' ? 'ALL' : 'UPCOMING')}
                 title="Click to filter by upcoming locked checklists"
-                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
                   dashboardStatusFilter === 'UPCOMING'
                     ? 'bg-slate-500/15 border-slate-500 ring-2 ring-slate-500/20 shadow-xs'
                     : 'bg-raised border-line hover:border-slate-400'
                 }`}
               >
-                <div className="text-[11px] font-bold uppercase tracking-wide text-muted flex items-center justify-between gap-1">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-muted flex items-center justify-between gap-1">
                   <span className="inline-flex items-center gap-1"><Lock size={11} /> Upcoming</span>
                   {dashboardStatusFilter === 'UPCOMING' && (
-                    <span className="text-[9px] bg-slate-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
+                    <span className="text-[10px] md:text-[9px] bg-slate-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div className="text-xl font-extrabold text-ink tabular-nums">
+                <div className="text-lg md:text-xl font-extrabold text-ink tabular-nums">
                   {dashboardMetrics.locked}
                 </div>
-                <div className="text-[11px] text-muted">Opens at slot time</div>
+                <div className="text-xs md:text-[11px] text-muted">Opens at slot time</div>
               </div>
 
               {/* Card 6: Missed / Expired */}
@@ -2879,7 +2879,7 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'EXPIRED' ? 'ALL' : 'EXPIRED')}
                 title="Click to filter by missed/expired checklists"
-                className={`rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid ${
+                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
                   dashboardStatusFilter === 'EXPIRED'
                     ? 'bg-red-500/15 border-red-600 ring-2 ring-red-500/25 shadow-xs'
                     : dashboardMetrics.expired > 0
@@ -2887,16 +2887,16 @@ export default function ChecklistModule({
                       : 'bg-raised border-line hover:border-red-500/40'
                 }`}
               >
-                <div className="text-[11px] font-bold uppercase tracking-wide text-red-700 dark:text-red-400 flex items-center justify-between gap-1">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-red-700 dark:text-red-400 flex items-center justify-between gap-1">
                   <span className="inline-flex items-center gap-1"><span>❌</span> Missed</span>
                   {dashboardStatusFilter === 'EXPIRED' && (
-                    <span className="text-[9px] bg-red-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
+                    <span className="text-[10px] md:text-[9px] bg-red-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
                   )}
                 </div>
-                <div className="text-xl font-extrabold text-red-600 dark:text-red-400 tabular-nums">
+                <div className="text-lg md:text-xl font-extrabold text-red-600 dark:text-red-400 tabular-nums">
                   {dashboardMetrics.expired}
                 </div>
-                <div className="text-[11px] text-red-600/80 dark:text-red-400/80">Window closed</div>
+                <div className="text-xs md:text-[11px] text-red-600/80 dark:text-red-400/80">Window closed</div>
               </div>
 
               {/* Card 7: Compliance Rate */}
@@ -2905,12 +2905,12 @@ export default function ChecklistModule({
                 tabIndex={0}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
                 title="Click to view completed checklists"
-                className="rounded-xl p-3 flex flex-col gap-1 cursor-pointer select-none transition-all border border-solid border-purple-500/30 bg-purple-500/8 hover:border-purple-500/50"
+                className="col-span-2 md:col-span-1 rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid border-purple-500/30 bg-purple-500/8 hover:border-purple-500/50"
               >
-                <div className="text-[11px] font-bold uppercase tracking-wide text-purple-700 dark:text-purple-400 flex items-center gap-1">
+                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-purple-700 dark:text-purple-400 flex items-center gap-1">
                   <Award size={12} /> Score
                 </div>
-                <div className="text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">
+                <div className="text-lg md:text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">
                   {dashboardMetrics.complianceRate}%
                 </div>
                 <div className="w-full h-1.5 bg-purple-500/20 rounded-full overflow-hidden mt-0.5">
@@ -3518,15 +3518,15 @@ export default function ChecklistModule({
           <div className="flex flex-col gap-3.5">
             <div className="crm-saas-card p-4 flex justify-between items-center flex-wrap gap-3">
               <div>
-                <h2 className="text-base sm:text-lg font-bold m-0 text-ink tracking-tight">Checklist Templates Repository</h2>
-                <p className="text-xs text-muted mt-0.5 mb-0">
+                <h2 className="text-[15px] md:text-lg font-bold m-0 text-ink tracking-tight">Checklist Templates Repository</h2>
+                <p className="hidden md:block text-xs text-muted mt-0.5 mb-0">
                   Configure multi-frequency recurring checklists, duplicate templates, and manage Active, Inactive, or Draft status.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                 {/* Search Bar for Templates */}
-                <div className="relative min-w-[220px] max-w-[340px]">
+                <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[220px] sm:max-w-[340px]">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
                     type="text"
@@ -3559,7 +3559,7 @@ export default function ChecklistModule({
                     setTemplateStatusFilter(e.target.value);
                     setTemplatePage(1);
                   }}
-                  className="crm-saas-input px-3 py-2 text-xs font-semibold cursor-pointer"
+                  className="crm-saas-input w-full sm:w-auto min-w-0 px-3 py-2 text-xs font-semibold cursor-pointer"
                 >
                   <option value="ALL">All Statuses ({templates.length})</option>
                   <option value="ACTIVE">🟢 Active ({activeCount})</option>
@@ -3958,10 +3958,10 @@ export default function ChecklistModule({
             {/* Header & Reporting Team Switcher */}
             <div className="flex justify-between items-center flex-wrap gap-3">
               <div>
-                <h2 className="text-base sm:text-lg font-bold m-0 text-ink tracking-tight">
+                <h2 className="text-[15px] md:text-lg font-bold m-0 text-ink tracking-tight">
                   🛡️ Compliance &amp; Sign-Off Dashboard
                 </h2>
-                <p className="text-xs text-muted mt-0.5 mb-0">
+                <p className="hidden md:block text-xs text-muted mt-0.5 mb-0">
                   Audit employee checklist completions, check submitted photos/readings, and sign off.
                 </p>
               </div>
@@ -3995,8 +3995,8 @@ export default function ChecklistModule({
             <div className="crm-saas-card p-3.5 flex flex-col gap-3">
               {/* Row 1: Quick Date Presets Bar */}
               <div className="flex items-center justify-between flex-wrap gap-2.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted mr-1 inline-flex items-center gap-1">
+                <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full md:w-auto">
+                  <span className="hidden md:inline-flex text-[11px] font-bold uppercase tracking-wider text-muted mr-1 items-center gap-1 shrink-0">
                     <Calendar size={13} className="text-sky-600" /> Quick Date
                   </span>
 
@@ -4016,7 +4016,7 @@ export default function ChecklistModule({
                         key={p.id}
                         type="button"
                         onClick={() => handleCompliancePresetChange(p.id)}
-                        className={`px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-all ${
+                        className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-all ${
                           isSelected
                             ? 'bg-sky-600 text-white border-sky-600 font-semibold shadow-xs'
                             : 'bg-raised text-muted border-line font-medium hover:text-ink hover:bg-surface'
@@ -4044,7 +4044,7 @@ export default function ChecklistModule({
               <div className="flex items-center justify-between flex-wrap gap-2.5 border-0 border-t border-solid border-line pt-3">
                 <div className="flex items-center gap-2 flex-wrap flex-auto">
                   {/* Search Bar */}
-                  <div className="relative min-w-[220px] max-w-[320px] flex-1">
+                  <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[220px] sm:max-w-[320px] sm:flex-1">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                     <input
                       type="text"
@@ -4077,7 +4077,7 @@ export default function ChecklistModule({
                       setComplianceStatusFilter(e.target.value);
                       setCompliancePage(1);
                     }}
-                    className="crm-saas-input px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    className="crm-saas-input w-full sm:w-auto min-w-0 px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
                     <option value="ALL">All Status</option>
                     <option value="PENDING">⏳ Pending Review</option>
@@ -4091,7 +4091,7 @@ export default function ChecklistModule({
                       setComplianceTimingFilter(e.target.value);
                       setCompliancePage(1);
                     }}
-                    className="crm-saas-input px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                    className="crm-saas-input w-full sm:w-auto min-w-0 px-3 py-1.5 text-xs font-semibold cursor-pointer"
                   >
                     <option value="ALL">All Timings</option>
                     <option value="ON_TIME">✓ On Time Only</option>

@@ -966,8 +966,8 @@ export default function SalesTargetLocationsModule({
       )}
 
       {/* Top Header & Sub-Tabs */}
-      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2 bg-surface border border-solid border-line rounded-xl px-3 py-2 shadow-xs">
-        <div className="flex gap-1.5 flex-wrap">
+      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2 bg-surface border border-solid border-line rounded-xl px-2.5 md:px-3 py-2 shadow-xs">
+        <div className="flex gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full w-full md:w-auto md:flex-wrap">
           {visibleTabs.map(tab => {
             const isActive = activeTab === tab.id;
             return (
@@ -975,7 +975,7 @@ export default function SalesTargetLocationsModule({
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg border border-solid font-semibold text-[13px] cursor-pointer transition ${
+                className={`shrink-0 whitespace-nowrap px-3 md:px-3.5 py-1.5 md:py-2 rounded-lg border border-solid font-semibold text-[13px] cursor-pointer transition ${
                   isActive
                     ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
                     : 'border-line bg-canvas text-ink hover:border-teal-600/40'
@@ -987,7 +987,7 @@ export default function SalesTargetLocationsModule({
           })}
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center justify-between md:justify-end gap-2.5 flex-wrap w-full md:w-auto">
           <span className="text-xs text-muted font-semibold">
             Branch Scope: {adminCompanyFilter === 'All' ? 'All Branches' : formatBranchStandard(adminCompanyFilter, availableBranches)}
           </span>
@@ -1005,7 +1005,7 @@ export default function SalesTargetLocationsModule({
 
       {/* Dashboard Summary KPI Cards */}
       {activeTab === 'dashboard' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3">
           {[
             { label: 'Leads Target vs Achieved', ach: dashboardSummary.totalAchievedLeads, tgt: dashboardSummary.totalTargetLeads, color: '#2563eb' },
             { label: 'Conversions (Won / Party)', ach: dashboardSummary.totalAchievedConversions, tgt: dashboardSummary.totalTargetConversions, color: '#7c3aed' },
@@ -1018,10 +1018,10 @@ export default function SalesTargetLocationsModule({
               <div
                 key={i}
                 style={{ borderTop: `3px solid ${card.color}` }}
-                className="crm-saas-card bg-surface border border-solid border-line rounded-xl px-4 py-3.5 shadow-xs"
+                className="crm-saas-card bg-surface border border-solid border-line rounded-xl px-2.5 py-2.5 md:px-4 md:py-3.5 shadow-xs"
               >
                 <div className="text-xs text-muted font-semibold">{card.label}</div>
-                <div className="text-lg font-extrabold mt-1 text-ink tabular-nums">
+                <div className="text-sm md:text-lg font-extrabold mt-1 text-ink tabular-nums">
                   {fmt(card.ach)} <span className="text-xs font-medium text-muted">/ {fmt(card.tgt)}</span>
                 </div>
                 <div style={{ color: card.color }} className="text-xs font-bold mt-1 tabular-nums">{pct}% Achieved</div>
@@ -1032,9 +1032,9 @@ export default function SalesTargetLocationsModule({
       )}
 
       {/* Filter & Action Toolbar */}
-      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2.5 bg-surface border border-solid border-line rounded-xl px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2.5 bg-surface border border-solid border-line rounded-xl px-3 py-2.5 md:px-4 md:py-3">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative w-full sm:w-auto">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
               type="text"
@@ -1054,7 +1054,7 @@ export default function SalesTargetLocationsModule({
                   setPeriodType(pt);
                   setPeriodValue(getDefaultPeriodValue(pt));
                 }}
-                className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
+                className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
               >
                 <option value="MONTH">Monthly (IST)</option>
                 <option value="QUARTER">Quarterly (IST)</option>
@@ -1066,14 +1066,14 @@ export default function SalesTargetLocationsModule({
                   type="month"
                   value={periodValue}
                   onChange={(e) => setPeriodValue(e.target.value)}
-                  className="px-[0.6rem] py-[0.4rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border tabular-nums"
+                  className="w-full sm:w-auto px-[0.6rem] py-[0.4rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border tabular-nums"
                 />
               )}
               {periodType === 'QUARTER' && (
                 <select
                   value={periodValue}
                   onChange={(e) => setPeriodValue(e.target.value)}
-                  className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
+                  className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
                 >
                   {fyOptions.flatMap(fy => [1, 2, 3, 4].map(q => `${fy}-Q${q}`)).map(qv => (
                     <option key={qv} value={qv}>{qv}</option>
@@ -1084,7 +1084,7 @@ export default function SalesTargetLocationsModule({
                 <select
                   value={periodValue}
                   onChange={(e) => setPeriodValue(e.target.value)}
-                  className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
+                  className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
                 >
                   {fyOptions.map(fy => <option key={fy} value={fy}>{fy}</option>)}
                 </select>
@@ -1096,7 +1096,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={employeeFilter}
               onChange={(e) => setEmployeeFilter(e.target.value)}
-              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
+              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ALL">All Salespersons</option>
               {activeSalesMembers.map(m => (
@@ -1109,7 +1109,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
-              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
+              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ALL">All Location Names</option>
               {locations.filter(l => l.status === 'ACTIVE').map(l => (
@@ -1122,7 +1122,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={stateFilter}
               onChange={(e) => setStateFilter(e.target.value)}
-              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
+              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ALL">All States</option>
               {uniqueStates.map(s => <option key={s} value={s}>{s}</option>)}
@@ -1133,7 +1133,7 @@ export default function SalesTargetLocationsModule({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
+              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
             >
               <option value="ACTIVE">Active Only</option>
               <option value="INACTIVE">Inactive Only</option>
@@ -1143,7 +1143,7 @@ export default function SalesTargetLocationsModule({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-end ms-auto gap-2">
+        <div className="flex flex-wrap items-center justify-start sm:justify-end sm:ms-auto gap-2 w-full sm:w-auto">
           {activeTab === 'locations' && tabPerms.add && (
             <>
               <button

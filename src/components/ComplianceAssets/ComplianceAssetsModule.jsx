@@ -470,9 +470,9 @@ export default function ComplianceAssetsModule({
       <div
         role="navigation"
         aria-label="Compliance & Assets subpages"
-        className="flex items-center justify-between gap-3 px-5 py-3 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex-wrap"
+        className="flex items-center justify-between gap-2 md:gap-3 px-3 py-2 md:px-5 md:py-3 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex-wrap"
       >
-        <div className="inline-flex items-center gap-1 flex-wrap p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] max-w-full">
+        <div className="flex md:inline-flex items-center gap-1 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] w-full md:w-auto max-w-full">
           {visibleTabs.map((t) => {
             const isActive = effectiveSubTab === t.id;
             return (
@@ -493,7 +493,7 @@ export default function ComplianceAssetsModule({
           })}
         </div>
 
-        <div className="inline-flex items-center gap-2 ml-auto">
+        <div className="inline-flex items-center gap-2 ml-auto w-full md:w-auto justify-end">
           {syncMode && (
             <span
               title={
@@ -543,7 +543,7 @@ export default function ComplianceAssetsModule({
       {toast && (
         <div
           role="status"
-          className={`mx-5 mt-3.5 mb-0 px-4 py-3 rounded-xl border border-solid text-[13px] font-semibold shadow-sm flex items-center gap-2 ${
+          className={`mx-3 md:mx-5 mt-3.5 mb-0 px-4 py-3 rounded-xl border border-solid text-[13px] font-semibold shadow-sm flex items-center gap-2 ${
             toast.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-800'
               : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -553,7 +553,7 @@ export default function ComplianceAssetsModule({
         </div>
       )}
 
-      <div className="p-5 flex-1 max-w-[1680px] w-full mx-auto">
+      <div className="p-3 md:p-5 flex-1 max-w-[1680px] w-full mx-auto">
         {schemaPending ? (
           <div className="bg-amber-50 border border-solid border-amber-200 rounded-2xl p-6 text-amber-900 shadow-sm">
             <div className="flex items-center gap-2 font-extrabold text-[15px] mb-1.5">
@@ -734,10 +734,10 @@ export default function ComplianceAssetsModule({
 
             {effectiveSubTab === 'audit_export' && visibleTabs.some((t) => t.id === 'audit_export') && (
               <div className="flex flex-col gap-4">
-                <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex justify-between items-center flex-wrap gap-3">
+                <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex justify-between items-center flex-wrap gap-3">
                   <div>
-                    <h3 className="m-0 text-base font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Master Compliance & Assets Excel Pack</h3>
-                    <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1">
+                    <h3 className="m-0 text-[15px] md:text-base font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Master Compliance & Assets Excel Pack</h3>
+                    <div className="hidden md:block text-xs text-[var(--spc-view-muted,#64748b)] mt-1">
                       6-Sheet Workbook: Compliance &amp; Contracts · Company Assets · Custody Trail · Maintenance Logs · Monthly Telecom Bills · Audit Trail
                     </div>
                   </div>
@@ -771,7 +771,7 @@ export default function ComplianceAssetsModule({
                   const pageStartIdx = (auditPag.currentPage - 1) * (auditPag.pageSize === 100000 ? 0 : auditPag.pageSize);
 
                   return (
-                    <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                    <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
                       <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
                         <div>
                           <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
@@ -781,20 +781,20 @@ export default function ComplianceAssetsModule({
                             </span>
                           </h3>
                         </div>
-                        <div className="flex gap-2 flex-wrap items-center">
+                        <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
                           <input
                             type="text"
                             value={auditSearch}
                             onChange={(e) => setAuditSearch(e.target.value)}
                             placeholder="Search user, asset, summary..."
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-[220px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-[220px] min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           />
                           <input
                             type="date"
                             title="Audit from (IST)"
                             value={auditFrom}
                             onChange={e => setAuditFrom(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           />
                           <input
                             type="date"
@@ -802,13 +802,13 @@ export default function ComplianceAssetsModule({
                             value={auditTo}
                             min={auditFrom}
                             onChange={e => setAuditTo(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           />
                           <select
                             aria-label="Audit employee"
                             value={auditActor}
                             onChange={e => setAuditActor(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           >
                             <option value="">All employees</option>
                             {[...new Set(workspace.auditLogs.map(row => row.actor_name).filter(Boolean))].sort().map(name => <option key={name}>{name}</option>)}
@@ -816,7 +816,7 @@ export default function ComplianceAssetsModule({
                           <select
                             value={auditActionFilter}
                             onChange={(e) => setAuditActionFilter(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                           >
                             <option value="ALL">All Actions</option>
                             {Array.from(new Set(workspace.auditLogs.map((l) => l.action).filter(Boolean))).map((act) => (

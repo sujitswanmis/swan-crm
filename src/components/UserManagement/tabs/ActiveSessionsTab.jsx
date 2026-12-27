@@ -407,15 +407,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'Online' ? 'All' : 'Online'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
             statusFilter === 'Online' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Online Working</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Online Working</div>
             <div className="mt-0.5 text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-tight">{counts.Online}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
             <Zap size={16} />
           </div>
         </button>
@@ -424,15 +424,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'Present' ? 'All' : 'Present'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
             statusFilter === 'Present' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Logged In Today</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Logged In Today</div>
             <div className="mt-0.5 text-lg font-extrabold text-sky-700 dark:text-sky-300 tabular-nums leading-tight">{counts.Present}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25 flex items-center justify-center shrink-0">
             <UserCheck size={16} />
           </div>
         </button>
@@ -441,15 +441,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'MultiLogin' ? 'All' : 'MultiLogin'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
             statusFilter === 'MultiLogin' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Multi-Login</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Multi-Login</div>
             <div className="mt-0.5 text-lg font-extrabold text-amber-700 dark:text-amber-300 tabular-nums leading-tight">{counts.MultiLogin}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
             <AlertTriangle size={16} />
           </div>
         </button>
@@ -458,15 +458,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'LoggedOut' ? 'All' : 'LoggedOut'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
             statusFilter === 'LoggedOut' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Shift Ended / Out</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Shift Ended / Out</div>
             <div className="mt-0.5 text-lg font-extrabold text-ink tabular-nums leading-tight">{counts.LoggedOut}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-slate-500/12 text-muted border border-solid border-line flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-slate-500/12 text-muted border border-solid border-line flex items-center justify-center shrink-0">
             <Clock size={16} />
           </div>
         </button>
@@ -475,15 +475,15 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           type="button"
           data-flat="true"
           onClick={() => { setStatusFilter(prev => prev === 'Absent' ? 'All' : 'Absent'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer col-span-2 sm:col-span-1 ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer col-span-2 sm:col-span-1 ${
             statusFilter === 'Absent' ? '!border-accent ring-2 ring-accent/15' : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider">Not Logged In</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Not Logged In</div>
             <div className="mt-0.5 text-lg font-extrabold text-red-700 dark:text-red-300 tabular-nums leading-tight">{counts.Absent}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
             <UserX size={16} />
           </div>
         </button>
@@ -497,7 +497,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
       )}
 
       {/* Unified Left-to-Right Toolbar: Search + Date + Branch + All Toggle (Left) | Session Rules (Right) */}
-      <div className="crm-saas-card px-3 py-2 flex flex-wrap items-center gap-2">
+      <div className="crm-saas-card px-2.5 py-2 md:px-3 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[300px]">
           <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
@@ -508,7 +508,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
               setCurrentPage(1);
             }}
             placeholder="Search employee, code, dept, role..."
-            className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
+            className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
           />
           {searchQuery && (
             <button
@@ -540,7 +540,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
           }}
         />
 
-        <div className="w-full sm:w-[175px]">
+        <div className="w-full sm:w-[175px] min-w-0">
           <UniversalBranchSelect
             mode="filter"
             valueField="name"
@@ -750,7 +750,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-muted mt-0.5 whitespace-normal break-all leading-snug">
+                            <div className="text-[12px] md:text-[11px] text-muted mt-0.5 whitespace-normal break-all leading-snug">
                               {emp.empId ? <span className="font-mono font-semibold text-ink tabular-nums">#{emp.empId} • </span> : null}
                               <span>{emp.email}</span>
                             </div>
@@ -917,12 +917,12 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                                       <SIcon size={13} className="text-muted shrink-0" />
                                       <span className="text-[11.5px] font-semibold">{sDev.runtime}</span>
                                       {sDev.deviceIdTag && (
-                                        <span className="text-[10px] text-muted font-mono whitespace-nowrap shrink-0 tabular-nums">
+                                        <span className="text-[11px] md:text-[10px] text-muted font-mono whitespace-nowrap shrink-0 tabular-nums">
                                           #{sDev.deviceIdTag}
                                         </span>
                                       )}
                                     </div>
-                                    <div className="text-[10.5px] text-muted mt-0.5 whitespace-normal break-all leading-tight tabular-nums">
+                                    <div className="text-[12px] md:text-[10.5px] text-muted mt-0.5 whitespace-normal break-all leading-tight tabular-nums">
                                       {sessItem.ipAddress}
                                       {sessItem.lastActiveFormatted && sessItem.lastActiveFormatted !== '--:--' ? ` • ${sessItem.lastActiveFormatted}` : ''}
                                       {sessItem.isStale ? ' • Closed' : (!sessItem.isRawActive ? ' • Logged Out' : '')}
@@ -953,7 +953,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
                               <DevIcon size={14} className="text-muted shrink-0" />
                               <span className="text-[11.5px]">{dev.runtime || `${dev.browser} on ${dev.os}`}</span>
                             </div>
-                            <div className="text-[11px] text-muted mt-0.5 whitespace-normal break-all leading-snug font-mono tabular-nums">
+                            <div className="text-[12px] md:text-[11px] text-muted mt-0.5 whitespace-normal break-all leading-snug font-mono tabular-nums">
                               {(!emp.ipAddress || emp.ipAddress === 'Logged via Web App' || emp.ipAddress === 'Web App') ? '--' : emp.ipAddress}
                             </div>
                           </>

@@ -223,34 +223,34 @@ export default function PayrollRunWizardTab({
   return (
     <div className="flex flex-col gap-3.5 min-w-0">
       {/* Run Generator Bar */}
-      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+      <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
         <div className="flex flex-wrap items-end gap-2.5 justify-between">
-          <div className="flex flex-wrap gap-2.5 items-end min-w-0">
-            <div>
+          <div className="flex flex-wrap gap-2.5 items-end min-w-0 w-full md:w-auto">
+            <div className="w-full sm:w-auto min-w-0">
               <label className="text-[11px] font-bold block mb-1 text-ink">Month (IST)</label>
-              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={INPUT_CLS}>
+              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={`${INPUT_CLS} w-full sm:w-auto min-w-0`}>
                 {MONTH_NAMES.map((m, idx) => <option key={m} value={idx + 1}>{m}</option>)}
               </select>
             </div>
-            <div>
+            <div className="w-full sm:w-auto min-w-0">
               <label className="text-[11px] font-bold block mb-1 text-ink">Year</label>
-              <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={INPUT_CLS}>
+              <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={`${INPUT_CLS} w-full sm:w-auto min-w-0`}>
                 {[istNow.year - 1, istNow.year, istNow.year + 1].map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
             </div>
-            <div>
+            <div className="w-full sm:w-auto min-w-0">
               <label className="text-[11px] font-bold block mb-1 text-ink">Cycle Type</label>
-              <select value={periodType} onChange={(e) => setPeriodType(e.target.value)} className={INPUT_CLS}>
+              <select value={periodType} onChange={(e) => setPeriodType(e.target.value)} className={`${INPUT_CLS} w-full sm:w-auto min-w-0`}>
                 <option value="FULL_MONTH">Full Month (1st – End)</option>
                 <option value="ADVANCE_HALF">Mid-Month Advance (1st – 15th)</option>
               </select>
             </div>
-            <div>
+            <div className="w-full sm:w-auto min-w-0">
               <label className="text-[11px] font-bold block mb-1 text-ink">Saved Runs</label>
               <select
                 value={activeRun?.id || ''}
                 onChange={(e) => onSelectRunId(e.target.value || null)}
-                className={`${INPUT_CLS} min-w-[200px] max-w-full`}
+                className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:min-w-[200px] max-w-full`}
               >
                 <option value="">-- Select Existing Run --</option>
                 {runs.map((r) => (
@@ -267,7 +267,7 @@ export default function PayrollRunWizardTab({
               type="button"
               disabled={generating}
               onClick={handleGenerateOrSync}
-              className={`inline-flex items-center gap-1.5 px-4 py-[9px] rounded-[9px] border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[13px] font-bold transition-colors ${generating ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}
+              className={`inline-flex w-full sm:w-auto justify-center items-center gap-1.5 px-4 py-[9px] rounded-[9px] border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-[13px] font-bold transition-colors ${generating ? 'cursor-wait opacity-80' : 'cursor-pointer'}`}
             >
               {generating ? <RefreshCw size={14} /> : <PlayCircle size={15} />}
               {generating ? 'Pulling Attendance...' : 'Pull Smart Attendance & Calculate'}
@@ -312,13 +312,13 @@ export default function PayrollRunWizardTab({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <div className="flex items-center gap-2 flex-wrap w-full md:w-auto min-w-0">
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter employee..."
-                className={`${INPUT_CLS} w-[170px] max-w-full`}
+                className={`${INPUT_CLS} w-full sm:w-[170px] min-w-0 max-w-full`}
               />
               {canManage && activeRun.status === 'DRAFT' && (
                 <button
@@ -347,7 +347,7 @@ export default function PayrollRunWizardTab({
                     value={utrBatch}
                     onChange={(e) => setUtrBatch(e.target.value)}
                     placeholder="Bank Batch UTR Ref..."
-                    className={`${INPUT_CLS} w-[165px] max-w-full tabular-nums`}
+                    className={`${INPUT_CLS} w-full sm:w-[165px] min-w-0 max-w-full tabular-nums`}
                   />
                   <button
                     type="button"

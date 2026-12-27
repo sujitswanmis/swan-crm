@@ -42,7 +42,6 @@ import WorkspaceSkeleton from './WorkspaceSkeleton';
 import SidebarSubmenu from './SidebarSubmenu';
 import ResponsiveTableResizer from './ResponsiveTableResizer';
 import GlobalSpotlightModal from './GlobalSearch/GlobalSpotlightModal';
-import MobileBottomDock from './MobileBottomDock';
 import SessionExpiryTracker from './SessionExpiryTracker';
 import OfflineSyncCenter from './OfflineSyncCenter';
 import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, pruneOldLeadGenerations, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, matchesLeadPreviewStage, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
@@ -12977,15 +12976,6 @@ export default function CRMContainer({
       {!isThemePreview && <GlobalRecordingDownloader />}
       {!isThemePreview && userId && <ErrorBoundary key={`broadcast-${userId}`} fallback={null}><BroadcastNotificationReceiver key={userId} userId={userId} /></ErrorBoundary>}
       {!isThemePreview && userId && <ErrorBoundary key={`push-bridge-${userId}`} fallback={null}><PushNotificationBridge key={userId} userId={userId} company={userCompany || 'TNT00001'} /></ErrorBoundary>}
-
-      {!isThemePreview && (
-        <MobileBottomDock
-          activeTab={activeTab}
-          onNavigate={(tab) => handleTabChange(tab)}
-          onOpenMenu={() => setIsSidebarOpen(true)}
-          canShowTab={(id) => id === 'home' || canShowSidebarModule(id, isTabPermitted(id, moduleAccess, userRole, tenantEntitlements, tenantId, userEmail))}
-        />
-      )}
 
       {/* Intelligent Global Spotlight Command Palette */}
       <GlobalSpotlightModal

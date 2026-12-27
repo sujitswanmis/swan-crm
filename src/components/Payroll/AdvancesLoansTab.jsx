@@ -150,7 +150,7 @@ export default function AdvancesLoansTab({
 
   return (
     <div className="flex flex-col gap-3.5 min-w-0">
-      <div className="bg-surface border border-solid border-line rounded-xl p-4 min-w-0">
+      <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-4 min-w-0">
         <div className="flex justify-between items-center mb-3.5 flex-wrap gap-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <Wallet size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
@@ -158,7 +158,7 @@ export default function AdvancesLoansTab({
               <h3 className="m-0 text-[15px] font-bold text-ink">
                 Staff Advances & Loan EMI Ledger ({loans.length})
               </h3>
-              <div className="text-[11px] text-muted">
+              <div className="hidden md:block text-[11px] text-muted">
                 Active EMIs are deducted automatically during Monthly Payroll Runs and settled when Locked.
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function AdvancesLoansTab({
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
+              className="inline-flex w-full sm:w-auto justify-center items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold cursor-pointer transition-colors"
             >
               <Plus size={14} /> Issue Advance / Loan
             </button>

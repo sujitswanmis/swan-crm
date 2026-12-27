@@ -431,7 +431,7 @@ export default function AssetsRegisterTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {lastCreatedAsset?.asset_tag && (
           <div className="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-solid border-emerald-200 text-emerald-900 flex justify-between items-center flex-wrap gap-2.5 shadow-sm">
             <div className="text-xs">
@@ -469,13 +469,13 @@ export default function AssetsRegisterTab({
               Company Assets & Equipment Register ({filtered.length})
             </h3>
           </div>
-          <div className="flex gap-2 flex-wrap items-center">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tag, serial, assignee..." className={`${inputClass} w-full sm:w-[205px]`} />
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[165px]`}>
+          <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tag, serial, assignee..." className={`${inputClass} w-full sm:w-[205px] min-w-0`} />
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[165px] min-w-0`}>
               <option value="ALL">All Categories</option>
               {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px]`}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px] min-w-0`}>
               <option value="ALL">All Statuses</option>
               {exitAlertByAssetId.size > 0 && (
                 <option value="EXIT_CLEARANCE">Exit Recovery Due ({exitAlertByAssetId.size})</option>
@@ -484,7 +484,7 @@ export default function AssetsRegisterTab({
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" className={`${inputClass} w-full sm:w-[150px]`}>
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
               <option value="tag_desc">Asset Tag ↓</option>
               <option value="updated_desc">Recently Updated ↓</option>
             </select>
@@ -764,8 +764,8 @@ export default function AssetsRegisterTab({
 
       {/* Register / Edit Asset Modal */}
       {modalAsset && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
-          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[740px] max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[740px] max-h-[90vh] overflow-y-auto p-4 md:p-6">
             <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">{modalAsset.id ? `Edit Asset — ${modalAsset.asset_tag}` : 'Register New Company Asset'}</h3>
               <button type="button" onClick={() => setModalAsset(null)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>
@@ -971,7 +971,7 @@ export default function AssetsRegisterTab({
                   ))}
                 </select>
               </div>
-              <div className={`col-span-full grid gap-3 items-end ${Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.assigned_emp_name) ? 'grid-cols-[1fr_195px]' : 'grid-cols-1'}`}>
+              <div className={`col-span-full grid gap-3 items-end ${Boolean(modalAsset.assigned_user_id || modalAsset.assigned_emp_code || modalAsset.assigned_email || modalAsset.assigned_emp_name) ? 'grid-cols-1 md:grid-cols-[1fr_195px]' : 'grid-cols-1'}`}>
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--spc-view-muted,#475569)] mb-1">Assign to Employee by Emp ID / Name (Optional)</label>
                   <EmployeeSearchPicker
@@ -1112,7 +1112,7 @@ export default function AssetsRegisterTab({
               {(modalAsset.custom_fields_rows || []).length > 0 && (
                 <div className="flex flex-col gap-2">
                   {(modalAsset.custom_fields_rows || []).map((cfRow, cfIdx) => (
-                    <div key={cfIdx} className="grid grid-cols-[1fr_1.3fr_auto] gap-2 items-center">
+                    <div key={cfIdx} className="grid grid-cols-1 sm:grid-cols-[1fr_1.3fr_auto] gap-2 items-center">
                       <input
                         value={cfRow.key || ''}
                         onChange={(e) =>

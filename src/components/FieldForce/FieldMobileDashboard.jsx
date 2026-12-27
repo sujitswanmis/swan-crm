@@ -1911,7 +1911,7 @@ export default function FieldMobileDashboard({
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-[1.4rem] leading-none shrink-0">📋</span>
             <div className="min-w-0">
-              <div className="font-extrabold text-[0.86rem] text-sky-400 truncate tabular-nums">
+              <div className="font-extrabold text-[0.86rem] text-sky-400 break-words md:truncate tabular-nums">
                 New Task Assigned: {incomingTaskAlert.taskCode}
               </div>
               <div className="text-[0.78rem] text-slate-300 truncate">

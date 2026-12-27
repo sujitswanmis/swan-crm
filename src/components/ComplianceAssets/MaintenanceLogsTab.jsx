@@ -194,7 +194,7 @@ export default function MaintenanceLogsTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
           <div className="flex items-center gap-2.5">
             <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 inline-flex items-center justify-center shrink-0">
@@ -207,14 +207,14 @@ export default function MaintenanceLogsTab({
               </span>
             </h3>
           </div>
-          <div className="flex gap-2 flex-wrap items-center">
+          <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search asset tag, vendor, inv..."
-              className={`${inputClass} w-full sm:w-[210px]`}
+              className={`${inputClass} w-full sm:w-[210px] min-w-0`}
             />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px]`}>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px] min-w-0`}>
               <option value="ALL">All Service Types</option>
               <option value="PREVENTIVE">Preventive</option>
               <option value="REPAIR">Repair</option>
@@ -223,7 +223,7 @@ export default function MaintenanceLogsTab({
               <option value="VEHICLE_SERVICE">Vehicle Service</option>
               <option value="INSURANCE_RENEWAL">Insurance Renewal</option>
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-[145px]`}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[145px] min-w-0`}>
               <option value="ALL">All Statuses</option>
               <option value="COMPLETED">Completed</option>
               <option value="IN_PROGRESS">In Progress</option>
@@ -378,8 +378,8 @@ export default function MaintenanceLogsTab({
       </div>
 
       {showAdd && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
-          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[520px] p-6">
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[520px] p-4 md:p-6">
             <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">{form.id ? 'Edit Asset Service / Repair' : 'Log Asset Service / Repair'}</h3>
               <button type="button" onClick={() => setShowAdd(false)} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#64748b)] border-0 cursor-pointer"><X size={18} /></button>

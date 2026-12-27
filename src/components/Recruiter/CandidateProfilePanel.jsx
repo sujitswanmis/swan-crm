@@ -667,11 +667,11 @@ export default function CandidateProfilePanel({
 
   return (
     <div
-      className="crm-saas-modal-backdrop z-[9999] p-2"
+      className="crm-saas-modal-backdrop z-[9999] p-0 md:p-2"
       onClick={onClose}
     >
       <div
-        className="crm-saas-modal w-[1180px] max-w-[96vw] max-h-[92vh] h-[90vh] flex flex-col overflow-hidden p-0"
+        className="crm-saas-modal w-full max-w-full h-[92dvh] max-h-[92dvh] md:w-[1180px] md:max-w-[96vw] md:max-h-[92vh] md:h-[90vh] flex flex-col overflow-hidden p-0"
         onClick={e => e.stopPropagation()}
       >
         {/* Pinned Sticky Header */}
@@ -702,7 +702,7 @@ export default function CandidateProfilePanel({
         </div>
 
         {/* Top 1-Line Compact Summary Bar */}
-        <div className="px-6 py-2.5 bg-raised/70 border-b border-solid border-line flex items-center justify-between flex-wrap gap-3 shrink-0 text-[13px]">
+        <div className="px-3 md:px-6 py-2 md:py-2.5 bg-raised/70 border-b border-solid border-line flex items-center justify-between flex-wrap gap-2 md:gap-3 shrink-0 text-[13px]">
           {/* Left: Name, Code & Position */}
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex items-center gap-1.5">
@@ -810,7 +810,7 @@ export default function CandidateProfilePanel({
 
         {/* 2-Column Main Workspace */}
         <div
-          className={`flex-1 grid gap-5 px-6 py-5 min-h-0 bg-canvas/30 ${
+          className={`flex-1 grid gap-3.5 md:gap-5 px-3 md:px-6 py-3 md:py-5 min-h-0 bg-canvas/30 ${
             isMobile
               ? 'grid-cols-1 overflow-auto'
               : 'grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] overflow-hidden'
@@ -845,7 +845,7 @@ export default function CandidateProfilePanel({
                   />
                 </div>
 
-                <div className="flex gap-3 w-full">
+                <div className="flex flex-col sm:flex-row gap-3 w-full">
                   <div className="flex-1 flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Contact Mobile Number</label>
                     <input
@@ -873,7 +873,7 @@ export default function CandidateProfilePanel({
                   </div>
                 </div>
 
-                <div className="flex gap-3 w-full">
+                <div className="flex flex-col sm:flex-row gap-3 w-full">
                   <div className="flex-1 flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Email</label>
                     <input
@@ -898,7 +898,7 @@ export default function CandidateProfilePanel({
                   </div>
                 </div>
 
-                <div className="flex gap-3 w-full">
+                <div className="flex flex-col sm:flex-row gap-3 w-full">
                   <div className="flex-1 flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Total Experience</label>
                     <input
@@ -923,7 +923,7 @@ export default function CandidateProfilePanel({
                   </div>
                 </div>
 
-                <div className="flex gap-3 w-full">
+                <div className="flex flex-col sm:flex-row gap-3 w-full">
                   <div className="flex-1 flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Current Salary (₹/month)</label>
                     <input
@@ -984,7 +984,7 @@ export default function CandidateProfilePanel({
                       </a>
                     )}
                   </label>
-                  <div className="flex gap-2 items-center">
+                  <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
                     <input
                       name="resume_url"
                       value={editForm.resume_url || ''}
@@ -1719,7 +1719,7 @@ export default function CandidateProfilePanel({
         </div>
 
         {/* Modal Pinned Sticky Footer */}
-        <div className="px-6 py-3 border-t border-solid border-line bg-surface flex justify-between items-center shrink-0 gap-4 flex-wrap">
+        <div className="px-3 md:px-6 py-2.5 md:py-3 border-t border-solid border-line bg-surface flex justify-between items-center shrink-0 gap-2 md:gap-4 flex-wrap">
           <div className="text-[13px] text-muted flex items-center gap-2">
             <span>Current Stage: <strong className="text-ink">{candidate?.current_stage || 'S02'}</strong></span>
             <span className="opacity-50">•</span>

@@ -941,13 +941,18 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
             from { transform: translateY(16px); opacity: 0; }
             to { transform: translateY(0); opacity: 1; }
           }
+          @media (max-width: 767px) {
+            .kb-toolbar-search, .kb-toolbar-branch, .kb-toolbar-channel { flex: 1 1 100%; width: 100%; }
+            .kb-badge { font-size: 0.75rem; }
+            .kb-selector-card { padding: 0.65rem; }
+          }
         }
       `}</style>
 
       <div inert={bulkOpen}>
         <header className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
-            <h1 className="m-0 flex items-center gap-2 text-xl font-bold text-ink sm:text-2xl">
+            <h1 className="m-0 flex items-center gap-2 text-base font-bold text-ink sm:text-2xl">
               <BookOpen size={23} className="shrink-0 text-accent" aria-hidden="true" />
               <span>AI Knowledge Base (RAG)</span>
             </h1>
@@ -996,11 +1001,11 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-              <div role="group" aria-label="Document type" className="crm-saas-pill-track max-w-full flex-wrap">
+              <div role="group" aria-label="Document type" className="crm-saas-pill-track max-w-full flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
                 {TYPE_OPTIONS.map(({ id, label }, index) => (
                   <button key={id} type="button" aria-pressed={activeFilterTab === id}
                     onClick={() => changeFilter(setActiveFilterTab, id)}
-                    className={'kb-filter-tab border-0' + (activeFilterTab === id ? ' active' : '')}>
+                    className={'kb-filter-tab shrink-0 whitespace-nowrap border-0' + (activeFilterTab === id ? ' active' : '')}>
                     {label} <span className="tabular-nums opacity-80">{[totalCount, textCount, urlCount, pdfCount][index]}</span>
                   </button>
                 ))}
@@ -1261,7 +1266,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
                 <label className="block text-sm font-semibold mb-2 text-ink">
                   Allowed AI Channels
                 </label>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-2">
                   {CHANNEL_OPTIONS.map(ch => {
                     const disabled = docVisibility !== 'public' && ch.id !== 'ai_assistant_chat';
                     const checked = docAllowedChannels.includes(ch.id);
@@ -1347,7 +1352,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
               {!editingDoc && (
                 <div>
                   <label className="block text-sm font-semibold mb-2.5 text-ink">Source Type</label>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 gap-2 md:gap-3">
                     <div 
                       onClick={() => setDocType('text')}
                       className={`kb-selector-card ${docType === 'text' ? 'active' : ''}`}

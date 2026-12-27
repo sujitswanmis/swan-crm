@@ -157,8 +157,8 @@ export default function BankReconciliationTab({
   return (
     <div className="flex flex-col gap-4">
       {/* Top Bank Account Selector & Actions */}
-      <div className="crm-saas-card p-3.5 flex flex-wrap gap-3 items-center justify-between">
-        <div className="flex flex-wrap gap-2.5 items-center">
+      <div className="crm-saas-card p-3 md:p-3.5 flex flex-wrap gap-3 items-center justify-between">
+        <div className="flex flex-wrap gap-2.5 items-center w-full md:w-auto min-w-0">
           <Landmark size={18} className="text-accent shrink-0" />
           <select
             value={activeBankId}
@@ -184,7 +184,7 @@ export default function BankReconciliationTab({
           )}
         </div>
 
-        <div className="flex gap-2 items-center">
+        <div className="flex gap-2 items-center flex-wrap w-full sm:w-auto">
           {canWrite && (
             <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[13px] cursor-pointer shadow-xs transition-colors">
               <Upload size={15} /> Upload Bank Statement (CSV)
@@ -269,7 +269,7 @@ export default function BankReconciliationTab({
 
       {/* Status Filter Pills */}
       <div className="flex flex-wrap gap-2.5 items-center">
-        <div className="crm-saas-pill-track flex-wrap">
+        <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full md:flex-wrap">
           {[
             { id: 'ALL', label: `All Entries (${counts.total})` },
             { id: 'UNMATCHED', label: `Unmatched (${counts.unmatched})` },
@@ -282,7 +282,7 @@ export default function BankReconciliationTab({
                 key={pill.id}
                 type="button"
                 onClick={() => setStatusFilter(pill.id)}
-                className={`px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer tabular-nums transition-all ${
+                className={`shrink-0 px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer tabular-nums transition-all ${
                   active
                     ? 'bg-surface text-ink font-semibold shadow-xs'
                     : 'bg-transparent text-muted hover:text-ink font-medium'
@@ -293,7 +293,7 @@ export default function BankReconciliationTab({
             );
           })}
         </div>
-        <span className="text-xs text-muted ml-auto">
+        <span className="hidden md:block text-xs text-muted ml-auto">
           Tip: CSV columns supported:{' '}
           <code className="px-1.5 py-0.5 rounded bg-raised border border-solid border-line text-ink font-mono text-[11px]">
             Date, Description, Reference, Debit, Credit, Balance

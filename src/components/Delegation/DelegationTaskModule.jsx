@@ -210,12 +210,12 @@ function DelegationScopePicker({ label, options, value, onChange, showLabel = fa
   return (
     <div role="group" aria-label={label} className={styles.scopeField}>
       {showLabel && <span className={styles.fieldLabel}>{label}</span>}
-      <div className={styles.scopePicker}>
+      <div className={`${styles.scopePicker} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-w-full`}>
         {options.map(option => (
           <button
             key={option.value}
             type="button"
-            className={styles.scopeButton}
+            className={`${styles.scopeButton} shrink-0 whitespace-nowrap`}
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
           >
@@ -229,11 +229,11 @@ function DelegationScopePicker({ label, options, value, onChange, showLabel = fa
 
 function DelegationMetrics({ label, metrics }) {
   return (
-    <dl className={`${styles.metrics} lux-stagger`} aria-label={label}>
+    <dl className={`${styles.metrics} lux-stagger max-md:grid-cols-2!`} aria-label={label}>
       {metrics.map(metric => (
-        <div key={metric.label} className={styles.metric} data-tone={metric.tone}>
-          <dt className={styles.metricLabel}>{metric.label}</dt>
-          <dd className={styles.metricValue}>
+        <div key={metric.label} className={`${styles.metric} max-md:py-2! max-md:px-2.5! max-md:min-h-0! max-md:gap-0.5!`} data-tone={metric.tone}>
+          <dt className={`${styles.metricLabel} max-md:text-xs!`}>{metric.label}</dt>
+          <dd className={`${styles.metricValue} max-md:text-base!`}>
             {metric.value}
             {metric.status && <span className={styles.metricStatus}>{metric.status}</span>}
           </dd>
@@ -242,7 +242,7 @@ function DelegationMetrics({ label, metrics }) {
               <span style={{ width: `${metric.progress}%` }} />
             </dd>
           )}
-          <dd className={styles.metricDetail}>{metric.subtext}</dd>
+          <dd className={`${styles.metricDetail} max-md:text-xs!`}>{metric.subtext}</dd>
         </div>
       ))}
     </dl>
@@ -2587,7 +2587,7 @@ export default function DelegationTaskModule({
       )}
 
       <div className={styles.navigation}>
-        <nav className={styles.tabs} aria-label="Delegation pages">
+        <nav className={`${styles.tabs} no-scrollbar max-md:flex-nowrap! max-md:flex-[1_0_100%]! max-md:overflow-x-auto! max-md:whitespace-nowrap!`} aria-label="Delegation pages">
           {[
             moduleAccess?.delegation?.sub_items?.dashboard?.view !== false && { id: 'dashboard', label: 'Delegation Dashboard', icon: LayoutDashboard },
             canAccessToMe && { id: 'to_me', label: 'Tasks To Me', icon: Inbox },
@@ -2597,7 +2597,7 @@ export default function DelegationTaskModule({
             <button
               key={id}
               type="button"
-              className={styles.tab}
+              className={`${styles.tab} shrink-0 whitespace-nowrap`}
               aria-current={activeTab === id ? 'page' : undefined}
               onClick={() => handleTabChange(id)}
             >
@@ -2672,7 +2672,7 @@ export default function DelegationTaskModule({
               aria-label="Department"
               value={dashboardDept}
               onChange={event => setDashboardDept(event.target.value)}
-              className={`${styles.field} ${styles.departmentField}`}
+              className={`${styles.field} ${styles.departmentField} w-full sm:w-auto max-sm:flex-[1_1_100%]! max-sm:[max-inline-size:none]!`}
             >
               <option value="ALL">All Departments</option>
               {availableDepartments.map(department => <option key={department} value={department}>{department}</option>)}
@@ -2682,7 +2682,7 @@ export default function DelegationTaskModule({
               aria-label="Category"
               value={dashboardCategory}
               onChange={event => setDashboardCategory(event.target.value)}
-              className={`${styles.field} ${styles.categoryField}`}
+              className={`${styles.field} ${styles.categoryField} w-full sm:w-auto max-sm:flex-[1_1_100%]! max-sm:[max-inline-size:none]!`}
             >
               <option value="ALL">All Categories</option>
               {dashboardCategoryGroups.map(group => (
@@ -2740,7 +2740,7 @@ export default function DelegationTaskModule({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
             
             {/* Status Distribution */}
-            <div className="crm-saas-card p-5 min-w-0 flex flex-col gap-3.5">
+            <div className="crm-saas-card p-3 md:p-5 min-w-0 flex flex-col gap-2.5 md:gap-3.5">
               <div className="flex justify-between items-center gap-2">
                 <h3 className="m-0 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
                   <BarChart3 size={17} className="text-accent" /> Task Status Distribution
@@ -2773,7 +2773,7 @@ export default function DelegationTaskModule({
             </div>
 
             {/* Priority & SLA Risk Breakdown */}
-            <div className="crm-saas-card p-5 min-w-0 flex flex-col gap-3.5">
+            <div className="crm-saas-card p-3 md:p-5 min-w-0 flex flex-col gap-2.5 md:gap-3.5">
               <div className="flex justify-between items-center gap-2">
                 <h3 className="m-0 text-sm sm:text-base font-bold text-ink flex items-center gap-2 tracking-tight">
                   <Flame size={17} className="text-red-500" /> Priority &amp; SLA Risk Breakdown
@@ -2821,7 +2821,7 @@ export default function DelegationTaskModule({
                 <h3 className="m-0 text-sm sm:text-base font-bold text-orange-600 dark:text-orange-400 flex items-center gap-2 tracking-tight">
                   <AlertTriangle size={17} /> 🚨 Critical Attention &amp; Overdue Escalations ({dashboardAnalytics.criticalTasks.length})
                 </h3>
-                <span className="text-xs text-orange-600 dark:text-orange-400 font-semibold">Action Required by Delegator / Assignee</span>
+                <span className="hidden md:inline text-xs text-orange-600 dark:text-orange-400 font-semibold">Action Required by Delegator / Assignee</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -2870,7 +2870,7 @@ export default function DelegationTaskModule({
           )}
 
           {/* Employee Delegation Accountability & Leaderboard Table */}
-          <div className="crm-saas-card p-4 sm:p-5 min-w-0 flex flex-col gap-3.5">
+          <div className="crm-saas-card p-3 md:p-5 min-w-0 flex flex-col gap-2.5 md:gap-3.5">
             
             <div role="group" aria-label="Leaderboard controls" className={styles.leaderboardControls}>
               <div className={styles.leaderboardHeading}>
@@ -2879,7 +2879,7 @@ export default function DelegationTaskModule({
                     <Award size={17} strokeWidth={1.75} aria-hidden="true" />
                     Employee Leaderboard
                   </h3>
-                  <p>Select a task count to see details.</p>
+                  <p className="hidden md:block">Select a task count to see details.</p>
                 </div>
                 <div className={styles.viewToggle}>
                   <TableViewToggle view={leaderboardView} onChange={setLeaderboardView} />
@@ -2898,7 +2898,7 @@ export default function DelegationTaskModule({
                   />
                 </label>
 
-                <div role="group" aria-label="Performance tier" className={styles.scopePicker}>
+                <div role="group" aria-label="Performance tier" className={`${styles.scopePicker} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:w-full! max-md:overflow-x-auto! max-md:whitespace-nowrap!`}>
                   {[
                     { id: 'ALL', label: 'All Staff' },
                     { id: 'ACTIVE', label: 'Active' },
@@ -2911,7 +2911,7 @@ export default function DelegationTaskModule({
                     <button
                       key={tier.id}
                       type="button"
-                      className={styles.scopeButton}
+                      className={`${styles.scopeButton} shrink-0 whitespace-nowrap`}
                       aria-pressed={leaderboardTier === tier.id}
                       onClick={() => setLeaderboardTier(tier.id)}
                     >
@@ -3194,7 +3194,7 @@ export default function DelegationTaskModule({
             aria-label="Task status"
             value={statusFilter}
             onChange={event => setStatusFilter(event.target.value)}
-            className={`${styles.field} ${styles.statusField}`}
+            className={`${styles.field} ${styles.statusField} w-full sm:w-auto max-sm:w-full! max-sm:[inline-size:100%]! max-sm:max-w-none!`}
           >
             <option value="ALL">All Statuses</option>
             <option value="OVERDUE">Overdue (Past Deadline)</option>
@@ -3210,7 +3210,7 @@ export default function DelegationTaskModule({
             aria-label="Task priority"
             value={priorityFilter}
             onChange={event => setPriorityFilter(event.target.value)}
-            className={`${styles.field} ${styles.priorityField}`}
+            className={`${styles.field} ${styles.priorityField} w-full sm:w-auto max-sm:w-full! max-sm:[inline-size:100%]! max-sm:max-w-none!`}
           >
             <option value="ALL">All Priorities</option>
             {DELEGATION_PRIORITY_ORDER.map(key => (

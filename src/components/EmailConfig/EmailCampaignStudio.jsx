@@ -580,11 +580,10 @@ export default function EmailCampaignStudio({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {/* Hero Banner */}
-      <div style={{
+      <div className="p-3.5 md:px-6 md:py-5" style={{
         background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(59, 130, 246, 0.06) 100%)',
         border: '1px solid var(--border-light)',
         borderRadius: '12px',
-        padding: '1.25rem 1.5rem',
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
@@ -663,7 +662,7 @@ export default function EmailCampaignStudio({
       )}
 
       {/* Quick Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.85rem' }}>
         <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
           <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(37, 99, 235, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>📧</div>
           <div>
@@ -830,7 +829,7 @@ export default function EmailCampaignStudio({
             onClick={e => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div style={{ padding: '1.1rem 1.5rem', borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-primary)', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div className="p-3.5 md:px-6 md:py-[1.1rem]" style={{ borderBottom: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-primary)', flexWrap: 'wrap', gap: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 <span style={{ fontSize: '1.35rem' }}>📧</span>
                 <div>
@@ -839,7 +838,7 @@ export default function EmailCampaignStudio({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div className="flex flex-wrap items-center gap-1.5 md:gap-2 w-full md:w-auto">
                 {[1, 2, 3].map(st => (
                   <button
                     key={st}
@@ -872,10 +871,10 @@ export default function EmailCampaignStudio({
             )}
 
             {/* Modal Body */}
-            <div style={{ padding: '1.35rem 1.5rem', overflowY: 'auto', flex: 1 }}>
+            <div className="p-3.5 md:px-6 md:py-[1.35rem] overflow-y-auto flex-1">
               {wizardStage === 1 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '1rem' }}>
+                  <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-3 md:gap-4">
                     <div>
                       <label style={{ fontSize: '0.8rem', fontWeight: 700, display: 'block', marginBottom: '0.35rem' }}>Campaign Name:</label>
                       <input
@@ -968,7 +967,7 @@ export default function EmailCampaignStudio({
                       const visOpts = opts.filter(o => String(o).toLowerCase().includes(q));
 
                       return (
-                        <div key={rule.id} style={{ display: 'grid', gridTemplateColumns: '180px 120px 1fr 36px', gap: '0.6rem', alignItems: 'start' }}>
+                        <div key={rule.id} className="grid grid-cols-1 md:grid-cols-[180px_120px_1fr_36px] gap-2 md:gap-[0.6rem] items-start">
                           <select value={rule.field} onChange={e => handleRuleChange(rule.id, 'field', e.target.value)} style={{ padding: '0.48rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', fontSize: '0.8rem' }}>
                             {fields.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
                           </select>
@@ -1053,7 +1052,7 @@ export default function EmailCampaignStudio({
               )}
 
               {wizardStage === 2 && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.15fr', gap: '1.25rem' }}>
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_1.15fr] gap-4 md:gap-5">
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                     <div>
                       <label style={{ fontSize: '0.82rem', fontWeight: 700, display: 'block', marginBottom: '0.35rem' }}>Recipient Email Priority:</label>
@@ -1123,7 +1122,7 @@ export default function EmailCampaignStudio({
 
               {wizardStage === 3 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                     <div>
                       <label style={{ fontSize: '0.82rem', fontWeight: 700, display: 'block', marginBottom: '0.35rem' }}>Outbound SMTP Server Account:</label>
                       <select
@@ -1151,10 +1150,10 @@ export default function EmailCampaignStudio({
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
                     <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
                       <label style={{ fontSize: '0.82rem', fontWeight: 700, display: 'block', marginBottom: '0.5rem' }}>Send Mode (IST):</label>
-                      <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.75rem' }}>
+                      <div className="flex flex-wrap gap-2 mb-3">
                         <button type="button" onClick={() => setSendMode('immediate')} style={{ flex: 1, padding: '0.5rem', borderRadius: '8px', border: sendMode === 'immediate' ? '1.5px solid #2563eb' : '1px solid var(--border-light)', backgroundColor: sendMode === 'immediate' ? '#eff6ff' : 'var(--bg-surface)', fontWeight: 700, cursor: 'pointer' }}>🚀 Send Immediately</button>
                         <button type="button" onClick={() => setSendMode('scheduled')} style={{ flex: 1, padding: '0.5rem', borderRadius: '8px', border: sendMode === 'scheduled' ? '1.5px solid #2563eb' : '1px solid var(--border-light)', backgroundColor: sendMode === 'scheduled' ? '#eff6ff' : 'var(--bg-surface)', fontWeight: 700, cursor: 'pointer' }}>🕒 Schedule (IST)</button>
                       </div>
@@ -1170,13 +1169,14 @@ export default function EmailCampaignStudio({
 
                     <div style={{ padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
                       <label style={{ fontSize: '0.82rem', fontWeight: 700, display: 'block', marginBottom: '0.5rem' }}>Send Single Test Email Before Broadcast:</label>
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <div className="flex flex-wrap sm:flex-nowrap gap-2">
                         <input
                           type="email"
                           placeholder="yourname@company.com"
                           value={testEmailAddr}
                           onChange={e => setTestEmailAddr(e.target.value)}
-                          style={{ flex: 1, padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
+                          className="flex-1 min-w-0 w-full sm:w-auto"
+                          style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}
                         />
                         <button type="button" onClick={handleSendTestEmail} disabled={sendingTest} style={{ padding: '0.5rem 0.9rem', borderRadius: '6px', border: 'none', backgroundColor: '#10b981', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
                           {sendingTest ? 'Sending...' : 'Test Send'}
@@ -1207,7 +1207,7 @@ export default function EmailCampaignStudio({
             </div>
 
             {/* Footer */}
-            <div style={{ padding: '0.95rem 1.5rem', borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="px-3.5 py-3 md:px-6 md:py-4 flex flex-wrap justify-between items-center gap-2" style={{ borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
               <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                 Selected Segment: <strong style={{ color: 'var(--text-primary)' }}>{currentTargetCount.toLocaleString()} contacts</strong> • Open & Click Tracking Enabled
               </div>

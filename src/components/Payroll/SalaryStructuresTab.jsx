@@ -218,11 +218,11 @@ export default function SalaryStructuresTab({
   return (
     <div className="flex flex-col gap-4">
       {/* Templates Strip */}
-      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3.5">
+      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-3.5">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h3 className="m-0 text-sm font-bold text-ink">Reusable Salary Templates</h3>
-            <span className="text-[11px] text-muted">Auto-splits Monthly Gross into Basic, HRA, Conveyance, Medical & Special Allowance</span>
+            <span className="hidden md:inline text-[11px] text-muted">Auto-splits Monthly Gross into Basic, HRA, Conveyance, Medical & Special Allowance</span>
           </div>
           {canWrite && (
             <button
@@ -234,7 +234,7 @@ export default function SalaryStructuresTab({
             </button>
           )}
         </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2.5">
+        <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-2 md:gap-2.5">
           {templates.map((t) => (
             <div key={t.id} className="min-w-0 rounded-[9px] border border-solid border-line p-2.5">
               <div className="text-xs font-bold text-ink">{t.template_name}</div>
@@ -252,7 +252,7 @@ export default function SalaryStructuresTab({
       </div>
 
       {/* Employee CTC Table */}
-      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
+      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3 md:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <Users size={17} className="shrink-0 text-teal-700 dark:text-teal-400" />
@@ -260,13 +260,13 @@ export default function SalaryStructuresTab({
               Employee CTC, Bank & Statutory Profiles ({combinedRows.length})
             </h3>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, code, dept..."
-              className={`${INPUT_BASE_CLS} w-full sm:w-[220px]`}
+              className={`${INPUT_BASE_CLS} w-full sm:w-[220px] min-w-0`}
             />
             {canWrite && (
               <button
@@ -363,7 +363,7 @@ export default function SalaryStructuresTab({
         <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/55 p-4">
           <form
             onSubmit={handleSaveProfile}
-            className="box-border max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[14px] border border-solid border-line bg-surface p-5 text-ink shadow-[0_20px_50px_rgba(0,0,0,0.25)]"
+            className="box-border max-h-[90vh] w-full max-w-[780px] overflow-y-auto rounded-[14px] border border-solid border-line bg-surface p-3.5 md:p-5 text-ink shadow-[0_20px_50px_rgba(0,0,0,0.25)]"
           >
             <div className="mb-3.5 flex items-center justify-between gap-3 border-0 border-b border-solid border-line pb-2.5">
               <div className="min-w-0">

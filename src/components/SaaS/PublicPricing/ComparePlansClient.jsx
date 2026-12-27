@@ -42,12 +42,27 @@ export default function ComparePlansClient({ catalog }) {
   return (
     <div className={s.page}>
       <PublicNav />
-      <main className={s.container}>
-        <section className={s.hero}>
-          <h1>Compare All Plans Side-by-Side</h1>
-          <p>Inspect every module, control, attendance mode, branch limit, standalone value and add-on fee from the published catalog.</p>
+      <main className={`${s.container} max-md:px-3! max-md:py-4! max-md:pb-10!`}>
+        <style dangerouslySetInnerHTML={{ __html: `
+          @media (max-width: 767.98px) {
+            .pub-compare-wrap { width: 100%; min-width: 0; }
+            .pub-compare-wrap [role="group"] { flex-wrap: nowrap !important; overflow-x: auto !important; white-space: nowrap; scrollbar-width: none; max-width: 100%; }
+            .pub-compare-wrap [role="group"]::-webkit-scrollbar { display: none; }
+            .pub-compare-wrap [role="group"] > button { flex: 0 0 auto !important; white-space: nowrap !important; }
+            .pub-compare-wrap [class*="controlsRight"] { width: 100%; }
+            .pub-compare-wrap [class*="controlsRight"] > * { width: 100%; min-width: 0; }
+            .pub-compare-wrap [class*="subActions"] { flex-wrap: nowrap !important; overflow-x: auto !important; white-space: nowrap; scrollbar-width: none; width: 100%; }
+            .pub-compare-wrap [class*="subActions"]::-webkit-scrollbar { display: none; }
+            .pub-compare-wrap [class*="subActions"] > button { flex: 0 0 auto !important; white-space: nowrap !important; }
+            .pub-compare-wrap table button, .pub-compare-wrap table a { white-space: normal; word-break: break-word; line-height: 1.2; padding: 6px 4px; box-sizing: border-box; max-width: 100%; }
+          }
+        ` }} />
+        <section className={`${s.hero} max-md:mb-4!`}>
+          <h1 className="m-0 max-md:text-[22px]! max-md:leading-tight! max-md:mb-2!">Compare All Plans Side-by-Side</h1>
+          <p className="m-0 max-md:text-[13px]! max-md:leading-snug!">Inspect every module, control, attendance mode, branch limit, standalone value and add-on fee from the published catalog.</p>
         </section>
 
+        <div className="pub-compare-wrap">
         <SaasPlanMatrix
           catalog={catalog}
           defaultView="matrix"
@@ -67,10 +82,11 @@ export default function ComparePlansClient({ catalog }) {
             </Link>
           )}
         />
+        </div>
 
-        <div style={{ display: 'flex', gap: 12, marginTop: 22, flexWrap: 'wrap' }}>
-          <Link href="/build-your-plan" className={s.ctaPrimary}>Build Your Custom / Hybrid Plan</Link>
-          <Link href="/contact-sales" className={s.ctaSecondary}>Request Enterprise Quote</Link>
+        <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 md:gap-3 mt-5 md:mt-[22px]">
+          <Link href="/build-your-plan" className={`${s.ctaPrimary} w-full sm:w-auto`}>Build Your Custom / Hybrid Plan</Link>
+          <Link href="/contact-sales" className={`${s.ctaSecondary} w-full sm:w-auto`}>Request Enterprise Quote</Link>
         </div>
       </main>
     </div>

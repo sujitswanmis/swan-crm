@@ -388,7 +388,7 @@ export default function ComplianceVaultTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
           <div className="flex items-center gap-2.5">
             <span className={`w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 ${isContracts ? 'bg-indigo-50 text-indigo-600' : 'bg-teal-50 text-teal-700'}`}>
@@ -403,16 +403,16 @@ export default function ComplianceVaultTab({
               </h3>
             </div>
           </div>
-          <div className="flex gap-2 flex-wrap items-center">
+          <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search title, ref, branch..."
-              className={`${inputClass} w-full sm:w-[210px]`}
+              className={`${inputClass} w-full sm:w-[210px] min-w-0`}
             />
             {isContracts && (
-              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px]`}>
+              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
                 <option value="ALL">All Types</option>
                 <option value="CONTRACT">Contract</option>
                 <option value="RENT_LEASE">Rent / Lease</option>
@@ -421,11 +421,11 @@ export default function ComplianceVaultTab({
                 <option value="SUBSCRIPTION">Subscription</option>
               </select>
             )}
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[170px]`}>
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[170px] min-w-0`}>
               <option value="ALL">All Categories</option>
               {filterCategories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px]`}>
+            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
               <option value="ALL">All Statuses</option>
               <option value="EXPIRED">Expired</option>
               <option value="CRITICAL">Critical (≤ 15d)</option>
@@ -669,8 +669,8 @@ export default function ComplianceVaultTab({
 
       {/* Add / Edit Item Modal */}
       {modalItem && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
-          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[740px] max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleSave} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[740px] max-h-[90vh] overflow-y-auto p-4 md:p-6">
             <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">
                 {modalItem.id ? 'Edit Record' : isContracts ? 'Add Contract / Policy / Subscription' : 'Add License / Statutory Compliance'}

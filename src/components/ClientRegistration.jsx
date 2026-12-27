@@ -3045,7 +3045,7 @@ export default function ClientRegistration({
 
         {/* Registration lifecycle tabs */}
         {!isEditMode && (
-          <div role="tablist" aria-label="Lead registration" className="reg-mobile-tabs mobile-scroll-row flex flex-wrap gap-2 mb-5 border-b border-line pb-3">
+          <div role="tablist" aria-label="Lead registration" className="reg-mobile-tabs mobile-scroll-row flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2 mb-4 md:mb-5 border-0 border-b border-solid border-line pb-2.5 md:pb-3 max-w-full">
             {allowedTabs.map(tab => {
               const isTabActive = !showUploadHistory && activeView === tab.id;
               return (
@@ -3055,7 +3055,7 @@ export default function ClientRegistration({
                   role="tab"
                   aria-selected={isTabActive}
                   onClick={() => { setShowUploadHistory(false); setActiveView(tab.id); }}
-                  className={`px-4 py-2 rounded-lg border text-xs sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  className={`shrink-0 px-4 py-2 rounded-lg border border-solid text-[13px] md:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                     isTabActive
                       ? 'bg-accent border-accent text-white shadow-xs'
                       : 'bg-canvas border-line text-muted hover:text-ink'
@@ -3071,7 +3071,7 @@ export default function ClientRegistration({
                 role="tab"
                 aria-selected={showUploadHistory}
                 onClick={() => setShowUploadHistory(true)}
-                className={`px-4 py-2 rounded-lg border text-xs sm:text-sm font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                className={`shrink-0 px-4 py-2 rounded-lg border border-solid text-[13px] md:text-sm font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   showUploadHistory
                     ? 'bg-accent border-accent text-white shadow-xs'
                     : 'bg-canvas border-line text-muted hover:text-ink'
@@ -3159,7 +3159,7 @@ export default function ClientRegistration({
                 <h3 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
                   <FileText size={20} className="text-accent shrink-0" /> Saved Registration Drafts
                 </h3>
-                <p className="m-0 mt-1 text-sm text-muted">
+                <p className="hidden md:block m-0 mt-1 text-sm text-muted">
                   Incomplete/adhoore client forms saved for data entry completion. Resume any draft to verify and register to report.
                 </p>
               </div>
@@ -3179,11 +3179,11 @@ export default function ClientRegistration({
 
                 {/* Tarika A vs Tarika B Scope Toggle (for authorized users with can_view_all_drafts power) */}
                 {canViewAllDrafts && (
-                  <div className="crm-saas-pill-track">
+                  <div className="crm-saas-pill-track flex max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
                     <button
                       type="button"
                       onClick={() => { setDraftViewFilter('all'); setDraftPage(1); }}
-                      className={`px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer tabular-nums transition-colors ${
+                      className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border-0 text-[12px] md:text-xs cursor-pointer tabular-nums transition-colors ${
                         draftViewFilter === 'all'
                           ? 'font-bold bg-surface text-accent shadow-xs'
                           : 'font-medium bg-transparent text-muted hover:text-ink'
@@ -3194,7 +3194,7 @@ export default function ClientRegistration({
                     <button
                       type="button"
                       onClick={() => { setDraftViewFilter('my'); setDraftPage(1); }}
-                      className={`px-3 py-1.5 rounded-lg border-0 text-xs cursor-pointer tabular-nums transition-colors ${
+                      className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border-0 text-[12px] md:text-xs cursor-pointer tabular-nums transition-colors ${
                         draftViewFilter === 'my'
                           ? 'font-bold bg-surface text-accent shadow-xs'
                           : 'font-medium bg-transparent text-muted hover:text-ink'

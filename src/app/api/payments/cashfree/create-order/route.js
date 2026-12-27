@@ -7,6 +7,7 @@ import { requestOwnRenewalProforma } from '@/app/actions/saasSubscription';
 import {
   createCashfreeOrder,
   deterministicUuid,
+  fetchCashfreeOrder,
   formatCashfreeOrderId,
   getCashfreeConfigStatus,
   isValidIndianMobile,
@@ -97,19 +98,58 @@ export async function POST(request) {
       const origin = resolvePublicOrigin(request);
       const { error: claimErr } = await admin.rpc('saas_claim_gateway_checkout', {p_id:checkout.id,p_tenant:rawTenantId});
       if (claimErr) return NextResponse.json({success:false,error:claimErr.message},{status:409});
-      const merchantOrderId = 'SPC_' + checkout.id.replace(/-/g, '');
-      const {data:prior,error:lookupError}=await admin.from('payment_gateway_orders')
-        .select('merchant_order_id,status,environment,cf_order_id,payment_session_id')
-        .eq('tenant_id',rawTenantId).eq('checkout_id',checkout.id).maybeSingle();
+      const { data: priorRowsRaw, error: lookupError } = await admin.from('payment_gateway_orders')
+        .select('id,merchant_order_id,status,environment,cf_order_id,payment_session_id,created_at')
+        .eq('tenant_id', rawTenantId)
+        .eq('checkout_id', checkout.id)
+        .order('created_at', { ascending: false });
       if (lookupError) throw lookupError;
-      if (prior) {
-        if (prior.environment!==config.env || !['CREATED','PENDING','FAILED'].includes(prior.status)) {
-          return NextResponse.json({success:false,error:'Check the existing payment before retrying.'},{status:409});
-        }
-        return NextResponse.json({success:true,reused:true,checkoutId:checkout.id,orderId:prior.merchant_order_id,
-          cfOrderId:prior.cf_order_id,paymentSessionId:prior.payment_session_id,checkoutMode:config.checkoutMode,
-          env:config.env,amount:totalRupees,amountPaise:totalPaise,purpose:checkout.purchase_kind},{headers:{'Cache-Control':'no-store'}});
+      const priorRows = Array.isArray(priorRowsRaw) ? priorRowsRaw : [];
+      if (priorRows.some(r => ['PAID', 'NEEDS_MANUAL_REVIEW'].includes(r.status))) {
+        return NextResponse.json({ success: false, error: 'Check the existing payment before retrying.' }, { status: 409 });
       }
+      const latest = priorRows[0] || null;
+      if (latest && ['CREATED', 'PENDING'].includes(latest.status)) {
+        if (latest.environment !== config.env) {
+          return NextResponse.json({ success: false, error: 'Check the existing payment before retrying.' }, { status: 409 });
+        }
+        let cfLiveStatus = '';
+        try {
+          const live = await fetchCashfreeOrder(latest.merchant_order_id);
+          cfLiveStatus = String(live?.order_status || '').toUpperCase();
+        } catch {
+          cfLiveStatus = '';
+        }
+        if (cfLiveStatus === 'PAID') {
+          return NextResponse.json({ success: false, error: 'Payment was already received on this order. Please click Verify Payment.' }, { status: 409 });
+        }
+        if (cfLiveStatus === 'EXPIRED' || cfLiveStatus === 'TERMINATED') {
+          await admin.from('payment_gateway_orders')
+            .update({ status: 'EXPIRED', updated_at: new Date().toISOString() })
+            .eq('id', latest.id)
+            .in('status', ['CREATED', 'PENDING']);
+        } else if (latest.payment_session_id) {
+          return NextResponse.json({
+            success: true,
+            reused: true,
+            checkoutId: checkout.id,
+            orderId: latest.merchant_order_id,
+            cfOrderId: latest.cf_order_id,
+            paymentSessionId: latest.payment_session_id,
+            checkoutMode: config.checkoutMode,
+            env: config.env,
+            amount: totalRupees,
+            amountPaise: totalPaise,
+            purpose: checkout.purchase_kind,
+          }, { headers: { 'Cache-Control': 'no-store' } });
+        }
+      }
+      if (priorRows.length >= 5) {
+        return NextResponse.json({ success: false, error: 'Maximum payment retry attempts reached for this quotation. Please generate a fresh checkout quote.' }, { status: 429 });
+      }
+      const attemptNumber = priorRows.length + 1;
+      const baseOrderId = 'SPC_' + checkout.id.replace(/-/g, '');
+      const merchantOrderId = attemptNumber === 1 ? baseOrderId : `${baseOrderId}_R${attemptNumber}`;
       const idempotencyRequestId = deterministicUuid(`CF_M3:${rawTenantId}:${checkout.id}:${merchantOrderId}`);
       const returnUrl = `${origin}/settings/subscription_billing?cf_order_id={order_id}&checkout_id=${checkout.id}`;
       const notifyUrl = origin.startsWith('https://') ? `${origin}/api/payments/cashfree/webhook` : '';

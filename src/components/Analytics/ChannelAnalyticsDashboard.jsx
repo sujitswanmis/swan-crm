@@ -749,7 +749,7 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
       <header className={styles.header} title={scopeTooltip}>
         <div className={styles.toolbar} role="group" aria-label="Analytics quick tools">
           <div className={styles.toolbarLeft}>
-            <div className={styles.workScope} role="group" aria-label="Work scope">
+            <div className={styles.workScope + ' no-scrollbar'} role="group" aria-label="Work scope">
               <button type="button" aria-pressed={workScope === 'mine'} onClick={() => changeScope('mine')}>
                 <User size={13} aria-hidden="true" /> My Work
               </button>

@@ -306,7 +306,7 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
     <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
       <div>
         <h3 className="m-0 text-base font-bold text-ink">{teamView ? 'Team Leave Applications' : 'My Leave Applications'}</h3>
-        <p className="m-0 mt-1 text-xs text-muted">Track and manage submitted leave applications and approval statuses</p>
+        <p className="hidden md:block m-0 mt-1 text-xs text-muted">Track and manage submitted leave applications and approval statuses</p>
       </div>
       {((!hideRefresh && onRefresh) || !hideViewToggle) && (
         <div className="flex items-center gap-2 flex-wrap ml-auto">
@@ -5144,7 +5144,7 @@ export default function AttendanceModule({
 
       {/* Bar 2: Row 1 = Tabs ONLY (zero scrollbar), Row 2 = Contextual Search & Filters */}
       <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
-        <div className={attendanceStyles.tabs}>
+        <div className={`${attendanceStyles.tabs} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-md:[&>button]:flex-none!`}>
           {visibleTabs.some(t => t.id === 'my_attendance') && (
             <button
               type="button"
@@ -5332,7 +5332,7 @@ export default function AttendanceModule({
             </div>
 
             <div className="flex items-center flex-wrap gap-1.5 shrink-0">
-              <div className={`${attendanceStyles.reportTabs} inline-flex items-center gap-1 bg-canvas p-0.5 rounded-lg border border-solid border-line`}>
+              <div className={`${attendanceStyles.reportTabs} inline-flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-w-full items-center gap-1 bg-canvas p-0.5 rounded-lg border border-solid border-line`}>
                 <button
                   type="button"
                   aria-pressed={hodApprovalSubTab === 'regularization'}
@@ -6118,34 +6118,34 @@ export default function AttendanceModule({
           {/* Monthly Attendance KPIs & History Matrix */}
           <div className="crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
             {/* KPI Summary Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 sm:gap-2 mb-2.5 sm:mb-3 lux-stagger">
-              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">DAYS PRESENT</span>
-                <span className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{historySummary.totalPresent || 0}</span>
+            <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 md:gap-2 mb-2.5 md:mb-3 lux-stagger">
+              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">DAYS PRESENT</span>
+                <span className="text-base md:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{historySummary.totalPresent || 0}</span>
               </div>
-              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">ABSENT</span>
-                <span className="text-lg font-extrabold text-red-600 dark:text-red-400 tabular-nums">{historySummary.totalAbsent || 0}</span>
+              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">ABSENT</span>
+                <span className="text-base md:text-lg font-extrabold text-red-600 dark:text-red-400 tabular-nums">{historySummary.totalAbsent || 0}</span>
               </div>
-              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">HALF DAYS</span>
-                <span className="text-lg font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{historySummary.totalHalfDay || 0}</span>
+              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">HALF DAYS</span>
+                <span className="text-base md:text-lg font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{historySummary.totalHalfDay || 0}</span>
               </div>
-              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">LATE IN</span>
-                <span className="text-lg font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{historySummary.totalLate || 0}</span>
+              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">LATE IN</span>
+                <span className="text-base md:text-lg font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{historySummary.totalLate || 0}</span>
               </div>
-              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">MISSED PUNCH</span>
-                <span className="text-lg font-extrabold text-red-500 dark:text-red-400 tabular-nums">{historySummary.totalMissedPunches || 0}</span>
+              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">MISSED PUNCH</span>
+                <span className="text-base md:text-lg font-extrabold text-red-500 dark:text-red-400 tabular-nums">{historySummary.totalMissedPunches || 0}</span>
               </div>
-              <div className="p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
-                <span className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{historySummary.totalRegularized || 0}</span>
+              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
+                <span className="text-base md:text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{historySummary.totalRegularized || 0}</span>
               </div>
-              <div className="col-span-2 sm:col-span-1 p-2 sm:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-[10.5px] text-muted block font-semibold tracking-wide">TOTAL HOURS</span>
-                <span className="text-lg font-extrabold text-accent tabular-nums">{historySummary.totalHoursFormatted || '0h'}</span>
+              <div className="col-span-2 md:col-span-1 py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
+                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">TOTAL HOURS</span>
+                <span className="text-base md:text-lg font-extrabold text-accent tabular-nums">{historySummary.totalHoursFormatted || '0h'}</span>
               </div>
             </div>
 
@@ -6610,7 +6610,7 @@ export default function AttendanceModule({
           {/* Compact Master View Switcher & Filter Strip */}
           <div className="crm-saas-card px-3 py-2 bg-view-surface rounded-xl border border-solid border-line flex flex-col gap-2">
             <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2">
-              <div className={`${attendanceStyles.reportTabs} inline-flex flex-wrap bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5`}>
+              <div className={`${attendanceStyles.reportTabs} flex md:inline-flex w-full md:w-auto flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5`}>
                 <button
                   type="button"
                   aria-pressed={teamReportView === 'DAILY'}
@@ -6710,7 +6710,7 @@ export default function AttendanceModule({
                   /* Month & Year pickers for Monthly Matrix View */
                   <>
                     <select
-                      className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
+                      className="crm-saas-input flex-1 sm:flex-none min-w-0 max-w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                       value={matrixMonth}
                       onChange={(e) => setMatrixMonth(parseInt(e.target.value, 10))}
                     >
@@ -6733,7 +6733,7 @@ export default function AttendanceModule({
                     </select>
 
                     <select
-                      className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
+                      className="crm-saas-input flex-1 sm:flex-none min-w-0 max-w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                       value={matrixYear}
                       onChange={(e) => setMatrixYear(parseInt(e.target.value, 10))}
                     >
@@ -6746,7 +6746,7 @@ export default function AttendanceModule({
                     <select
                       value={matrixPeriodType}
                       onChange={(e) => setMatrixPeriodType(e.target.value)}
-                      className={`px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
+                      className={`w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
                         matrixPeriodType !== 'FULL_MONTH'
                           ? 'border-accent bg-accent/10 text-accent font-bold'
                           : 'border-line bg-canvas text-ink font-medium'
@@ -6802,7 +6802,7 @@ export default function AttendanceModule({
 
                 {/* Department Filter */}
                 <select
-                  className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
+                  className="crm-saas-input w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                   value={teamMasterDepartment}
                   onChange={(e) => setTeamMasterDepartment(e.target.value)}
                 >
@@ -6818,7 +6818,7 @@ export default function AttendanceModule({
                   <select
                     value={attendanceFilterMode}
                     onChange={(e) => setAttendanceFilterMode(e.target.value)}
-                    className={`px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
+                    className={`w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
                       attendanceFilterMode === 'ACTIVE_PUNCH_ONLY'
                         ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 font-bold'
                         : attendanceFilterMode === 'NO_PUNCH_ONLY'
@@ -6841,13 +6841,13 @@ export default function AttendanceModule({
 
                 {/* 2nd Filter: Employee Search & Selection */}
                 {teamReportView === 'MONTHLY_TIMESHEET' && (
-                  <div className="inline-flex items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1.5 w-full sm:w-auto max-w-full min-w-0">
                     <select
                       value={timesheetEmployeeFilter}
                       onChange={(e) => {
                         setTimesheetEmployeeFilter(e.target.value);
                       }}
-                      className={`px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer max-w-[220px] ${
+                      className={`w-full sm:w-auto max-w-full sm:max-w-[220px] min-w-0 px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
                         timesheetEmployeeFilter !== 'ALL'
                           ? 'border-accent bg-accent/10 text-accent font-bold'
                           : 'border-line bg-canvas text-ink font-medium'
@@ -6888,9 +6888,9 @@ export default function AttendanceModule({
                         ? handleExportMonthlyTimesheetCSV 
                         : handleExportMonthlyMatrixCSV)
                   }
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-semibold cursor-pointer shadow-xs transition-colors"
+                  className="flex-1 sm:flex-none min-w-[140px] sm:min-w-0 max-w-full flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-xs transition-colors"
                 >
-                  <Download size={14} /> {
+                  <Download size={14} className="shrink-0" /> {
                     teamReportView === 'DAILY' 
                       ? (teamStartDate !== teamEndDate ? 'Export Range CSV' : 'Export Daily CSV') 
                       : (teamReportView === 'MONTHLY_TIMESHEET' 
@@ -6903,10 +6903,10 @@ export default function AttendanceModule({
                   <button
                     type="button"
                     onClick={() => handleOpenDirectCorrectionModal(null)}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-accent bg-accent/10 hover:bg-accent/15 text-accent text-[13px] font-semibold cursor-pointer transition-colors"
+                    className="flex-1 sm:flex-none min-w-[140px] sm:min-w-0 max-w-full flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg border border-solid border-accent bg-accent/10 hover:bg-accent/15 text-accent text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors"
                     title="Add Manual Attendance / Direct Correction for Any Employee"
                   >
-                    <Plus size={14} /> Add Manual Attendance
+                    <Plus size={14} className="shrink-0" /> Add Manual Attendance
                   </button>
                 )}
               </div>
@@ -6920,46 +6920,46 @@ export default function AttendanceModule({
           {teamReportView === 'DAILY' && (
             <>
               {/* Summary KPIs */}
-              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 sm:gap-3 lux-stagger">
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
+              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 md:gap-3 lux-stagger">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
                     {teamStartDate !== teamEndDate ? 'TOTAL RECORDS' : 'TOTAL EMPLOYEES'}
                   </span>
-                  <span className="text-xl font-extrabold text-ink tabular-nums">
+                  <span className="text-base md:text-xl font-extrabold text-ink tabular-nums shrink-0">
                     {teamStartDate !== teamEndDate ? teamFilteredSummary.totalRecords : teamFilteredSummary.totalEmployees}
                   </span>
                 </div>
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">PRESENT</span>
-                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{teamFilteredSummary.totalPresent}</span>
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">PRESENT</span>
+                  <span className="text-base md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">{teamFilteredSummary.totalPresent}</span>
                 </div>
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">LATE IN</span>
-                  <span className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{teamFilteredSummary.totalLate}</span>
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">LATE IN</span>
+                  <span className="text-base md:text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">{teamFilteredSummary.totalLate}</span>
                 </div>
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">HALF DAY</span>
-                  <span className="text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{teamFilteredSummary.totalHalfDay}</span>
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">HALF DAY</span>
+                  <span className="text-base md:text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">{teamFilteredSummary.totalHalfDay}</span>
                 </div>
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">ABSENT</span>
-                  <span className="text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums">{teamFilteredSummary.totalAbsent}</span>
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">ABSENT</span>
+                  <span className="text-base md:text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">{teamFilteredSummary.totalAbsent}</span>
                 </div>
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">WEEK OFF</span>
-                  <span className="text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">{teamFilteredSummary.totalWeekOff}</span>
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">WEEK OFF</span>
+                  <span className="text-base md:text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums shrink-0">{teamFilteredSummary.totalWeekOff}</span>
                 </div>
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
-                  <span className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{teamFilteredSummary.totalRegularized}</span>
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">REGULARIZED</span>
+                  <span className="text-base md:text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums shrink-0">{teamFilteredSummary.totalRegularized}</span>
                 </div>
-                <div className="crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">LWP</span>
-                  <span className="text-xl font-extrabold text-yellow-600 dark:text-yellow-400 tabular-nums">{teamFilteredSummary.totalLwp || 0}</span>
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">LWP</span>
+                  <span className="text-base md:text-xl font-extrabold text-yellow-600 dark:text-yellow-400 tabular-nums shrink-0">{teamFilteredSummary.totalLwp || 0}</span>
                 </div>
-                <div className="col-span-2 sm:col-span-1 crm-saas-card p-2.5 sm:p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">CPL</span>
-                  <span className="text-xl font-extrabold text-teal-600 dark:text-teal-400 tabular-nums">{teamFilteredSummary.totalCpl || 0}</span>
+                <div className="col-span-2 md:col-span-1 crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">CPL</span>
+                  <span className="text-base md:text-xl font-extrabold text-teal-600 dark:text-teal-400 tabular-nums shrink-0">{teamFilteredSummary.totalCpl || 0}</span>
                 </div>
               </div>
 
@@ -7052,7 +7052,7 @@ export default function AttendanceModule({
                       ) : (
                         mapRows((r, idx) => (
                           <tr key={r.id || `${r.email}_${r.attendance_date}_${idx}`} className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}>
-                            <td className="py-3 px-4 font-bold text-accent font-mono text-[13px] box-border whitespace-nowrap tabular-nums overflow-hidden text-ellipsis align-top" style={{ width: `${teamColWidths.emp_code}px` }} title={r.emp_code || '—'}>
+                            <td className="py-3 px-4 font-bold text-accent font-mono text-[13px] box-border whitespace-nowrap tabular-nums max-md:overflow-visible max-md:text-clip overflow-hidden text-ellipsis align-top" style={{ width: `${teamColWidths.emp_code}px` }} title={r.emp_code || '—'}>
                               {r.emp_code || '—'}
                             </td>
                             <td className="py-3 px-4 font-semibold text-ink box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.emp_name}px` }} title={r.emp_name}>
@@ -7118,39 +7118,39 @@ export default function AttendanceModule({
             <div className="flex flex-col gap-5">
               {leaveReportError && <div role="alert" className="p-3 text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-solid border-amber-500/25 rounded-lg text-xs font-medium">{leaveReportError}</div>}
               {/* KPI Summary Cards */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 lux-stagger">
-                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line">
+              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-4 lux-stagger">
+                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line">
                   <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Employees</div>
-                  <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums">
+                  <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 md:mt-1 tabular-nums">
                     {teamLeaveReportData?.kpis?.totalEmployees ?? 0}
                   </div>
                 </div>
-                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-emerald-600">
+                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-emerald-600">
                   <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Leaves Availed</div>
-                  <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                  <div className="text-lg md:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 md:mt-1 tabular-nums">
                     {teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} <span className="text-xs font-medium text-muted">days</span>
                   </div>
                 </div>
-                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-amber-500">
+                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-amber-500">
                   <div className="text-xs text-muted font-semibold uppercase tracking-wide">Pending Approvals</div>
-                  <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+                  <div className="text-lg md:text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5 md:mt-1 tabular-nums">
                     {teamLeaveReportData?.kpis?.pendingApprovals ?? 0}
                   </div>
                 </div>
-                <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-indigo-600">
+                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-indigo-600">
                   <div className="text-xs text-muted font-semibold uppercase tracking-wide">Active CPL Pool</div>
-                  <div className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
+                  <div className="text-lg md:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5 md:mt-1 tabular-nums">
                     {teamLeaveReportData?.kpis?.activeCplPool ?? 0} <span className="text-xs font-medium text-muted">days</span>
                   </div>
                 </div>
               </div>
 
               {/* Action & Export Bar */}
-              <div data-panel-toolbar="" className="crm-saas-card px-5 py-4 bg-view-surface rounded-2xl border border-solid border-line flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div data-panel-toolbar="" className="crm-saas-card px-3 py-2.5 md:px-5 md:py-4 bg-view-surface rounded-2xl border border-solid border-line flex flex-wrap items-center justify-between gap-2 md:gap-3">
+                <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                   {/* Department Filter */}
                   <select
-                    className="crm-saas-input px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
+                    className="crm-saas-input w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
                     value={leaveReportDept}
                     onChange={(e) => {
                       setLeaveReportDept(e.target.value);
@@ -7163,10 +7163,10 @@ export default function AttendanceModule({
                   </select>
 
                   {/* Search Input */}
-                  <div className="relative">
+                  <div className="relative w-full sm:w-auto">
                     <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                     <input
-                      className="crm-saas-input py-2 pr-3 pl-8 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none w-[200px]"
+                      className="crm-saas-input py-2 pr-3 pl-8 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none w-full sm:w-[200px]"
                       type="text"
                       placeholder="Search employee or code..."
                       value={leaveReportSearch}
@@ -7420,12 +7420,12 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_MATRIX' && (
             <>
               {/* Monthly Matrix Summary KPIs */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3 lux-stagger">
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
+              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 md:gap-3 lux-stagger">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
                     {attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'ATTENDANCE LAGANE WALE' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'BINA ATTENDANCE WALE' : 'TOTAL EMPLOYEES')}
                   </span>
-                  <span className={`text-xl font-extrabold tabular-nums ${attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'text-emerald-600 dark:text-emerald-400' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'text-red-600 dark:text-red-400' : 'text-ink')}`}>
+                  <span className={`text-base md:text-xl font-extrabold tabular-nums shrink-0 ${attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'text-emerald-600 dark:text-emerald-400' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'text-red-600 dark:text-red-400' : 'text-ink')}`}>
                     {filteredMatrixRows.length}
                     {attendanceFilterMode !== 'ALL' && (
                       <span className="text-[13px] font-semibold text-muted ml-1.5">
@@ -7434,39 +7434,39 @@ export default function AttendanceModule({
                     )}
                   </span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
                     {monthlyMatrixData?.periodDays && monthlyMatrixData.periodDays !== monthlyMatrixData.daysInMonth 
                       ? `DAYS IN PERIOD (${monthlyMatrixData.startDay || 1}-${monthlyMatrixData.endDay || 15})`
                       : 'DAYS IN MONTH'}
                   </span>
-                  <span className="text-xl font-extrabold text-accent tabular-nums">
+                  <span className="text-base md:text-xl font-extrabold text-accent tabular-nums shrink-0">
                     {monthlyMatrixData?.periodDays || monthlyMatrixData?.daysInMonth || new Date(matrixYear, matrixMonth, 0).getDate()}
                   </span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">WORKING DAYS</span>
-                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">WORKING DAYS</span>
+                  <span className="text-base md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                     {(monthlyMatrixData?.monthDates || []).filter(d => !d.isSunday && !d.isHoliday).length}
                   </span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">SUNDAYS / OFF DAYS</span>
-                  <span className="text-xl font-extrabold text-muted tabular-nums">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">SUNDAYS / OFF DAYS</span>
+                  <span className="text-base md:text-xl font-extrabold text-muted tabular-nums shrink-0">
                     {(monthlyMatrixData?.monthDates || []).filter(d => d.isSunday).length}
                   </span>
                 </div>
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">OFFICIAL HOLIDAYS</span>
-                  <span className="text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
+                <div className="col-span-2 md:col-span-1 crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">OFFICIAL HOLIDAYS</span>
+                  <span className="text-base md:text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
                     {monthlyMatrixData?.summary?.totalHolidaysCount ?? (monthlyMatrixData?.monthDates || []).filter(d => d.isHoliday).length}
                   </span>
                 </div>
               </div>
 
               {/* Legend Bar & Sunday Policy Explanation */}
-              <div className="crm-saas-card flex flex-col gap-2.5 px-4 py-3.5 bg-surface rounded-xl border border-solid border-line text-xs">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="crm-saas-card flex flex-col gap-2.5 px-3 py-2 md:px-4 md:py-3.5 bg-surface rounded-xl border border-solid border-line text-xs">
+                <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2.5 md:gap-3">
                   <span className="font-bold text-muted">Status Key:</span>
                   <span className="inline-flex items-center gap-1">
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">P</span> Present
@@ -7493,7 +7493,7 @@ export default function AttendanceModule({
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">H-P</span> Holiday Work
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-dashed border-line text-muted text-[11px]">
+                <div className="hidden md:flex flex-wrap items-center gap-4 pt-2 border-t border-dashed border-line text-muted text-[11px]">
                   <span className="font-bold text-accent inline-flex items-center gap-1">
                     <span className="material-symbols-outlined text-[15px]">policy</span> Sunday Rules Active:
                   </span>
@@ -7558,7 +7558,7 @@ export default function AttendanceModule({
                             key={row.email || idx} 
                             className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                           >
-                            <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums whitespace-nowrap overflow-hidden text-ellipsis" title={row.emp_id || '—'}>
+                            <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums whitespace-nowrap max-md:overflow-visible max-md:text-clip overflow-hidden text-ellipsis" title={row.emp_id || '—'}>
                               {row.emp_id || '—'}
                             </td>
                             <td className="py-2 px-3 font-semibold text-ink text-left sticky bg-surface z-[2] min-w-[175px]" style={{ left: grid.width('employee') }}>
@@ -7685,65 +7685,65 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_TIMESHEET' && (
             <>
               {/* Summary KPIs */}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-3 lux-stagger">
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">TOTAL EMPLOYEES</span>
-                  <span className="text-xl font-extrabold text-ink tabular-nums">
+              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 md:gap-3 lux-stagger">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">TOTAL EMPLOYEES</span>
+                  <span className="text-base md:text-xl font-extrabold text-ink tabular-nums shrink-0">
                     {timesheetSummary.totalEmployees}
                   </span>
-                  <span className="text-[11px] text-muted block tabular-nums">
+                  <span className="hidden md:block text-[11px] text-muted tabular-nums">
                     ({timesheetSummary.totalEntries} Day Entries)
                   </span>
                 </div>
 
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
                     {monthlyMatrixData?.periodDays ? `DAYS IN PERIOD (${monthlyMatrixData?.startDay || 1}-${monthlyMatrixData?.endDay || 15})` : 'DAYS IN MONTH'}
                   </span>
-                  <span className="text-xl font-extrabold text-accent tabular-nums">
+                  <span className="text-base md:text-xl font-extrabold text-accent tabular-nums shrink-0">
                     {timesheetSummary.periodDays}
                   </span>
                 </div>
 
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">TOTAL WORKING HOURS</span>
-                  <span className="text-xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">TOTAL WORKING HOURS</span>
+                  <span className="text-base md:text-xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums shrink-0">
                     {timesheetSummary.totalHoursFormatted}
                   </span>
                 </div>
 
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">PRESENT DAYS</span>
-                  <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">PRESENT DAYS</span>
+                  <span className="text-base md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                     {timesheetSummary.presentCount}
                   </span>
                 </div>
 
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">HALF DAY / SL</span>
-                  <span className="text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">HALF DAY / SL</span>
+                  <span className="text-base md:text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">
                     {timesheetSummary.halfDayCount}
                   </span>
                 </div>
 
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">WEEK OFF / HOLIDAY</span>
-                  <span className="text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">
+                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">WEEK OFF / HOLIDAY</span>
+                  <span className="text-base md:text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
                     {timesheetSummary.weekOffCount + timesheetSummary.holidayCount}
                   </span>
                 </div>
 
-                <div className="crm-saas-card p-3.5 rounded-xl bg-surface border border-solid border-line text-center">
-                  <span className="text-[11px] text-muted block font-semibold tracking-wide">ABSENT</span>
-                  <span className="text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums">
+                <div className="col-span-2 md:col-span-1 crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
+                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">ABSENT</span>
+                  <span className="text-base md:text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">
                     {timesheetSummary.absentCount}
                   </span>
                 </div>
               </div>
 
               {/* Status Guide & Instructions */}
-              <div className="crm-saas-card bg-surface rounded-xl px-4 py-3 border border-solid border-line flex flex-col gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-3.5">
+              <div className="crm-saas-card bg-surface rounded-xl px-3 py-2 md:px-4 md:py-3 border border-solid border-line flex flex-col gap-2 text-xs">
+                <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2.5 md:gap-3.5">
                   <span className="font-bold text-ink">Timesheet Key:</span>
                   <span className="inline-flex items-center gap-1">
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">P</span> Present (Duration + In/Out)
@@ -7764,7 +7764,7 @@ export default function AttendanceModule({
                     <span className="px-1.5 py-0.5 rounded bg-red-500/15 text-red-700 dark:text-red-300 font-bold">A</span> Absent
                   </span>
                 </div>
-                <div className="text-muted text-[11px] flex items-center gap-1.5">
+                <div className="hidden md:flex text-muted text-[11px] items-center gap-1.5">
                   <Sparkles size={13} className="text-accent shrink-0" />
                   <span>Har date column mein <strong>In &amp; Out Punch Timestamps</strong> aur <strong>Daily Duration</strong> display ho raha hai. Kisi bhi date cell par click karke direct <strong>Sahi Karein</strong> (Punch Correction) modal open karein.</span>
                 </div>
@@ -7848,7 +7848,7 @@ export default function AttendanceModule({
                               key={row.email || idx} 
                               className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                             >
-                              <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums whitespace-nowrap overflow-hidden text-ellipsis" title={row.emp_id || '—'}>
+                              <td className="py-2 px-3 font-bold text-accent tracking-wide text-left sticky left-0 bg-surface z-[2] tabular-nums whitespace-nowrap max-md:overflow-visible max-md:text-clip overflow-hidden text-ellipsis" title={row.emp_id || '—'}>
                                 {row.emp_id || '—'}
                               </td>
                               <td className="py-2 px-3 font-semibold text-ink text-left sticky bg-surface z-[2] min-w-[175px]" style={{ left: grid.width('employee') }}>
@@ -8131,7 +8131,7 @@ export default function AttendanceModule({
                     {activeShiftsList.length} {activeShiftsList.length === 1 ? 'Shift' : 'Shifts'} Registered
                   </span>
                 </div>
-                <p className="text-xs text-muted m-0 mt-1">
+                <p className="hidden md:block text-xs text-muted m-0 mt-1">
                   {tenantShiftPolicy?.company_name || selectedShiftPolicyCompany} • Plant: {selectedShiftPolicyBranch}. Click any row to view its penalty matrix or click Edit to modify.
                 </p>
               </div>
@@ -8356,7 +8356,7 @@ export default function AttendanceModule({
           </div>
 
           {/* Policy Notes / Guidelines */}
-          <div className="crm-saas-card card px-6 py-5 bg-blue-500/6 border border-solid border-blue-500/20 rounded-2xl">
+          <div className="hidden md:block crm-saas-card card px-6 py-5 bg-blue-500/6 border border-solid border-blue-500/20 rounded-2xl">
             <div className="flex items-center gap-2 mb-2 text-accent font-bold text-sm">
               <Info size={18} /> Important Policy Notes
             </div>
@@ -8685,7 +8685,7 @@ export default function AttendanceModule({
                       <Settings size={18} className="text-accent" />
                       <div>
                         <h3 className="text-sm font-bold m-0 text-ink">Leave Policy &amp; Quota Settings ({selectedLeaveCompany} • {selectedLeaveBranch})</h3>
-                        <p className="text-[11.5px] text-muted m-0">
+                        <p className="hidden md:block text-[11.5px] text-muted m-0">
                           Annual quotas, EL 1-year lock-in, CPL rules &amp; weekly attendance policy
                         </p>
                       </div>
@@ -9161,7 +9161,7 @@ export default function AttendanceModule({
                   </span>
                 </label>
               </div>
-              <p className="text-xs text-muted m-0 leading-relaxed">
+              <p className="hidden md:block text-xs text-muted m-0 leading-relaxed">
                 When enabled, mobile & browser check-ins are verified against the physical GPS perimeter of configured office campuses.
               </p>
             </div>

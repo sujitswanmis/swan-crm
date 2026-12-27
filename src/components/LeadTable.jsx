@@ -21,6 +21,7 @@ import { logAuditAction } from '@/app/actions/audit';
 import { enqueueOfflineAction, canPerformOfflineAction, upsertLeadsLocally, matchesLeadPreviewStage, markLeadStartupTiming, showSyncToast } from '@/utils/offlineSync';
 import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, normalizeCityName, cleanContactFieldForSave } from '@/utils/dataSanitizer';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import Papa from 'papaparse';
 import { sendLeadToParty } from '@/app/actions/partyHandoff';
@@ -192,6 +193,23 @@ const extractStatusFromNoteText = (noteText) => {
 function tileMessagePhone(lead) {
   return [lead.phone, lead.business_contact_1, lead.business_contact_2, lead.business_alt_1,
     lead.business_alt_2, lead.mobile, lead.contact_no_2].find(n => typeof n === 'string' && n.trim())?.trim();
+}
+
+function isEmptyTileValue(val) {
+  const str = String(val ?? '').trim();
+  return !str || str === '—' || str === '-' || /^(null|undefined)$/i.test(str);
+}
+
+function formatLeadStatusDisplay(status) {
+  const raw = String(status ?? '').trim();
+  if (!raw) return 'New';
+  return raw
+    .replace(/^\d+;\d+>/, '')
+    .replace(/^\d+>/, '')
+    .split('>')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .join(' › ') || 'New';
 }
 
 const businessSlots = [
@@ -4300,7 +4318,7 @@ export default function LeadTable({
           }
         };
         return (
-          <div className="lead-data-chips flex flex-wrap items-center gap-1.5 border-b border-solid border-line bg-surface px-3 py-2">
+          <div className="lead-data-chips no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-wrap items-center gap-1.5 border-b border-solid border-line bg-surface px-3 py-2">
             {chips.map(chip => {
               const active = quickFilter === chip.id;
               const chipCount = quickFilterCounts[chip.id] ?? 0;
@@ -4384,6 +4402,12 @@ export default function LeadTable({
                   const isLeadInS08 = Boolean(lead.status && (lead.status.startsWith('8;') || lead.status.startsWith('08') || lead.status.toLowerCase().includes('transfer to party')));
                   const isLeadPendingTransfer = Boolean(isLeadInS08 && lead.status.toLowerCase().includes('pending'));
                   const isLeadFrozen = Boolean(isLeadInS08 && !isLeadPendingTransfer);
+                  const optionalTileFields = [
+                    { key: 'source_name', label: 'Source Name', value: lead.source_name, numeric: false },
+                    { key: 'investment', label: 'Investment Size', value: lead.investment, numeric: true },
+                    { key: 'buying_timeline', label: 'Buying Timeline', value: lead.buying_timeline, numeric: false }
+                  ];
+                  const emptyOptionalTileFields = optionalTileFields.filter(f => isEmptyTileValue(f.value));
 
                   return (
                     <div
@@ -4402,13 +4426,13 @@ export default function LeadTable({
                                 e.stopPropagation();
                                 openLeadFromTable(lead, 'edit');
                               }}
-                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-solid border-line bg-canvas px-2 py-0.5 text-[0.74rem] font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/10"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-solid border-line bg-canvas px-2 py-0.5 text-[12px] md:text-[0.74rem] font-semibold text-accent transition-colors hover:border-accent hover:bg-accent/10"
                               title="Edit Lead Registration"
                             >
                               ✏️ Edit
                             </button>
                           )}
-                          <h4 className="m-0 flex-1 truncate text-[1.05rem] font-bold text-ink" title={lead.company || lead.name}>
+                          <h4 className="m-0 flex-1 truncate text-[15px] md:text-[1.05rem] font-bold text-ink" title={lead.company || lead.name}>
                             {lead.company || lead.name || 'Unnamed Business'}
                           </h4>
                         </div>
@@ -4418,27 +4442,30 @@ export default function LeadTable({
                     {/* Meta Row: ID -> Date -> Business Type -> Priority */}
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       {lead.is_offline_pending && (
-                        <span className="inline-flex items-center gap-1 rounded border border-solid border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[0.72rem] font-bold text-amber-700 dark:text-amber-300" title="Saved on device, waiting for internet to sync">
+                        <span className="inline-flex items-center gap-1 rounded border border-solid border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[12px] md:text-[0.72rem] font-bold text-amber-700 dark:text-amber-300" title="Saved on device, waiting for internet to sync">
                           ⏳ Pending Sync
                         </span>
                       )}
                       {lead.lead_ref_id && (
-                        <span className="rounded border border-solid border-line bg-canvas px-1.5 py-0.5 font-mono text-[0.72rem] font-semibold text-ink tabular-nums">
-                          ID: {lead.lead_ref_id}
-                        </span>
+                        <>
+                          <MobileCopyId value={lead.lead_ref_id} prefix="ID: " className="md:hidden" />
+                          <span className="hidden md:inline rounded border border-solid border-line bg-canvas px-1.5 py-0.5 font-mono text-[0.72rem] font-semibold text-ink tabular-nums">
+                            ID: {lead.lead_ref_id}
+                          </span>
+                        </>
                       )}
                       {lead.lead_date && (
-                        <span className="rounded border border-solid border-line bg-canvas px-1.5 py-0.5 text-[0.72rem] text-muted tabular-nums">
+                        <span className="rounded border border-solid border-line bg-canvas px-1.5 py-0.5 text-[12px] md:text-[0.72rem] text-muted tabular-nums">
                           📅 {lead.lead_date}
                         </span>
                       )}
                       {lead.business_type && (
-                        <span className="rounded border border-solid border-line bg-canvas px-2 py-0.5 text-[0.72rem] font-semibold text-muted">
+                        <span className="rounded border border-solid border-line bg-canvas px-2 py-0.5 text-[12px] md:text-[0.72rem] font-semibold text-muted">
                           🏷️ {lead.business_type}
                         </span>
                       )}
                       {lead.priority && (
-                        <span className={`rounded border border-solid px-2 py-0.5 text-[0.72rem] font-semibold ${
+                        <span className={`rounded border border-solid px-2 py-0.5 text-[12px] md:text-[0.72rem] font-semibold ${
                           String(lead.priority).toLowerCase().includes('high')
                             ? 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'
                             : 'border-line bg-canvas text-muted'
@@ -4450,7 +4477,7 @@ export default function LeadTable({
                   </div>
 
                   {messagePhone && (
-                    <div className="flex flex-wrap items-center gap-2" onClick={e => e.stopPropagation()}>
+                    <div className="hidden md:flex flex-wrap items-center gap-2" onClick={e => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => setWhatsappModalLead({ ...lead, phone: messagePhone })}
@@ -4471,21 +4498,21 @@ export default function LeadTable({
                   )}
 
                   {/* Grid details: Assigned To / Last Status, Lead Source / Source Name, Investment Size / Buying Timeline */}
-                  <div className="my-0.5 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2 border-0 border-y border-solid border-line py-2.5 text-[0.8rem] text-muted">
-                    <div>
-                      <span className="block text-[0.74rem] text-muted">Assigned To</span>
+                  <div className="my-0.5 grid grid-cols-2 gap-x-3 gap-y-2 border-0 border-y border-solid border-line py-2 md:py-2.5 text-[13px] md:text-[0.8rem] text-muted">
+                    <div className="col-span-2 md:col-span-1">
+                      <span className="block text-[12px] md:text-[0.74rem] text-muted">Assigned To</span>
                       <LeadAssigneeDisplayCell info={{ getValue: () => lead.assigned_to, row: { original: lead }, table }} />
                     </div>
 
                     <div>
-                      <span className="block text-[0.74rem] text-muted">Last Status</span>
+                      <span className="block text-[12px] md:text-[0.74rem] text-muted">Last Status</span>
                       {lead.last_status === 'Pending New' ? (
-                        <span className="inline-block rounded-full border border-solid border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[0.72rem] font-semibold text-amber-700 dark:text-amber-300">
+                        <span className="inline-block rounded-full border border-solid border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[12px] md:text-[0.72rem] font-semibold text-amber-700 dark:text-amber-300">
                           Pending New
                         </span>
                       ) : (
                         <span
-                          className="inline-block max-w-[140px] truncate rounded-full border border-solid border-black/10 px-2 py-0.5 text-[0.72rem] font-semibold dark:border-white/15"
+                          className="inline-block max-w-[140px] truncate rounded-full border border-solid border-black/10 px-2 py-0.5 text-[12px] md:text-[0.72rem] font-semibold dark:border-white/15"
                           style={{ backgroundColor: `var(--status-${cleanLastClass}-bg, #e2e8f0)`, color: `var(--status-${cleanLastClass}-text, #334155)` }}
                           title={lead.last_status}
                         >
@@ -4494,44 +4521,55 @@ export default function LeadTable({
                       )}
                     </div>
 
-                    {/* Lead Source & Source Name */}
+                    {/* Lead Source & Optional Fields (empty optional fields collapse on mobile behind More Info) */}
                     <div>
-                      <span className="block text-[0.74rem] text-muted">Lead Source</span>
+                      <span className="block text-[12px] md:text-[0.74rem] text-muted">Lead Source</span>
                       <span className="font-semibold text-ink">{lead.source || '—'}</span>
                     </div>
 
-                    <div>
-                      <span className="block text-[0.74rem] text-muted">Source Name</span>
-                      <span className="font-semibold text-ink">{lead.source_name || '—'}</span>
-                    </div>
+                    {optionalTileFields.map(field => {
+                      const isEmpty = isEmptyTileValue(field.value);
+                      return (
+                        <div key={field.key} className={isEmpty ? 'hidden md:block' : undefined}>
+                          <span className="block text-[12px] md:text-[0.74rem] text-muted">{field.label}</span>
+                          <span className={`font-semibold text-ink${field.numeric ? ' tabular-nums' : ''}`}>{field.value || '—'}</span>
+                        </div>
+                      );
+                    })}
 
-                    {/* Investment Size & Buying Timeline */}
-                    <div>
-                      <span className="block text-[0.74rem] text-muted">Investment Size</span>
-                      <span className="font-semibold text-ink tabular-nums">{lead.investment || '—'}</span>
-                    </div>
-
-                    <div>
-                      <span className="block text-[0.74rem] text-muted">Buying Timeline</span>
-                      <span className="font-semibold text-ink">{lead.buying_timeline || '—'}</span>
-                    </div>
+                    {emptyOptionalTileFields.length > 0 && (
+                      <details className="col-span-2 md:hidden group" onClick={e => e.stopPropagation()}>
+                        <summary className="inline-flex cursor-pointer list-none select-none items-center gap-1 py-0.5 text-[12px] font-semibold text-accent [&::-webkit-details-marker]:hidden">
+                          <span>More Info ({emptyOptionalTileFields.length})</span>
+                          <ChevronDown size={13} className="transition-transform group-open:rotate-180" />
+                        </summary>
+                        <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-2 border-0 border-t border-dashed border-line pt-1.5">
+                          {emptyOptionalTileFields.map(field => (
+                            <div key={field.key}>
+                              <span className="block text-[12px] text-muted">{field.label}</span>
+                              <span className={`font-semibold text-ink${field.numeric ? ' tabular-nums' : ''}`}>{field.value || '—'}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
                   </div>
 
                   {/* Lead Status Dropdown or Frozen Badge */}
                   <div className="flex flex-col gap-1" onClick={e => e.stopPropagation()}>
                     <div className="flex items-center justify-between">
-                      <span className="text-[0.72rem] font-semibold text-muted">
+                      <span className="text-[12px] md:text-[0.72rem] font-semibold text-muted">
                         Lead Status
                       </span>
                       {isLeadFrozen && (
-                        <span className="inline-flex items-center gap-1 text-[0.68rem] font-extrabold text-emerald-700 dark:text-emerald-300">
+                        <span className="inline-flex items-center gap-1 text-[12px] md:text-[0.68rem] font-extrabold text-emerald-700 dark:text-emerald-300">
                           🔒 Frozen in S08
                         </span>
                       )}
                     </div>
                     {isLeadFrozen ? (
                       <div
-                        className="flex w-full cursor-default items-center justify-between gap-1.5 rounded-md border border-solid border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[0.78rem] font-bold text-emerald-700 dark:text-emerald-300"
+                        className="flex w-full cursor-default items-center justify-between gap-1.5 rounded-md border border-solid border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[13px] md:text-[0.78rem] font-bold text-emerald-700 dark:text-emerald-300"
                         title="Sales stage is frozen because this lead was transferred to Party Master. Click ✏️ Edit above to update profile."
                       >
                         <span className="flex items-center gap-1.5 truncate">
@@ -4543,7 +4581,7 @@ export default function LeadTable({
                       </div>
                     ) : isLeadPendingTransfer ? (
                       <div
-                        className="flex w-full cursor-default items-center justify-between gap-1.5 rounded-md border border-solid border-amber-500/35 bg-amber-500/15 px-2.5 py-1.5 text-[0.78rem] font-bold text-amber-700 dark:text-amber-300"
+                        className="flex w-full cursor-default items-center justify-between gap-1.5 rounded-md border border-solid border-amber-500/35 bg-amber-500/15 px-2.5 py-1.5 text-[13px] md:text-[0.78rem] font-bold text-amber-700 dark:text-amber-300"
                         title="Lead Won. Waiting for Party Master confirmation below."
                       >
                         <span className="flex items-center gap-1.5 truncate">
@@ -4555,14 +4593,14 @@ export default function LeadTable({
                       </div>
                     ) : (
                       <div
-                        className="w-full cursor-default truncate rounded-md border border-solid border-black/15 px-2.5 py-1.5 text-[0.8rem] font-semibold dark:border-white/15"
+                        className="w-full cursor-default truncate rounded-md border border-solid border-black/15 px-2.5 py-1.5 text-[13px] md:text-[0.8rem] font-semibold dark:border-white/15"
                         style={{
                           backgroundColor: `var(--status-${cleanClass}-bg, #e2e8f0)`,
                           color: `var(--status-${cleanClass}-text, #334155)`
                         }}
                         title={lead.status || 'New'}
                       >
-                        {lead.status || 'New'}
+                        {formatLeadStatusDisplay(lead.status)}
                       </div>
                     )}
                   </div>
@@ -4574,7 +4612,7 @@ export default function LeadTable({
                     const tileEmp = noteSum?.latest_emp_name ?? lead.latest_emp_name;
                     if (!tileRemark) return null;
                     return (
-                      <div className="truncate rounded-md bg-canvas px-2.5 py-1.5 text-[0.78rem] text-muted" title={tileRemark}>
+                      <div className="truncate rounded-md bg-canvas px-2.5 py-1.5 text-[12px] md:text-[0.78rem] text-muted" title={tileRemark}>
                         💬 {tileEmp ? <strong className="text-ink">{tileEmp}: </strong> : null}{tileRemark}
                       </div>
                     );
@@ -4583,20 +4621,33 @@ export default function LeadTable({
                   {/* Action Buttons */}
                   <div className="mt-0.5 flex w-full gap-1.5">
                     <button 
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         setWhatsappModalLead(lead);
                       }}
-                      className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border-0 bg-emerald-500/15 p-2 text-center text-[0.78rem] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
+                      className="flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border-0 bg-emerald-500/15 p-2 text-center text-[13px] md:text-[0.78rem] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/25 dark:text-emerald-300"
                     >
                       💬 WhatsApp
                     </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEmailModalLead(lead);
+                      }}
+                      className="flex md:hidden min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border border-solid border-sky-500/35 bg-sky-500/10 p-2 text-center text-[13px] font-semibold text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+                      title="Send Official Email"
+                    >
+                      ✉️ Email
+                    </button>
                     <button 
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         openLeadProfile(lead, 'history');
                       }}
-                      className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border border-solid border-line bg-surface p-2 text-[0.78rem] font-semibold text-ink transition-colors hover:border-line-strong hover:bg-raised"
+                      className="flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border border-solid border-line bg-surface p-2 text-[13px] md:text-[0.78rem] font-semibold text-ink transition-colors hover:border-line-strong hover:bg-raised"
                       title="Update History & Remarks"
                     >
                       📜 History

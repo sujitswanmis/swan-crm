@@ -157,7 +157,7 @@ export default function EmailDailyDigestPanel({
         gap: '0.85rem',
         borderBottom: '1px solid var(--border-light)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 320px' }}>
+        <div className="flex items-center gap-3 flex-1 min-w-0">
           <div style={{
             width: '38px',
             height: '38px',
@@ -256,7 +256,7 @@ export default function EmailDailyDigestPanel({
       </div>
 
       {/* Dedicated Full-Tab Configuration & Test Controls */}
-      <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1.05rem' }}>
+      <div className="p-3.5 md:p-5 flex flex-col gap-4">
           {notice && (
             <div style={{
               padding: '0.65rem 0.9rem',
@@ -373,7 +373,8 @@ export default function EmailDailyDigestPanel({
                 placeholder="Employee email for test digest..."
                 value={testEmail}
                 onChange={e => setTestEmail(e.target.value)}
-                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', minWidth: '210px' }}
+                className="w-full sm:w-auto sm:min-w-[210px] flex-1"
+                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}
               />
               <select
                 value={testMode}

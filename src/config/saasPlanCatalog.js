@@ -51,7 +51,7 @@ export function createPlanCatalog() {
   return {
     plans: names.map((name, index) => ({
       id: name.toLowerCase().replace('+', '_plus'), name, rate: index === 9 ? 1199 : index * 100 + 99,
-      branches: limits[index], status: 'active', visibility: 'public', badge: '', trial: false,
+      branches: limits[index], status: 'active', visibility: 'public', badge: '', trial: index < 4,
       access: Object.fromEntries(PLAN_FEATURES.map(({ code, tier }) => [code, index + 1 >= tier ? 'included' : 'addon'])),
     })),
     rates: Object.fromEntries(PLAN_FEATURES.map(({ code, rate }) => [code, rate])),

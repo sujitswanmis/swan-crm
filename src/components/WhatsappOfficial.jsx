@@ -61,12 +61,12 @@ function WorkspaceFields({ offices, value, onChange, filter = false, compact = f
   const options = items => items.map(o => ({ branch_code: o.code, branch_name: o.name }));
   const common = filter || (!rule && tenants.some(o => o.code === tenant && o.writable));
   const isInline = filter || compact;
-  const tenantFieldStyle = isInline
-    ? { width: '185px', minWidth: '150px', maxWidth: '210px', flex: '0 0 auto' }
-    : { minWidth: 0, flex: '1 1 210px' };
-  const branchFieldStyle = isInline
-    ? { width: '155px', minWidth: '135px', maxWidth: '185px', flex: '0 0 auto' }
-    : { minWidth: 0, flex: '1 1 210px' };
+  const tenantFieldClass = isInline
+    ? 'w-full sm:w-[185px] sm:min-w-[150px] sm:max-w-[210px] min-w-0 shrink-0'
+    : 'w-full sm:w-auto min-w-0 sm:flex-[1_1_210px]';
+  const branchFieldClass = isInline
+    ? 'w-full sm:w-[155px] sm:min-w-[135px] sm:max-w-[185px] min-w-0 shrink-0'
+    : 'w-full sm:w-auto min-w-0 sm:flex-[1_1_210px]';
   const triggerStyle = isInline
     ? { height: '38px', minHeight: '38px', padding: '0.15rem 0.55rem', borderRadius: '9px' }
     : undefined;
@@ -94,7 +94,7 @@ function WorkspaceFields({ offices, value, onChange, filter = false, compact = f
         <UniversalBranchSelect
           label=""
           title="TENANT"
-          style={tenantFieldStyle}
+          className={tenantFieldClass}
           triggerStyle={triggerStyle}
           branches={options(tenants)}
           value={tenant}
@@ -109,7 +109,7 @@ function WorkspaceFields({ offices, value, onChange, filter = false, compact = f
           <UniversalBranchSelect
             label=""
             title="BRANCH / OFFICE"
-            style={branchFieldStyle}
+            className={branchFieldClass}
             triggerStyle={triggerStyle}
             branches={options(branches)}
             value={selected?.branch ? value : ''}
@@ -129,13 +129,13 @@ function WorkspaceFields({ offices, value, onChange, filter = false, compact = f
   }
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0, gap: 10, flex: '1 1 450px' }}>
+    <div className="flex flex-wrap min-w-0 gap-2.5 w-full md:flex-[1_1_450px]">
       {tenants.length ? (
         <>
           <UniversalBranchSelect
             label={credentials ? 'Headquarters' : 'Tenant'}
             title="TENANT"
-            style={tenantFieldStyle}
+            className={tenantFieldClass}
             branches={options(tenants)}
             value={tenant}
             disabled={lockTenant || tenants.length === 1}
@@ -149,7 +149,7 @@ function WorkspaceFields({ offices, value, onChange, filter = false, compact = f
             <UniversalBranchSelect
               label="Branch / Office"
               title="BRANCH / OFFICE"
-              style={branchFieldStyle}
+              className={branchFieldClass}
               branches={options(branches)}
               value={selected?.branch ? value : ''}
               allowAll={common}
@@ -159,7 +159,7 @@ function WorkspaceFields({ offices, value, onChange, filter = false, compact = f
               onChange={code => onChange(code || tenant)}
             />
           ) : (
-            <span style={{ ...statusPillStyle, ...branchFieldStyle, alignSelf: 'flex-end' }}>
+            <span className={branchFieldClass} style={{ ...statusPillStyle, alignSelf: 'flex-end' }}>
               {tenant ? (common ? 'All Branches' : 'No active branches') : 'Select tenant for branches'}
             </span>
           )}
@@ -2171,7 +2171,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       )}
       
       {/* Enterprise B2B SaaS Segmented Sub-Tab Navigation */}
-      <CRMTabs id="wa-official" label="WhatsApp Official pages" items={visibleTabs} value={activeTab} onChange={handleTabChange} />
+      <CRMTabs id="wa-official" label="WhatsApp Official pages" items={visibleTabs} value={activeTab} onChange={handleTabChange} className="flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap" />
       <CRMTabPanel tabsId="wa-official" value={activeTab}>
       {operationsTab && opPermissions.view === true && (() => {
         const opDescriptions = {
@@ -2184,18 +2184,16 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             <WorkspaceFields compact loading={loading} offices={workspaces} value={opOffice?.code || ''} onChange={code => {
               setOperationsOffice(code); setOperationsGateway('');
             }} />
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+            <div className="inline-flex items-center gap-1.5 w-full sm:w-auto min-w-0 shrink-0">
               <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Gateway:</span>
               <select
                 aria-label="Operations gateway"
-                className={crmStyles.field}
+                className={`${crmStyles.field} w-full sm:w-auto min-w-0`}
                 disabled={!opProviders.length}
                 value={opGateway}
                 onChange={e => setOperationsGateway(e.target.value)}
                 style={{
                   height: '38px',
-                  minWidth: '125px',
-                  maxWidth: '185px',
                   padding: '0 0.65rem',
                   fontSize: '0.82rem',
                   fontWeight: 600,
@@ -2216,6 +2214,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 icon={operationsTab.icon}
                 title={operationsTab.label}
                 description={opDescriptions[activeTab] || ''}
+                className="max-md:[&_p]:hidden"
               />
               {!opGateway ? (
                 <>
@@ -2292,6 +2291,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           <CRMPageHeader icon={activeTab === 'catalog' ? Layers : activeTab === 'allocations' ? Users : Settings}
             title={activeTab === 'catalog' ? 'Master BSP Gateway Catalog (20+ Gateways)' : activeTab === 'allocations' ? 'Client & Branch WhatsApp Allocation Matrix' : 'WhatsApp API Credentials & Gateway Setup'}
             description={activeTab === 'catalog' ? 'Browse official WhatsApp Business Solution Providers (BSPs) or add custom HTTP webhook gateways.' : activeTab === 'allocations' ? 'Assign permitted BSP gateways and default sender endpoints to each Headquarters and Operational Branch Office.' : isAdmin ? 'Configure official WhatsApp Business API credentials per Headquarters and Branch Office.' : 'Configure official WhatsApp Business API credentials for your assigned workspace.'}
+            className="max-md:[&_p]:hidden"
             actions={credentialsReady && <CRMStatusBadge tone="info"><Building2 size={12} /> Workspace: {officeLabel(loadedOffice)}</CRMStatusBadge>} />
 
           {/* ======================================================== */}
@@ -2301,7 +2301,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             <div>
               {/* TOP ACTIONS & SEARCH */}
               <CRMToolbar className="wao-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 300px' }}>
+                <div className="flex items-center gap-2 w-full sm:w-auto min-w-0 sm:flex-[1_1_300px]">
                   <div style={{ position: 'relative', width: '100%' }}>
                     <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
                     <input className={crmStyles.field}
@@ -2321,7 +2321,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div className="flex items-center justify-between sm:justify-end flex-wrap gap-2.5 w-full sm:w-auto">
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                     {enabledProviders.length} of {combinedCatalog.length} Active
                   </span>
@@ -2520,11 +2520,11 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   </div>
 
                   {/* 2 LINKED CASCADING FILTERS: HEADQUARTERS -> USKE ANUSAR BRANCH */}
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.85rem', flexWrap: 'wrap', flex: '1 1 460px' }}>
+                  <div className="flex items-end gap-3 flex-wrap w-full md:flex-[1_1_460px] min-w-0">
                     <UniversalBranchSelect
                       label="🏢 Headquarters"
                       title="HEADQUARTERS"
-                      style={{ flex: '1 1 220px', minWidth: '210px' }}
+                      className="w-full sm:w-auto min-w-0 sm:flex-[1_1_220px]"
                       branches={hqOptions.map(hq => ({ branch_code: hq.code, branch_name: hq.name, custom_code: hq.custom_code || '' }))}
                       value={selectedHqForAllocation}
                       placeholder="Select Headquarters"
@@ -2533,7 +2533,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                     <UniversalBranchSelect
                       label="🏭 Branch / Office"
                       title="BRANCH / OFFICE"
-                      style={{ flex: '1 1 240px', minWidth: '220px' }}
+                      className="w-full sm:w-auto min-w-0 sm:flex-[1_1_240px]"
                       branches={(branchOptionsForSelectedHq.length > 0
                         ? branchOptionsForSelectedHq.map(b => ({ branch_code: b.code || b.name, branch_name: b.name, custom_code: b.custom_code || '' }))
                         : [{ branch_code: selectedHqForAllocation, branch_name: `${selectedHqForAllocation} (Headquarters)` }])}
@@ -2711,12 +2711,12 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       All registered headquarters and branch units with assigned WhatsApp gateways.
                     </span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full sm:w-auto min-w-0">
                       <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                         Filter by Headquarters:
                       </label>
-                      <select className={crmStyles.field}
+                      <select className={`${crmStyles.field} w-full sm:w-auto min-w-0`}
                         value={overviewTableHqFilter}
                         onChange={(e) => { setOverviewTableHqFilter(e.target.value); setAllocationPage(1); }}
                         style={{
@@ -3578,13 +3578,13 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       {/* TEMPLATES TAB */}
       {activeTab === 'templates' && (
         <div>
-          <CRMPageHeader icon={MessageSquare} title="Message Templates Library" description="Create and manage official WhatsApp templates mapped to your Client Main Office / Branches and selected BSP provider." actions={templatesPerms.add && (
+          <CRMPageHeader icon={MessageSquare} title="Message Templates Library" description="Create and manage official WhatsApp templates mapped to your Client Main Office / Branches and selected BSP provider." className="max-md:[&_p]:hidden" actions={templatesPerms.add && (
             <button type="button" onClick={handleOpenCreateTemplate} className={`${crmStyles.button} ${crmStyles.primaryButton}`}><Plus size={16} /> Create New Template</button>
           )} />
 
           {/* SEARCH, FILTERS, PER PAGE & VIEW MODE TOOLBAR */}
           <CRMToolbar className="wao-toolbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', padding: '12px 14px' }}>
-            <div style={{ position: 'relative', flex: '1 1 190px', minWidth: '160px', maxWidth: '280px' }}>
+            <div className="relative w-full min-w-0 sm:w-auto sm:flex-[1_1_190px] sm:min-w-[160px] sm:max-w-[280px]">
               <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
               <input className={crmStyles.field}
                 type="text"
@@ -3615,13 +3615,13 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             </div>
 
             {/* Filter by BSP */}
-            <select aria-label="Filter templates by gateway" className={crmStyles.field}
+            <select aria-label="Filter templates by gateway" className={`${crmStyles.field} w-full sm:w-auto min-w-0 shrink-0`}
               value={filterBsp}
               onChange={(e) => {
                 setFilterBsp(e.target.value);
                 setTemplatePage(1);
               }}
-              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer', flexShrink: 0 }}
+              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}
             >
               <option value="All">All BSP Gateways</option>
               {[...new Set(workspaces.flatMap(o => o.providers))].map(pId => (
@@ -3637,13 +3637,13 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             }} />
 
             {/* Filter by Category / Module */}
-            <select aria-label="Filter templates by module category" className={crmStyles.field}
+            <select aria-label="Filter templates by module category" className={`${crmStyles.field} w-full sm:w-auto min-w-0 shrink-0`}
               value={filterCategory}
               onChange={(e) => {
                 setFilterCategory(e.target.value);
                 setTemplatePage(1);
               }}
-              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer', flexShrink: 0 }}
+              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}
             >
               <option value="All">All Modules / Purposes</option>
               {WA_TEMPLATE_CATEGORIES.map(cat => (
@@ -3654,7 +3654,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             </select>
 
             {/* RIGHT: PER PAGE & VIEW MODE TOGGLE */}
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, marginLeft: 'auto' }}>
+            <div className="inline-flex items-center justify-between sm:justify-end w-full sm:w-auto gap-2 shrink-0 sm:ml-auto">
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                 <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>Show:</span>
                 <select aria-label="Templates per page" className={crmStyles.field}
@@ -4254,7 +4254,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         </span>
                       </div>
 
-                      <p style={{ margin: '0 0 0.65rem 0', fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                      <p className="m-0 mb-2.5 text-xs break-all" style={{ color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
                         API Campaign: <strong>{tpl.campaign_name}</strong>
                       </p>
                       
@@ -4531,7 +4531,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
       {/* AUTOMATIONS TAB */}
       {activeTab === 'automations' && (
         <div>
-          <CRMPageHeader icon={Repeat} title="Stage-Based Automation Rules" description="Map your templates to CRM module stages and triggers to send automated WhatsApp workflows." actions={automationsPerms.add && (
+          <CRMPageHeader icon={Repeat} title="Stage-Based Automation Rules" description="Map your templates to CRM module stages and triggers to send automated WhatsApp workflows." className="max-md:[&_p]:hidden" actions={automationsPerms.add && (
             <button type="button" onClick={handleOpenCreateAuto} className={`${crmStyles.button} ${crmStyles.primaryButton}`}><Plus size={16} /> Add New Rule</button>
           )} />
 
@@ -4610,7 +4610,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                         Active: {activeCatMeta.icon} {activeCatMeta.label}
                       </span>
                     </label>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                    <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-[0.45rem]">
                       {WA_TEMPLATE_CATEGORIES.map(cat => {
                         const isCatActive = autoModule === cat.id;
                         return (
@@ -4618,6 +4618,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                             key={cat.id}
                             type="button"
                             onClick={() => handleSelectAutoModule(cat.id)}
+                            className="shrink-0 whitespace-nowrap"
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
@@ -4641,8 +4642,8 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                     </div>
                   </div>
 
-                  <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.1rem', marginBottom: '1.25rem' }}>
-                    <div style={{ gridColumn: '1 / -1' }}>
+                  <div className={`${crmStyles.formGrid} grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-[1.1rem] mb-4 md:mb-5`}>
+                    <div className="md:col-span-2">
                       <WorkspaceFields offices={workspaces} rule lockTenant={!!currentAuto.id} value={currentAuto.workspaceCode}
                         onChange={workspaceCode => setCurrentAuto(prev => ({ ...prev, workspaceCode, template_id: '' }))} />
                     </div>
@@ -4659,7 +4660,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       </select>
                     </div>
 
-                    <div className="form-group" style={{ gridColumn: 'span 2' }}>
+                    <div className="form-group md:col-span-2">
                       <label style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block', marginBottom: '0.4rem' }}>
                         {activeCatMeta.icon} If {activeCatMeta.label} reaches Stage / Trigger Event:
                       </label>
@@ -4704,7 +4705,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                       )}
                     </div>
 
-                    <div className="form-group" style={{ gridColumn: 'span 2' }}>
+                    <div className="form-group md:col-span-2">
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                         <label style={{ fontSize: '0.85rem', fontWeight: 600, margin: 0 }}>
                           Send this Template: <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-secondary)' }}>({modalTemplates.length} matching)</span>
@@ -4922,7 +4923,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           <CRMToolbar className="wao-toolbar" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '0.65rem', padding: '12px 14px' }}>
             {/* Row 1: Search & View Controls */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.55rem' }}>
-              <div style={{ position: 'relative', minWidth: '200px', flex: '1 1 260px', maxWidth: '420px' }}>
+              <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[200px] sm:flex-[1_1_260px] sm:max-w-[420px]">
                 <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
                 <input className={crmStyles.field}
                   type="text"
@@ -4952,7 +4953,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                 )}
               </div>
 
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', flexShrink: 0, marginLeft: 'auto' }}>
+              <div className="inline-flex items-center justify-between sm:justify-end gap-2 flex-wrap w-full sm:w-auto shrink-0 sm:ml-auto">
                 <CRMViewToggle label="Automation layout" value={autoTableView} onChange={setAutoTableView} items={[{ id: 'table', label: 'Table', icon: List }, { id: 'tiles', label: 'Tiles', icon: LayoutGrid }]} />
                 <span style={{
                   display: 'inline-flex',
@@ -4975,7 +4976,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
             {/* Row 2: Filter Dropdowns */}
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', paddingTop: '0.65rem', borderTop: '1px solid var(--border-light)' }}>
               {/* Module / Category Filter */}
-              <select aria-label="Filter automation module" className={crmStyles.field}
+              <select aria-label="Filter automation module" className={`${crmStyles.field} w-full sm:w-auto min-w-0 shrink-0`}
                 value={autoModuleFilter}
                 onChange={(e) => {
                   setAutoModuleFilter(e.target.value);
@@ -4987,8 +4988,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   color: 'var(--text-primary)',
                   fontSize: '0.82rem',
                   fontWeight: 600,
-                  cursor: 'pointer',
-                  flexShrink: 0
+                  cursor: 'pointer'
                 }}
               >
                 <option value="ALL">All Modules (10)</option>
@@ -5004,7 +5004,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               }} />
 
               {/* Status Filter */}
-              <select aria-label="Filter automation status" className={crmStyles.field}
+              <select aria-label="Filter automation status" className={`${crmStyles.field} w-full sm:w-auto min-w-0 shrink-0`}
                 value={autoStatusFilter}
                 onChange={(e) => {
                   setAutoStatusFilter(e.target.value);
@@ -5016,8 +5016,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   color: 'var(--text-primary)',
                   fontSize: '0.82rem',
                   fontWeight: 600,
-                  cursor: 'pointer',
-                  flexShrink: 0
+                  cursor: 'pointer'
                 }}
               >
                 <option value="ALL">All Statuses</option>
@@ -5026,7 +5025,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
               </select>
 
               {/* Frequency Filter */}
-              <select aria-label="Filter automation frequency" className={crmStyles.field}
+              <select aria-label="Filter automation frequency" className={`${crmStyles.field} w-full sm:w-auto min-w-0 shrink-0`}
                 value={autoFrequencyFilter}
                 onChange={(e) => {
                   setAutoFrequencyFilter(e.target.value);
@@ -5038,8 +5037,7 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                   color: 'var(--text-primary)',
                   fontSize: '0.82rem',
                   fontWeight: 600,
-                  cursor: 'pointer',
-                  flexShrink: 0
+                  cursor: 'pointer'
                 }}
               >
                 <option value="ALL">All Frequencies</option>

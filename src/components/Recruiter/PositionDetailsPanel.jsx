@@ -112,7 +112,7 @@ export default function PositionDetailsPanel({
       />
 
       {/* Slide Drawer */}
-      <div className="fixed top-0 right-0 bottom-0 w-[560px] max-w-[92vw] bg-surface text-ink z-[1000] shadow-2xl border-l border-solid border-line flex flex-col rounded-l-2xl overflow-hidden">
+      <div className="fixed top-0 right-0 bottom-0 w-full max-w-full rounded-none border-0 md:w-[560px] md:max-w-[92vw] md:rounded-l-2xl md:border-l border-solid border-line bg-surface text-ink z-[1000] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-3 py-3 border-b border-solid border-line bg-raised/60 shrink-0">
           <div className="flex justify-between items-start gap-3">
@@ -136,7 +136,7 @@ export default function PositionDetailsPanel({
                   </span>
                 )}
               </div>
-              <h2 className="m-0 text-xl font-bold text-ink leading-snug tracking-tight">
+              <h2 className="m-0 text-base md:text-xl font-bold text-ink leading-snug tracking-tight">
                 {position.title}
               </h2>
               <div className="flex items-center gap-2.5 mt-1.5 text-xs text-muted flex-wrap">
@@ -164,10 +164,10 @@ export default function PositionDetailsPanel({
           </div>
 
           {/* Quick Action Pills in Header */}
-          <div className="flex gap-2 mt-4 flex-wrap">
+          <div className="flex gap-2 mt-4 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
             <button
               onClick={handleCopyApplyLink}
-              className={`text-xs px-3 py-1.5 rounded-xl font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all ${
+              className={`shrink-0 text-xs px-3 py-1.5 rounded-xl font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-all ${
                 copiedLink
                   ? 'border border-solid border-emerald-600 bg-emerald-600 text-white'
                   : 'crm-saas-btn-primary border border-solid border-accent'
@@ -181,7 +181,7 @@ export default function PositionDetailsPanel({
               href={`/apply/${position.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="crm-saas-btn-secondary border border-solid border-line text-xs px-3 py-1.5 no-underline inline-flex items-center gap-1.5"
+              className="shrink-0 crm-saas-btn-secondary border border-solid border-line text-xs px-3 py-1.5 no-underline inline-flex items-center gap-1.5"
             >
               <ExternalLink size={14} /> View Form ↗
             </a>
@@ -189,7 +189,7 @@ export default function PositionDetailsPanel({
             {onAddCandidateForPosition && (
               <button
                 onClick={() => { onClose(); onAddCandidateForPosition(position); }}
-                className="text-xs px-3 py-1.5 rounded-xl border border-solid border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                className="shrink-0 text-xs px-3 py-1.5 rounded-xl border border-solid border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
               >
                 <UserPlus size={14} /> + Add Candidate
               </button>
@@ -198,7 +198,7 @@ export default function PositionDetailsPanel({
             {canEdit && onOpenEditPosition && (
               <button
                 onClick={() => { onClose(); onOpenEditPosition(position); }}
-                className="crm-saas-btn-secondary border border-solid border-line text-xs px-3 py-1.5 cursor-pointer inline-flex items-center gap-1.5"
+                className="shrink-0 crm-saas-btn-secondary border border-solid border-line text-xs px-3 py-1.5 cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Edit3 size={14} /> Edit Position
               </button>
@@ -206,10 +206,10 @@ export default function PositionDetailsPanel({
           </div>
 
           {/* Navigation Tabs */}
-          <div className="mt-4 crm-saas-pill-track w-full flex-wrap">
+          <div className="mt-4 crm-saas-pill-track w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`flex-1 border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-all ${
+              className={`shrink-0 md:flex-1 border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-all ${
                 activeTab === 'overview'
                   ? 'bg-surface text-accent shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -219,7 +219,7 @@ export default function PositionDetailsPanel({
             </button>
             <button
               onClick={() => setActiveTab('applicants')}
-              className={`flex-1 border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 tabular-nums ${
+              className={`shrink-0 md:flex-1 border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-all inline-flex items-center justify-center gap-1.5 tabular-nums ${
                 activeTab === 'applicants'
                   ? 'bg-surface text-accent shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -229,7 +229,7 @@ export default function PositionDetailsPanel({
             </button>
             <button
               onClick={() => setActiveTab('jd')}
-              className={`flex-1 border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-all ${
+              className={`shrink-0 md:flex-1 border-0 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer transition-all ${
                 activeTab === 'jd'
                   ? 'bg-surface text-accent shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -241,7 +241,7 @@ export default function PositionDetailsPanel({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-5 bg-canvas/40">
+        <div className="flex-1 overflow-y-auto p-3 md:p-6 flex flex-col gap-3.5 md:gap-5 bg-canvas/40">
 
           {/* TAB 1: OVERVIEW & SPECS */}
           {activeTab === 'overview' && (
@@ -306,20 +306,20 @@ export default function PositionDetailsPanel({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                  <div className="bg-raised/70 py-2.5 px-2 rounded-xl border border-solid border-line">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-2.5 text-center">
+                  <div className="bg-raised/70 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-line">
                     <div className="text-xl font-extrabold text-ink tabular-nums">{stageStats.total}</div>
                     <div className="text-[11px] font-medium text-muted mt-0.5">Total Applied</div>
                   </div>
-                  <div className="bg-blue-500/10 py-2.5 px-2 rounded-xl border border-solid border-blue-500/25">
+                  <div className="bg-blue-500/10 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-blue-500/25">
                     <div className="text-xl font-extrabold text-blue-700 dark:text-blue-300 tabular-nums">{stageStats.screening}</div>
                     <div className="text-[11px] font-medium text-blue-700/80 dark:text-blue-300/80 mt-0.5">Screening (S02)</div>
                   </div>
-                  <div className="bg-amber-500/10 py-2.5 px-2 rounded-xl border border-solid border-amber-500/25">
+                  <div className="bg-amber-500/10 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-amber-500/25">
                     <div className="text-xl font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">{stageStats.interview}</div>
                     <div className="text-[11px] font-medium text-amber-700/80 dark:text-amber-300/80 mt-0.5">Interview (S03)</div>
                   </div>
-                  <div className="bg-emerald-500/10 py-2.5 px-2 rounded-xl border border-solid border-emerald-500/25">
+                  <div className="bg-emerald-500/10 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-emerald-500/25">
                     <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">{stageStats.joined}</div>
                     <div className="text-[11px] font-medium text-emerald-700/80 dark:text-emerald-300/80 mt-0.5">Joined (S09)</div>
                   </div>
@@ -527,7 +527,7 @@ export default function PositionDetailsPanel({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-solid border-line bg-raised/60 flex justify-between items-center gap-3 shrink-0">
+        <div className="px-3 md:px-6 py-3 md:py-3.5 border-t border-solid border-line bg-raised/60 flex flex-wrap justify-between items-center gap-3 shrink-0">
           <span className="text-xs text-muted tabular-nums">
             Created by: <strong className="text-ink">{position.created_by || 'System'}</strong> • {new Date(position.created_at || Date.now()).toLocaleDateString('en-IN')}
           </span>

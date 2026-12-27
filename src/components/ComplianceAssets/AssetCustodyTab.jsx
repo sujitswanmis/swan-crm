@@ -542,14 +542,14 @@ export default function AssetCustodyTab({
   return (
     <div className="flex flex-col gap-4">
       {/* View Switcher */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-2.5 flex-wrap">
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] flex-wrap">
+      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-2.5 md:p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-2.5 flex-wrap">
+        <div className="flex md:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full md:w-auto max-w-full">
           {!isSelfOnly && (
             <>
               <button
                 type="button"
                 onClick={() => setViewMode('by_user')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
                   viewMode === 'by_user'
                     ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
                     : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
@@ -560,7 +560,7 @@ export default function AssetCustodyTab({
               <button
                 type="button"
                 onClick={() => setViewMode('manage')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
                   viewMode === 'manage'
                     ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
                     : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
@@ -573,7 +573,7 @@ export default function AssetCustodyTab({
           <button
             type="button"
             onClick={() => setViewMode('mine')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
               viewMode === 'mine'
                 ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
                 : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
@@ -624,7 +624,7 @@ export default function AssetCustodyTab({
       </div>
 
       {viewMode === 'mine' ? (
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
             <div>
               <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Company Assets Currently Issued To You ({myAssets.length})</h3>
@@ -634,12 +634,12 @@ export default function AssetCustodyTab({
                 </div>
               )}
             </div>
-            <div className="flex gap-2 flex-wrap items-center">
+            <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
               <input
                 value={mySearch}
                 onChange={(e) => setMySearch(e.target.value)}
                 placeholder="Search my assets..."
-                className={`${inputClass} w-full sm:w-[205px]`}
+                className={`${inputClass} w-full sm:w-[205px] min-w-0`}
               />
               {pendingMyCount > 1 && (
                 <button
@@ -657,7 +657,7 @@ export default function AssetCustodyTab({
             <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">No company assets currently assigned to your Emp ID.</div>
           ) : (
             <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(285px,1fr))] gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(285px,1fr))] gap-3.5">
                 {myPag.visibleRows.map((a) => (
                 <div key={a.id} className="border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/50 hover:bg-[var(--spc-view-surface,#fff)] hover:shadow-md transition-all duration-150 rounded-2xl p-4">
                   <div className="font-bold text-indigo-600 font-mono text-xs">{a.asset_tag}</div>
@@ -704,17 +704,17 @@ export default function AssetCustodyTab({
           )}
         </div>
       ) : viewMode === 'by_user' ? (
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
             <div>
               <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
                 Employee-Wise Asset Holdings ({holderGroups.length} Employees)
               </h3>
-              <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
+              <div className="hidden md:block text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
                 Grouped by Emp ID — ek employee ko issue kiye gaye saare items (2–15+) ek hi jagah dekhein, print karein, ya return karein.
               </div>
             </div>
-            <div className="flex gap-2 flex-wrap items-center">
+            <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
               {(exitRecoveryHoldersCount > 0 || exitOnlyFilter) && (
                 <button
                   type="button"
@@ -732,7 +732,7 @@ export default function AssetCustodyTab({
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="Search Emp ID, name, dept, or asset tag..."
-                className={`${inputClass} w-full sm:w-[240px]`}
+                className={`${inputClass} w-full sm:w-[240px] min-w-0`}
               />
               {holderPag.visibleRows.length > 0 && (() => {
                 const defaultExp = holderPag.visibleRows.length <= 5;
@@ -775,7 +775,7 @@ export default function AssetCustodyTab({
           ) : (
             <div
               className={holdingsView.props.view === 'tiles'
-                ? 'grid grid-cols-[repeat(auto-fill,minmax(420px,1fr))] gap-3.5 items-start'
+                ? 'grid grid-cols-1 md:grid-cols-[repeat(auto-fill,minmax(420px,1fr))] gap-3.5 items-start'
                 : 'flex flex-col gap-3.5'}
             >
               {holderPag.visibleRows.map((g) => {
@@ -969,17 +969,17 @@ export default function AssetCustodyTab({
       ) : (
         <>
           {/* Issue / Return Operations Table */}
-          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
               <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Active Asset Allocation & Return Control ({filteredAllocationAssets.length})</h3>
-              <div className="flex gap-2 flex-wrap items-center">
+              <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search asset tag, name, employee..."
-                  className={`${inputClass} w-full sm:w-[220px]`}
+                  className={`${inputClass} w-full sm:w-[220px] min-w-0`}
                 />
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[155px]`}>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[155px] min-w-0`}>
                   <option value="ALL">All Statuses</option>
                   {ASSET_STATUS_OPTIONS.filter((opt) => !['RETIRED', 'DEREGISTERED'].includes(opt.value)).map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1090,17 +1090,17 @@ export default function AssetCustodyTab({
           </div>
 
           {/* Custody Timeline */}
-          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
             <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
               <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Handover &amp; Return Trail ({filteredTrailLogs.length})</h3>
-              <div className="flex gap-2 flex-wrap items-center">
+              <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
                 <input
                   value={trailSearch}
                   onChange={(e) => setTrailSearch(e.target.value)}
                   placeholder="Search asset, Emp ID, remarks..."
-                  className={`${inputClass} w-full sm:w-[215px]`}
+                  className={`${inputClass} w-full sm:w-[215px] min-w-0`}
                 />
-                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px]`}>
+                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
                   <option value="ALL">All Actions</option>
                   <option value="ISSUE">ISSUE</option>
                   <option value="TRANSFER">TRANSFER</option>
@@ -1214,8 +1214,8 @@ export default function AssetCustodyTab({
 
       {/* Issue / Transfer / Return Modal */}
       {actionModal && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
-          <form onSubmit={handleCustodySubmit} className={`bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto p-6 ${showCustodySign ? 'max-w-[680px]' : 'max-w-[510px]'}`}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleCustodySubmit} className={`bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto p-4 md:p-6 ${showCustodySign ? 'max-w-[680px]' : 'max-w-[510px]'}`}>
             <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">
                 {actionModal.actionType === 'RETURN'
@@ -1418,8 +1418,8 @@ export default function AssetCustodyTab({
       )}
       {/* Bulk Return Modal */}
       {bulkReturnGroup && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-4">
-          <form onSubmit={handleBulkReturnSubmit} className={`bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto p-6 ${showCustodySign ? 'max-w-[680px]' : 'max-w-[500px]'}`}>
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1000] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleBulkReturnSubmit} className={`bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-h-[92vh] overflow-y-auto p-4 md:p-6 ${showCustodySign ? 'max-w-[680px]' : 'max-w-[500px]'}`}>
             <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">
                 Return All Assets ({bulkReturnGroup.assets.length}) — {bulkReturnGroup.emp_name}
@@ -1515,8 +1515,8 @@ export default function AssetCustodyTab({
 
       {/* Bulk Issue Multiple Assets Modal */}
       {bulkIssueModal && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1050] flex items-center justify-center p-4">
-          <form onSubmit={handleBulkIssueSubmit} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[700px] max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px] z-[1050] flex items-center justify-center p-2.5 md:p-4">
+          <form onSubmit={handleBulkIssueSubmit} className="bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl shadow-2xl w-full max-w-[700px] max-h-[90vh] overflow-y-auto p-4 md:p-6">
             <div className="flex justify-between items-center pb-3.5 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)]">
               <h3 className="m-0 text-base font-extrabold tracking-tight">
                 Issue Multiple Assets to Employee ({bulkSelectedIds.length} Selected)

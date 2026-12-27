@@ -1315,9 +1315,9 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
   const renderStateDistrictToolbar = (requireDistrict = false, extra = null) => (
     <>
-      <label className="location-master__select">
+      <label className="location-master__select w-full sm:w-auto">
         State / UT
-        <select className="border border-solid" value={selectedStateId} onChange={e => {
+        <select className="border border-solid w-full sm:w-auto" value={selectedStateId} onChange={e => {
           const st = statesList.find(s => s.id === e.target.value);
           handleStateClick(st || e.target.value);
         }}>
@@ -1326,10 +1326,10 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
         </select>
       </label>
       {requireDistrict && (
-        <label className="location-master__select">
+        <label className="location-master__select w-full sm:w-auto">
           District
           <select
-            className="border border-solid"
+            className="border border-solid w-full sm:w-auto"
             value={selectedDistrictId}
             disabled={!selectedStateId}
             onChange={e => {
@@ -1389,10 +1389,10 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
     <div className="location-master" data-spc-module-theme>
       <header className="location-master__panel location-master__header">
         <div>
-          <h1 className="m-0 text-[1.5rem] font-bold text-ink flex items-center gap-2.5">
-            <Globe className="text-[var(--spc-view-info,#2563eb)]" size={26} /> Central Location Master
+          <h1 className="m-0 text-base md:text-[1.5rem] font-bold text-ink flex items-center gap-2 md:gap-2.5">
+            <Globe className="text-[var(--spc-view-info,#2563eb)]" size={24} /> Central Location Master
           </h1>
-          <p className="m-0 mt-1.5 text-muted text-[0.88rem]">
+          <p className="hidden md:block m-0 mt-1.5 text-muted text-[0.88rem]">
             Manage State, District, Tehsil, Block, City, Village, PIN Code, Aliases, Requests and Change History from one central source.
           </p>
         </div>
@@ -1471,12 +1471,12 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
           <p className="m-0">You do not have permission to view any sub-pages under Location Master.</p>
         </div>
       ) : (
-        <nav className="location-master__panel location-master__tabs" aria-label="Location Master views">
+        <nav className="location-master__panel location-master__tabs no-scrollbar flex-nowrap overflow-x-auto whitespace-nowrap max-md:[scrollbar-width:none]! max-md:[&::-webkit-scrollbar]:hidden!" aria-label="Location Master views">
           {visibleTabs.map(tab => (
             <button
               key={tab.id}
               type="button"
-              className="border border-solid border-transparent"
+              className="border border-solid border-transparent shrink-0 whitespace-nowrap"
               aria-current={activeTab === tab.id ? 'page' : undefined}
               onClick={() => handleTabChange(tab.id)}
             >
@@ -1489,38 +1489,38 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {/* 1. EXPLORER */}
       {activeTab === 'explorer' && (
         <div className="location-master__explorer">
-          <div className="location-master__metrics">
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">Zones</div>
-              <div className="text-[1.4rem] font-bold text-[var(--spc-view-violet,#7c3aed)] mt-1 tabular-nums">{explorerData?.summary?.totalZones ?? 0}</div>
+          <div className="location-master__metrics max-md:grid-cols-2! max-md:gap-2!">
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Zones</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-violet,#7c3aed)] mt-1 tabular-nums">{explorerData?.summary?.totalZones ?? 0}</div>
             </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">States / UTs</div>
-              <div className="text-[1.4rem] font-bold text-[var(--spc-view-info,#2563eb)] mt-1 tabular-nums">{explorerData?.summary?.totalStates ?? statesList.length}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">States / UTs</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-info,#2563eb)] mt-1 tabular-nums">{explorerData?.summary?.totalStates ?? statesList.length}</div>
             </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">Districts</div>
-              <div className="text-[1.4rem] font-bold text-[var(--spc-view-success,#10b981)] mt-1 tabular-nums">{explorerData?.summary?.totalDistricts ?? 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Districts</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-success,#10b981)] mt-1 tabular-nums">{explorerData?.summary?.totalDistricts ?? 0}</div>
             </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">Tehsils</div>
-              <div className="text-[1.4rem] font-bold text-[var(--spc-view-warning,#f59e0b)] mt-1 tabular-nums">{explorerData?.summary?.totalSubdistricts ?? 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Tehsils</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-warning,#f59e0b)] mt-1 tabular-nums">{explorerData?.summary?.totalSubdistricts ?? 0}</div>
             </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">Blocks</div>
-              <div className="text-[1.4rem] font-bold text-[var(--spc-view-violet,#8b5cf6)] mt-1 tabular-nums">{explorerData?.summary?.totalBlocks ?? 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Blocks</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-violet,#8b5cf6)] mt-1 tabular-nums">{explorerData?.summary?.totalBlocks ?? 0}</div>
             </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">Cities / Villages</div>
-              <div className="text-[1.4rem] font-bold text-cyan-600 mt-1 tabular-nums">{explorerData?.summary?.totalSettlements ?? 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Cities / Villages</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-cyan-600 mt-1 tabular-nums">{explorerData?.summary?.totalSettlements ?? 0}</div>
             </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">Post Offices</div>
-              <div className="text-[1.4rem] font-bold text-indigo-500 mt-1 tabular-nums">{explorerData?.summary?.totalPostOffices ?? 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Post Offices</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-indigo-500 mt-1 tabular-nums">{explorerData?.summary?.totalPostOffices ?? 0}</div>
             </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-4 rounded-[10px]">
-              <div className="text-[0.78rem] text-muted font-semibold">Pending Requests</div>
-              <div className="text-[1.4rem] font-bold text-[var(--spc-view-danger,#ef4444)] mt-1 tabular-nums">{explorerData?.summary?.pendingRequests ?? 0}</div>
+            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
+              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Pending Requests</div>
+              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-danger,#ef4444)] mt-1 tabular-nums">{explorerData?.summary?.pendingRequests ?? 0}</div>
             </div>
           </div>
 
@@ -1655,7 +1655,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'zones' && (
         <section className="location-master__panel">
           <h2 className="location-master__section-title m-0">Zones Master Directory ({zonesList.length})</h2>
-          <p className="location-master__section-description m-0">
+          <p className="hidden md:block location-master__section-description m-0">
             Group States into sales/reporting zones (e.g. North, Central, East, West, South, North-East).
           </p>
           {!zonesAvailable ? (
@@ -1743,7 +1743,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'districts' && (
         <section className="location-master__panel">
           <h2 className="location-master__section-title m-0">Districts Master Directory {selectedStateId && `(${activeDistricts.length})`} {canManageGlobal && districtsList.length > activeDistricts.length && <small className="text-muted"> · { districtsList.length - activeDistricts.length } inactive</small>}</h2>
-          <p className="location-master__section-description m-0">Select a State to view and manage its districts</p>
+          <p className="hidden md:block location-master__section-description m-0">Select a State to view and manage its districts</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.districts}
             rows={canManageGlobal ? districtsList : activeDistricts}
@@ -1772,7 +1772,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'subdistricts' && (
         <section className="location-master__panel">
           <h2 className="location-master__section-title m-0">Tehsil / Sub-District Directory ({activeSubdistricts.length}) {canManageGlobal && subdistrictsList.length > activeSubdistricts.length && <small className="text-muted"> · { subdistrictsList.length - activeSubdistricts.length } inactive</small>}</h2>
-          <p className="location-master__section-description m-0">Select a State and District to view and manage Tehsils, Talukas and Mandals</p>
+          <p className="hidden md:block location-master__section-description m-0">Select a State and District to view and manage Tehsils, Talukas and Mandals</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.subdistricts}
             rows={canManageGlobal ? subdistrictsList : activeSubdistricts}
@@ -1799,7 +1799,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'blocks' && (
         <section className="location-master__panel">
           <h2 className="location-master__section-title m-0">Development Blocks Master ({activeBlocks.length}) {canManageGlobal && blocksList.length > activeBlocks.length && <small className="text-muted"> · { blocksList.length - activeBlocks.length } inactive</small>}</h2>
-          <p className="location-master__section-description m-0">Select a State and District to view and manage rural development blocks</p>
+          <p className="hidden md:block location-master__section-description m-0">Select a State and District to view and manage rural development blocks</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.blocks}
             rows={canManageGlobal ? blocksList : activeBlocks}
@@ -1825,7 +1825,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'settlements' && (
         <section className="location-master__panel">
           <h2 className="location-master__section-title m-0">Cities, Towns & Villages Master ({settlementsList.length})</h2>
-          <p className="location-master__section-description m-0">Select a State and District to manage cities, towns and villages</p>
+          <p className="hidden md:block location-master__section-description m-0">Select a State and District to manage cities, towns and villages</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.settlements}
             rows={settlementsList}
@@ -1868,7 +1868,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'post_offices' && (
         <section className="location-master__panel">
           <h2 className="location-master__section-title m-0">PIN Codes & Post Offices Directory ({postOfficesList.length})</h2>
-          <p className="location-master__section-description m-0">Lookup by 6-digit PIN globally or filter by State and District</p>
+          <p className="hidden md:block location-master__section-description m-0">Lookup by 6-digit PIN globally or filter by State and District</p>
           <LocationDirectory
             table={DIRECTORY_TABLES.post_offices}
             rows={postOfficesList}
@@ -1877,7 +1877,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
             selectPrompt={!selectedDistrictId && !pinLookupQuery.trim() ? 'Select a State/District or enter a PIN code below and click Lookup.' : undefined}
             toolbar={renderStateDistrictToolbar(true, (
               <>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 w-full sm:w-auto">
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1885,7 +1885,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     value={pinLookupQuery}
                     onChange={e => setPinLookupQuery(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="Lookup PIN..."
-                    className="w-28 px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.83rem] tabular-nums"
+                    className="flex-1 sm:flex-none sm:w-28 px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.83rem] tabular-nums"
                   />
                   <button type="button" onClick={handlePinSearchGlobal} className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink font-semibold text-[0.8rem] cursor-pointer">Lookup</button>
                 </div>
@@ -1926,7 +1926,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'aliases' && (
         <section className="location-master__panel">
           <h2 className="location-master__section-title m-0">Location Alias Management ({aliasesList.length})</h2>
-          <p className="location-master__section-description m-0">
+          <p className="hidden md:block location-master__section-description m-0">
             Map legacy spellings to canonical names (e.g. Gurgaon → Gurugram, Mohali → Sahibzada Ajit Singh Nagar).
           </p>
 
@@ -1937,9 +1937,9 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               value={aliasTestInput}
               onChange={e => setAliasTestInput(e.target.value)}
               placeholder="e.g. Gurgaon, Distt Sirsa..."
-              className="px-2.5 py-1.5 bg-surface border border-solid border-line rounded-md text-ink text-[0.83rem]"
+              className="w-full sm:w-auto px-2.5 py-1.5 bg-surface border border-solid border-line rounded-md text-ink text-[0.83rem]"
             />
-            <select value={aliasTestType} onChange={e => setAliasTestType(e.target.value)} className="px-2 py-1.5 bg-surface border border-solid border-line rounded-md text-ink text-[0.83rem]">
+            <select value={aliasTestType} onChange={e => setAliasTestType(e.target.value)} className="w-full sm:w-auto px-2 py-1.5 bg-surface border border-solid border-line rounded-md text-ink text-[0.83rem]">
               {ALIAS_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
             <button type="submit" className="px-3 py-1.5 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] border-0 rounded-md text-[0.8rem] font-semibold cursor-pointer">Resolve</button>
@@ -1996,11 +1996,11 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
         <section className="location-master__panel">
           <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
             <h3 className="m-0 text-[1.1rem] font-bold text-ink">Location Requests ({pendingRequests.length})</h3>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <select
                 value={requestStatusFilter}
                 onChange={e => { setRequestStatusFilter(e.target.value); loadRequests(e.target.value); }}
-                className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.83rem]"
+                className="w-full sm:w-auto px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.83rem]"
               >
                 <option value="PENDING">Pending</option>
                 <option value="APPROVED">Approved</option>
@@ -2064,7 +2064,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               loading={loading}
               toolbar={(
                 <>
-                  <select value={historyTypeFilter} onChange={e => { setHistoryTypeFilter(e.target.value); loadHistory(e.target.value, historyActionFilter); }} className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem]">
+                  <select value={historyTypeFilter} onChange={e => { setHistoryTypeFilter(e.target.value); loadHistory(e.target.value, historyActionFilter); }} className="w-full sm:w-auto px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem]">
                     <option value="ALL">All Entities</option>
                     <option value="ZONE">Zone</option>
                     <option value="STATE">State</option>
@@ -2076,7 +2076,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                     <option value="ALIAS">Alias</option>
                     <option value="IMPORT">Import</option>
                   </select>
-                  <select value={historyActionFilter} onChange={e => { setHistoryActionFilter(e.target.value); loadHistory(historyTypeFilter, e.target.value); }} className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem]">
+                  <select value={historyActionFilter} onChange={e => { setHistoryActionFilter(e.target.value); loadHistory(historyTypeFilter, e.target.value); }} className="w-full sm:w-auto px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-md text-ink text-[0.82rem]">
                     <option value="ALL">All Actions</option>
                     <option value="CREATED">Created</option>
                     <option value="CORRECTED">Corrected</option>

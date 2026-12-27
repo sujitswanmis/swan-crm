@@ -133,9 +133,9 @@ export default function PayrollModule({
       <div
         role="navigation"
         aria-label="Payroll subpages"
-        className="flex min-h-[54px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-0 border-b border-solid border-line bg-surface px-[18px] py-2.5"
+        className="flex min-h-[48px] md:min-h-[54px] shrink-0 flex-nowrap md:flex-wrap items-center justify-between gap-2 md:gap-2.5 border-0 border-b border-solid border-line bg-surface px-3 md:px-[18px] py-2 md:py-2.5"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5">
           {visibleTabs.map((t) => {
             const isActive = subTab === t.id;
             return (
@@ -182,7 +182,7 @@ export default function PayrollModule({
       )}
 
       {/* Main Content */}
-      <div className="min-w-0 flex-1 p-[18px]">
+      <div className="min-w-0 flex-1 p-2.5 md:p-[18px]">
         {schemaPending ? (
           <div className="rounded-xl border border-solid border-amber-500/30 bg-amber-500/12 p-5 text-amber-800 dark:text-amber-300">
             <div className="mb-1.5 flex items-center gap-2 text-[15px] font-extrabold">

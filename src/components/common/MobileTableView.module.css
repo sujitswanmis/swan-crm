@@ -32,13 +32,20 @@
   border-color: var(--tile-border);
 }
 
-.mobileCards .card [data-tile-field] {
-  grid-template-columns: minmax(0, 34%) minmax(0, 1fr) !important;
-  gap: .5rem !important;
-  padding: .25rem 0 !important;
+.fieldsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .375rem .625rem;
+  padding-block: .25rem;
 }
 
-.mobileCards .card [data-tile-field] > span {
+.mobileCards .card [data-tile-field] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: .125rem !important;
+  padding: .125rem 0 !important;
+}
+
+.mobileCards .card .fieldsGrid [data-tile-field] > span {
   color: var(--tile-muted) !important;
   font-size: .72rem !important;
   font-weight: 500 !important;
@@ -46,10 +53,18 @@
   text-transform: none;
 }
 
+.mobileCards .card [data-tile-field] > span {
+  color: var(--tile-muted) !important;
+  font-size: .75rem !important;
+  font-weight: 500 !important;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .mobileCards .card [data-tile-field] > div {
   white-space: normal;
-  font-size: .8125rem;
-  line-height: 1.38;
+  font-size: .84rem;
+  line-height: 1.35;
   word-break: normal !important;
   overflow-wrap: anywhere;
 }

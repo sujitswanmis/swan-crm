@@ -289,16 +289,16 @@ export default function PublicUserManagement({ masterView = false }) {
   );
 
   return (
-    <div className={masterView ? "crm-saas-card p-4 sm:p-5" : "crm-saas-card p-6 overflow-x-auto"}>
+    <div className={masterView ? "crm-saas-card p-3.5 sm:p-5" : "crm-saas-card p-3.5 md:p-6 overflow-x-auto"}>
       <h2 className="text-lg font-bold m-0 text-ink">Public User Management</h2>
-      <p className={`text-sm text-muted mt-1 ${masterView ? 'mb-4' : 'mb-6'}`}>
+      <p className={`hidden md:block text-sm text-muted mt-1 ${masterView ? 'mb-4' : 'mb-6'}`}>
         Maintain and monitor accounts of public customers who registered via the standalone chat interface.
       </p>
       {masterView ? (
         <PublicUsersGrid searchQuery={searchQuery} search={search}>{userTable}</PublicUsersGrid>
       ) : (
         <>
-          <div className="flex justify-between items-center mb-6 flex-wrap gap-4">
+          <div className="flex justify-between items-center mb-3 md:mb-6 flex-wrap gap-3 md:gap-4">
             {search}
           </div>
           <div className="overflow-auto w-full max-h-[calc(100vh-240px)] rounded-xl border border-solid border-line">
@@ -310,7 +310,7 @@ export default function PublicUserManagement({ masterView = false }) {
       {/* Confirmation Modal */}
       {confirmModal.show && (
         <div className="crm-saas-modal-backdrop z-[9999]">
-          <div className="crm-saas-modal p-8 w-[90%] max-w-[430px] text-center">
+          <div className="crm-saas-modal p-5 md:p-8 w-[90%] max-w-[430px] text-center">
             <div className="text-[2.8rem] mb-4">❓</div>
             <h3 className="m-0 mb-3 text-lg font-semibold text-ink">Confirm Status Change</h3>
             <p className="m-0 mb-8 text-muted text-[0.95rem] leading-relaxed">

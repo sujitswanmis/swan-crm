@@ -1481,7 +1481,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 <h1 className="m-0 text-xl font-bold tracking-tight">SaaS Master</h1>
                 <span className={styles.badge}><ShieldCheck size={13} /> Master Admin</span>
               </div>
-              <p className="m-0 mt-1 text-sm text-muted">Manage workspace subscriptions, pricing and billing.</p>
+              <p className="hidden md:block m-0 mt-1 text-sm text-muted">Manage workspace subscriptions, pricing and billing.</p>
             </div>
           </div>
           <button type="button" onClick={loadData} disabled={loading}
@@ -1489,7 +1489,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
           </button>
         </div>
-        <CRMTabs id="saas-master" className={styles.tabs} label="SaaS Master views"
+        <CRMTabs id="saas-master" className={`${styles.tabs} no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap!`} label="SaaS Master views"
           value={activeTab} onChange={handleTabSwitch} items={views} />
       </header>
       <div role="tabpanel" id={`saas-master-panel-${activeTab}`}
@@ -1533,7 +1533,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
               <div>
                 <h2 className="m-0 text-base font-bold">Monthly module rates</h2>
-                <p className="mt-1 mb-0 text-sm text-muted">Saved rates apply to the pricing calculator and client invoices.</p>
+                <p className="hidden md:block mt-1 mb-0 text-sm text-muted">Saved rates apply to the pricing calculator and client invoices.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 ml-auto">
                 <button
@@ -3342,7 +3342,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
                 <Bell size={20} className="text-amber-600 dark:text-amber-400 shrink-0" /> Pending Approvals &amp; Client Requests
               </h2>
-              <p className="text-[13.5px] text-muted m-0 mt-1">
+              <p className="hidden md:block text-[13.5px] text-muted m-0 mt-1">
                 Actionable queue of unpaid Add-on Module requests, Extra Seat expansions, and Renewal Proformas awaiting payment confirmation.
               </p>
             </div>
@@ -3377,7 +3377,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             return (
               <>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4 mb-5">
+                <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-5 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
                   <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
                     <div className="text-xs font-bold text-muted uppercase">Total Pending Queue</div>
                     <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{allPending.length}</div>
@@ -3540,7 +3540,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
                 <Clock size={20} className="text-amber-600 dark:text-amber-400 shrink-0" /> Trials, Renewals &amp; Expiry Audit
               </h2>
-              <p className="text-[13.5px] text-muted m-0 mt-1">
+              <p className="hidden md:block text-[13.5px] text-muted m-0 mt-1">
                 Track expiring/expired workspaces and inspect the complete platform history of Free Trials, Manual Extensions, and Validity Edits (IST).
               </p>
             </div>
@@ -3569,7 +3569,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             return (
               <div className="flex flex-col gap-6">
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+                <div className="grid grid-cols-2 gap-2 md:gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
                   <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
                     <div className="text-xs font-bold text-muted uppercase">Expiring Within 15 Days</div>
                     <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{expiringSoon.length}</div>
@@ -3792,7 +3792,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
                 <BarChart3 size={20} className="text-indigo-600 dark:text-indigo-400 shrink-0" /> Usage Quotas &amp; Client Module Matrix
               </h2>
-              <p className="text-[13.5px] text-muted m-0 mt-1">
+              <p className="hidden md:block text-[13.5px] text-muted m-0 mt-1">
                 Compare active seats, calling quotas, SMTP accounts, estimated recurring revenue, and per-module licensed user counts across all workspaces.
               </p>
             </div>
@@ -3821,7 +3821,7 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             return (
               <div className="flex flex-col gap-6">
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] gap-4">
+                <div className="grid grid-cols-2 gap-2 md:gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))]">
                   <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-emerald-600`}>
                     <div className="text-xs font-bold text-muted uppercase">Est. Monthly Run Rate (MRR)</div>
                     <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">₹{estMrr.toLocaleString('en-IN')}</div>

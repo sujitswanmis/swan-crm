@@ -69,19 +69,19 @@ export default function WhatsappUnofficialModule({
 
   if (visibleTabs.length === 0) {
     return (
-      <div className="card" style={{ padding: '3rem', margin: '2rem auto', maxWidth: '600px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <h3 style={{ color: '#ef4444', marginBottom: '0.5rem' }}>Access Denied</h3>
-        <p>You do not have permission to view any sub-pages under WhatsApp UnOfficial.</p>
+      <div className="card p-6 md:p-12" style={{ margin: '2rem auto', maxWidth: '600px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+        <h3 className="m-0 text-[16px] md:text-lg font-bold" style={{ color: '#ef4444', marginBottom: '0.5rem' }}>Access Denied</h3>
+        <p className="m-0 text-[13px] md:text-sm">You do not have permission to view any sub-pages under WhatsApp UnOfficial.</p>
       </div>
     );
   }
 
   return (
-    <div style={{ backgroundColor: 'var(--bg-default)' }} className="flex flex-col h-full gap-3 px-4 py-3 overflow-hidden">
+    <div style={{ backgroundColor: 'var(--bg-default)' }} className="flex flex-col h-full gap-2 md:gap-3 px-2.5 py-2 md:px-4 md:py-3 overflow-hidden">
       
       {/* Horizontal Tabs Bar */}
-      <div className="card px-2.5 py-1.5 rounded-xl flex items-center justify-between flex-wrap gap-2 shrink-0">
-        <div className="flex items-center gap-1.5 overflow-x-auto flex-1 pb-0.5">
+      <div className="card px-2 py-1.5 md:px-2.5 rounded-xl flex items-center justify-between flex-wrap gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 pb-0.5">
           {visibleTabs.map(tab => {
             const isActive = activeTab === tab.id;
             return (
@@ -93,7 +93,7 @@ export default function WhatsappUnofficialModule({
                   background: isActive ? 'var(--accent-color)' : undefined,
                   color: isActive ? '#ffffff' : 'var(--text-primary)'
                 }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg cursor-pointer text-[13px] whitespace-nowrap transition shrink-0 ${
+                className={`flex items-center gap-1.5 md:gap-2 px-3 py-1.5 md:px-4 md:py-2 rounded-lg border-0 cursor-pointer text-[12px] md:text-[13px] whitespace-nowrap transition shrink-0 ${
                   isActive ? 'font-bold' : 'bg-transparent font-medium hover:bg-canvas'
                 }`}
               >

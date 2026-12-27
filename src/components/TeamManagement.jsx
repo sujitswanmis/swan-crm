@@ -1459,13 +1459,13 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
     <div className={`card ${styles.workspace}`}>
       <header className={styles.pageHeader}>
       <h2>Team Roles & Permissions</h2>
-      <p>
+      <p className="hidden md:block">
         Manage what your team members can see and do within the CRM. Only Admins can access this panel.
       </p>
       </header>
 
       {/* Emp Status Filter Tabs */}
-      <div className={styles.statusTabs} aria-label="Employee status filters">
+      <div className={`${styles.statusTabs} no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap!`} aria-label="Employee status filters">
         {[
           { id: 'All', label: 'All Employees', count: counts.all, color: '#2563eb' },
           { id: 'Active', label: 'Active', count: counts.active, color: '#16a34a' },

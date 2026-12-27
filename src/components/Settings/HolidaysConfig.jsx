@@ -290,30 +290,30 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
       )}
 
       {/* Header Banner & Dual Scope Selectors (Tenant & Branch) */}
-      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface px-5 py-4 flex justify-between items-center flex-wrap gap-3.5">
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface p-3 md:px-5 md:py-4 flex justify-between items-center flex-wrap gap-3 md:gap-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xl leading-none">🎉</span>
-            <h2 className="m-0 text-xl font-bold text-view-text tracking-tight">
+            <h2 className="m-0 text-base md:text-xl font-bold text-view-text tracking-tight">
               Holidays Calendar Config
             </h2>
             <span className="tabular-nums text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] border border-solid border-[var(--spc-view-info-border)]">
               {currentTenantMeta.code}
             </span>
           </div>
-          <p className="m-0 mt-1 text-[13px] text-view-muted">
+          <p className="hidden md:block m-0 mt-1 text-[13px] text-view-muted">
             Configure organization-wide holidays, regional festivals, and plant shutdown schedules per tenant &amp; branch. Checklists and Attendance policies respect these dates.
           </p>
         </div>
 
         {/* Dual Selectors: Company & Branch */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 md:gap-2.5 flex-wrap w-full md:w-auto">
           {/* Company Selector (Master Admin only / Locked Badge for Tenant Admin) */}
           {isMasterAdmin ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
               <Building size={15} className="text-view-muted shrink-0" />
               <select
-                className="crm-saas-input border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] px-3 py-2 text-[13px] font-bold cursor-pointer"
+                className="crm-saas-input w-full sm:w-auto min-w-0 flex-1 border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)] px-3 py-2 text-[13px] font-bold cursor-pointer"
                 value={selectedCompany}
                 onChange={(e) => {
                   setSelectedCompany(e.target.value);
@@ -327,7 +327,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
               </select>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-view-border bg-view-raised text-[13px] font-bold text-view-text">
+            <div className="flex items-center gap-1.5 w-full sm:w-auto px-3 py-2 rounded-xl border border-solid border-view-border bg-view-raised text-[13px] font-bold text-view-text">
               <Building size={15} className="text-accent shrink-0" />
               <span>{selectedCompany} ({currentTenantMeta.code})</span>
             </div>
@@ -362,10 +362,10 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
       </div>
 
       {/* Filter & Action Card */}
-      <div className="crm-saas-card bg-view-surface px-4 py-3 flex flex-col gap-2.5">
+      <div className="crm-saas-card bg-view-surface p-3 md:px-4 md:py-3 flex flex-col gap-2.5">
         {/* Row 1: Search Bar, Status Timing & Action Buttons */}
         <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0 w-full sm:w-auto">
             {/* Search Input */}
             <div className="relative w-full sm:w-[280px]">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted pointer-events-none" />
@@ -392,7 +392,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
 
             {/* Time Filter Dropdown (Upcoming vs Past) */}
             <select
-              className="crm-saas-input border border-solid px-3 py-1.5 text-[13px] font-semibold cursor-pointer"
+              className="crm-saas-input w-full sm:w-auto min-w-0 border border-solid px-3 py-1.5 text-[13px] font-semibold cursor-pointer"
               value={timeFilter}
               onChange={(e) => {
                 setTimeFilter(e.target.value);
@@ -406,7 +406,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 flex-wrap">
             <button
               type="button"
               onClick={handleOpenAdd}
@@ -427,15 +427,15 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
         </div>
 
         {/* Row 2: Type Filter Pills & Off Status Filter */}
-        <div data-panel-toolbar="" className="flex items-center justify-between gap-3 flex-wrap border-t border-solid border-view-border pt-2.5">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-bold text-view-muted mr-1">
+        <div data-panel-toolbar="" className="flex items-center justify-between gap-2.5 md:gap-3 flex-wrap border-t border-solid border-view-border pt-2.5">
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full w-full md:w-auto md:flex-wrap">
+            <span className="shrink-0 text-xs font-bold text-view-muted mr-1">
               Category Filter:
             </span>
             <button
               type="button"
               onClick={() => setSelectedTypeFilter('ALL')}
-              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+              className={`shrink-0 tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
                 selectedTypeFilter === 'ALL'
                   ? 'border-accent bg-accent text-white font-bold'
                   : 'border-view-border bg-view-raised text-view-muted font-medium hover:text-view-text hover:border-line-strong'
@@ -453,7 +453,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
                   type="button"
                   onClick={() => setSelectedTypeFilter(t.id)}
                   style={isSelected ? { borderColor: t.color, backgroundColor: t.color } : undefined}
-                  className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+                  className={`shrink-0 tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
                     isSelected
                       ? 'text-white font-bold'
                       : 'border-view-border bg-view-raised text-view-muted font-medium hover:text-view-text hover:border-line-strong'
@@ -466,14 +466,14 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
           </div>
 
           {/* Quick Status Filter Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-bold text-view-muted mr-1">
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full w-full md:w-auto md:flex-wrap">
+            <span className="shrink-0 text-xs font-bold text-view-muted mr-1">
               Status:
             </span>
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+              className={`shrink-0 tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
                 statusFilter === 'ALL'
                   ? 'border-ink bg-ink text-surface font-bold'
                   : 'border-view-border bg-view-surface text-view-muted font-medium hover:text-view-text hover:border-line-strong'
@@ -484,7 +484,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
             <button
               type="button"
               onClick={() => setStatusFilter('YES')}
-              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+              className={`shrink-0 tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
                 statusFilter === 'YES'
                   ? 'border-emerald-600 bg-emerald-600 text-white font-bold'
                   : 'border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] text-[var(--spc-view-success)] font-semibold hover:opacity-85'
@@ -495,7 +495,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
             <button
               type="button"
               onClick={() => setStatusFilter('NO')}
-              className={`tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
+              className={`shrink-0 tabular-nums px-2.5 py-1 rounded-full text-xs cursor-pointer border border-solid transition-colors ${
                 statusFilter === 'NO'
                   ? 'border-slate-600 bg-slate-600 text-white font-bold'
                   : 'border-view-border bg-view-raised text-view-muted font-semibold hover:text-view-text hover:border-line-strong'
@@ -741,7 +741,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
         <div className="crm-saas-modal-backdrop z-[9999]">
           <div data-panel-dialog="" className="crm-saas-modal max-w-[520px] w-full overflow-hidden">
             {/* Modal Header */}
-            <div data-panel-toolbar="" className="bg-gradient-to-br from-slate-800 to-slate-950 text-white px-6 py-4 flex justify-between items-center">
+            <div data-panel-toolbar="" className="bg-gradient-to-br from-slate-800 to-slate-950 text-white p-3.5 md:px-6 md:py-4 flex justify-between items-center">
               <div className="flex items-center gap-2.5">
                 <span className="text-xl leading-none">🎉</span>
                 <div>
@@ -763,7 +763,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSave} className="p-6 flex flex-col gap-4">
+            <form onSubmit={handleSave} className="p-3.5 md:p-6 flex flex-col gap-3.5 md:gap-4">
               {/* Date & Type Row */}
               <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

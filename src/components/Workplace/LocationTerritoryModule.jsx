@@ -177,27 +177,27 @@ export default function LocationTerritoryModule() {
   };
 
   return (
-    <div className="p-4 text-ink">
+    <div className="p-3 md:p-4 text-ink">
       {/* Sub-tab Switcher */}
-      <div className="flex flex-wrap gap-2 mb-6 border-0 border-b border-solid border-line pb-3">
+      <div className="flex flex-nowrap md:flex-wrap overflow-x-auto no-scrollbar whitespace-nowrap gap-2 mb-4 md:mb-6 border-0 border-b border-solid border-line pb-3">
         <button
           type="button"
           onClick={() => setSubTab('locations')}
-          className={`sub-tab-btn border border-solid border-line ${subTab === 'locations' ? 'active' : ''}`}
+          className={`sub-tab-btn shrink-0 whitespace-nowrap border border-solid border-line ${subTab === 'locations' ? 'active' : ''}`}
         >
           <Globe size={18} /> Universal Location Registration & Master
         </button>
         <button
           type="button"
           onClick={() => setSubTab('territories')}
-          className={`sub-tab-btn border border-solid border-line ${subTab === 'territories' ? 'active' : ''}`}
+          className={`sub-tab-btn shrink-0 whitespace-nowrap border border-solid border-line ${subTab === 'territories' ? 'active' : ''}`}
         >
           <Map size={18} /> Sales Territory Builder
         </button>
         <button
           type="button"
           onClick={() => setSubTab('alias')}
-          className={`sub-tab-btn border border-solid border-line ${subTab === 'alias' ? 'active' : ''}`}
+          className={`sub-tab-btn shrink-0 whitespace-nowrap border border-solid border-line ${subTab === 'alias' ? 'active' : ''}`}
         >
           <Compass size={18} /> Smart Location Alias & Fuzzy Resolver
         </button>
@@ -209,7 +209,7 @@ export default function LocationTerritoryModule() {
           <div className="grid grid-cols-1 lg:grid-cols-[280px_340px_1fr] gap-5">
             {/* 1. State Registration & Selector */}
             <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5">
-              <div className="flex justify-between items-center mb-4">
+              <div className="flex flex-wrap gap-2 justify-between items-center mb-4">
                 <h3 className="text-base font-bold m-0 text-sky-600">1. States / UTs</h3>
                 <button
                   type="button"
@@ -259,7 +259,7 @@ export default function LocationTerritoryModule() {
 
             {/* 2. District Registration & Selector */}
             <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5">
-              <div className="flex justify-between items-center mb-4">
+              <div className="flex flex-wrap gap-2 justify-between items-center mb-4">
                 <h3 className="text-base font-bold m-0 text-emerald-600 tabular-nums">
                   2. Districts {selectedState && `(${districts.length})`}
                 </h3>
@@ -306,7 +306,7 @@ export default function LocationTerritoryModule() {
 
             {/* 3. Tehsil / Mandal / Block Breakdown & Registration */}
             <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5">
-              <div className="flex justify-between items-center mb-4">
+              <div className="flex flex-wrap gap-2 justify-between items-center mb-4">
                 <h3 className="text-base font-bold m-0 text-amber-600">
                   3. Tehsil / Mandal / Block Breakdown
                 </h3>
@@ -370,7 +370,7 @@ export default function LocationTerritoryModule() {
       {/* 2. TERRITORY BUILDER & EMPLOYEE ASSIGNMENTS */}
       {subTab === 'territories' && (
         <div>
-          <div className="flex justify-between items-center mb-4">
+          <div className="flex flex-wrap gap-2 justify-between items-center mb-4">
             <h3 className="text-[1.1rem] font-bold m-0 text-ink">Sales Territories & Hierarchy</h3>
             <button
               type="button"
@@ -440,24 +440,24 @@ export default function LocationTerritoryModule() {
 
       {/* 3. LOCATION ALIAS RESOLVER */}
       {subTab === 'alias' && (
-        <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-6 max-w-[650px]">
-          <h3 className="text-[1.1rem] font-bold m-0 mb-2 text-ink">Location Alias Resolver Engine</h3>
-          <p className="text-muted text-[0.85rem] m-0 mb-5">
+        <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-4 md:p-6 max-w-[650px]">
+          <h3 className="text-[1rem] md:text-[1.1rem] font-bold m-0 mb-2 text-ink">Location Alias Resolver Engine</h3>
+          <p className="hidden md:block text-muted text-[0.85rem] m-0 mb-5">
             Automatically normalizes non-standard raw location names (e.g. <code>Gurgaon $\rightarrow$ Gurugram</code>, <code>Dist Sirsa $\rightarrow$ Sirsa</code>, <code>Mohali $\rightarrow$ Sahibzada Ajit Singh Nagar</code>).
           </p>
 
-          <div className="flex gap-3 mb-4">
+          <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 mb-4">
             <input
               type="text"
               value={aliasQuery}
               onChange={e => setAliasQuery(e.target.value)}
               placeholder="Enter raw location name (e.g. Gurgaon)"
-              className="flex-1 px-3 py-2.5 bg-raised border border-solid border-line-strong rounded-lg text-ink outline-none focus:border-accent"
+              className="w-full sm:flex-1 px-3 py-2.5 bg-raised border border-solid border-line-strong rounded-lg text-ink outline-none focus:border-accent"
             />
             <button
               type="button"
               onClick={handleTestAlias}
-              className="px-5 py-2.5 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] hover:opacity-90 border-0 rounded-lg font-semibold cursor-pointer transition-opacity"
+              className="w-full sm:w-auto px-5 py-2.5 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] hover:opacity-90 border-0 rounded-lg font-semibold cursor-pointer transition-opacity"
             >
               Resolve Alias
             </button>

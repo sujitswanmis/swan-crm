@@ -363,11 +363,11 @@ function AiResizableTh({ colKey, label, layout, stickyLeft = false, alignRight =
 
 function AiTableToolbarControls({ wrapText, onToggleWrap, freezeFirstCol, onToggleFreeze, onResetWidths }) {
   return (
-    <div className="inline-flex flex-wrap items-center gap-1.5">
+    <div className="inline-flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5">
       <button
         type="button"
         onClick={onToggleWrap}
-        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+        className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
           wrapText
             ? 'bg-accent/12 text-view-accent border-accent/35'
             : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
@@ -380,7 +380,7 @@ function AiTableToolbarControls({ wrapText, onToggleWrap, freezeFirstCol, onTogg
       <button
         type="button"
         onClick={onToggleFreeze}
-        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+        className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
           freezeFirstCol
             ? 'bg-accent/12 text-view-accent border-accent/35'
             : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
@@ -393,7 +393,7 @@ function AiTableToolbarControls({ wrapText, onToggleWrap, freezeFirstCol, onTogg
       <button
         type="button"
         onClick={onResetWidths}
-        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
+        className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
         title="Reset column widths to default (or double-click column divider)"
       >
         <RotateCcw size={12} />
@@ -807,13 +807,13 @@ export function TestCallTab({ tenantId }) {
   };
 
   return (
-    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4">
       {/* Simulator */}
-      <div className="crm-saas-card min-w-0 p-4 sm:p-5">
-        <h3 className="text-base font-bold text-view-text m-0 mb-1 flex items-center gap-2 tracking-tight">
+      <div className="crm-saas-card min-w-0 p-3 md:p-5">
+        <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 mb-3 md:mb-1 flex items-center gap-2 tracking-tight">
           <Play size={17} className="text-view-accent" /> Conversation Simulator
         </h3>
-        <p className="text-xs text-view-muted m-0 mb-4">
+        <p className="hidden md:block text-xs text-view-muted m-0 mb-4">
           Type a caller question to review the agent’s reply, knowledge sources, and processing time.
         </p>
 
@@ -858,7 +858,7 @@ export function TestCallTab({ tenantId }) {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <input
             aria-label="Caller question"
             value={utterance}
@@ -866,13 +866,13 @@ export function TestCallTab({ tenantId }) {
             onChange={(e) => setUtterance(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && runSimulation()}
             placeholder="Type a caller question"
-            className="crm-saas-input border border-solid border-view-border min-w-0 flex-[1_1_12rem] px-3 py-2.5 text-sm"
+            className="crm-saas-input border border-solid border-view-border w-full sm:w-auto min-w-0 sm:flex-[1_1_12rem] px-3 py-2.5 text-sm"
           />
           <button
             type="button"
             onClick={runSimulation}
             disabled={simulating || !utterance.trim()}
-            className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
+            className="crm-saas-btn-primary border-0 inline-flex w-full sm:w-auto shrink-0 justify-center items-center gap-1.5 px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
           >
             <Send size={14} /> {simulating ? 'Running...' : 'Simulate Turn'}
           </button>
@@ -900,11 +900,11 @@ export function TestCallTab({ tenantId }) {
       </div>
 
       {/* Live Plivo Call */}
-      <div className="crm-saas-card min-w-0 p-4 sm:p-5">
-        <h3 className="text-base font-bold text-view-text m-0 mb-1 flex items-center gap-2 tracking-tight">
+      <div className="crm-saas-card min-w-0 p-3 md:p-5">
+        <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 mb-3 md:mb-1 flex items-center gap-2 tracking-tight">
           <PhoneCall size={17} className="text-emerald-600 dark:text-emerald-400" /> Live Test Call
         </h3>
-        <p className="text-xs text-view-muted m-0 mb-4">
+        <p className="hidden md:block text-xs text-view-muted m-0 mb-4">
           Call a test number through Plivo to check the selected agent on the phone.
         </p>
 
@@ -938,7 +938,7 @@ export function TestCallTab({ tenantId }) {
           type="button"
           onClick={triggerLiveCall}
           disabled={dialing || !phoneNumber.trim()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl border-0 text-sm font-semibold cursor-pointer shadow-xs transition disabled:opacity-60"
+          className="inline-flex w-full sm:w-auto justify-center items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl border-0 text-sm font-semibold cursor-pointer shadow-xs transition disabled:opacity-60"
         >
           <PhoneCall size={16} /> {dialing ? 'Dialing via Plivo...' : 'Call Now'}
         </button>
@@ -1037,13 +1037,13 @@ export function LiveCallsTab({ tenantId }) {
   };
 
   return (
-    <div className="crm-saas-card min-w-0 p-4 sm:p-5">
-      <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+    <div className="crm-saas-card min-w-0 p-3 md:p-5">
+      <div className="flex flex-wrap justify-between items-center gap-2.5 md:gap-3 mb-3 md:mb-4">
         <div>
-          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+          <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
             <Activity size={17} className="text-emerald-600 dark:text-emerald-400" /> Live Calls
           </h3>
-          <p className="text-xs text-view-muted m-0 mt-0.5">Follow active transcripts, transfer a call to a person, or end it.</p>
+          <p className="hidden md:block text-xs text-view-muted m-0 mt-0.5">Follow active transcripts, transfer a call to a person, or end it.</p>
         </div>
         <button
           type="button"
@@ -1300,10 +1300,10 @@ export function CallHistoryTab({ tenantId }) {
   const paginatedCalls = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div className="crm-saas-card min-w-0 max-w-full p-4 sm:p-5">
-      <div className="space-y-3 mb-4">
+    <div className="crm-saas-card min-w-0 max-w-full p-3 md:p-5">
+      <div className="space-y-2.5 md:space-y-3 mb-3 md:mb-4">
         <div>
-          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+          <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
             <History size={17} className="text-view-accent" /> Call History
             <span className="bg-view-raised text-view-muted border border-solid border-view-border text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
               {filtered.length}
@@ -1314,7 +1314,7 @@ export function CallHistoryTab({ tenantId }) {
               </span>
             )}
           </h3>
-          <p className="text-xs text-view-muted m-0 mt-0.5">
+          <p className="hidden md:block text-xs text-view-muted m-0 mt-0.5">
             Review recordings, transcripts, and knowledge citations.
           </p>
         </div>
@@ -1324,13 +1324,13 @@ export function CallHistoryTab({ tenantId }) {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
             placeholder="Search number / outcome / text..."
-            className="crm-saas-input border border-solid border-view-border min-w-0 max-w-full px-3 py-1.5 text-xs"
+            className="crm-saas-input border border-solid border-view-border w-full sm:w-auto min-w-0 max-w-full px-3 py-1.5 text-xs"
           />
           <select
             aria-label="Call direction"
             value={directionFilter}
             onChange={(e) => { setDirectionFilter(e.target.value); setCurrentPage(1); }}
-            className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs font-medium"
+            className="crm-saas-input border border-solid border-view-border w-full sm:w-auto min-w-0 px-2.5 py-1.5 text-xs font-medium"
           >
             <option value="all">All Directions</option>
             <option value="outgoing">Outbound</option>
@@ -1340,7 +1340,7 @@ export function CallHistoryTab({ tenantId }) {
             aria-label="Call outcome"
             value={outcomeFilter}
             onChange={(e) => { setOutcomeFilter(e.target.value); setCurrentPage(1); }}
-            className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs font-medium"
+            className="crm-saas-input border border-solid border-view-border w-full sm:w-auto min-w-0 px-2.5 py-1.5 text-xs font-medium"
           >
             <option value="all">All Outcomes</option>
             <option value="Interested">Interested</option>
@@ -1575,7 +1575,7 @@ export function CallHistoryTab({ tenantId }) {
             const cost = formatDualCost(c.cost_breakdown?.totalUsd > 0 ? c.cost_breakdown.totalUsd : c.estimated_cost_usd);
             const costLabel = cost.hasCost ? ` • Cost: ${cost.combined}` : '';
             return (
-              <div key={c.id} className="p-4 rounded-xl border border-solid border-view-border bg-view-canvas">
+              <div key={c.id} className="p-3 md:p-4 rounded-xl border border-solid border-view-border bg-view-canvas">
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <div>
                     <div className="text-sm font-bold text-view-text tabular-nums">
@@ -1707,22 +1707,22 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
   const paginatedRows = activeRows.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div className="flex min-w-0 max-w-full flex-col gap-4">
-      <div className="crm-saas-card p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3">
+    <div className="flex min-w-0 max-w-full flex-col gap-3 md:gap-4">
+      <div className="crm-saas-card p-3 md:p-5 flex flex-wrap justify-between items-center gap-2.5 md:gap-3">
         <div>
-          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+          <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
             <Coins size={17} className="text-view-accent" /> Usage &amp; Cost
           </h3>
-          <p className="text-xs text-view-muted m-0 mt-0.5">
+          <p className="hidden md:block text-xs text-view-muted m-0 mt-0.5">
             Estimated AI, speech, and Plivo charges for recorded voice activity.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full md:w-auto max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={loading}
             onClick={() => { setCurrentPage(1); refresh(); }}
-            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-60"
+            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-2 text-xs cursor-pointer disabled:opacity-60"
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
@@ -1730,7 +1730,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
             <button
               type="button"
               onClick={() => onNavigateTab('aiadmin')}
-              className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+              className="crm-saas-btn-primary border-0 inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3.5 md:px-4 py-2 text-xs cursor-pointer"
             >
               <Cpu size={14} /> Open AI Admin &amp; Billing <ExternalLink size={12} />
             </button>
@@ -1738,7 +1738,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         </div>
       </div>
 
-      {data && <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
+      {data && <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3.5 2xl:grid-cols-6">
         <Stat
           label="Estimated total"
           value={
@@ -1766,12 +1766,12 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         <Stat label="Plivo Call Sec" value={`${summary.totalPlivoSeconds || 0}s`} />
       </div>}
 
-      <div className="crm-saas-card min-w-0 max-w-full p-4 sm:p-5">
+      <div className="crm-saas-card min-w-0 max-w-full p-3 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-sm font-bold text-view-text m-0">
             {viewMode === 'calls' ? 'Per-call breakdown' : 'Turn-by-turn usage'}
           </h4>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2">
             {activeRows.length > 0 && <AiTableToolbarControls
               wrapText={wrapText}
               onToggleWrap={() => setWrapText((v) => !v)}
@@ -1779,12 +1779,12 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
               onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
               onResetWidths={usageLayout.resetAll}
             />}
-            <div className="crm-saas-pill-track text-xs">
+            <div className="crm-saas-pill-track shrink-0 whitespace-nowrap text-xs">
               <button
                 type="button"
                 aria-pressed={viewMode === 'calls'}
                 onClick={() => { setViewMode('calls'); setCurrentPage(1); }}
-                className={`px-3 py-1 rounded-lg font-semibold cursor-pointer border-0 transition tabular-nums ${
+                className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-lg font-semibold cursor-pointer border-0 transition tabular-nums ${
                   viewMode === 'calls'
                     ? 'bg-accent text-white shadow-xs'
                     : 'bg-transparent text-view-muted hover:text-view-text'
@@ -1796,7 +1796,7 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
                 type="button"
                 aria-pressed={viewMode === 'turns'}
                 onClick={() => { setViewMode('turns'); setCurrentPage(1); }}
-                className={`px-3 py-1 rounded-lg font-semibold cursor-pointer border-0 transition tabular-nums ${
+                className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-lg font-semibold cursor-pointer border-0 transition tabular-nums ${
                   viewMode === 'turns'
                     ? 'bg-accent text-white shadow-xs'
                     : 'bg-transparent text-view-muted hover:text-view-text'
@@ -1921,9 +1921,9 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
 }
 
 const Stat = ({ label, value }) => (
-  <div className="crm-saas-card min-w-0 break-words p-3.5 sm:p-4">
+  <div className="crm-saas-card min-w-0 break-words p-2.5 md:p-4">
     <div className="text-[11px] font-semibold uppercase tracking-wide text-view-muted">{label}</div>
-    <div className="text-xl font-bold mt-1 text-view-text tabular-nums">{value}</div>
+    <div className="text-base md:text-xl font-bold mt-0.5 md:mt-1 text-view-text tabular-nums">{value}</div>
   </div>
 );
 
@@ -1938,29 +1938,29 @@ export function DiagnosticsTab({ tenantId, onNavigateTab }) {
   const ready = setupItems.length === 0;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="crm-saas-card p-5 flex flex-wrap justify-between items-center gap-3">
+    <div className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <div className="crm-saas-card p-3 md:p-5 flex flex-wrap justify-between items-center gap-2.5 md:gap-3">
         <div>
-          <h3 className="text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+          <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
             <Wrench size={17} className="text-view-accent" /> Voice Diagnostics
           </h3>
-          <p className="text-xs text-view-muted m-0 mt-0.5">
+          <p className="hidden md:block text-xs text-view-muted m-0 mt-0.5">
             Check voice setup, approved knowledge, and processing-region settings.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={loading} onClick={refresh} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60">
+        <div className="flex w-full md:w-auto max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
+          <button type="button" disabled={loading} onClick={refresh} className="crm-saas-btn-secondary border border-solid border-view-border shrink-0 whitespace-nowrap px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60">
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Run checks
           </button>
           {onNavigateTab && (
             <>
-              <button type="button" onClick={() => onNavigateTab('aiknowledgebase')} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
+              <button type="button" onClick={() => onNavigateTab('aiknowledgebase')} className="crm-saas-btn-secondary border border-solid border-view-border shrink-0 whitespace-nowrap px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
                 <BookOpen size={13} /> Manage Knowledge Base <ExternalLink size={11} />
               </button>
-              <button type="button" onClick={() => onNavigateTab('aiadmin')} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
+              <button type="button" onClick={() => onNavigateTab('aiadmin')} className="crm-saas-btn-secondary border border-solid border-view-border shrink-0 whitespace-nowrap px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
                 <Cpu size={13} /> Manage AI Models <ExternalLink size={11} />
               </button>
-              <button type="button" onClick={() => onNavigateTab('calladmin')} className="crm-saas-btn-secondary border border-solid border-view-border px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
+              <button type="button" onClick={() => onNavigateTab('calladmin')} className="crm-saas-btn-secondary border border-solid border-view-border shrink-0 whitespace-nowrap px-3 py-1.5 text-xs cursor-pointer inline-flex items-center gap-1">
                 <PhoneCall size={13} /> Call Admin &amp; SIP <ExternalLink size={11} />
               </button>
             </>

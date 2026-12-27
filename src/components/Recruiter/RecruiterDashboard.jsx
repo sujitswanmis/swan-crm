@@ -2674,7 +2674,7 @@ export default function RecruiterDashboard({
       {/* Sub-Header & Stage Title */}
       <div className="flex justify-between items-center flex-wrap gap-2 border-b border-solid border-line pb-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold text-ink tracking-tight m-0 flex items-center gap-2">
+          <h2 className="text-base md:text-xl font-bold text-ink tracking-tight m-0 flex items-center gap-2">
             {selectedStage === 'dashboard' ? (
               <>
                 {dashboardSubTab === 'overview' && <ClipboardList size={20} className="text-accent shrink-0" />}
@@ -2697,7 +2697,7 @@ export default function RecruiterDashboard({
               </>
             )}
           </h2>
-          <p className="text-[13px] text-muted mt-1 mb-0 tabular-nums">
+          <p className="hidden md:block text-[13px] text-muted mt-1 mb-0 tabular-nums">
             {selectedStage === 'dashboard' ? (
               dashboardSubTab === 'overview'
                 ? "Overview of requirements, candidate metrics, pipeline funnel and recruiter performance."
@@ -2795,7 +2795,7 @@ export default function RecruiterDashboard({
             </div>
 
             {/* Filter Controls Grid */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5 md:gap-3.5 items-end">
 
               {/* Date Period Preset */}
               <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
@@ -2834,14 +2834,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Department Filter */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
                 <label className="text-[11px] font-bold text-muted uppercase tracking-wider">
                   Department
                 </label>
                 <select
                   value={dashDeptFilter}
                   onChange={(e) => setDashDeptFilter(e.target.value)}
-                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
+                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Departments ({departments.length})</option>
                   {departments.map((d, idx) => (
@@ -2851,14 +2851,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Position / Role Filter */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
                 <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Briefcase size={12} /> Position / Role
                 </label>
                 <select
                   value={dashPosFilter}
                   onChange={(e) => setDashPosFilter(e.target.value)}
-                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
+                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Positions ({positions.length})</option>
                   {positions.map((p, idx) => {
@@ -2873,14 +2873,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Recruiter / HR Filter */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
                 <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Users size={12} /> Recruiter
                 </label>
                 <select
                   value={dashRecruiterFilter}
                   onChange={(e) => setDashRecruiterFilter(e.target.value)}
-                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
+                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Recruiters ({recruitersList.length})</option>
                   {recruitersList.map((r, idx) => {
@@ -2898,14 +2898,14 @@ export default function RecruiterDashboard({
               </div>
 
               {/* Candidate Status & Funnel Health Filter */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
                 <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
                   <Target size={12} /> Pipeline Status
                 </label>
                 <select
                   value={dashStatusFilter}
                   onChange={(e) => setDashStatusFilter(e.target.value)}
-                  className="crm-saas-input min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
+                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
                 >
                   <option value="All">All Statuses</option>
                   <option value="active_pipeline">⏳ Active Pipeline (S02–S08)</option>
@@ -2921,11 +2921,11 @@ export default function RecruiterDashboard({
           </div>
 
           {/* Sub-Tab Navigation Switcher */}
-          <div className="crm-saas-pill-track inline-flex items-center gap-1.5 flex-wrap w-fit">
+          <div className="crm-saas-pill-track flex md:inline-flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full md:w-fit">
             <button
               type="button"
               onClick={() => handleSwitchSubTab('overview')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 text-[13px] font-bold cursor-pointer transition-all ${
+              className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg border-0 text-xs md:text-[13px] font-bold cursor-pointer transition-all ${
                 dashboardSubTab === 'overview'
                   ? 'bg-accent text-white shadow-sm'
                   : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
@@ -2937,7 +2937,7 @@ export default function RecruiterDashboard({
             <button
               type="button"
               onClick={() => handleSwitchSubTab('daily_activity')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 text-[13px] font-bold cursor-pointer transition-all ${
+              className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg border-0 text-xs md:text-[13px] font-bold cursor-pointer transition-all ${
                 dashboardSubTab === 'daily_activity'
                   ? 'bg-accent text-white shadow-sm'
                   : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
@@ -2949,7 +2949,7 @@ export default function RecruiterDashboard({
             <button
               type="button"
               onClick={() => handleSwitchSubTab('scoring')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg border-0 text-[13px] font-bold cursor-pointer transition-all ${
+              className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg border-0 text-xs md:text-[13px] font-bold cursor-pointer transition-all ${
                 dashboardSubTab === 'scoring'
                   ? 'bg-accent text-white shadow-sm'
                   : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
@@ -2965,19 +2965,19 @@ export default function RecruiterDashboard({
           {dashboardSubTab === 'overview' && (
             <div className="flex flex-col gap-6">
               {/* 6 Executive Reporting KPI Cards */}
-              <div className="lux-stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+              <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-4">
 
                 {/* Card 1: S00 Requirements */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('S00')}
-                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-accent ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-accent ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
                     <Briefcase size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Total Requirements</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.s00Pos.length}
                     </div>
                     <div className="text-[11px] text-muted mt-1 tabular-nums">
@@ -2989,14 +2989,14 @@ export default function RecruiterDashboard({
                 {/* Card 2: S01 Active JDs */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('S01')}
-                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-emerald-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-emerald-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
                     <FileText size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Active Job JDs (S01)</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.s01Pos.length}
                     </div>
                     <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold tabular-nums">
@@ -3008,14 +3008,14 @@ export default function RecruiterDashboard({
                 {/* Card 3: Active Pipeline */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('all_stages')}
-                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-blue-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-blue-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
                     <Users size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Active Candidate Pipeline</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.activePipeline.length}
                     </div>
                     <div className="text-[11px] text-muted mt-1 tabular-nums">
@@ -3027,14 +3027,14 @@ export default function RecruiterDashboard({
                 {/* Card 4: S09 Joined & Conversion */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('S09')}
-                  className={`crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-green-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-green-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-2.5 rounded-xl bg-green-500/10 text-green-500 shrink-0">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-green-500/10 text-green-500 shrink-0">
                     <CheckCircle2 size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Total Joined (S09)</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.joined.length}
                     </div>
                     <div className="text-[11px] text-green-600 dark:text-green-400 mt-1 font-semibold tabular-nums">
@@ -3046,15 +3046,15 @@ export default function RecruiterDashboard({
                 {/* Card 5: Candidate Scoring Index */}
                 <div
                   onClick={() => handleSwitchSubTab('scoring')}
-                  className="crm-saas-card-interactive p-5 flex items-center gap-4 border-l-4 border-l-purple-500 cursor-pointer"
+                  className="crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-purple-500 cursor-pointer"
                   title="Click to open Created Job Requirements Scoring & Fulfillment Leaderboard"
                 >
-                  <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
                     <Star size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Candidate Scoring Index</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.avgInterviewRating ? `⭐ ${dashStats.avgInterviewRating}` : (dashStats.testPassRate !== null ? `${dashStats.testPassRate}%` : 'N/A')}
                     </div>
                     <div className="text-[11px] text-purple-600 dark:text-purple-400 mt-1 font-semibold tabular-nums">
@@ -3065,18 +3065,18 @@ export default function RecruiterDashboard({
 
                 {/* Card 6: SLA & TAT Compliance */}
                 <div
-                  className={`crm-saas-card p-5 flex items-center gap-4 border-l-4 ${
+                  className={`crm-saas-card p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 ${
                     dashStats.delayedCount > 0 ? 'border-l-amber-500' : 'border-l-emerald-500'
                   }`}
                 >
-                  <div className={`p-2.5 rounded-xl shrink-0 ${
+                  <div className={`p-1.5 md:p-2.5 rounded-xl shrink-0 ${
                     dashStats.delayedCount > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'
                   }`}>
                     <Clock size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">SLA &amp; TAT Health</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {dashStats.onTrackPct}%
                     </div>
                     <div className={`text-[11px] mt-1 font-semibold tabular-nums ${
@@ -3136,7 +3136,7 @@ export default function RecruiterDashboard({
                               <div className="text-sm font-bold text-ink truncate">
                                 {rec.name}
                               </div>
-                              <div className="text-xs text-muted truncate">
+                              <div className="text-xs text-muted break-words md:truncate">
                                 {rec.branch_code || (rec.emp_id ? `ID: ${rec.emp_id}` : 'Recruiter')}
                               </div>
                             </div>
@@ -3278,10 +3278,10 @@ export default function RecruiterDashboard({
                       </h3>
                     </div>
 
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 md:gap-3">
 
                       {/* S02 Screening */}
-                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                      <div className="p-2.5 md:p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
                         <div className="text-[11px] font-semibold text-muted">S02 Screening</div>
                         <div className="text-xl font-extrabold text-ink mt-1">
                           {dashFilteredCandidates.length > 0 ? '100%' : '0%'}
@@ -3292,7 +3292,7 @@ export default function RecruiterDashboard({
                       </div>
 
                       {/* S03 Interview Clearance */}
-                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                      <div className="p-2.5 md:p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
                         <div className="text-[11px] font-semibold text-muted">S03 Interview Clear</div>
                         <div className="text-xl font-extrabold text-amber-700 dark:text-amber-400 mt-1">
                           {dashStats.interviewClearRate}%
@@ -3303,7 +3303,7 @@ export default function RecruiterDashboard({
                       </div>
 
                       {/* S04 Test Clearance */}
-                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                      <div className="p-2.5 md:p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
                         <div className="text-[11px] font-semibold text-muted">S04 Skill Test Pass</div>
                         <div className="text-xl font-extrabold text-blue-700 dark:text-blue-400 mt-1">
                           {dashStats.testPassRate !== null ? `${dashStats.testPassRate}%` : 'N/A'}
@@ -3314,7 +3314,7 @@ export default function RecruiterDashboard({
                       </div>
 
                       {/* S05 Final Confirmation Rate */}
-                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                      <div className="p-2.5 md:p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
                         <div className="text-[11px] font-semibold text-muted">{s05Name} Rate</div>
                         <div className="text-xl font-extrabold text-orange-700 dark:text-orange-400 mt-1">
                           {dashStats.finalConfirmationRate}%
@@ -3325,7 +3325,7 @@ export default function RecruiterDashboard({
                       </div>
 
                       {/* S08 LOI Acceptance */}
-                      <div className="p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
+                      <div className="p-2.5 md:p-3 rounded-xl bg-canvas border border-solid border-line tabular-nums">
                         <div className="text-[11px] font-semibold text-muted">S08 LOI Acceptance</div>
                         <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">
                           {dashStats.loiAcceptRate}%
@@ -3375,7 +3375,7 @@ export default function RecruiterDashboard({
                               <div className="text-sm font-bold text-ink truncate">
                                 {cand.name}
                               </div>
-                              <div className="text-xs text-muted truncate">
+                              <div className="text-xs text-muted break-words md:truncate">
                                 {cand.recruitment_positions?.title || 'Position'} {cand.candidate_code ? `• ${cand.candidate_code}` : ''}
                               </div>
                             </div>
@@ -3526,7 +3526,7 @@ export default function RecruiterDashboard({
                         >
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-ink truncate">{cand.name}</div>
-                            <div className="text-xs text-muted truncate">
+                            <div className="text-xs text-muted break-words md:truncate">
                               {cand.recruitment_positions?.title || 'Unknown Position'} {cand.candidate_code ? `• ${cand.candidate_code}` : ''}
                             </div>
                           </div>
@@ -3583,14 +3583,14 @@ export default function RecruiterDashboard({
                       <span className="text-sm font-bold text-ink">
                         Daily Operations &amp; Team Workload (Strict IST / Asia/Kolkata)
                       </span>
-                      <div className="text-xs text-muted mt-0.5">
+                      <div className="hidden md:block text-xs text-muted mt-0.5">
                         Tracking real-time candidate actions, interview throughput, and recruiter capacity.
                       </div>
                     </div>
                   </div>
 
                   {/* Preset Pills */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 w-full md:w-auto flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
                     {[
                       { id: 'today', label: 'Today (IST)' },
                       { id: 'yesterday', label: 'Yesterday' },
@@ -3603,7 +3603,7 @@ export default function RecruiterDashboard({
                         type="button"
                         key={p.id}
                         onClick={() => setDailyDatePreset(p.id)}
-                        className={`px-3 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition-all ${
+                        className={`shrink-0 px-3 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition-all ${
                           dailyDatePreset === p.id
                             ? 'bg-accent text-white border-accent shadow-xs'
                             : 'bg-canvas text-muted border-line hover:text-ink hover:border-line-strong'
@@ -3618,22 +3618,22 @@ export default function RecruiterDashboard({
                 {/* Custom Date Inputs if 'custom' is active */}
                 {dailyDatePreset === 'custom' && (
                   <div className="flex gap-3 items-center flex-wrap border-t border-solid border-line pt-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 w-full sm:w-auto min-w-0">
                       <label className="text-xs text-muted font-semibold">Start Date (IST):</label>
                       <input
                         type="date"
                         value={dailyCustomStart}
                         onChange={(e) => setDailyCustomStart(e.target.value)}
-                        className="crm-saas-input py-1.5 px-2.5 text-xs text-ink"
+                        className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-xs text-ink"
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 w-full sm:w-auto min-w-0">
                       <label className="text-xs text-muted font-semibold">End Date (IST):</label>
                       <input
                         type="date"
                         value={dailyCustomEnd}
                         onChange={(e) => setDailyCustomEnd(e.target.value)}
-                        className="crm-saas-input py-1.5 px-2.5 text-xs text-ink"
+                        className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-xs text-ink"
                       />
                     </div>
                   </div>
@@ -3641,16 +3641,16 @@ export default function RecruiterDashboard({
               </div>
 
               {/* 5 Daily Operational Counters */}
-              <div className="lux-stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-4">
+              <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-4">
 
                 {/* 1. Sourced */}
-                <div className="crm-saas-card p-4.5 border-l-4 border-l-blue-500 flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-blue-500 flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
                     <UserPlus size={20} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Candidates Sourced</div>
-                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.sourcedCount}
                     </div>
                     <div className="text-[11px] text-blue-600 dark:text-blue-400 mt-1">In selected period</div>
@@ -3658,13 +3658,13 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* 2. Actions Logged */}
-                <div className="crm-saas-card p-4.5 border-l-4 border-l-accent flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-accent flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
                     <CheckSquare size={20} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Candidate Updates / Actions</div>
-                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.actionedCount}
                     </div>
                     <div className="text-[11px] text-accent mt-1">Stage movements &amp; notes</div>
@@ -3672,13 +3672,13 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* 3. Interviews */}
-                <div className="crm-saas-card p-4.5 border-l-4 border-l-amber-500 flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-amber-500 flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
                     <Users size={20} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Interviews Conducted (S03+)</div>
-                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.interviewsCount}
                     </div>
                     <div className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">Interview rounds held</div>
@@ -3686,13 +3686,13 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* 4. Tests Conducted */}
-                <div className="crm-saas-card p-4.5 border-l-4 border-l-purple-500 flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-purple-500 flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
                     <FileText size={20} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Skill Tests Evaluated (S04+)</div>
-                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.testsCount}
                     </div>
                     <div className="text-[11px] text-purple-600 dark:text-purple-400 mt-1">Technical assessments</div>
@@ -3700,13 +3700,13 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* 5. Joins */}
-                <div className="crm-saas-card p-4.5 border-l-4 border-l-emerald-500 flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-emerald-500 flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
                     <CheckCircle2 size={20} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Candidates Joined (S09)</div>
-                    <div className="text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dailyActivityStats.joinsCount}
                     </div>
                     <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">Successful placements</div>
@@ -3852,16 +3852,16 @@ export default function RecruiterDashboard({
             <div className="flex flex-col gap-6">
 
               {/* 4 Executive Requirement KPI Summary Cards */}
-              <div className="lux-stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
+              <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2 md:gap-4">
 
                 {/* 1. Total Job Requirements */}
-                <div className="crm-saas-card p-5 border-l-4 border-l-indigo-500 flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500 shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-5 border-l-4 border-l-indigo-500 flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500 shrink-0">
                     <Briefcase size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Total Job Requirements</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.totalRequirements}
                     </div>
                     <div className="text-[11px] text-muted mt-1 font-semibold tabular-nums">
@@ -3871,13 +3871,13 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* 2. Overall Fulfillment Rate */}
-                <div className="crm-saas-card p-5 border-l-4 border-l-emerald-500 flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-5 border-l-4 border-l-emerald-500 flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
                     <CheckCircle2 size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">Overall Fulfillment Rate</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.overallFulfillmentRate}%
                     </div>
                     <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 font-semibold tabular-nums">
@@ -3887,13 +3887,13 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* 3. Requirements Closed / Fulfilled */}
-                <div className="crm-saas-card p-5 border-l-4 border-l-blue-500 flex items-center gap-4">
-                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
+                <div className="crm-saas-card p-2.5 md:p-5 border-l-4 border-l-blue-500 flex items-center gap-2 md:gap-4">
+                  <div className="p-1.5 md:p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
                     <Award size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">100% Fulfilled Requirements</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.fulfilledRequirementsCount}
                     </div>
                     <div className="text-[11px] text-blue-700 dark:text-blue-400 mt-1 font-semibold tabular-nums">
@@ -3903,17 +3903,17 @@ export default function RecruiterDashboard({
                 </div>
 
                 {/* 4. On-Time SLA Delivery % */}
-                <div className={`crm-saas-card p-5 border-l-4 flex items-center gap-4 ${
+                <div className={`crm-saas-card p-2.5 md:p-5 border-l-4 flex items-center gap-2 md:gap-4 ${
                   positionScoringData.overdueRequirementsCount > 0 ? 'border-l-amber-500' : 'border-l-green-500'
                 }`}>
-                  <div className={`p-2.5 rounded-xl shrink-0 ${
+                  <div className={`p-1.5 md:p-2.5 rounded-xl shrink-0 ${
                     positionScoringData.overdueRequirementsCount > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-green-500/10 text-green-500'
                   }`}>
                     <Clock size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs text-muted font-semibold">On-Time SLA Delivery</div>
-                    <div className="text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
                       {positionScoringData.onTimeRate}%
                     </div>
                     <div className={`text-[11px] mt-1 font-semibold tabular-nums ${
@@ -4036,9 +4036,9 @@ export default function RecruiterDashboard({
                   </div>
 
                   {/* Search, Filter & Sort Controls */}
-                  <div className="flex gap-2 items-center flex-wrap">
+                  <div className="flex gap-2 items-center flex-wrap w-full md:w-auto">
                     {/* Search */}
-                    <div className="relative">
+                    <div className="relative w-full sm:w-auto min-w-0">
                       <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                       <input
                         type="text"
@@ -4053,7 +4053,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqFulfillmentFilter}
                       onChange={(e) => setReqFulfillmentFilter(e.target.value)}
-                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
+                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="All">All Requirements</option>
                       <option value="fulfilled">🏆 100% Fulfilled</option>
@@ -4066,7 +4066,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqDeptFilter}
                       onChange={(e) => setReqDeptFilter(e.target.value)}
-                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
+                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="All">All Departments</option>
                       {departments.map((d, idx) => (
@@ -4078,7 +4078,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqRecruiterFilter}
                       onChange={(e) => setReqRecruiterFilter(e.target.value)}
-                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
+                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="All">All Recruiters</option>
                       {recruiterMetrics.map(r => (
@@ -4090,7 +4090,7 @@ export default function RecruiterDashboard({
                     <select
                       value={reqSort}
                       onChange={(e) => setReqSort(e.target.value)}
-                      className="crm-saas-input py-1.5 px-2.5 text-[13px] text-ink"
+                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
                     >
                       <option value="score_desc">Highest Health Score (Top)</option>
                       <option value="score_asc">Lowest Health Score</option>
@@ -4333,14 +4333,14 @@ export default function RecruiterDashboard({
                 </button>
               )}
 
-              <div className="text-[13px] text-muted font-semibold ml-auto whitespace-nowrap tabular-nums">
+              <div className="text-[13px] text-muted font-semibold w-full sm:w-auto sm:ml-auto whitespace-nowrap tabular-nums">
                 Showing <strong className="text-ink">{filteredPositions.length}</strong> of {stagePositionsPool.length} openings
               </div>
             </div>
 
             {/* Bottom Row: Status / Urgency Count Pills */}
-            <div className="flex gap-2 overflow-x-auto pb-0.5 items-center">
-              <span className="text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap">
+            <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-0.5 items-center">
+              <span className="shrink-0 text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap">
                 Status / Priority:
               </span>
 
@@ -4348,7 +4348,7 @@ export default function RecruiterDashboard({
               <button
                 type="button"
                 onClick={() => setSelectedStatusFilter('All')}
-                className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                   selectedStatusFilter === 'All'
                     ? 'border-accent bg-accent text-white'
                     : 'border-line bg-canvas text-ink hover:border-line-strong'
@@ -4388,7 +4388,7 @@ export default function RecruiterDashboard({
                         key={opt.key}
                         type="button"
                         onClick={() => setSelectedStatusFilter(curr => curr === opt.key ? 'All' : opt.key)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                        className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                           isActive ? 'text-white' : 'border-line bg-canvas text-ink hover:border-line-strong'
                         }`}
                         style={isActive ? { borderColor: opt.color, backgroundColor: opt.color } : undefined}
@@ -4424,7 +4424,7 @@ export default function RecruiterDashboard({
                         key={opt.key}
                         type="button"
                         onClick={() => setSelectedStatusFilter(curr => curr === opt.key ? 'All' : opt.key)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                        className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                           isActive ? 'text-white' : 'border-line bg-canvas text-ink hover:border-line-strong'
                         }`}
                         style={isActive ? { borderColor: opt.color, backgroundColor: opt.color } : undefined}
@@ -4462,7 +4462,7 @@ export default function RecruiterDashboard({
                         key={opt.key}
                         type="button"
                         onClick={() => setSelectedStatusFilter(curr => curr === opt.key ? 'All' : opt.key)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                        className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                           isActive ? 'text-white' : 'border-line bg-canvas text-ink hover:border-line-strong'
                         }`}
                         style={isActive ? { borderColor: opt.color, backgroundColor: opt.color } : undefined}
@@ -4708,7 +4708,7 @@ export default function RecruiterDashboard({
                       </td>
                       <td style={{ width: `${posColWidths.position_id}px` }} className="px-4 py-3 text-xs font-mono text-muted box-border align-top">
                         <div className="flex items-center gap-1 overflow-hidden">
-                          <span className="truncate" title={`Full ID: ${pos.id}`}>{pos.id ? `POS-${pos.id.substring(0, 8).toUpperCase()}` : 'N/A'}</span>
+                          <span className="whitespace-nowrap md:truncate" title={`Full ID: ${pos.id}`}>{pos.id ? `POS-${pos.id.substring(0, 8).toUpperCase()}` : 'N/A'}</span>
                           {pos.id && (
                             <button
                               type="button"
@@ -5066,14 +5066,14 @@ export default function RecruiterDashboard({
                 </button>
               )}
 
-              <div className="text-[13px] text-muted font-semibold ml-auto whitespace-nowrap tabular-nums">
+              <div className="text-[13px] text-muted font-semibold w-full sm:w-auto sm:ml-auto whitespace-nowrap tabular-nums">
                 Showing <strong className="text-ink">{filteredCandidates.length}</strong> of {stageCandidatesPool.length} applicants
               </div>
             </div>
 
             {/* Bottom Row: Stage-Wise Status Count Pills (Click-to-Filter) */}
-            <div className="flex gap-2 overflow-x-auto pb-0.5 items-center">
-              <span className="text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap">
+            <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-0.5 items-center">
+              <span className="shrink-0 text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap">
                 {selectedStage === 'all_stages' ? 'Filter By Stage:' : 'Stage Statuses:'}
               </span>
 
@@ -5083,7 +5083,7 @@ export default function RecruiterDashboard({
                   <button
                     type="button"
                     onClick={() => setSelectedAllStagesPillFilter('All')}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                       selectedAllStagesPillFilter === 'All'
                         ? 'border-accent bg-accent text-white'
                         : 'border-line bg-canvas text-ink hover:border-line-strong'
@@ -5110,7 +5110,7 @@ export default function RecruiterDashboard({
                         key={st.id}
                         type="button"
                         onClick={() => setSelectedAllStagesPillFilter(curr => curr === st.id ? 'All' : st.id)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                        className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                           isActive
                             ? 'border-accent bg-accent text-white'
                             : 'border-line bg-canvas text-ink hover:border-line-strong'
@@ -5133,7 +5133,7 @@ export default function RecruiterDashboard({
                   <button
                     type="button"
                     onClick={() => setSelectedStatusFilter('All')}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                       selectedStatusFilter === 'All'
                         ? 'border-accent bg-accent text-white'
                         : 'border-line bg-canvas text-ink hover:border-line-strong'
@@ -5173,7 +5173,7 @@ export default function RecruiterDashboard({
                           key={statusLabel}
                           type="button"
                           onClick={() => setSelectedStatusFilter(curr => curr === statusLabel ? 'All' : statusLabel)}
-                          className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                          className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
                             isActive
                               ? 'border-accent bg-accent text-white'
                               : 'border-line bg-canvas text-ink hover:border-line-strong'

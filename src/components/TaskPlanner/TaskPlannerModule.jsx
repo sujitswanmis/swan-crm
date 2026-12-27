@@ -812,7 +812,7 @@ export default function TaskPlannerModule({
       {/* Toast Notification */}
       {toastMessage && (
         <div
-          className={`fixed top-5 right-5 z-[10000] px-4 py-2.5 rounded-xl text-white font-semibold text-[13.5px] shadow-xl flex items-center gap-2 ${
+          className={`fixed top-3 left-3 right-3 md:left-auto md:top-5 md:right-5 z-[10000] px-4 py-2.5 rounded-xl text-white font-semibold text-[13.5px] shadow-xl flex items-center gap-2 ${
             toastMessage.type === 'error' ? 'bg-[var(--task-action-danger)]' : 'bg-[var(--task-action-success)]'
           }`}
         >
@@ -840,20 +840,20 @@ export default function TaskPlannerModule({
             </div>
 
             {activeTab !== 'dashboard' && activeTab !== 'trash' && (
-              <div className="flex items-center flex-wrap gap-1.5 pl-2 border-0 border-l border-solid border-line text-[11.5px] tabular-nums">
-                <span className="px-2 py-0.5 rounded-md bg-raised border border-solid border-line text-muted font-medium">
+              <div className="flex items-center flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full w-full md:w-auto md:flex-wrap gap-1.5 md:pl-2 md:border-0 md:border-l md:border-solid md:border-line text-xs md:text-[11.5px] tabular-nums">
+                <span className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-raised border border-solid border-line text-muted font-medium">
                   Planned: <strong className="text-ink">{kpis.total}</strong> <span className="text-[10.5px]">({kpis.totalEstHours}h)</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[var(--task-success-bg)] border border-solid border-[var(--task-success-border)] text-[var(--task-success)] font-semibold">
+                <span className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--task-success-bg)] border border-solid border-[var(--task-success-border)] text-[var(--task-success)] font-semibold">
                   Done: {kpis.completed}
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[var(--task-warning-bg)] border border-solid border-[var(--task-warning-border)] text-[var(--task-warning)] font-semibold">
+                <span className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--task-warning-bg)] border border-solid border-[var(--task-warning-border)] text-[var(--task-warning)] font-semibold">
                   Active: {kpis.inProgress}
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[var(--task-violet-bg)] border border-solid border-[var(--task-violet-border)] text-[var(--task-violet)] font-semibold">
+                <span className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-md bg-[var(--task-violet-bg)] border border-solid border-[var(--task-violet-border)] text-[var(--task-violet)] font-semibold">
                   Carried: {kpis.carried}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--task-accent-bg)] border border-solid border-[var(--task-accent-border)] text-[var(--task-accent)] font-semibold">
+                <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--task-accent-bg)] border border-solid border-[var(--task-accent-border)] text-[var(--task-accent)] font-semibold">
                   <span>Score: {kpis.score}%</span>
                   <span className="w-12 h-1.5 bg-[var(--task-track)] rounded-full overflow-hidden inline-flex">
                     <span
@@ -871,7 +871,7 @@ export default function TaskPlannerModule({
           </div>
 
           {/* Right: Action Buttons */}
-          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          <div className="flex items-center gap-1.5 flex-wrap w-full md:w-auto md:shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -955,6 +955,7 @@ export default function TaskPlannerModule({
             items={plannerTabs}
             value={activeTab}
             onChange={handleTabChange}
+            className="no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:justify-start! max-md:[&_[role=tab]]:shrink-0! max-md:[&_[role=tab]]:flex-none!"
           />
         </div>
 
@@ -983,7 +984,7 @@ export default function TaskPlannerModule({
             </div>
 
             {/* Date selection + All Tasks */}
-            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+            <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto sm:shrink-0">
               <button
                 type="button"
                 onClick={handlePrevDay}
@@ -1021,7 +1022,7 @@ export default function TaskPlannerModule({
                 value={requesterFilter}
                 onChange={(e) => setRequesterFilter(e.target.value)}
                 title="Filter by Task Initiator"
-                className={`px-2 py-1 rounded-lg border border-solid text-xs font-semibold cursor-pointer outline-none transition ${
+                className={`w-full sm:w-auto px-2 py-1 rounded-lg border border-solid text-xs font-semibold cursor-pointer outline-none transition ${
                   requesterFilter !== 'ALL'
                     ? 'border-[var(--task-success-border)] bg-[var(--task-success-bg)] text-[var(--task-success)]'
                     : 'border-line bg-surface text-ink'
@@ -1115,7 +1116,7 @@ export default function TaskPlannerModule({
 
         {/* Collapsible Backlog Sidebar Drawer */}
         {showBacklog && (
-          <div className="crm-saas-card w-full lg:w-[320px] shrink-0 p-3.5 flex flex-col gap-3 max-h-[calc(100vh-160px)] overflow-y-auto">
+          <div className="crm-saas-card w-full lg:w-[320px] shrink-0 p-2.5 md:p-3.5 flex flex-col gap-3 max-h-[calc(100vh-160px)] overflow-y-auto">
             <div className="flex items-center justify-between border-0 border-b border-solid border-line pb-2.5">
               <div className="flex items-center gap-2">
                 <Inbox size={18} className="text-[var(--task-info)] shrink-0" />
@@ -1233,7 +1234,7 @@ export default function TaskPlannerModule({
           onClick={() => !isDeleting && setTaskToDelete(null)}
         >
           <div
-            className="crm-saas-modal w-full max-w-[430px] p-6 text-center flex flex-col items-center"
+            className="crm-saas-modal w-full max-w-[430px] p-4 md:p-6 text-center flex flex-col items-center"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Danger Warning Badge */}

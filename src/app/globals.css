@@ -3737,6 +3737,16 @@ body,
   animation: lux-pulse-ring 2s ease-out infinite;
 }
 
+@property --lux-ring-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes lux-ring-angle-spin {
+  to { --lux-ring-angle: 360deg; }
+}
+
 .lux-ai-ring {
   position: relative;
 }
@@ -3744,15 +3754,15 @@ body,
 .lux-ai-ring::before {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: -1.5px;
   border-radius: inherit;
   padding: 2px;
-  background: conic-gradient(from 0deg, var(--accent-color, #4f46e5), #06b6d4, #a855f7, var(--accent-color, #4f46e5));
+  background: conic-gradient(from var(--lux-ring-angle), var(--accent-color, #4f46e5), #06b6d4, #a855f7, var(--accent-color, #4f46e5));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-  animation: lux-spin-slow 2.8s linear infinite;
+  animation: lux-ring-angle-spin 2.8s linear infinite;
 }
 
 /* Keep print & PDF output 100% crisp and flat */
@@ -3949,7 +3959,31 @@ kbd {
 
 @media (max-width: 767px) {
   .page-content {
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Full-width / Bottom-Sheet mobile modal safety (< 768px) */
+@media (max-width: 767px) {
+  .crm-saas-modal-backdrop {
+    padding: 0.5rem;
+    align-items: flex-end;
+  }
+
+  .crm-saas-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 92dvh !important;
+    border-radius: 1rem !important;
   }
 }
 

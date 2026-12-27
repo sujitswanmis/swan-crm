@@ -494,7 +494,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
 
   if (loading) {
     return (
-      <div className="p-10 text-center text-muted">
+      <div className="p-6 md:p-10 text-center text-muted">
         <RefreshCw size={26} className="animate-spin mb-2.5 opacity-70 mx-auto" />
         <div className="text-sm font-medium">Loading plan period &amp; billing history...</div>
       </div>
@@ -502,12 +502,12 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
   }
 
   return (
-    <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-5 p-0">
+    <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-3.5 md:gap-5 p-0">
       {/* Header Row */}
       <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-3">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="m-0 text-xl font-bold text-ink flex items-center gap-2">
+            <h2 className="m-0 text-base md:text-xl font-bold text-ink flex items-center gap-2">
               <CreditCard size={20} className="text-blue-600 dark:text-blue-400" />
               Plan, Validity &amp; Billing History
             </h2>
@@ -520,7 +520,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
               {statusMeta.label}
             </span>
           </div>
-          <p className="mt-1 mb-0 text-[0.84rem] text-muted">
+          <p className="hidden md:block mt-1 mb-0 text-[0.84rem] text-muted">
             Workspace: <strong className="text-ink">{tenantInfo?.name || userCompany || 'Organization'}</strong> • Active subscription period, expiry countdown (IST), quotas &amp; GST invoices
           </p>
         </div>
@@ -580,24 +580,24 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="crm-saas-card p-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3.5">
+        <div className="crm-saas-card p-2.5 md:p-4">
           <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
             <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" /> Current Plan &amp; Cycle
           </div>
-          <div className="text-[1.1rem] font-extrabold text-ink mt-1.5">
+          <div className="text-[0.95rem] md:text-[1.1rem] font-extrabold text-ink mt-1 md:mt-1.5">
             {subscription?.plan_name || 'Standard Plan'}
           </div>
-          <div className="text-[0.78rem] text-muted mt-1">
+          <div className="text-[0.72rem] md:text-[0.78rem] text-muted mt-1">
             Billing Cycle: <strong className="text-ink">{subscription?.billing_cycle || 'YEARLY'}</strong>
           </div>
         </div>
 
-        <div className="crm-saas-card p-4">
+        <div className="crm-saas-card p-2.5 md:p-4">
           <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
             <Calendar size={14} className="text-emerald-600 dark:text-emerald-400" /> Plan Period (IST)
           </div>
-          <div className="text-[0.95rem] font-bold text-ink mt-1.5 tabular-nums">
+          <div className="text-[0.82rem] md:text-[0.95rem] font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
             {subscription?.never_expires ? (
               <span className="text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1.5">
                 <InfinityIcon size={16} /> Lifetime (Master HQ)
@@ -606,19 +606,19 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
               `${formatISTDate(subscription?.start_date)} → ${formatISTDate(subscription?.valid_until)}`
             )}
           </div>
-          <div className="text-[0.78rem] text-muted mt-1 tabular-nums">
+          <div className="text-[0.72rem] md:text-[0.78rem] text-muted mt-1 tabular-nums">
             {subscription?.never_expires
               ? 'Permanent platform owner license'
               : `Expires on: ${formatISTDate(subscription?.valid_until)}`}
           </div>
         </div>
 
-        <div className="crm-saas-card p-4">
+        <div className="crm-saas-card p-2.5 md:p-4">
           <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
             <Clock size={14} className={subscription?.is_expired ? 'text-red-600 dark:text-red-400' : subscription?.is_expiring_soon ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'} />
             Expiry Countdown
           </div>
-          <div className={`text-[1.15rem] font-extrabold mt-1.5 tabular-nums ${
+          <div className={`text-[0.95rem] md:text-[1.15rem] font-extrabold mt-1 md:mt-1.5 tabular-nums ${
             subscription?.never_expires
               ? 'text-emerald-600 dark:text-emerald-400'
               : subscription?.is_expired
@@ -635,7 +635,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
                   ? `${subscription.days_remaining} Day${subscription.days_remaining === 1 ? '' : 's'} Left`
                   : 'Active'}
           </div>
-          <div className="text-[0.78rem] text-muted mt-1">
+          <div className="text-[0.72rem] md:text-[0.78rem] text-muted mt-1">
             {subscription?.never_expires
               ? 'Auto-exempt from expiry lock'
               : subscription?.is_expiring_soon
@@ -644,14 +644,14 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
           </div>
         </div>
 
-        <div className="crm-saas-card p-4">
+        <div className="crm-saas-card p-2.5 md:p-4">
           <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
             <Users size={14} className="text-indigo-500" /> Seats &amp; Quotas
           </div>
-          <div className="text-[1.1rem] font-extrabold text-ink mt-1.5 tabular-nums">
+          <div className="text-[0.95rem] md:text-[1.1rem] font-extrabold text-ink mt-1 md:mt-1.5 tabular-nums">
             {subscription?.active_users_count ?? 0} / {subscription?.user_seat_limit ?? 0} Users
           </div>
-          <div className="text-[0.76rem] text-muted mt-1 flex gap-3 flex-wrap tabular-nums">
+          <div className="text-[0.72rem] md:text-[0.76rem] text-muted mt-1 flex gap-2 md:gap-3 flex-wrap tabular-nums">
             <span className="inline-flex items-center gap-1">
               <Phone size={12} /> {subscription?.calling_seats_limit || 5} Calling ({subscription?.calling_mode === 'byoc' ? 'BYOC' : 'Managed'})
             </span>
@@ -678,7 +678,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
         return (
           <div
             data-panel-toolbar=""
-            className={`rounded-xl border border-solid px-4 py-3.5 flex items-center justify-between flex-wrap gap-3.5 ${
+            className={`rounded-xl border border-solid px-3 py-3 md:px-4 md:py-3.5 flex items-center justify-between flex-wrap gap-3 md:gap-3.5 ${
               subscription?.is_expired
                 ? 'bg-red-500/10 border-red-500/30'
                 : isTrial
@@ -708,9 +708,9 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
               <select
-                className="crm-saas-input px-2.5 py-1.5 text-[0.78rem] font-semibold"
+                className="crm-saas-input w-full sm:w-auto min-w-0 px-2.5 py-1.5 text-[0.78rem] font-semibold"
                 value={selectedCycleMonths}
                 onChange={e => setSelectedCycleMonths(Number(e.target.value))}
               >
@@ -763,7 +763,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
           ? rawMods.filter(m => m.process_code !== 'LEADS_ONLY' && m.process_code !== 'CALLING_STANDALONE')
           : rawMods;
         return (
-          <div className="crm-saas-card p-4">
+          <div className="crm-saas-card p-3 md:p-4">
             <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-2 mb-3">
               <div className="text-[0.82rem] font-bold text-ink flex items-center gap-1.5 tabular-nums">
                 <Building2 size={15} className="text-blue-600 dark:text-blue-400" />
@@ -857,17 +857,17 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
       })()}
 
       {/* Billing & Invoices Ledger */}
-      <div className="crm-saas-card p-4 sm:p-5">
+      <div className="crm-saas-card p-3 md:p-5">
         <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-3 mb-3.5">
           <div>
-            <h3 className="m-0 text-base font-bold text-ink flex items-center gap-2 tabular-nums">
+            <h3 className="m-0 text-[0.95rem] md:text-base font-bold text-ink flex items-center gap-2 tabular-nums">
               <Receipt size={17} className="text-indigo-500" />
               Billing &amp; Invoices History ({filteredInvoices.length})
             </h3>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="relative w-60">
+          <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
+            <div className="relative w-full sm:w-60 min-w-0">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
                 className="crm-saas-input w-full py-1.5 pr-7 pl-8 text-[0.8rem]"
@@ -887,20 +887,22 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
               )}
             </div>
 
-            {['ALL', 'ACTIVE', 'PAID', 'PENDING', 'VOID'].map(st => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => { setStatusFilter(st); setCurrentPage(1); }}
-                className={`px-3 py-1.5 rounded-full border border-solid text-[0.76rem] cursor-pointer transition-colors ${
-                  statusFilter === st
-                    ? 'border-blue-600 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold'
-                    : 'border-line bg-surface text-muted hover:text-ink font-medium'
-                }`}
-              >
-                {st === 'ALL' ? 'All' : st === 'ACTIVE' ? 'Active' : st === 'PAID' ? 'Paid' : st === 'PENDING' ? 'Pending' : 'Void / Cancelled'}
-              </button>
-            ))}
+            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full w-full md:w-auto md:flex-wrap">
+              {['ALL', 'ACTIVE', 'PAID', 'PENDING', 'VOID'].map(st => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => { setStatusFilter(st); setCurrentPage(1); }}
+                  className={`shrink-0 px-3 py-1.5 rounded-full border border-solid text-[0.76rem] cursor-pointer transition-colors ${
+                    statusFilter === st
+                      ? 'border-blue-600 bg-blue-500/15 text-blue-600 dark:text-blue-400 font-bold'
+                      : 'border-line bg-surface text-muted hover:text-ink font-medium'
+                  }`}
+                >
+                  {st === 'ALL' ? 'All' : st === 'ACTIVE' ? 'Active' : st === 'PAID' ? 'Paid' : st === 'PENDING' ? 'Pending' : 'Void / Cancelled'}
+                </button>
+              ))}
+            </div>
 
             <TableViewToggle view={tableView} onChange={setTableView} style={{ marginLeft: 0 }} />
           </div>
@@ -1086,7 +1088,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
               className="crm-saas-modal w-full max-w-[680px] max-h-[88vh] flex flex-col overflow-hidden"
               onClick={e => e.stopPropagation()}
             >
-              <div data-panel-toolbar="" className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-start gap-3">
+              <div data-panel-toolbar="" className="px-3 py-3 md:px-5 md:py-4 border-0 border-b border-solid border-line flex justify-between items-start gap-3">
                 <div>
                   <div className="text-[0.7rem] font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
                     Module Seat Usage Breakdown
@@ -1116,8 +1118,8 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
                 </button>
               </div>
 
-              <div data-panel-toolbar="" className="px-5 py-3 border-0 border-b border-solid border-line bg-raised flex gap-2 flex-wrap items-center justify-between">
-                <div className="relative flex-1 min-w-[220px]">
+              <div data-panel-toolbar="" className="px-3 py-2.5 md:px-5 md:py-3 border-0 border-b border-solid border-line bg-raised flex gap-2 flex-wrap items-center justify-between">
+                <div className="relative w-full sm:w-auto flex-1 min-w-0 sm:min-w-[220px]">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                   <input
                     className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[0.8rem]"
@@ -1127,7 +1129,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
                     placeholder="Search employee name, ID, email or role..."
                   />
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full md:flex-wrap">
                   {[
                     { id: 'ALL', label: `All (${allAssigned.length})` },
                     { id: 'STAFF', label: `Staff (${selectedModuleUsage.staff_used_seats ?? 0})` },
@@ -1137,7 +1139,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
                       key={tab.id}
                       type="button"
                       onClick={() => setModuleRoleFilter(tab.id)}
-                      className={`px-2.5 py-1.5 rounded-lg border border-solid text-[0.74rem] font-bold cursor-pointer transition-colors tabular-nums ${
+                      className={`shrink-0 px-2.5 py-1.5 rounded-lg border border-solid text-[0.74rem] font-bold cursor-pointer transition-colors tabular-nums ${
                         moduleRoleFilter === tab.id
                           ? 'border-blue-600 bg-blue-600 text-white'
                           : 'border-line-strong bg-surface text-ink hover:bg-raised'
@@ -1193,7 +1195,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
               </>  )}
               </SettingsGrid>
 
-              <div data-panel-toolbar="" className="px-5 py-3 border-0 border-t border-solid border-line flex justify-between items-center gap-2 flex-wrap bg-raised">
+              <div data-panel-toolbar="" className="px-3 py-2.5 md:px-5 md:py-3 border-0 border-t border-solid border-line flex justify-between items-center gap-2 flex-wrap bg-raised">
                 <span className="text-[0.73rem] text-muted tabular-nums">
                   Showing {filteredAssigned.length} of {allAssigned.length} active user(s)
                 </span>
@@ -1240,7 +1242,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
               .tenant-invoice-no-print { display: none !important; }
             }
           `}</style>
-          <div className="tenant-invoice-print-card bg-white rounded-xl w-full max-w-[640px] max-h-[92vh] overflow-y-auto p-7 shadow-2xl text-slate-900">
+          <div className="tenant-invoice-print-card bg-white rounded-xl w-full max-w-[640px] max-h-[92vh] overflow-y-auto p-3.5 md:p-7 shadow-2xl text-slate-900">
             <div className="flex justify-between items-start border-0 border-b border-solid border-slate-200 pb-4 mb-4">
               <div>
                 <div className="text-xs font-bold text-blue-600 uppercase">

@@ -1933,7 +1933,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                   {overallState === 'healthy' ? 'ALL SYSTEMS NORMAL' : overallState === 'degraded' ? 'ANOMALIES DETECTED' : 'CRITICAL ISSUES'}
                 </span>
               </div>
-              <p className="m-0 text-[0.85rem] text-muted">
+              <p className="hidden md:block m-0 text-[0.85rem] text-muted">
                 Monitor database usage, lead processing, telephony, attendance and application errors.
               </p>
             </div>
@@ -2002,7 +2002,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       )}
 
       {/* Navigation Sub-Tabs */}
-      <div className="crm-saas-pill-track w-full max-w-full overflow-x-auto mb-4">
+      <div className="crm-saas-pill-track w-full max-w-full overflow-x-auto no-scrollbar mb-4">
         {[
           { id: 'overview', label: '🏥 Overview & Alerts', badge: allAnomalies.length },
           { id: 'schema_doctor', label: '🔬 Database Schema Doctor', badge: schemaIssuesCount || null },
@@ -2111,8 +2111,8 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           )}
 
           {/* Quick Pulse Metric Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6 lux-stagger">
-            <div className="crm-saas-card p-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 md:gap-4 mb-4 md:mb-6 lux-stagger">
+            <div className="crm-saas-card p-2.5 md:p-4">
               <div className="text-xs text-muted font-semibold">SYSTEM HEALTH SCORE</div>
               <div className={`text-3xl font-extrabold mt-1 tabular-nums ${
                 healthScore > 85 ? 'text-emerald-500' : healthScore > 70 ? 'text-amber-500' : 'text-red-500'
@@ -2233,7 +2233,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
                     {schemaIssuesCount === 0 ? 'ALL TABLES & COLUMNS INTACT' : `${schemaIssuesCount} SCHEMA ANOMALIES`}
                   </span>
                 </div>
-                <p className="m-0 mt-1 text-[0.82rem] text-muted">
+                <p className="hidden md:block m-0 mt-1 text-[0.82rem] text-muted">
                   Live PostgreSQL schema validator inspecting core tables, required columns, RLS permissions, and auto-generating repair SQL.
                 </p>
               </div>
@@ -2258,7 +2258,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {/* Sub-Mode Switcher (Tables | Tools & Integrations | Pages & Forms Matrix | Live Form Submits) */}
-          <div className="flex items-center gap-2 mb-5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-2 mb-3 md:mb-5 overflow-x-auto no-scrollbar pb-1">
             {[
               { id: 'schema_tables', label: `🔬 Database Tables (${CRITICAL_CRM_TABLES.length})`, badge: schemaIssuesCount },
               { id: 'tools', label: `🧰 CRM Tools & Integrations (${CRM_TOOLS_CATALOG.length})`, badge: toolsIssuesCount },
@@ -2292,7 +2292,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           {schemaDoctorSubMode === 'schema_tables' && (
             <div>
               {/* 4 Summary KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5 lux-stagger">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-5 lux-stagger">
             <div className="crm-saas-card p-4">
               <div className="text-[0.78rem] font-semibold text-muted">MONITORED TABLES</div>
               <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
@@ -2561,7 +2561,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'tools' && (
         <div>
           {/* 4 Summary KPI Cards for Tools */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5 lux-stagger">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-5 lux-stagger">
             <div className="crm-saas-card p-4">
               <div className="text-[0.78rem] font-semibold text-muted">TOTAL CRM TOOLS</div>
               <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
@@ -2761,7 +2761,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'pages_forms' && (
         <div>
           {/* 4 Summary KPI Cards for Pages & Forms */}
-          <div className="grid gap-4 mb-5 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] lux-stagger">
+          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-5 md:grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] lux-stagger">
             <div className="crm-saas-card p-[1.15rem]">
               <div className="text-[0.78rem] font-semibold text-muted">MONITORED CRM FORMS</div>
               <div className="text-[1.85rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
@@ -2970,7 +2970,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'submit_logs' && (
         <div>
           {/* 4 Summary KPI Cards for Submissions */}
-          <div className="grid gap-4 mb-5 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] lux-stagger">
+          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-5 md:grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] lux-stagger">
             <div className="crm-saas-card p-[1.15rem]">
               <div className="text-[0.78rem] font-semibold text-muted">TOTAL SUBMISSIONS LOGGED</div>
               <div className="text-[1.85rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
@@ -3271,7 +3271,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {/* 4 Supabase Usage KPI Cards */}
-          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] lux-stagger">
+          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] lux-stagger">
             {/* Database Row Volume */}
             <div className="crm-saas-card p-5">
               <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
@@ -3574,12 +3574,12 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink">
               🎯 Lead Pipeline & Data Quality Diagnostics
             </h3>
-            <p className="m-0 text-[0.85rem] text-muted">
+            <p className="hidden md:block m-0 text-[0.85rem] text-muted">
               Continuous audit of lead distribution, unassigned bottlenecks, stale records, and lead note activity.
             </p>
           </div>
 
-          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
+          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
             {/* Total Leads Card */}
             <div className="crm-saas-card p-5">
               <div className="text-[0.82rem] font-semibold text-muted">TOTAL REPOSITORY LEADS</div>
@@ -3641,12 +3641,12 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink">
               📞 Calling & Telephony Health Doctor
             </h3>
-            <p className="m-0 text-[0.85rem] text-muted">
+            <p className="hidden md:block m-0 text-[0.85rem] text-muted">
               Real-time monitoring of Plivo Softphone API, WebRTC audio hardware, SIP endpoints, and live call sessions.
             </p>
           </div>
 
-          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
+          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
             <div className="crm-saas-card p-5">
               <div className="text-[0.82rem] font-semibold text-muted">CALLS LOGGED TODAY</div>
               <div className="text-[2rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
@@ -3703,12 +3703,12 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             <h3 className="text-[1.15rem] font-extrabold mt-0 mb-1 text-ink">
               👥 Attendance, Sessions & Workforce Diagnostics
             </h3>
-            <p className="m-0 text-[0.85rem] text-muted">
+            <p className="hidden md:block m-0 text-[0.85rem] text-muted">
               Auditing employee presence, unclosed shifts, pending regularizations, and active browser sessions.
             </p>
           </div>
 
-          <div className="grid gap-4 mb-6 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
+          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
             <div className="crm-saas-card p-5">
               <div className="text-[0.82rem] font-semibold text-muted">PUNCHED IN TODAY (IST)</div>
               <div className="text-[2rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">

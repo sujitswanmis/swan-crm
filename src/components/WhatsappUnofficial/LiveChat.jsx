@@ -9,7 +9,7 @@ import {
   simulateIncomingCustomerMessage 
 } from '@/app/actions/whatsappUnofficialDb';
 import { createClient } from '@/utils/supabase/client';
-import { Search, Send, Paperclip, Loader2, Check, CheckCheck, Clock, MessageSquare, Plus, X, Phone, User, Sparkles, RefreshCw } from 'lucide-react';
+import { Search, Send, Paperclip, Loader2, Check, CheckCheck, Clock, MessageSquare, Plus, X, Phone, User, Sparkles, RefreshCw, ArrowLeft } from 'lucide-react';
 import { PremiumProgressLoader } from '../PremiumProgressLoader';
 
 export default function LiveChat({ userId, isAdmin }) {
@@ -307,11 +307,11 @@ export default function LiveChat({ userId, isAdmin }) {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', position: 'relative' }}>
       
       {/* Top Bar for Instance Selection */}
-      <div style={{ padding: '0.85rem 1rem', borderBottom: '1px solid var(--border-light)', background: '#fff', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Live WhatsApp Chat</h3>
+      <div className="flex flex-wrap items-center gap-2 md:gap-4 px-3 py-2.5 md:px-4 md:py-3.5" style={{ borderBottom: '1px solid var(--border-light)', background: '#fff' }}>
+        <h3 className="m-0 text-[15px] md:text-[1.15rem] font-bold">Live WhatsApp Chat</h3>
         <select 
-          className="input-field" 
-          style={{ width: 'auto', padding: '0.45rem 0.75rem', fontSize: '0.85rem' }}
+          className="input-field w-full md:w-auto max-w-full" 
+          style={{ padding: '0.45rem 0.75rem', fontSize: '0.85rem' }}
           value={selectedInstance?.id || ''}
           onChange={(e) => {
             const inst = instances.find(i => i.id === e.target.value);
@@ -331,10 +331,10 @@ export default function LiveChat({ userId, isAdmin }) {
         )}
       </div>
 
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+      <div className="flex-1 flex overflow-hidden min-h-0">
         
         {/* Left Panel: Chat List */}
-        <div style={{ width: '330px', borderRight: '1px solid var(--border-light)', background: '#f9fafb', display: 'flex', flexDirection: 'column' }}>
+        <div className={`${selectedChat ? 'hidden md:flex' : 'flex'} w-full md:w-[330px] flex-col shrink-0 md:border-r md:border-solid md:border-[var(--border-light)]`} style={{ background: '#f9fafb' }}>
           <div style={{ padding: '0.85rem 1rem', borderBottom: '1px solid var(--border-light)', background: '#fff', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -455,8 +455,8 @@ export default function LiveChat({ userId, isAdmin }) {
                     <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>{chat.contact_name || chat.contact_number}</span>
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{formatTime(chat.last_message_at)}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '230px' }}>
+                  <div className="flex justify-between items-center gap-2 min-w-0">
+                    <span className="flex-1 min-w-0 truncate" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                       {chat.last_message || <em style={{ color: '#94a3b8' }}>No messages yet</em>}
                     </span>
                     {chat.unread_count > 0 && (
@@ -472,18 +472,26 @@ export default function LiveChat({ userId, isAdmin }) {
         </div>
 
         {/* Right Panel: Messages */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#efeae2' /* standard wa web background color */ }}>
+        <div className={`${selectedChat ? 'flex' : 'hidden md:flex'} flex-1 flex-col min-w-0`} style={{ background: '#efeae2' /* standard wa web background color */ }}>
           {selectedChat ? (
             <>
               {/* Chat Header */}
-              <div style={{ padding: '0.85rem 1.25rem', background: '#f0f2f5', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#00a884', marginRight: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 'bold' }}>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 md:px-5 md:py-3.5" style={{ background: '#f0f2f5', borderBottom: '1px solid var(--border-light)' }}>
+                <div className="flex items-center min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedChat(null)}
+                    className="md:hidden border-0 bg-transparent p-1.5 mr-1.5 text-slate-700 cursor-pointer flex items-center justify-center shrink-0"
+                    title="Back to chats"
+                  >
+                    <ArrowLeft size={19} />
+                  </button>
+                  <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#00a884', marginRight: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 'bold', flexShrink: 0 }}>
                     {selectedChat.contact_name ? selectedChat.contact_name[0] : '#'}
                   </div>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '0.98rem' }}>{selectedChat.contact_name || selectedChat.contact_number}</h4>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{selectedChat.contact_number}</span>
+                  <div className="min-w-0">
+                    <h4 className="m-0 text-[15px] md:text-[0.98rem] font-bold">{selectedChat.contact_name || selectedChat.contact_number}</h4>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{selectedChat.contact_number}</span>
                   </div>
                 </div>
 
@@ -499,29 +507,28 @@ export default function LiveChat({ userId, isAdmin }) {
                       color: '#2563eb',
                       border: '1px solid #bfdbfe',
                       borderRadius: '6px',
-                      padding: '0.4rem 0.8rem',
-                      fontSize: '0.8rem',
+                      padding: '0.4rem 0.7rem',
+                      fontSize: '0.78rem',
                       fontWeight: 600,
                       cursor: 'pointer'
                     }}
                     title="Simulate incoming reply from this customer"
                   >
-                    <Sparkles size={14} /> Simulate Customer Reply
+                    <Sparkles size={14} /> <span className="hidden sm:inline">Simulate Customer Reply</span><span className="sm:hidden">Simulate</span>
                   </button>
                 </div>
               </div>
 
               {/* Messages Area */}
-              <div style={{ flex: 1, padding: '2rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div className="flex-1 p-3 md:p-8 overflow-y-auto flex flex-col gap-2">
                 {messages.map((msg, idx) => {
                   const isOut = msg.direction === 'OUTGOING';
                   return (
                     <div key={msg.id || idx} style={{ display: 'flex', justifyContent: isOut ? 'flex-end' : 'flex-start' }}>
-                      <div style={{ 
+                      <div className="max-w-[85%] md:max-w-[65%]" style={{ 
                         background: isOut ? '#d9fdd3' : '#ffffff', 
                         padding: '0.5rem 0.75rem', 
                         borderRadius: '8px', 
-                        maxWidth: '65%',
                         boxShadow: '0 1px 1px rgba(0,0,0,0.1)',
                         position: 'relative'
                       }}>
@@ -545,29 +552,32 @@ export default function LiveChat({ userId, isAdmin }) {
               </div>
 
               {/* Input Area */}
-              <div style={{ padding: '1rem', background: '#f0f2f5', display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div className="px-2.5 py-2 md:p-4 flex items-center gap-1.5 md:gap-4" style={{ background: '#f0f2f5' }}>
                 <button 
                   disabled={!userPermission?.can_send_media}
-                  style={{ background: 'none', border: 'none', cursor: userPermission?.can_send_media ? 'pointer' : 'not-allowed', color: '#54656f', padding: '0.5rem' }}
+                  className="shrink-0"
+                  style={{ background: 'none', border: 'none', cursor: userPermission?.can_send_media ? 'pointer' : 'not-allowed', color: '#54656f', padding: '0.4rem' }}
                   title={userPermission?.can_send_media ? "Attach Media" : "No permission to send media"}
                 >
-                  <Paperclip size={24} />
+                  <Paperclip size={22} />
                 </button>
-                <form onSubmit={handleSend} style={{ flex: 1, display: 'flex', gap: '1rem' }}>
+                <form onSubmit={handleSend} className="flex-1 flex gap-2 md:gap-4 min-w-0">
                   <input 
                     type="text" 
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
                     placeholder={userPermission?.can_reply ? "Type a message" : "You have view-only access"}
                     disabled={!userPermission?.can_reply || selectedInstance?.status !== 'CONNECTED'}
-                    style={{ flex: 1, padding: '0.75rem 1rem', border: 'none', borderRadius: '8px', outline: 'none' }}
+                    className="flex-1 min-w-0 text-[14px] px-3 py-2.5 md:px-4 md:py-3"
+                    style={{ border: 'none', borderRadius: '8px', outline: 'none' }}
                   />
                   <button 
                     type="submit" 
                     disabled={!newMessage.trim() || sending || !userPermission?.can_reply || selectedInstance?.status !== 'CONNECTED'}
-                    style={{ background: 'none', border: 'none', cursor: (newMessage.trim() && !sending && userPermission?.can_reply) ? 'pointer' : 'not-allowed', color: (newMessage.trim() && userPermission?.can_reply) ? '#00a884' : '#54656f', padding: '0.5rem' }}
+                    className="shrink-0"
+                    style={{ background: 'none', border: 'none', cursor: (newMessage.trim() && !sending && userPermission?.can_reply) ? 'pointer' : 'not-allowed', color: (newMessage.trim() && userPermission?.can_reply) ? '#00a884' : '#54656f', padding: '0.4rem' }}
                   >
-                    {sending ? <Loader2 size={24} className="spin" /> : <Send size={24} />}
+                    {sending ? <Loader2 size={22} className="spin" /> : <Send size={22} />}
                   </button>
                 </form>
               </div>
@@ -596,13 +606,12 @@ export default function LiveChat({ userId, isAdmin }) {
           zIndex: 9999,
           padding: '1rem'
         }}>
-          <div style={{
+          <div className="max-h-[90vh] overflow-y-auto" style={{
             background: '#fff',
             borderRadius: '14px',
             width: '100%',
             maxWidth: '440px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column'
           }}>
@@ -762,13 +771,12 @@ export default function LiveChat({ userId, isAdmin }) {
           zIndex: 9999,
           padding: '1rem'
         }}>
-          <div style={{
+          <div className="max-h-[90vh] overflow-y-auto" style={{
             background: '#fff',
             borderRadius: '14px',
             width: '100%',
             maxWidth: '460px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
-            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column'
           }}>

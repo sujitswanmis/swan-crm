@@ -161,28 +161,28 @@ export default function AiCallCenterModule({
 
   return (
     <div data-spc-module-theme className="w-full min-w-0 min-h-full bg-view-canvas">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="p-3 rounded-xl bg-accent text-white shadow-xs shrink-0">
-            <Bot size={28} />
+      <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-2.5 md:gap-3">
+        <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0">
+          <div className="p-2 md:p-3 rounded-xl bg-accent text-white shadow-xs shrink-0">
+            <Bot className="w-5 h-5 md:w-7 md:h-7" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-view-text m-0 truncate tracking-tight">AI Voice Call Center</h1>
+            <h1 className="text-base md:text-2xl font-bold text-view-text m-0 truncate tracking-tight">AI Voice Call Center</h1>
           </div>
         </div>
         {onNavigateTab && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full md:w-auto max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
             <button
               type="button"
               onClick={() => onNavigateTab('aiknowledgebase')}
-              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
             >
               <BookOpen size={14} /> Manage Knowledge Base <ExternalLink size={12} />
             </button>
             <button
               type="button"
               onClick={() => onNavigateTab('aiadmin')}
-              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
             >
               <Cpu size={14} /> Manage AI Models <ExternalLink size={12} />
             </button>
@@ -191,14 +191,14 @@ export default function AiCallCenterModule({
       </div>
 
       {subpages.length > 0 && (
-        <nav aria-label="AI Voice Call Center" className="mb-5 flex max-w-full flex-wrap gap-1.5 border-b border-solid border-view-border pb-3">
+        <nav aria-label="AI Voice Call Center" className="mb-3.5 md:mb-5 flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1.5 border-b border-solid border-view-border pb-2.5 md:pb-3">
           {subpages.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => handleSelectSubTab(t.id)}
               aria-current={currentTab === t.id ? 'page' : undefined}
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer sm:gap-2 sm:px-3.5 sm:text-sm border border-solid ${
+              className={`inline-flex shrink-0 whitespace-nowrap min-h-9 md:min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer sm:gap-2 sm:px-3.5 sm:text-sm border border-solid ${
                 currentTab === t.id
                   ? 'bg-accent/12 text-view-accent border-accent/25 shadow-xs'
                   : 'bg-transparent text-view-muted border-transparent hover:bg-view-raised hover:text-view-text'
@@ -244,16 +244,16 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
   const campaignCount = (key) => campaigns?.reduce((sum, campaign) => sum + (Number(campaign[key]) || 0), 0);
 
   return (
-    <section aria-labelledby="ai-voice-overview" aria-busy={!current} className="flex min-w-0 flex-col gap-4">
-      <div className="crm-saas-card p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="ai-voice-overview" className="m-0 text-lg font-bold text-view-text tracking-tight">Overview</h2>
-          <div className="flex flex-wrap gap-2">
+    <section aria-labelledby="ai-voice-overview" aria-busy={!current} className="flex min-w-0 flex-col gap-3 md:gap-4">
+      <div className="crm-saas-card p-3 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 md:gap-3">
+          <h2 id="ai-voice-overview" className="m-0 text-[15px] md:text-lg font-bold text-view-text tracking-tight">Overview</h2>
+          <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
             {allowedTabs.has('agents') && (
               <button
                 type="button"
                 onClick={() => onSwitchSubTab('agents')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition"
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition"
               >
                 <Bot size={14} className="inline-block" /> AI Agents
               </button>
@@ -262,7 +262,7 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
               <button
                 type="button"
                 onClick={() => onSwitchSubTab('test_call')}
-                className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
+                className="crm-saas-btn-primary border-0 inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
               >
                 <PhoneCall size={14} className="inline-block" /> Test Call
               </button>
@@ -270,7 +270,7 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-5 lux-stagger">
+        <div className="mt-3 md:mt-4 grid grid-cols-2 gap-2 md:gap-3.5 md:grid-cols-3 xl:grid-cols-5 lux-stagger">
           <MetricBox label="Completed Calls" value={campaignCount('completed_calls')} />
           <MetricBox label="Interested" value={campaignCount('interested_count')} />
           <MetricBox label="Callbacks" value={campaignCount('callback_count')} />
@@ -284,7 +284,7 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
         {campaigns?.length === 0 && <p className="mb-0 mt-3 text-xs text-view-muted">No campaigns have been created in this workspace.</p>}
       </div>
 
-      <div className="crm-saas-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+      <div className="crm-saas-card flex flex-wrap items-center justify-between gap-3 p-3 md:p-5">
         <div className="min-w-0">
           <h3 className="m-0 text-sm font-semibold text-view-text">Voice readiness</h3>
           <p className="mb-0 mt-1 break-words text-xs text-view-muted">
@@ -304,9 +304,9 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
 }
 
 const MetricBox = ({ label, value }) => (
-  <div className="min-w-0 rounded-xl border border-solid border-view-border bg-view-canvas p-3.5 transition hover:border-line-strong">
+  <div className="min-w-0 rounded-xl border border-solid border-view-border bg-view-canvas p-2.5 md:p-4 transition hover:border-line-strong">
     <div className="text-xs font-medium text-view-muted">{label}</div>
-    <div className="mt-1 text-2xl font-bold text-view-text tabular-nums">{value?.toLocaleString('en-IN') ?? '—'}</div>
+    <div className="mt-0.5 md:mt-1 text-lg md:text-2xl font-bold text-view-text tabular-nums">{value?.toLocaleString('en-IN') ?? '—'}</div>
   </div>
 );
 
@@ -519,8 +519,8 @@ function SettingsTab({ tenantId, userCompany = '' }) {
   };
 
   return (
-    <form onSubmit={handleSave} className="crm-saas-card max-w-5xl p-4 sm:p-6">
-      <h2 className="mb-4 mt-0 text-lg font-bold text-view-text tracking-tight">Incoming Settings</h2>
+    <form onSubmit={handleSave} className="crm-saas-card max-w-5xl p-3 md:p-6">
+      <h2 className="mb-3 md:mb-4 mt-0 text-[15px] md:text-lg font-bold text-view-text tracking-tight">Incoming Settings</h2>
 
       {readiness && (
         <div
@@ -864,8 +864,8 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
 
   if (showCreate) {
     return (
-      <div className="crm-saas-card p-5 sm:p-7 max-w-[820px]">
-        <h3 className="mb-5 mt-0 flex items-center gap-2 text-lg font-bold text-view-text tracking-tight">
+      <div className="crm-saas-card p-3.5 md:p-7 max-w-[820px]">
+        <h3 className="mb-4 md:mb-5 mt-0 flex items-center gap-2 text-[15px] md:text-lg font-bold text-view-text tracking-tight">
           <button type="button" disabled={creating} onClick={() => { setShowCreate(false); setCreateError(''); }} aria-label="Back to campaigns" className="bg-transparent border-0 cursor-pointer text-view-muted hover:text-view-text p-1 rounded-lg">
             <ArrowLeft size={18} />
           </button>
@@ -966,14 +966,14 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   const paginatedCampaigns = campaigns.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div className="crm-saas-card min-w-0 p-3 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h2 className="m-0 mr-2 text-lg font-bold text-view-text tracking-tight tabular-nums">Campaigns{campaignListState === 'ready' && ` (${campaigns.length})`}</h2>
-        {isTable && <div className="flex flex-wrap items-center gap-2">
+    <div className="crm-saas-card min-w-0 p-2.5 md:p-5">
+      <div className="mb-3 md:mb-4 flex flex-wrap items-center gap-2">
+        <h2 className="m-0 mr-2 text-[15px] md:text-lg font-bold text-view-text tracking-tight tabular-nums">Campaigns{campaignListState === 'ready' && ` (${campaigns.length})`}</h2>
+        {isTable && <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setWrapText((v) => !v)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+            className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
               wrapText
                 ? 'bg-accent/12 text-view-accent border-accent/35'
                 : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
@@ -984,7 +984,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           <button
             type="button"
             onClick={() => setFreezeFirstCol((v) => !v)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+            className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
               freezeFirstCol
                 ? 'bg-accent/12 text-view-accent border-accent/35'
                 : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
@@ -995,7 +995,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
           <button
             type="button"
             onClick={() => setWidths(defaults)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-1.5 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
           >
             <RotateCcw size={12} /> <span>Reset Cols</span>
           </button>
@@ -1129,10 +1129,10 @@ function ContactLeadDetailModal({ item, onClose }) {
         className="crm-saas-modal w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-solid border-view-border flex items-start justify-between gap-3">
+        <div className="px-3.5 md:px-5 py-3 md:py-4 border-b border-solid border-view-border flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="m-0 text-base font-bold text-view-text truncate">{businessName || cpNames[0] || item.mobile || 'Contact Details'}</h3>
+              <h3 className="m-0 text-[15px] md:text-base font-bold text-view-text truncate">{businessName || cpNames[0] || item.mobile || 'Contact Details'}</h3>
               {ld.lead_ref_id && (
                 <span className="px-2 py-0.5 rounded-md bg-raised text-ink border border-solid border-line text-[11px] font-mono font-semibold">
                   Ref: {ld.lead_ref_id}
@@ -1147,7 +1147,7 @@ function ContactLeadDetailModal({ item, onClose }) {
                 </span>
               )}
             </div>
-            <p className="m-0 mt-1 text-xs text-view-muted">
+            <p className="hidden md:block m-0 mt-1 text-xs text-view-muted">
               {isLead ? 'Full CRM Lead Profile (Business, Contact Persons, Contacts & Pipeline)' : 'Campaign Contact Details'}
             </p>
           </div>
@@ -1156,12 +1156,12 @@ function ContactLeadDetailModal({ item, onClose }) {
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
+        <div className="flex-1 overflow-auto p-3.5 md:p-5 grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 text-xs">
+          <div className="p-3 md:p-3.5 rounded-xl border border-solid border-view-border bg-view-canvas">
             <div className="font-bold text-xs uppercase tracking-wide text-view-muted mb-2.5 flex items-center gap-1.5">
               <Building2 size={14} /> Business / Firm Details
             </div>
-            <dl className="m-0 grid grid-cols-[120px_1fr] gap-y-1.5 gap-x-2">
+            <dl className="m-0 grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-y-1 sm:gap-y-1.5 gap-x-2">
               <dt className="text-view-muted">Business Name</dt>
               <dd className="m-0 font-semibold text-view-text">{businessName || '—'}</dd>
               <dt className="text-view-muted">Business Type</dt>
@@ -1497,13 +1497,13 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
       <div
         className="crm-saas-modal w-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden"
       >
-        <div className="px-5 py-3.5 border-b border-solid border-view-border flex items-start justify-between gap-3">
+        <div className="px-3.5 md:px-5 py-3 md:py-3.5 border-b border-solid border-view-border flex items-start justify-between gap-3">
           <div>
-            <h3 className="m-0 text-base font-bold text-view-text flex items-center gap-2">
+            <h3 className="m-0 text-[15px] md:text-base font-bold text-view-text flex items-center gap-2">
               {isLeads ? <Users size={18} /> : <Contact size={18} />}
               <span>{isLeads ? 'Import CRM Leads into Campaign' : 'Import from Call Center Contact List'}</span>
             </h3>
-            <p className="m-0 mt-1 text-xs text-view-muted">
+            <p className="hidden md:block m-0 mt-1 text-xs text-view-muted">
               {isLeads
                 ? 'Shows complete CRM Leads across all records — Business / Firm Name, separated CP1/CP2/CP3 Names, Business & CP Mobiles, Location & Stage.'
                 : 'Source: Call Center Contact List (call_contacts & call_contact_groups) — filter Shared/Private contacts by Group & Branch.'}
@@ -1518,8 +1518,8 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
           </button>
         </div>
 
-        <div className="px-5 py-3 border-b border-solid border-view-border bg-view-canvas flex flex-wrap items-center gap-2 text-xs">
-          <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[230px]">
+        <div className="px-3 md:px-5 py-2.5 md:py-3 border-b border-solid border-view-border bg-view-canvas flex flex-wrap items-center gap-2 text-xs">
+          <div className="relative w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-[230px]">
             <Search size={14} className="absolute left-2.5 top-2 text-view-muted" />
             <input
               value={search}
@@ -1540,41 +1540,41 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
 
           {isLeads ? (
             <>
-              <select value={ourCompany} onChange={(e) => { setOurCompany(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
+              <select value={ourCompany} onChange={(e) => { setOurCompany(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0">
                 <option value="">All Companies</option>
                 {(payload?.filters?.companies || []).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
-              <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[165px]">
+              <select value={stage} onChange={(e) => { setStage(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0 sm:max-w-[165px]">
                 <option value="">All Lead Stages</option>
                 {(payload?.filters?.stages || []).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
-              <select value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setDistrictFilter(''); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[155px]">
+              <select value={stateFilter} onChange={(e) => { setStateFilter(e.target.value); setDistrictFilter(''); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0 sm:max-w-[155px]">
                 <option value="">All States</option>
                 {(payload?.filters?.states || []).map((st) => <option key={st} value={st}>{st}</option>)}
               </select>
               {districtOptions.length > 0 && (
-                <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[155px]">
+                <select value={districtFilter} onChange={(e) => { setDistrictFilter(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0 sm:max-w-[155px]">
                   <option value="">All Districts</option>
                   {districtOptions.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               )}
-              <select value={sourceName} onChange={(e) => { setSourceName(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto sm:max-w-[155px]">
+              <select value={sourceName} onChange={(e) => { setSourceName(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0 sm:max-w-[155px]">
                 <option value="">All Sources</option>
                 {(payload?.filters?.sources || []).map((src) => <option key={src} value={src}>{src}</option>)}
               </select>
-              <select value={businessType} onChange={(e) => { setBusinessType(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
+              <select value={businessType} onChange={(e) => { setBusinessType(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0">
                 <option value="">All Business Types</option>
                 {(payload?.filters?.businessTypes || []).map((bt) => <option key={bt} value={bt}>{bt}</option>)}
               </select>
             </>
           ) : (
             <>
-              <select value={contactScope} onChange={(e) => { setContactScope(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
+              <select value={contactScope} onChange={(e) => { setContactScope(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0">
                 <option value="all">Shared + My Private</option>
                 <option value="shared">Shared Directory Only</option>
                 <option value="private">My Private Only</option>
               </select>
-              <select value={groupId} onChange={(e) => { setGroupId(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
+              <select value={groupId} onChange={(e) => { setGroupId(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0">
                 <option value="">All Contact Groups</option>
                 {(payload?.filters?.groups || []).map((g) => <option key={g.id} value={g.id}>{g.name} ({g.scope})</option>)}
               </select>
@@ -1594,7 +1594,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
             </>
           )}
 
-          <select value={limit} onChange={(e) => { setLimit(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs">
+          <select value={limit} onChange={(e) => { setLimit(e.target.value); setPage(1); }} className="crm-saas-input border border-solid border-view-border px-2.5 py-1.5 text-xs w-full sm:w-auto min-w-0">
             <option value="50">50 / page</option>
             <option value="100">100 / page</option>
             <option value="250">250 / page</option>
@@ -1800,7 +1800,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
           )}
         </div>
 
-        <div className="px-5 py-3 border-t border-solid border-view-border flex flex-wrap items-center justify-between gap-3">
+        <div className="px-3 md:px-5 py-2.5 md:py-3 border-t border-solid border-view-border flex flex-wrap items-center justify-between gap-2.5 md:gap-3">
           <div className="flex items-center gap-2 text-xs">
             <button
               type="button"
@@ -2212,14 +2212,14 @@ function CampaignDetail({ id, tenantId, onBack }) {
         />
       )}
 
-      <section className="crm-saas-card min-w-0 p-4 sm:p-5">
+      <section className="crm-saas-card min-w-0 p-3 md:p-5">
         <button type="button" onClick={onBack} className="mb-2 inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-view-muted hover:text-view-text text-sm font-medium cursor-pointer transition">
           <ArrowLeft size={16} /> Back to Campaigns
         </button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="m-0 break-words text-xl font-bold text-view-text tracking-tight">{campaign.campaign_name}</h2>
+              <h2 className="m-0 break-words text-base md:text-xl font-bold text-view-text tracking-tight">{campaign.campaign_name}</h2>
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize border border-solid ${
                 campaign.status === 'running'
                   ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
@@ -2238,7 +2238,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
             </button>
           )}
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lux-stagger">
+        <div className="mt-3 md:mt-4 grid grid-cols-2 gap-2 md:gap-3.5 md:grid-cols-4 lux-stagger">
           <MetricBox label="Pending" value={pendingCount} />
           <MetricBox label="Dialing" value={dialingCount} />
           <MetricBox label="Completed" value={completedCount} />
@@ -2249,27 +2249,29 @@ function CampaignDetail({ id, tenantId, onBack }) {
             {campaignFeedback.message}
           </p>
         )}
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-solid border-view-border pt-3">
-          <button
-            type="button"
-            onClick={() => setImportModalSource('contact_list')}
-            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 cursor-pointer text-xs sm:text-sm"
-          >
-            <Contact size={16} /> <span>Import Contact List</span>
-          </button>
+        <div className="mt-3 md:mt-4 flex flex-wrap items-center gap-2 border-t border-solid border-view-border pt-3">
+          <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setImportModalSource('contact_list')}
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 md:px-3.5 py-2 cursor-pointer text-xs sm:text-sm"
+            >
+              <Contact size={16} /> <span>Import Contact List</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setImportModalSource('leads')}
-            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 cursor-pointer text-xs sm:text-sm"
-          >
-            <Users size={16} /> <span>Import CRM Leads</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setImportModalSource('leads')}
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 md:px-3.5 py-2 cursor-pointer text-xs sm:text-sm"
+            >
+              <Users size={16} /> <span>Import CRM Leads</span>
+            </button>
 
-          <label className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-2 px-3.5 py-2 cursor-pointer text-xs sm:text-sm focus-within:ring-2 focus-within:ring-accent">
-            <Upload size={16} /> <span>Upload CSV</span>
-            <input type="file" accept=".csv" onClick={(e) => { e.target.value = ''; }} onChange={handleUpload} className="sr-only border-0" />
-          </label>
+            <label className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-3 md:px-3.5 py-2 cursor-pointer text-xs sm:text-sm focus-within:ring-2 focus-within:ring-accent">
+              <Upload size={16} /> <span>Upload CSV</span>
+              <input type="file" accept=".csv" onClick={(e) => { e.target.value = ''; }} onChange={handleUpload} className="sr-only border-0" />
+            </label>
+          </div>
 
           <details className="ml-auto text-right text-xs">
             <summary className="cursor-pointer rounded-xl border border-solid border-view-border bg-view-canvas px-3 py-2 font-semibold text-view-text">Campaign options</summary>
@@ -2286,15 +2288,15 @@ function CampaignDetail({ id, tenantId, onBack }) {
       </section>
 
       {campaign.status === 'running' && (
-        <div className="border border-solid border-accent/25 bg-accent/10 p-5 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="border border-solid border-accent/25 bg-accent/10 p-3.5 md:p-5 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:gap-4">
           <div>
             <h3 className="m-0 text-sm font-semibold text-view-accent">Dial pending contacts</h3>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex w-full sm:w-auto flex-wrap items-center gap-2 shrink-0">
             <select
               value={effectiveConcurrency}
               onChange={(e) => setBatchConcurrency(Number(e.target.value))}
-              className="crm-saas-input border border-solid border-view-border px-3 py-2 text-xs font-semibold"
+              className="crm-saas-input border border-solid border-view-border px-3 py-2 text-xs font-semibold w-full sm:w-auto min-w-0"
               aria-label="Simultaneous call slots"
             >
               <option value={1}>1x Parallel</option>
@@ -2310,10 +2312,10 @@ function CampaignDetail({ id, tenantId, onBack }) {
         </div>
       )}
 
-      <div className="crm-saas-card min-w-0 p-3 sm:p-5">
+      <div className="crm-saas-card min-w-0 p-2.5 md:p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="mr-2 flex flex-wrap items-center gap-2">
-            <h3 className="m-0 text-base font-bold text-view-text tabular-nums">
+            <h3 className="m-0 text-[15px] md:text-base font-bold text-view-text tabular-nums">
               Contacts ({filteredContacts.length}{hasActiveFilter ? ` of ${contacts.length}` : ''})
             </h3>
             {dialingCount > 0 && (
@@ -2328,8 +2330,8 @@ function CampaignDetail({ id, tenantId, onBack }) {
             )}
           </div>
 
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <div className="relative min-w-0 grow basis-52">
+          <div className="flex min-w-0 w-full md:w-auto flex-1 flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-auto min-w-0 sm:grow sm:basis-52">
               <Search size={14} className="absolute left-2.5 top-2.5 text-view-muted" />
               <input
                 value={contactSearch}
@@ -2354,7 +2356,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
               aria-label="Filter contact source"
               value={sourceFilter}
               onChange={(e) => { setSourceFilter(e.target.value); setCurrentPage(1); setSelectedContactIds(new Set()); }}
-              className="crm-saas-input border border-solid border-view-border px-2.5 py-2 text-xs font-medium"
+              className="crm-saas-input border border-solid border-view-border px-2.5 py-2 text-xs font-medium w-full sm:w-auto min-w-0"
             >
               <option value="all">All Sources</option>
               <option value="leads">CRM Leads</option>
@@ -2366,7 +2368,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
               aria-label="Filter call status"
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); setSelectedContactIds(new Set()); }}
-              className="crm-saas-input border border-solid border-view-border px-2.5 py-2 text-xs font-medium"
+              className="crm-saas-input border border-solid border-view-border px-2.5 py-2 text-xs font-medium w-full sm:w-auto min-w-0"
             >
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
@@ -2374,11 +2376,11 @@ function CampaignDetail({ id, tenantId, onBack }) {
               <option value="completed">Completed</option>
               <option value="failed">Failed</option>
             </select>
-            {isTable && <>
+            {isTable && <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setContactWrapText((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+              className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-2 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
                 contactWrapText
                   ? 'bg-accent/12 text-view-accent border-accent/35'
                   : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
@@ -2389,7 +2391,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
             <button
               type="button"
               onClick={() => setContactFreezeCol((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
+              className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-2 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition ${
                 contactFreezeCol
                   ? 'bg-accent/12 text-view-accent border-accent/35'
                   : 'bg-view-canvas text-view-text border-view-border hover:bg-view-raised'
@@ -2400,11 +2402,11 @@ function CampaignDetail({ id, tenantId, onBack }) {
             <button
               type="button"
               onClick={() => setWidths(defaults)}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 px-2.5 py-2 rounded-lg border border-solid border-view-border bg-view-canvas text-view-text hover:bg-view-raised text-xs font-semibold cursor-pointer transition"
             >
               <RotateCcw size={12} /> <span>Reset Cols</span>
             </button>
-            </>}
+            </div>}
           </div>
           <div className="ml-auto flex justify-end">
             <TableViewToggle view={tableView} onChange={setTableView} />

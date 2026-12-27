@@ -1445,12 +1445,11 @@ export default function EmailConfigModule({
         <button
           type="button"
           onClick={loadConfig}
+          className="h-[44px] md:h-[54px] px-2.5 md:px-[0.95rem]"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.4rem',
-            height: '54px',
-            padding: '0 0.95rem',
             borderRadius: '12px',
             border: '1px solid #e2e8f0',
             background: '#fff',
@@ -1465,7 +1464,7 @@ export default function EmailConfigModule({
           title="Refresh configuration"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          <span>Refresh</span>
+          <span className="hidden sm:inline">Refresh</span>
         </button>
       </div>
 
@@ -1853,7 +1852,7 @@ export default function EmailConfigModule({
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
                 <MapPin size={14} style={{ color: 'var(--text-secondary)' }} />
                 <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Branch:</span>
-                <div style={{ minWidth: '180px' }}>
+                <div className="w-full sm:w-auto sm:min-w-[180px]">
                   <UniversalBranchSelect
                     mode="filter"
                     valueField="name"
@@ -1901,7 +1900,7 @@ export default function EmailConfigModule({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
               
               {/* Search Input */}
-              <div style={{ position: 'relative', width: '260px' }}>
+              <div className="relative w-full sm:w-[260px]">
                 <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
                 <input
                   type="text"
@@ -2672,7 +2671,7 @@ export default function EmailConfigModule({
                         </select>
                       </div>
 
-                      <div style={{ gridColumn: 'span 2' }}>
+                      <div className="md:col-span-2">
                         <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
                           {activeCatMeta.icon} If {activeCatMeta.label} reaches Stage / Trigger Event:
                         </label>
@@ -2711,7 +2710,7 @@ export default function EmailConfigModule({
                         )}
                       </div>
 
-                      <div style={{ gridColumn: 'span 2' }}>
+                      <div className="md:col-span-2">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                           <label style={{ fontSize: '0.84rem', fontWeight: 600, margin: 0 }}>
                             Send Email Template: <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>({modalTemplates.length} matching)</span>
@@ -2761,7 +2760,7 @@ export default function EmailConfigModule({
                         </select>
                       </div>
 
-                      <div style={{ gridColumn: 'span 2' }}>
+                      <div className="md:col-span-2">
                         <label style={{ fontSize: '0.84rem', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>SMTP Server Override (Optional):</label>
                         <select value={currentAuto.smtp_account_id || ''} onChange={e => setCurrentAuto({ ...currentAuto, smtp_account_id: e.target.value })} style={{ width: '100%', padding: '0.58rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)' }}>
                           <option value="">Use Default Workspace SMTP Server</option>
@@ -3140,7 +3139,7 @@ export default function EmailConfigModule({
         <div className="card" style={{ padding: '0.75rem', borderRadius: '12px' }}>
           
           {/* Top Realtime Tracking Analytics Cards */}
-          <div className="lux-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div className="lux-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
             {(() => {
               const totalDispatched = logs.length;
               const openedLogs = logs.filter(l => l.opened_at || (l.open_count && l.open_count > 0));
@@ -3203,7 +3202,8 @@ export default function EmailConfigModule({
                 placeholder="Search recipient, subject, campaign..."
                 value={logSearch}
                 onChange={e => { setLogSearch(e.target.value); setLogPage(1); }}
-                style={{ padding: '0.42rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', minWidth: '220px' }}
+                className="w-full sm:w-auto sm:min-w-[220px]"
+                style={{ padding: '0.42rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}
               />
               <select
                 value={logStatusFilter}
@@ -3392,7 +3392,7 @@ export default function EmailConfigModule({
       {/* ========================================================================= */}
       {showTemplateModal && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div className="card" style={{ width: '100%', maxWidth: '860px', maxHeight: '92vh', overflowY: 'auto', padding: '1.75rem', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
+          <div className="card p-4 md:p-7" style={{ width: '100%', maxWidth: '860px', maxHeight: '92vh', overflowY: 'auto', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
             
             {/* Modal Header */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
@@ -3415,7 +3415,7 @@ export default function EmailConfigModule({
             </div>
 
             {/* Modal Navigation Tabs: Drag & Drop Visual Builder vs Live Realtime Preview vs Template Settings */}
-            <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-light)', marginBottom: '1.25rem', overflowX: 'auto' }}>
+            <div className="no-scrollbar" style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-light)', marginBottom: '1.25rem', overflowX: 'auto' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -4301,7 +4301,7 @@ export default function EmailConfigModule({
       {/* ========================================================================= */}
       {showSmtpModal && editingSmtp && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div className="card" style={{ width: '100%', maxWidth: '780px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
+          <div className="card p-4 md:p-7" style={{ width: '100%', maxWidth: '780px', maxHeight: '90vh', overflowY: 'auto', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
             
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
               <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -4818,7 +4818,7 @@ export default function EmailConfigModule({
       {/* ========================================================================= */}
       {testModalAccount && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-          <div className="card" style={{ width: '100%', maxWidth: '560px', padding: '1.75rem', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
+          <div className="card p-4 md:p-7" style={{ width: '100%', maxWidth: '560px', borderRadius: '16px', border: '1px solid var(--border-light)' }}>
             
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

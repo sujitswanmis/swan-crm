@@ -774,24 +774,25 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
   const columnWidth = key => Math.max(minimums[key], Number(resize.colWidths[key]) || 0);
   const totalTableMinWidth = columns.reduce((sum, [key]) => sum + columnWidth(key), 0);
   const loading = !current && !rows.length && !currentError && online;
-  const historyButton = source === 'shared' && admin && <button type="button" onClick={() => loadHistory()}>
+  const historyButton = source === 'shared' && admin && <button type="button" className="max-md:flex-none! max-md:shrink-0! max-md:whitespace-nowrap max-md:px-2.5!" onClick={() => loadHistory()}>
     <History size={15} aria-hidden="true" />Change History
   </button>;
   return <section className={styles.module} aria-label="Contact List">
     <header className={styles.header}>
-      <div className={styles.sourceButtons} role="group" aria-label="Contact source">
+      <div className={`${styles.sourceButtons} max-md:flex-nowrap! max-md:overflow-x-auto max-md:whitespace-nowrap no-scrollbar max-md:w-full`} role="group" aria-label="Contact source">
         {sources.map(([key, label, Icon]) => <button key={key} type="button" aria-pressed={source === key}
+          className="max-md:flex-none! max-md:shrink-0! max-md:whitespace-nowrap max-md:px-2.5!"
           onClick={() => {
             close(); clearFilters(); setFilterMenu(null); setSource(key); setArchived(false); setSearch(''); setGroupChoice(null);
           }}><Icon size={15} aria-hidden="true" />{label}</button>)}
       </div>
-      <div className={styles.createActions}>
+      <div className={`${styles.createActions} max-md:flex-nowrap! max-md:overflow-x-auto max-md:whitespace-nowrap no-scrollbar max-md:w-full`}>
         {!group && historyButton}
         {((source === 'private' && directory.permissions.add) || (source === 'shared' && admin)) &&
-          <button type="button" onClick={() => openPanel('group')}><FolderPlus size={15} aria-hidden="true" />New Group</button>}
+          <button type="button" className="max-md:flex-none! max-md:shrink-0! max-md:whitespace-nowrap max-md:px-2.5!" onClick={() => openPanel('group')}><FolderPlus size={15} aria-hidden="true" />New Group</button>}
         {((source === 'private' && directory.permissions.add) || (source === 'shared' && admin && group)) &&
-          <button type="button" onClick={() => openPanel('field')}><ListPlus size={15} aria-hidden="true" />Add Custom Field</button>}
-        {source !== 'party' && canAddContact && !archived && <button className={styles.primary} type="button" onClick={() => openContact()}>
+          <button type="button" className="max-md:flex-none! max-md:shrink-0! max-md:whitespace-nowrap max-md:px-2.5!" onClick={() => openPanel('field')}><ListPlus size={15} aria-hidden="true" />Add Custom Field</button>}
+        {source !== 'party' && canAddContact && !archived && <button className={`${styles.primary} max-md:flex-none! max-md:shrink-0! max-md:whitespace-nowrap max-md:px-2.5!`} type="button" onClick={() => openContact()}>
           <Plus size={15} aria-hidden="true" />Add Contact
         </button>}
       </div>
@@ -800,16 +801,16 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
       <label className={styles.listSearch}><Search size={16} aria-hidden="true" /><input aria-label={partyView ? 'Search assigned parties' : 'Search contacts'} type="search"
         placeholder={partyView ? 'Search by party code or firm name' : 'Search by name, department or group'}
         value={search} maxLength={80} onChange={event => { setSearch(event.target.value); setPageChoice(null); }} /></label>
-      {source !== 'party' && <select className={styles.groupSelect} aria-label="Filter by group" value={groupId}
+      {source !== 'party' && <select className={`${styles.groupSelect} max-sm:w-full! max-sm:flex-none! min-w-0`} aria-label="Filter by group" value={groupId}
         onChange={event => { close(); pickGroup(event.target.value); }}>
         <option value="">All groups</option>
         {directory.groups.filter(item => !item.archived).map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
       </select>}
-      <button type="button" disabled={!online} aria-expanded={shownFilterMenu?.key === 'advanced'}
+      <button type="button" className="max-md:shrink-0 whitespace-nowrap" disabled={!online} aria-expanded={shownFilterMenu?.key === 'advanced'}
         data-active={filterCount > 0} onClick={event => openFilters(event, 'advanced')}>
         <SlidersHorizontal size={15} aria-hidden="true" />Filters{filterCount ? ` (${filterCount})` : ''}</button>
-      {filterCount > 0 && <button type="button" onClick={clearFilters} title="Clear filters" aria-label="Clear filters"><X size={15} /></button>}
-      {source !== 'party' && (source === 'private' || admin) && <button type="button" aria-pressed={archived}
+      {filterCount > 0 && <button type="button" className="max-md:shrink-0" onClick={clearFilters} title="Clear filters" aria-label="Clear filters"><X size={15} /></button>}
+      {source !== 'party' && (source === 'private' || admin) && <button type="button" className="max-md:shrink-0 whitespace-nowrap" aria-pressed={archived}
         onClick={() => { close(); setArchived(value => !value); setPageChoice(null); }}><Archive size={15} aria-hidden="true" />{archived ? 'Show Active' : 'View Archive'}</button>}
     </div>
     {shownFilterMenu && <div className={styles.filterMenu} ref={focusFilterMenu} tabIndex={-1}
@@ -827,11 +828,11 @@ export default function CallContactsModule({ userId, tenantId, adminCompanyFilte
     </div>}
     {filterIssue?.scope === filterScope && <p className={styles.message} role="alert">{filterIssue.message}</p>}
     {dialIssue?.scope === filterScope && <p className={styles.message} role="alert">{dialIssue.message}</p>}
-    <div className={styles.groupActions}>
-      {group && canManageGroup && <button type="button" onClick={() => openPanel('group', { group })}>Edit Group</button>}
-      {group && source === 'shared' && admin && <button type="button" onClick={() => openPanel('share', { group })}>Manage Access</button>}
+    <div className={`${styles.groupActions} max-md:flex-nowrap! max-md:overflow-x-auto max-md:whitespace-nowrap no-scrollbar`}>
+      {group && canManageGroup && <button type="button" className="max-md:shrink-0 whitespace-nowrap" onClick={() => openPanel('group', { group })}>Edit Group</button>}
+      {group && source === 'shared' && admin && <button type="button" className="max-md:shrink-0 whitespace-nowrap" onClick={() => openPanel('share', { group })}>Manage Access</button>}
       {group && ((source === 'shared' && admin) || (source === 'private' && directory.permissions.delete)) &&
-        <button type="button" onClick={() => openPanel('confirm', { label: group.name, action: 'archive_group', values: { groupId: group.id, revision: group.revision } })}>Archive Group</button>}
+        <button type="button" className="max-md:shrink-0 whitespace-nowrap" onClick={() => openPanel('confirm', { label: group.name, action: 'archive_group', values: { groupId: group.id, revision: group.revision } })}>Archive Group</button>}
       {group && historyButton}
     </div>
     {archived && directory.groups.filter(item => item.archived).map(item => <div className={styles.message} key={item.id}>

@@ -87,16 +87,16 @@ export default function PlanWizardClient({ catalog, embedded = false, initialMod
   const content = (
     <>
       {!embedded && (
-        <section className={s.hero}>
-          <h1>Build Your Plan — Smart Recommendation</h1>
-          <p>Select your team size, branches and required modules. We compare Fixed, Custom and Hybrid options without silently dropping any required feature.</p>
+        <section className={`${s.hero} max-md:mb-4!`}>
+          <h1 className="m-0 max-md:text-[22px]! max-md:leading-tight! max-md:mb-2!">Build Your Plan — Smart Recommendation</h1>
+          <p className="m-0 max-md:text-[13px]! max-md:leading-snug!">Select your team size, branches and required modules. We compare Fixed, Custom and Hybrid options without silently dropping any required feature.</p>
         </section>
       )}
 
-      <form onChange={()=>setResult(null)} onSubmit={calculate} className={s.card}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-          <label className={s.field}>Business Type
-            <select value={answers.businessType} onChange={e => setAnswers({ ...answers, businessType: e.target.value })}>
+      <form onChange={()=>setResult(null)} onSubmit={calculate} className={`${s.card} max-md:p-3.5! max-md:gap-3!`}>
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-3 sm:gap-3.5">
+          <label className={`${s.field} w-full sm:w-auto min-w-0`}>Business Type
+            <select className="w-full sm:w-auto min-w-0 box-border border border-solid border-slate-300" value={answers.businessType} onChange={e => setAnswers({ ...answers, businessType: e.target.value })}>
               <option>Distribution / Dealer Network</option>
               <option>Manufacturing</option>
               <option>Services / Agency</option>
@@ -104,45 +104,45 @@ export default function PlanWizardClient({ catalog, embedded = false, initialMod
               <option>Sales / Call Center</option>
             </select>
           </label>
-          <label className={s.field}>Expected 12m Growth
-            <select value={answers.expectedGrowth} onChange={e => setAnswers({ ...answers, expectedGrowth: e.target.value })}>
+          <label className={`${s.field} w-full sm:w-auto min-w-0`}>Expected 12m Growth
+            <select className="w-full sm:w-auto min-w-0 box-border border border-solid border-slate-300" value={answers.expectedGrowth} onChange={e => setAnswers({ ...answers, expectedGrowth: e.target.value })}>
               <option value="STEADY">Steady</option>
               <option value="MODERATE">Moderate (2x)</option>
               <option value="HIGH">High (3x+)</option>
             </select>
           </label>
-          <label className={s.field}>Employees
-            <input type="number" min="1" max="10000" value={answers.employees} onChange={e => setAnswers({ ...answers, employees: Math.max(1, Number(e.target.value) || 1) })} />
+          <label className={`${s.field} w-full sm:w-auto min-w-0`}>Employees
+            <input className="w-full sm:w-auto min-w-0 box-border border border-solid border-slate-300" type="number" min="1" max="10000" value={answers.employees} onChange={e => setAnswers({ ...answers, employees: Math.max(1, Number(e.target.value) || 1) })} />
           </label>
-          <label className={s.field}>Branches incl. HQ
-            <input type="number" min="1" max="1000" value={answers.branches} onChange={e => setAnswers({ ...answers, branches: Math.max(1, Number(e.target.value) || 1) })} />
+          <label className={`${s.field} w-full sm:w-auto min-w-0`}>Branches incl. HQ
+            <input className="w-full sm:w-auto min-w-0 box-border border border-solid border-slate-300" type="number" min="1" max="1000" value={answers.branches} onChange={e => setAnswers({ ...answers, branches: Math.max(1, Number(e.target.value) || 1) })} />
           </label>
-          <label className={s.field}>Billing Cycle
-            <select value={answers.months} onChange={e => setAnswers({ ...answers, months: Number(e.target.value) })}>
+          <label className={`${s.field} w-full sm:w-auto min-w-0`}>Billing Cycle
+            <select className="w-full sm:w-auto min-w-0 box-border border border-solid border-slate-300" value={answers.months} onChange={e => setAnswers({ ...answers, months: Number(e.target.value) })}>
               {(catalog.cycles || []).map(c => <option key={c.months} value={c.months}>{c.name} ({c.discount}% off)</option>)}
             </select>
           </label>
         </div>
-        <div className={s.grid}>
-          {answers.baseName && <p>Keeping all features from {answers.baseName}. <button type="button" onClick={()=>setAnswers({...answers,requiredFeatures:[],baseName:''})}>Clear base</button></p>}
+        <div className={`${s.grid} max-md:grid-cols-1! max-md:gap-2!`}>
+          {answers.baseName && <p className="m-0 max-md:text-[13px]">Keeping all features from {answers.baseName}. <button type="button" className="border border-solid border-slate-300 bg-slate-100 rounded px-2 py-0.5 text-xs cursor-pointer" onClick={()=>setAnswers({...answers,requiredFeatures:[],baseName:''})}>Clear base</button></p>}
           {TOGGLES.map(([key, label]) => (
             <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
-              <input type="checkbox" checked={Boolean(answers[key])} onChange={e => setAnswers({ ...answers, [key]: e.target.checked })} />
+              <input className="border border-solid border-slate-300 shrink-0" type="checkbox" checked={Boolean(answers[key])} onChange={e => setAnswers({ ...answers, [key]: e.target.checked })} />
               {label}
             </label>
           ))}
         </div>
-        <button type="submit" className={s.ctaPrimary} disabled={busy}>
+        <button type="submit" className={`${s.ctaPrimary} w-full sm:w-auto border-0`} disabled={busy}>
           {busy ? 'Analyzing plans…' : 'Calculate Best Fixed / Custom / Hybrid'}
         </button>
       </form>
 
-      {error && <p role="alert" className={s.note}>{error}</p>}
+      {error && <p role="alert" className={`${s.note} m-0 max-md:text-[13px]`}>{error}</p>}
 
       {result && (
-        <section className={s.section}>
-          <p className={s.note}>{result.reason}</p>
-          <div className={s.grid}>
+        <section className={`${s.section} max-md:mt-6!`}>
+          <p className={`${s.note} m-0 max-md:text-xs! max-md:px-3! max-md:py-2.5!`}>{result.reason}</p>
+          <div className={`${s.grid} max-md:grid-cols-1! max-md:gap-2.5!`}>
             {[
               ['Lowest Eligible Option', result.lowestEligible],
               ['Recommended Growth', result.recommendedGrowth],
@@ -150,15 +150,15 @@ export default function PlanWizardClient({ catalog, embedded = false, initialMod
               ['Best Hybrid Option', result.bestHybrid],
               ['Custom Per-Module', result.bestCustom],
             ].filter(([, v]) => Boolean(v)).map(([title, item]) => (
-              <article key={title} className={`${s.card} ${item === result.lowestEligible ? s.featured : ''}`}>
+              <article key={title} className={`${s.card} ${item === result.lowestEligible ? s.featured : ''} max-md:p-3.5! max-md:gap-2!`}>
                 <span className={s.pill} style={{ margin: 0 }}>{title}</span>
-                <h3>{item.quote.name} ({item.mode})</h3>
-                <div className={s.price}>{fmt(item.quote.total)}</div>
-                <p className={s.muted}>{item.quote.cycle} incl. 18% GST preview · {item.quote.pack?.mix || 'Included branches'}</p>
+                <h3 className="m-0 max-md:text-[15px]!">{item.quote.name} ({item.mode})</h3>
+                <div className={`${s.price} max-md:text-[22px]!`}>{fmt(item.quote.total)}</div>
+                <p className={`${s.muted} m-0 max-md:text-xs!`}>{item.quote.cycle} incl. 18% GST preview · {item.quote.pack?.mix || 'Included branches'}</p>
                 {onSelectOrder ? (
                   <button
                     type="button"
-                    className={s.ctaPrimary}
+                    className={`${s.ctaPrimary} w-full sm:w-auto border-0`}
                     onClick={() => onSelectOrder({
                       planId: item.planId,
                       users: item.quote.users,
@@ -170,7 +170,7 @@ export default function PlanWizardClient({ catalog, embedded = false, initialMod
                     Use This Plan
                   </button>
                 ) : (
-                  <Link href={signupPath({planId:item.planId,users:item.quote.users,branches:item.quote.branches,months:result.inputs.months,quantities:item.quantities||{}})} className={s.ctaPrimary}>
+                  <Link href={signupPath({planId:item.planId,users:item.quote.users,branches:item.quote.branches,months:result.inputs.months,quantities:item.quantities||{}})} className={`${s.ctaPrimary} w-full sm:w-auto`}>
                     Select &amp; Sign Up
                   </Link>
                 )}
@@ -187,7 +187,7 @@ export default function PlanWizardClient({ catalog, embedded = false, initialMod
   return (
     <div className={s.page}>
       <PublicNav />
-      <main className={s.container}>{content}</main>
+      <main className={`${s.container} max-md:px-3! max-md:py-4! max-md:pb-10!`}>{content}</main>
     </div>
   );
 }

@@ -340,12 +340,12 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
   return (
     <div data-settings-page="" className="min-w-0 w-full box-border">
       {/* Header */}
-      <div className="mb-5">
-        <h2 className="m-0 mb-1 text-ink flex items-center gap-3 text-[1.4rem] font-bold">
+      <div className="mb-3.5 md:mb-5">
+        <h2 className="m-0 mb-1 text-ink flex items-center gap-2.5 md:gap-3 text-base md:text-[1.4rem] font-bold">
           <Building2 size={24} className="text-accent shrink-0" />
           Business Profile & Branch Locations
         </h2>
-        <p className="m-0 text-muted text-[0.86rem]">
+        <p className="hidden md:block m-0 text-muted text-[0.86rem]">
           Manage your parent organization branding, legal details, and multi-location branch offices / plants.
         </p>
         {subTab === 'branches' && <SubscriptionEntry role={billingRole} access={billingAccess} section="store">
@@ -354,12 +354,12 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
       </div>
 
       {/* Sub-Tab Navigation Bar */}
-      <div className="mb-6">
-        <div className="crm-saas-pill-track flex-wrap">
+      <div className="mb-4 md:mb-6">
+        <div className="crm-saas-pill-track max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
           <button
             type="button"
             onClick={() => handleSwitchSubTab('profile')}
-            className={`border-0 rounded-lg px-4 py-2 text-[0.875rem] inline-flex items-center gap-2 cursor-pointer transition-colors ${
+            className={`shrink-0 whitespace-nowrap border-0 rounded-lg px-3 md:px-4 py-2 text-[0.8125rem] md:text-[0.875rem] inline-flex items-center gap-2 cursor-pointer transition-colors ${
               subTab === 'profile'
                 ? 'bg-surface text-accent font-bold shadow-[var(--shadow-card)]'
                 : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface/60'
@@ -372,7 +372,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
           <button
             type="button"
             onClick={() => handleSwitchSubTab('branches')}
-            className={`border-0 rounded-lg px-4 py-2 text-[0.875rem] inline-flex items-center gap-2 cursor-pointer transition-colors ${
+            className={`shrink-0 whitespace-nowrap border-0 rounded-lg px-3 md:px-4 py-2 text-[0.8125rem] md:text-[0.875rem] inline-flex items-center gap-2 cursor-pointer transition-colors ${
               subTab === 'branches'
                 ? 'bg-surface text-accent font-bold shadow-[var(--shadow-card)]'
                 : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface/60'
@@ -395,7 +395,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
 
       {/* TAB 1: HEAD OFFICE & BRANDING */}
       {subTab === 'profile' && (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3.5 md:gap-6">
           {saveMessage && (
             <div className="px-4 py-3 bg-emerald-500/10 border border-solid border-emerald-500/30 rounded-xl text-[var(--spc-view-success)] text-[0.85rem] flex items-center gap-2">
               <CheckCircle2 size={16} className="shrink-0" />
@@ -408,12 +408,12 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
           </ErrorBoundary>
 
           {/* Logo Upload Section */}
-          <div className="crm-saas-card bg-view-surface p-6">
-            <h3 className="m-0 mb-4 text-[1.05rem] font-bold text-ink">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
+            <h3 className="m-0 mb-3 md:mb-4 text-[0.95rem] md:text-[1.05rem] font-bold text-ink">
               Company Logo & Branding
             </h3>
-            <div className="flex items-center gap-8 flex-wrap">
-              <div className="w-[90px] h-[90px] rounded-full bg-accent/10 border border-solid border-accent/20 flex items-center justify-center text-accent text-[2rem] font-bold shrink-0">
+            <div className="flex items-center gap-4 md:gap-8 flex-wrap">
+              <div className="w-16 h-16 text-2xl md:w-[90px] md:h-[90px] rounded-full bg-accent/10 border border-solid border-accent/20 flex items-center justify-center text-accent md:text-[2rem] font-bold shrink-0">
                 {formData.companyName.slice(0, 2).toUpperCase()}
               </div>
               <div>
@@ -432,8 +432,8 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
           </div>
 
           {/* Company Details Section */}
-          <div className="crm-saas-card bg-view-surface p-6">
-            <h3 className="m-0 mb-5 text-[1.05rem] font-bold text-ink">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
+            <h3 className="m-0 mb-3.5 md:mb-5 text-[0.95rem] md:text-[1.05rem] font-bold text-ink">
               Headquarters Legal & Tax Details
             </h3>
 
@@ -514,7 +514,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
           <div className="flex justify-end mt-2">
             <button
               type="button"
-              className="crm-saas-btn-primary border-0 px-7 py-2.5 text-[0.9rem] inline-flex items-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+              className="crm-saas-btn-primary w-full sm:w-auto justify-center border-0 px-7 py-2.5 text-[0.9rem] inline-flex items-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
               onClick={handleSaveProfile}
               disabled={loading}
             >
@@ -529,9 +529,9 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
       {subTab === 'branches' && (
         <div>
           {/* Top Control Bar */}
-          <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-3 mb-5">
-            <div className="flex items-center gap-2.5 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] flex-wrap">
-              <div className="relative w-full max-w-[340px]">
+          <div data-panel-toolbar="" className="flex justify-between items-center flex-wrap gap-2.5 md:gap-3 mb-4 md:mb-5">
+            <div className="flex items-center gap-2 md:gap-2.5 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] flex-wrap">
+              <div className="relative w-full sm:max-w-[340px]">
                 <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                 <input
                   className="crm-saas-input w-full py-2 pr-3 pl-8 border border-solid border-line text-[0.82rem]"
@@ -543,7 +543,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
               </div>
 
               <select
-                className="crm-saas-input px-2.5 py-2 border border-solid border-line text-[0.82rem] font-semibold"
+                className="crm-saas-input w-full sm:w-auto min-w-0 px-2.5 py-2 border border-solid border-line text-[0.82rem] font-semibold"
                 value={branchTypeFilter}
                 onChange={(e) => setBranchTypeFilter(e.target.value)}
               >
@@ -554,7 +554,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
               </select>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 md:gap-2.5 w-full sm:w-auto justify-between sm:justify-start flex-wrap">
               <TableViewToggle view={branchViewMode} onChange={setBranchViewMode} />
 
               <button
@@ -794,7 +794,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
                   return (
                     <div
                       key={br.id || br.branch_code}
-                      className={`${tileStyles.customCard} crm-saas-card crm-saas-card-interactive bg-view-surface p-5 flex flex-col justify-between`}
+                      className={`${tileStyles.customCard} crm-saas-card crm-saas-card-interactive bg-view-surface p-3 md:p-5 flex flex-col justify-between`}
                     >
                       <div>
                         {/* Top Header */}
@@ -913,7 +913,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
       {/* MODAL: ADD / EDIT BRANCH */}
       {showBranchModal && (
         <div className="crm-saas-modal-backdrop z-[100000]">
-          <div data-panel-dialog="" className="crm-saas-modal card p-7 w-full max-w-[580px] max-h-[90vh] overflow-y-auto bg-view-surface">
+          <div data-panel-dialog="" className="crm-saas-modal card p-3.5 md:p-7 w-full max-w-[580px] max-h-[90vh] overflow-y-auto bg-view-surface">
             <div data-panel-toolbar="" className="flex justify-between items-center border-b border-solid border-line pb-3 mb-5">
               <h3 className="m-0 text-[1.15rem] font-extrabold text-ink flex items-center gap-2">
                 <MapPin size={20} className="text-accent shrink-0" />
@@ -973,7 +973,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
             </div>
 
             <form onSubmit={handleSaveBranch} className="flex flex-col gap-4">
-              <div data-form-grid="" className="grid grid-cols-[1.4fr_1fr] gap-3">
+              <div data-form-grid="" className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-3">
                 <div>
                   <label className="block text-[0.78rem] font-bold text-view-text mb-1.5">
                     Branch / Location Name *
@@ -1074,7 +1074,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
                 </div>
               </div>
 
-              <div data-form-grid="" className="grid grid-cols-[1.2fr_1fr] gap-3">
+              <div data-form-grid="" className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-3">
                 <div>
                   <label className="block text-[0.78rem] font-bold text-view-text mb-1.5">
                     Branch Specific GSTIN (Optional)

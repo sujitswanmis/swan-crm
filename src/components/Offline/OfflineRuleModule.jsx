@@ -667,7 +667,7 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
           <div>
             {masterView ? <h2 className="text-lg font-bold m-0">Offline rules &amp; sync policy</h2> :
               <h1 className="text-2xl font-extrabold m-0 text-ink">Offline Rule &amp; Policy Center</h1>}
-            <p className="m-0 text-sm text-muted">
+            <p className="hidden md:block m-0 text-sm text-muted">
               Configure offline permissions, daily &amp; monthly time quotas, and process-level toggles
             </p>
           </div>
@@ -725,7 +725,7 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
       )}
 
       {/* SECTION 1: MASTER SWITCH & QUOTA LIMITS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-6 mb-4 md:mb-8">
         
         {/* Master Switch Card */}
         <div className={`crm-saas-card ${masterView ? 'p-4 sm:p-5' : 'p-6'}`}>
@@ -1104,21 +1104,21 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
       </div>
 
       {/* SECTION 2: PROCESS-LEVEL PERMISSION MATRIX */}
-      <div className="crm-saas-card p-5 sm:p-7 mb-8">
-        <div className="flex justify-between items-end flex-wrap gap-4 mb-5">
+      <div className="crm-saas-card p-3.5 md:p-7 mb-4 md:mb-8">
+        <div className="flex justify-between items-end flex-wrap gap-3 md:gap-4 mb-3 md:mb-5">
           <div>
             <div className="flex items-center gap-2">
               <Sliders size={20} className="text-blue-600 dark:text-blue-400" />
-              <h2 className="text-lg font-extrabold m-0 text-ink">Process-Level Permissions (Group & Module Wise)</h2>
+              <h2 className="text-base md:text-lg font-extrabold m-0 text-ink">Process-Level Permissions (Group & Module Wise)</h2>
             </div>
-            <p className="m-0 mt-1 text-sm text-muted">
+            <p className="hidden md:block m-0 mt-1 text-sm text-muted">
               Organized by CRM Sidebar Groups and Modules — choose which workflows work offline.
             </p>
           </div>
 
           {/* Search + Status Filter Controls */}
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="relative min-w-[220px]">
+          <div className="flex items-center gap-2 md:gap-2.5 flex-wrap w-full sm:w-auto">
+            <div className="relative w-full sm:w-auto sm:min-w-[220px]">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
                 type="text"
@@ -1153,7 +1153,7 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
         </div>
 
         {/* Clean 6 Sidebar Group Filter Tabs */}
-        <div className="flex gap-2 flex-wrap mb-6">
+        <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap mb-4 md:mb-6">
           {[
             { id: 'all', label: 'All Groups', count: featureConfigs.length },
             ...GROUP_SECTIONS.map((g) => ({
@@ -1278,7 +1278,7 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
                               </span>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 md:gap-3.5">
                               {mod.items.map((feat) => {
                                 const IconComp = feat.icon;
                                 const isEnabled = Boolean(rules.features?.[feat.key]);

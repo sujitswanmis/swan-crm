@@ -1,6 +1,7 @@
 'use client';
 
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import { PartyTable } from './PartyMasterDashboard';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -873,20 +874,20 @@ export default function StageDataTable({
           <div className="flex items-center gap-2.5 flex-wrap">
             <span
               style={{ background: meta.badgeBg, color: stageText }}
-              className="text-xs font-extrabold px-2.5 py-1 rounded tracking-wide"
+              className="hidden md:inline-flex text-xs font-extrabold px-2.5 py-1 rounded tracking-wide"
             >
               {meta.badge}
             </span>
-            <h3 className="text-lg font-extrabold m-0 text-ink">
+            <h3 className="text-[16px] md:text-lg font-extrabold m-0 text-ink">
               {meta.title}
             </h3>
           </div>
-          <p className="text-muted text-[13px] mt-1 mb-0">
+          <p className="hidden md:block text-muted text-[13px] mt-1 mb-0">
             {meta.desc}
           </p>
         </div>
 
-        <div className="ml-auto flex items-center gap-2 flex-wrap">
+        <div className="ml-auto flex items-center gap-2 flex-wrap w-full sm:w-auto">
           {/* Action button if S01 */}
           {stageId === 's01' && onNewParty && (
             <button
@@ -948,9 +949,9 @@ export default function StageDataTable({
       </div>
 
       {/* Filter and search control toolbar */}
-      <div className="flex justify-between items-center flex-wrap gap-2.5 mb-2.5">
+      <div className="flex justify-between items-center flex-wrap gap-2 sm:gap-2.5 mb-2.5">
         {/* Left group: Search input + Channel Tier + State + State-Dependent District + Clear */}
-        <div className="contents">
+        <div className="grid grid-cols-1 gap-2 w-full sm:contents">
           <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[220px] flex-1 sm:max-w-[340px]">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
@@ -965,7 +966,7 @@ export default function StageDataTable({
           <select
             value={tierFilter}
             onChange={e => { setTierFilter(e.target.value); setCurrentPage(1); }}
-            className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold cursor-pointer outline-none focus:border-accent"
+            className="crm-saas-input w-full sm:w-auto min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] sm:text-[12.5px] font-semibold cursor-pointer outline-none focus:border-accent"
             title="Filter by Channel Tier"
           >
             <option value="ALL">All Channel Tiers</option>
@@ -977,7 +978,7 @@ export default function StageDataTable({
           <select
             value={stateFilter}
             onChange={e => handleStateSelectChange(e.target.value)}
-            className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold cursor-pointer outline-none focus:border-accent tabular-nums"
+            className="crm-saas-input w-full sm:w-auto min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] sm:text-[12.5px] font-semibold cursor-pointer outline-none focus:border-accent tabular-nums"
             title="Filter by State"
           >
             <option value="ALL">All States ({stateOptions.length})</option>
@@ -990,7 +991,7 @@ export default function StageDataTable({
             value={stateFilter === 'ALL' ? 'ALL' : districtFilter}
             onChange={e => { setDistrictFilter(e.target.value); setCurrentPage(1); }}
             disabled={stateFilter === 'ALL'}
-            className={`crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-[12.5px] font-semibold outline-none focus:border-accent tabular-nums ${
+            className={`crm-saas-input w-full sm:w-auto min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-[13px] sm:text-[12.5px] font-semibold outline-none focus:border-accent tabular-nums ${
               stateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
             }`}
             title={stateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${stateFilter}`}
@@ -1007,7 +1008,7 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={handleClearAllFilters}
-              className="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-red-500/40 bg-red-500/12 hover:bg-red-500/20 text-[var(--spc-view-danger)] text-xs font-bold cursor-pointer inline-flex items-center gap-1 transition"
+              className="w-fit sm:w-auto min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-red-500/40 bg-red-500/12 hover:bg-red-500/20 text-[var(--spc-view-danger)] text-xs font-bold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition"
               title="Clear all active search and filter criteria"
             >
               <RotateCcw size={13} /> Clear Filters
@@ -1016,12 +1017,12 @@ export default function StageDataTable({
         </div>
 
         {/* Status filter pills & Tier toggle */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           {meta.filterTiers && (
             <button
               type="button"
               onClick={() => setOnlyStageTier(prev => !prev)}
-              className={`px-3 py-1.5 rounded-md border border-solid border-line text-xs font-bold cursor-pointer transition ${
+              className={`px-3 py-1.5 rounded-md border border-solid border-line text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition ${
                 onlyStageTier
                   ? 'bg-blue-500/15 text-[var(--spc-view-info)]'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -1031,12 +1032,12 @@ export default function StageDataTable({
             </button>
           )}
 
-          <div className="crm-saas-pill-track flex-wrap rounded-lg border border-solid border-line bg-canvas p-0.5">
+          <div className="crm-saas-pill-track flex-nowrap overflow-x-auto no-scrollbar max-w-full sm:flex-wrap rounded-lg border border-solid border-line bg-canvas p-0.5">
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
               style={statusFilter === 'ALL' ? { background: stageFill, color: '#ffffff' } : undefined}
-              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer tabular-nums transition ${
+              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer tabular-nums whitespace-nowrap shrink-0 transition ${
                 statusFilter === 'ALL' ? '' : 'bg-transparent text-muted hover:text-ink'
               }`}
             >
@@ -1046,7 +1047,7 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={() => setStatusFilter('PENDING')}
-              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1 tabular-nums transition ${
+              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1 tabular-nums whitespace-nowrap shrink-0 transition ${
                 statusFilter === 'PENDING'
                   ? 'bg-amber-500/20 text-[var(--spc-view-warning)]'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -1058,7 +1059,7 @@ export default function StageDataTable({
             <button
               type="button"
               onClick={() => setStatusFilter('APPROVED')}
-              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1 tabular-nums transition ${
+              className={`border-0 px-3 py-1.5 rounded-md font-bold text-xs cursor-pointer inline-flex items-center gap-1 tabular-nums whitespace-nowrap shrink-0 transition ${
                 statusFilter === 'APPROVED'
                   ? 'bg-emerald-500/20 text-[var(--spc-view-success)]'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -1089,7 +1090,7 @@ export default function StageDataTable({
             <select
               value={s07EmployeeFilter}
               onChange={e => { setS07EmployeeFilter(e.target.value); setCurrentPage(1); }}
-              className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[12.5px] font-semibold w-full sm:w-auto sm:max-w-[240px] cursor-pointer outline-none focus:border-accent tabular-nums"
+              className="crm-saas-input min-h-[34px] px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] sm:text-[12.5px] font-semibold w-full sm:w-auto sm:max-w-[240px] cursor-pointer outline-none focus:border-accent tabular-nums"
               title="Filter S07 parties by assigned sales/service team member"
             >
               <option value="ALL">All Assigned Staff</option>
@@ -1218,14 +1219,18 @@ export default function StageDataTable({
                     {/* Universal Code */}
                     <td className="py-3 px-3.5 font-bold text-[var(--spc-view-info)] tabular-nums">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono">{party.party_universal_code || `PRT-${party.id?.slice(0, 6)}`}</span>
+                        <MobileCopyId
+                          value={party.party_universal_code || `PRT-${party.id?.slice(0, 6)}`}
+                          className="md:hidden text-[var(--spc-view-info)]"
+                        />
+                        <span className="hidden md:inline font-mono">{party.party_universal_code || `PRT-${party.id?.slice(0, 6)}`}</span>
                         {party.source_lead_id && (
-                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-sky-500/20 text-[var(--spc-view-info)] font-bold" title="Transferred from Lead Stage 07">
+                          <span className="text-[12px] md:text-[11px] px-1.5 py-0.5 rounded bg-sky-500/20 text-[var(--spc-view-info)] font-bold" title="Transferred from Lead Stage 07">
                             S00
                           </span>
                         )}
                         {(party.external_sap_code || party.meta?.external_sap_code) && (
-                          <span className="text-[10.5px] px-1.5 py-px rounded bg-indigo-500/15 text-indigo-500 font-bold border border-solid border-indigo-500/30 font-mono" title="Tenant Software / Custom ERP ID">
+                          <span className="text-[12px] md:text-[10.5px] px-1.5 py-px rounded bg-indigo-500/15 text-indigo-500 font-bold border border-solid border-indigo-500/30 font-mono" title="Tenant Software / Custom ERP ID">
                             ERP: {party.external_sap_code || party.meta?.external_sap_code}
                           </span>
                         )}

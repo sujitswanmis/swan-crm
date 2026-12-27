@@ -356,8 +356,8 @@ export default function PublicApplyPage({ params: pageParams }) {
 
   if (loading) {
     return (
-      <div className={`${theme} min-h-screen flex flex-col justify-center items-center bg-canvas text-ink font-sans px-4 box-border`}>
-        <div className="crm-saas-card px-8 py-7 flex flex-col items-center text-center max-w-[320px] w-full">
+      <div className={`${theme} min-h-screen flex flex-col justify-center items-center bg-canvas text-ink font-sans px-3 md:px-4 box-border`}>
+        <div className="crm-saas-card px-5 py-6 md:px-8 md:py-7 flex flex-col items-center text-center max-w-[320px] w-full">
           <div className="w-12 h-12 rounded-2xl bg-accent/10 border border-solid border-accent/20 flex items-center justify-center mb-3.5">
             <Loader2 size={24} className="animate-spin text-accent" />
           </div>
@@ -372,12 +372,12 @@ export default function PublicApplyPage({ params: pageParams }) {
 
   if (errorMsg || !isPositionActive) {
     return (
-      <div className={`${theme} min-h-screen flex flex-col justify-center items-center bg-canvas text-ink font-sans p-6 sm:p-8 box-border`}>
-        <div className="crm-saas-card w-full max-w-[460px] p-6 sm:p-9 text-center shadow-lg">
-          <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-solid border-amber-500/25 flex items-center justify-center">
-            <AlertTriangle size={28} />
+      <div className={`${theme} min-h-screen flex flex-col justify-center items-center bg-canvas text-ink font-sans p-4 sm:p-8 box-border`}>
+        <div className="crm-saas-card w-full max-w-[460px] p-5 sm:p-9 text-center shadow-lg">
+          <div className="w-12 h-12 md:w-14 md:h-14 mx-auto mb-4 md:mb-5 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-solid border-amber-500/25 flex items-center justify-center">
+            <AlertTriangle size={26} />
           </div>
-          <h2 className="m-0 mb-2.5 text-2xl font-bold tracking-tight text-ink">Position Unavailable</h2>
+          <h2 className="m-0 mb-2.5 text-lg md:text-2xl font-bold tracking-tight text-ink">Position Unavailable</h2>
           <p className="m-0 mb-6 text-sm leading-relaxed text-muted">
             {errorMsg || 'This job position is no longer active or is not accepting applications at this time.'}
           </p>
@@ -401,7 +401,7 @@ export default function PublicApplyPage({ params: pageParams }) {
   ) : '';
 
   return (
-    <div className={`${theme} min-h-screen bg-canvas text-ink font-sans py-6 px-3 sm:py-10 sm:px-6 box-border flex flex-col justify-center items-center`}>
+    <div className={`${theme} min-h-screen bg-canvas text-ink font-sans py-4 px-2.5 sm:py-10 sm:px-6 box-border flex flex-col justify-center items-center`}>
       <style dangerouslySetInnerHTML={{ __html: `
         @layer components {
           .apply-select option {
@@ -415,21 +415,21 @@ export default function PublicApplyPage({ params: pageParams }) {
         }
       `}} />
 
-      <div className="crm-saas-card w-full max-w-[700px] p-5 sm:p-8 md:p-10 shadow-lg box-border">
+      <div className="crm-saas-card w-full max-w-[700px] p-4 sm:p-8 md:p-10 shadow-lg box-border">
         {success ? (
-          <div className="text-center py-4 sm:py-6">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/25 mb-5">
-              <CheckCircle2 size={34} />
+          <div className="text-center py-3 sm:py-6">
+            <div className="inline-flex items-center justify-center w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/25 mb-4 md:mb-5">
+              <CheckCircle2 size={32} />
             </div>
-            <h2 className="m-0 mb-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">Application Submitted!</h2>
-            <p className="m-0 mx-auto mb-7 max-w-[460px] text-sm sm:text-base leading-relaxed text-muted">
+            <h2 className="m-0 mb-2.5 text-xl sm:text-3xl font-extrabold tracking-tight text-ink">Application Submitted!</h2>
+            <p className="m-0 mx-auto mb-5 md:mb-7 max-w-[460px] text-[13px] sm:text-base leading-relaxed text-muted">
               Thank you for applying, <strong className="font-semibold text-ink">{form.name}</strong>. Your details have been securely logged in our system. Our recruitment team will review your application for the <strong className="font-semibold text-ink">{position.title}</strong> role and contact you shortly.
             </p>
-            <div className="mx-auto max-w-[420px] rounded-xl bg-raised border border-solid border-line p-5 flex flex-col gap-2.5 text-center">
+            <div className="mx-auto max-w-[420px] rounded-xl bg-raised border border-solid border-line p-4 md:p-5 flex flex-col gap-2.5 text-center">
               <span className="text-xs font-bold uppercase tracking-wider text-muted">
                 Official Candidate Application ID
               </span>
-              <div className="inline-flex items-center justify-center gap-3 rounded-lg bg-surface border border-dashed border-accent/60 px-4 py-2.5 font-mono text-lg font-extrabold tracking-wider text-accent tabular-nums">
+              <div className="inline-flex items-center justify-center gap-2.5 md:gap-3 rounded-lg bg-surface border border-dashed border-accent/60 px-3 md:px-4 py-2.5 font-mono text-base md:text-lg font-extrabold tracking-wider text-accent tabular-nums break-all">
                 <span>{submittedCode || `POS-${positionId.substring(0, 8).toUpperCase()}`}</span>
                 <button
                   type="button"
@@ -455,22 +455,22 @@ export default function PublicApplyPage({ params: pageParams }) {
         ) : (
           <>
             {/* 1. Branch Branding & Assigned Recruiter Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-0 border-b border-solid border-line">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 md:gap-3 pb-4 md:pb-5 mb-4 md:mb-6 border-0 border-b border-solid border-line">
               {/* Left: Branch Logo + Branch Standard Name */}
-              <div className="flex items-center gap-3.5 flex-1 min-w-[220px]">
+              <div className="flex items-center gap-2.5 md:gap-3.5 flex-1 min-w-0 sm:min-w-[220px]">
                 {position.logo_url ? (
                   <img
                     src={position.logo_url}
                     alt={position.company || 'Company Logo'}
-                    className="h-10 w-auto max-h-10 object-contain shrink-0"
+                    className="h-8 md:h-10 w-auto max-h-10 object-contain shrink-0"
                   />
                 ) : (
-                  <div className="w-11 h-11 rounded-xl bg-accent text-white flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">
-                    <Building2 size={22} />
+                  <div className="w-9 h-9 md:w-11 md:h-11 rounded-xl bg-accent text-white flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">
+                    <Building2 size={20} />
                   </div>
                 )}
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-ink leading-snug">
+                  <div className="text-[13px] md:text-sm font-bold text-ink leading-snug">
                     {branchDisplay}
                   </div>
                   <div className="text-xs text-muted mt-0.5">
@@ -481,7 +481,7 @@ export default function PublicApplyPage({ params: pageParams }) {
 
               {/* Right: Assigned Recruiter Name Badge */}
               {position.recruiter_assigned && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-raised border border-solid border-line text-xs font-medium text-muted">
+                <div className="inline-flex items-center gap-1.5 px-2.5 md:px-3 py-1 md:py-1.5 rounded-full bg-raised border border-solid border-line text-xs font-medium text-muted max-w-full">
                   <UserCheck size={14} className="text-accent shrink-0" />
                   <span>Recruiter: <strong className="font-semibold text-ink">{position.recruiter_assigned}</strong></span>
                 </div>
@@ -489,58 +489,58 @@ export default function PublicApplyPage({ params: pageParams }) {
             </div>
 
             {/* 2. Job Details Header */}
-            <div className="pb-4 mb-5">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold tracking-wide bg-accent/10 text-accent border border-solid border-accent/25 mb-2.5">
+            <div className="pb-3 md:pb-4 mb-4 md:mb-5">
+              <span className="inline-flex items-center px-2.5 md:px-3 py-1 rounded-full text-xs font-semibold tracking-wide bg-accent/10 text-accent border border-solid border-accent/25 mb-2 md:mb-2.5">
                 {position.department}
               </span>
-              <h1 className="m-0 text-2xl sm:text-3xl font-extrabold tracking-tight text-ink leading-tight">
+              <h1 className="m-0 text-lg sm:text-3xl font-extrabold tracking-tight text-ink leading-tight">
                 Apply for {position.title}
               </h1>
-              <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
+              <div className="mt-3 md:mt-3.5 flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5 md:gap-2 pb-0.5">
+                <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
                   <Briefcase size={13} className="text-accent shrink-0" /> {position.openings} {position.openings > 1 ? 'Openings' : 'Opening'}
                 </span>
                 {position.job_type && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     💼 {position.job_type}
                   </span>
                 )}
                 {position.experience_required && position.experience_required !== 'Any Experience' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
                     ⏳ Exp: {position.experience_required}
                   </span>
                 )}
                 {position.min_qualification && position.min_qualification !== 'Any / Uneducated' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     🎓 Min. Qual: {position.min_qualification}
                   </span>
                 )}
                 {position.work_mode && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     📍 {position.work_mode}
                   </span>
                 )}
                 {position.shift_type && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted tabular-nums">
                     🕒 Shift: {position.shift_type}
                   </span>
                 )}
                 {position.gender_preference && position.gender_preference !== 'No Preference (Any)' && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-raised border border-solid border-line text-xs font-medium text-muted">
                     🚻 {position.gender_preference}
                   </span>
                 )}
               </div>
               {position.key_skills && (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-muted mr-0.5">Key Skills:</span>
+                <div className="mt-2.5 md:mt-3 flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5 pb-0.5">
+                  <span className="shrink-0 text-xs font-semibold text-muted mr-0.5">Key Skills:</span>
                   {position.key_skills.split(',').map((skill, sIdx) => {
                     const sk = skill.trim();
                     if (!sk) return null;
                     return (
                       <span
                         key={sIdx}
-                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent/10 text-accent border border-solid border-accent/20"
+                        className="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-accent/10 text-accent border border-solid border-accent/20"
                       >
                         {sk}
                       </span>
@@ -552,9 +552,9 @@ export default function PublicApplyPage({ params: pageParams }) {
 
             {/* 3. JD summary */}
             {position.jd_text && (
-              <div className="rounded-xl bg-raised border border-dashed border-line-strong p-4 sm:p-5 mb-7">
+              <div className="rounded-xl bg-raised border border-dashed border-line-strong p-3.5 sm:p-5 mb-5 md:mb-7">
                 <h4 className="m-0 mb-2 text-xs font-bold uppercase tracking-wider text-ink">Job Description Summary</h4>
-                <p className="m-0 text-sm leading-relaxed text-muted whitespace-pre-wrap">
+                <p className="m-0 text-[13px] md:text-sm leading-relaxed text-muted whitespace-pre-wrap">
                   {position.jd_text}
                 </p>
               </div>
@@ -857,7 +857,7 @@ export default function PublicApplyPage({ params: pageParams }) {
                 <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
                   <FileText size={13} className="shrink-0" /> Resume / CV (Optional)
                 </label>
-                <div className="relative rounded-xl border-2 border-dashed border-line-strong bg-raised/70 hover:border-accent/60 hover:bg-raised transition-colors p-6 text-center cursor-pointer">
+                <div className="relative rounded-xl border-2 border-dashed border-line-strong bg-raised/70 hover:border-accent/60 hover:bg-raised transition-colors p-4 md:p-6 text-center cursor-pointer">
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx,.txt"

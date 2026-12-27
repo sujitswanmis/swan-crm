@@ -2513,7 +2513,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
             >
               <Menu size={20} />
             </button>
-            <h2 className="text-lg font-semibold m-0 text-ink flex items-center gap-2">
+            <h2 className="text-base md:text-lg font-semibold m-0 text-ink flex items-center gap-2">
               <Bot size={22} className="text-accent shrink-0" /> AI Chatbot
             </h2>
             {userCompany && (
@@ -2589,10 +2589,10 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
         >
           <div className="max-w-[850px] mx-auto flex flex-col gap-3.5 sm:gap-5 w-full min-w-0">
             {messages.length === 1 && messages[0].role === 'ai' && (
-               <div className="text-center pt-10 pb-6 text-muted">
+               <div className="text-center pt-4 md:pt-10 pb-4 md:pb-6 text-muted">
                   <Sparkles size={44} className="opacity-25 mx-auto mb-3.5 text-accent" />
-                  <h3 className="text-2xl font-semibold text-ink m-0 mb-1.5">How can I help you today?</h3>
-                  <p className="text-sm text-muted m-0 mb-6">
+                  <h3 className="text-base md:text-2xl font-semibold text-ink m-0 mb-2 md:mb-1.5">How can I help you today?</h3>
+                  <p className="hidden md:block text-sm text-muted m-0 mb-6">
                     Connected to Leads, Orders, Complaints, Field Force, Attendance, Checklists, Delegation, Party Master & Knowledge Base
                   </p>
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2 sm:gap-2.5 max-w-[760px] mx-auto text-left">
@@ -2611,7 +2611,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                         type="button"
                         disabled={isTyping}
                         onClick={() => processSubmit(chip.prompt, [])}
-                        className={`crm-saas-card-interactive px-3.5 py-2.5 rounded-xl border border-solid border-line bg-raised text-ink text-[13px] font-medium text-left transition ${
+                        className={`crm-saas-card-interactive px-2.5 py-2 md:px-3.5 md:py-2.5 rounded-xl border border-solid border-line bg-raised text-ink text-xs md:text-[13px] font-medium text-left transition ${
                           isTyping ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-accent'
                         }`}
                       >
@@ -2630,7 +2630,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                   {msg.role === 'user' ? <MessageSquare size={16} /> : <Bot size={18} />}
                 </div>
                 
-                <div className={`min-w-0 text-[14.5px] sm:text-[15px] leading-relaxed text-ink relative ${
+                <div className={`min-w-0 text-[14px] md:text-[15px] leading-relaxed text-ink relative ${
                   msg.role === 'ai'
                     ? 'flex-1 w-full max-w-full bg-transparent border-0 py-0.5 sm:py-1 px-0 rounded-none rounded-br-2xl'
                     : 'max-w-[88%] sm:max-w-[85%] bg-raised border border-solid border-line px-3 py-2.5 sm:px-4 sm:py-3.5 rounded-2xl rounded-br-md'
@@ -2715,7 +2715,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                       );
                     })()
                   ) : editingIndex === index ? (
-                    <div className="flex flex-col gap-2 min-w-[220px]">
+                    <div className="flex flex-col gap-2 min-w-0 w-full sm:min-w-[220px]">
                       <textarea 
                         value={editPrompt} 
                         onChange={(e) => setEditPrompt(e.target.value)} 
@@ -2742,7 +2742,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                   )}
                   
                   {msg.role !== 'ai' && msg.timestamp && (
-                    <div className="text-[11px] text-muted mt-2 text-right tabular-nums">
+                    <div className="text-xs md:text-[11px] text-muted mt-2 text-right tabular-nums">
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   )}
@@ -2776,7 +2776,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
                   {msg.role === 'ai' && (
                     <div className="flex items-center gap-2.5 mt-2.5 flex-wrap">
                       {msg.timestamp && (
-                        <span className="text-[11.5px] text-muted tabular-nums">
+                        <span className="text-xs md:text-[11.5px] text-muted tabular-nums">
                           {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       )}
@@ -2812,7 +2812,7 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
             ))}
             
             {isTyping && (
-              <div className="flex gap-6 items-center">
+              <div className="flex gap-2.5 md:gap-6 items-center">
                 <div className="w-8 h-8 rounded-full flex items-center justify-center bg-violet-500 text-white shrink-0">
                   <Bot size={18} />
                 </div>

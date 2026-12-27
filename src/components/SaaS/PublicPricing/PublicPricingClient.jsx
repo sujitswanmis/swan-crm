@@ -31,21 +31,21 @@ export function PublicNav() {
     } catch { /* Session storage is optional. */ }
   },[]);
   return (
-    <header className={s.nav}>
-      <Link href="/pricing" className={s.brand}>SPC Workspace</Link>
-      <nav className={s.links} aria-label="Public pricing navigation">
-        <Link href="/pricing">Pricing</Link>
-        <Link href="/compare-plans">Compare Plans</Link>
-        <Link href="/build-your-plan">Build Your Plan</Link>
-        <Link href="/contact-sales">Contact Sales</Link>
-        <Link href="/login">Sign In</Link>
-        <label><input type="checkbox" checked={analytics} onChange={e=>{
+    <header className={`${s.nav} max-md:px-3! max-md:py-2.5! max-md:gap-2!`}>
+      <Link href="/pricing" className={`${s.brand} max-md:text-[15px]! shrink-0`}>SPC Workspace</Link>
+      <nav className={`${s.links} max-md:w-full max-md:flex-nowrap! max-md:overflow-x-auto max-md:whitespace-nowrap no-scrollbar max-md:gap-3! max-md:text-xs! max-md:pb-0.5 md:flex-wrap`} aria-label="Public pricing navigation">
+        <Link href="/pricing" className="shrink-0">Pricing</Link>
+        <Link href="/compare-plans" className="shrink-0">Compare Plans</Link>
+        <Link href="/build-your-plan" className="shrink-0">Build Your Plan</Link>
+        <Link href="/contact-sales" className="shrink-0">Contact Sales</Link>
+        <Link href="/login" className="shrink-0">Sign In</Link>
+        <label className="shrink-0 inline-flex items-center gap-1.5"><input type="checkbox" className="border border-solid border-slate-300" checked={analytics} onChange={e=>{
           const consent=e.target.checked;
           setAnalytics(consent);
           try{sessionStorage.setItem('saas-events',consent?'yes':'no');}catch{}
           if(consent) log();
         }}/> Share anonymous page views</label>
-        <Link href="/workspace-signup" className={s.ctaPrimary}>Start Free Trial</Link>
+        <Link href="/workspace-signup" className={`${s.ctaPrimary} shrink-0 max-md:py-1.5! max-md:px-3! max-md:text-xs!`}>Start Free Trial</Link>
       </nav>
     </header>
   );
@@ -64,22 +64,35 @@ export default function PublicPricingClient({ catalog }) {
   return (
     <div className={s.page}>
       <PublicNav />
-      <main className={s.container}>
-        <section className={s.hero}>
-          <span className={s.pill}>{catalog.isPreview ? 'Published Preview' : `Published Revision #${catalog.revision}`}</span>
-          <h1>Simple, transparent pricing from {fmt(minRate * 100)} to {fmt(maxRate * 100)}</h1>
-          <p>Fixed plans, Custom per-module plans, or Hybrid bundles. Billing-cycle discounts calculated in exact integer paise.</p>
+      <main className={`${s.container} max-md:px-3! max-md:py-4! max-md:pb-10!`}>
+        <style dangerouslySetInnerHTML={{ __html: `
+          @media (max-width: 767.98px) {
+            .pub-matrix-wrap { width: 100%; min-width: 0; }
+            .pub-matrix-wrap [role="group"] { flex-wrap: nowrap !important; overflow-x: auto !important; white-space: nowrap; scrollbar-width: none; max-width: 100%; }
+            .pub-matrix-wrap [role="group"]::-webkit-scrollbar { display: none; }
+            .pub-matrix-wrap [role="group"] > button { flex: 0 0 auto !important; white-space: nowrap !important; }
+            .pub-matrix-wrap [class*="controlsRight"] { width: 100%; }
+            .pub-matrix-wrap [class*="controlsRight"] > * { width: 100%; min-width: 0; }
+            .pub-matrix-wrap [class*="featuredCard"] { min-width: 0; padding: 14px 12px 12px; }
+            .pub-matrix-wrap table button, .pub-matrix-wrap table a { white-space: normal; word-break: break-word; line-height: 1.2; padding: 6px 4px; box-sizing: border-box; max-width: 100%; }
+          }
+        ` }} />
+        <section className={`${s.hero} max-md:mb-4!`}>
+          <span className={`${s.pill} max-md:mb-2! max-md:text-[11px]!`}>{catalog.isPreview ? 'Published Preview' : `Published Revision #${catalog.revision}`}</span>
+          <h1 className="m-0 max-md:text-[22px]! max-md:leading-tight! max-md:mb-2!">Simple, transparent pricing from {fmt(minRate * 100)} to {fmt(maxRate * 100)}</h1>
+          <p className="m-0 max-md:text-[13px]! max-md:leading-snug!">Fixed plans, Custom per-module plans, or Hybrid bundles. Billing-cycle discounts calculated in exact integer paise.</p>
         </section>
 
-        <section className={s.controls} aria-label="Pricing calculator controls">
-          <label className={s.field}>Users
-            <input type="number" min="1" max="10000" value={users} onChange={e => setUsers(Math.min(10000,Math.max(1,Math.floor(Number(e.target.value)||1))))} />
+        <section className={`${s.controls} max-md:flex-col! max-md:items-stretch! max-md:p-3! max-md:gap-2.5! max-md:mb-4!`} aria-label="Pricing calculator controls">
+          <label className={`${s.field} w-full sm:w-auto min-w-0`}>Users
+            <input className="w-full sm:w-auto min-w-0 border border-solid border-slate-300 box-border" type="number" min="1" max="10000" value={users} onChange={e => setUsers(Math.min(10000,Math.max(1,Math.floor(Number(e.target.value)||1))))} />
           </label>
-          <label className={s.field}>Active branches incl. HQ
-            <input type="number" min="1" max="1000" value={branches} onChange={e => setBranches(Math.min(1000,Math.max(1,Math.floor(Number(e.target.value)||1))))} />
+          <label className={`${s.field} w-full sm:w-auto min-w-0`}>Active branches incl. HQ
+            <input className="w-full sm:w-auto min-w-0 border border-solid border-slate-300 box-border" type="number" min="1" max="1000" value={branches} onChange={e => setBranches(Math.min(1000,Math.max(1,Math.floor(Number(e.target.value)||1))))} />
           </label>
         </section>
 
+        <div className="pub-matrix-wrap">
         <SaasPlanMatrix
           catalog={catalog}
           defaultView="featured"
@@ -115,29 +128,30 @@ export default function PublicPricingClient({ catalog }) {
             return <Link href={signupPath(input)} className={s.ctaPrimary}>Choose {plan.name}</Link>;
           }}
         />
+        </div>
 
-        <p className={s.note}>{catalog.usageDisclaimer} GST applicable as per invoice tax configuration.</p>
+        <p className={`${s.note} m-0 max-md:text-xs! max-md:px-3! max-md:py-2.5!`}>{catalog.usageDisclaimer} GST applicable as per invoice tax configuration.</p>
 
-        <section className={s.section}>
-          <h2>Additional Branch Packs (Recurring per Company)</h2>
-          <p className={s.muted}>Branch charges apply per company and never multiply by user count. HQ counts as 1 active branch.</p>
-          <div className={s.grid} style={{ marginTop: 12 }}>
+        <section className={`${s.section} max-md:mt-6!`}>
+          <h2 className="m-0 max-md:text-[16px]! max-md:mb-1!">Additional Branch Packs (Recurring per Company)</h2>
+          <p className={`${s.muted} m-0 max-md:text-xs!`}>Branch charges apply per company and never multiply by user count. HQ counts as 1 active branch.</p>
+          <div className={`${s.grid} max-md:grid-cols-2! max-md:gap-2!`} style={{ marginTop: 12 }}>
             {Object.entries(catalog.packs || {}).map(([pack, price]) => (
-              <div key={pack} className={s.card}>
-                <h3>{pack === 'unlimited' ? 'Unlimited Branches' : `+${pack} Branch${pack === '1' ? '' : 'es'}`}</h3>
-                <div className={s.price}>₹{price}<span className={s.muted}> / company / mo</span></div>
+              <div key={pack} className={`${s.card} max-md:p-3! max-md:gap-1!`}>
+                <h3 className="m-0 max-md:text-[13px]!">{pack === 'unlimited' ? 'Unlimited Branches' : `+${pack} Branch${pack === '1' ? '' : 'es'}`}</h3>
+                <div className={`${s.price} max-md:text-[18px]!`}>₹{price}<span className={`${s.muted} max-md:text-[11px]!`}> / company / mo</span></div>
               </div>
             ))}
           </div>
         </section>
 
-        <section className={s.section}>
-          <h2>Frequently Asked Questions</h2>
+        <section className={`${s.section} max-md:mt-6!`}>
+          <h2 className="m-0 max-md:text-[16px]! max-md:mb-2!">Frequently Asked Questions</h2>
           <div className={s.faq}>
-            <details><summary>Can we mix a Fixed Plan with extra modules (Hybrid)?</summary><p>Yes. Choose any base plan and add individual modules, user licences or branch packs in Build Your Plan.</p></details>
-            <details><summary>Are calling, WhatsApp and AI usage included?</summary><p>No. Software licences and metered provider consumption (calling minutes, Meta WhatsApp messages, AI tokens/voice, SMS) are billed separately.</p></details>
-            <details><summary>Does Location Master require a paid module?</summary><p>Viewing Location Master and submitting location add requests are included in all plans; editing global locations is Master Admin only.</p></details>
-            <details><summary>What happens to inactive branches?</summary><p>Inactive branches keep all historical data intact and do not count toward active branch capacity.</p></details>
+            <details className="max-md:p-3!"><summary className="max-md:text-[13px]">Can we mix a Fixed Plan with extra modules (Hybrid)?</summary><p className="m-0 max-md:text-[13px] max-md:mt-1.5">Yes. Choose any base plan and add individual modules, user licences or branch packs in Build Your Plan.</p></details>
+            <details className="max-md:p-3!"><summary className="max-md:text-[13px]">Are calling, WhatsApp and AI usage included?</summary><p className="m-0 max-md:text-[13px] max-md:mt-1.5">No. Software licences and metered provider consumption (calling minutes, Meta WhatsApp messages, AI tokens/voice, SMS) are billed separately.</p></details>
+            <details className="max-md:p-3!"><summary className="max-md:text-[13px]">Does Location Master require a paid module?</summary><p className="m-0 max-md:text-[13px] max-md:mt-1.5">Viewing Location Master and submitting location add requests are included in all plans; editing global locations is Master Admin only.</p></details>
+            <details className="max-md:p-3!"><summary className="max-md:text-[13px]">What happens to inactive branches?</summary><p className="m-0 max-md:text-[13px] max-md:mt-1.5">Inactive branches keep all historical data intact and do not count toward active branch capacity.</p></details>
           </div>
         </section>
       </main>

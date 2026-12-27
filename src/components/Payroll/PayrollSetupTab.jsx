@@ -70,12 +70,12 @@ export default function PayrollSetupTab({ tenantId, settings = {}, canManage = f
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       {/* Organization & Payslip Header */}
-      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
+      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3 md:p-4">
         <div className="mb-3 flex items-center gap-2">
           <Settings size={17} className="shrink-0 text-teal-700 dark:text-teal-400" />
           <h3 className="m-0 text-[15px] font-bold text-ink">Company Payslip & Statutory Identity</h3>
         </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-2.5">
           <div>
             <label className={LABEL_CLS}>Company Display Name (on Payslip)</label>
             <input value={form.company_display_name || ''} onChange={(e) => setForm((p) => ({ ...p, company_display_name: e.target.value }))} className={INPUT_CLS} />
@@ -108,10 +108,10 @@ export default function PayrollSetupTab({ tenantId, settings = {}, canManage = f
       </div>
 
       {/* PF / ESI / PT / Rounding */}
-      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-4">
+      <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3 md:p-4">
         <h3 className="m-0 mb-3 text-[15px] font-bold text-ink">Statutory Calculation Rules (PF, ESI, PT & Rounding)</h3>
 
-        <div className="mb-3 flex flex-wrap gap-[18px] text-[13px]">
+        <div className="mb-3 flex flex-wrap gap-3 md:gap-[18px] text-[13px]">
           <label className={CHECK_LABEL_CLS}>
             <input type="checkbox" className={CHECK_CLS} checked={Boolean(form.pf_enabled)} onChange={(e) => setForm((p) => ({ ...p, pf_enabled: e.target.checked }))} />
             Enable Provident Fund (EPF)
@@ -138,7 +138,7 @@ export default function PayrollSetupTab({ tenantId, settings = {}, canManage = f
           </label>
         </div>
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5">
+        <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2 md:gap-2.5">
           <div>
             <label className={LABEL_CLS}>PF Employee %</label>
             <input type="number" step="0.01" value={form.pf_employee_rate} onChange={(e) => setForm((p) => ({ ...p, pf_employee_rate: Number(e.target.value || 0) }))} className={`${INPUT_CLS} tabular-nums`} />
@@ -216,7 +216,7 @@ export default function PayrollSetupTab({ tenantId, settings = {}, canManage = f
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] border-0 bg-teal-700 px-[18px] py-[9px] text-[13px] font-bold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-65 dark:bg-teal-600 dark:hover:bg-teal-500"
+              className="inline-flex w-full sm:w-auto justify-center cursor-pointer items-center gap-1.5 rounded-[9px] border-0 bg-teal-700 px-[18px] py-[9px] text-[13px] font-bold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-65 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               <Save size={14} /> {saving ? 'Saving...' : 'Save Payroll Rules'}
             </button>

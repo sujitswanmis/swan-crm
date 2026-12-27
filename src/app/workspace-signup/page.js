@@ -998,9 +998,13 @@ export default function WorkspaceSignupPage() {
                     </div>
                   )}
                 </div>
-                <div><strong>{purchase?'Paid order':'Trial capacity'}</strong>
-                  <p>{purchase?.selection.users||trialSeats} users including admin · {formatBranchLabel(purchase?.selection.branches||policy?.branches||1)} including HQ</p>
-                  {!purchase && policy?.enabled===false && <p role="alert">Trials paused. <Link href="/pricing">Choose a paid plan</Link></p>}
+                <div><strong>{intentMode === 'buy' ? 'Paid order' : 'Trial capacity'}</strong>
+                  <p>
+                    {intentMode === 'buy'
+                      ? `${orderUsers} ${Number(orderUsers) === 1 ? 'user' : 'users'} including admin · ${formatBranchLabel(orderBranches)} including HQ`
+                      : `${trialSeats} ${Number(trialSeats) === 1 ? 'user' : 'users'} including admin · ${formatBranchLabel(policy?.branches || 1)} including HQ`}
+                  </p>
+                  {intentMode !== 'buy' && policy?.enabled === false && <p role="alert">Trials paused. <Link href="/pricing">Choose a paid plan</Link></p>}
                 </div>
                 <div>
                   <label htmlFor="ws-gstin" style={labelStyle}>GSTIN (Optional)</label>
@@ -1036,6 +1040,8 @@ export default function WorkspaceSignupPage() {
                 const activePlan = plans.find(p => p.id === (selectedPlanId || liveOrder?.selection?.planId));
                 const activeCycle = (pubCatalog.cycles || []).find(c => c.months === billingCycleMonths) || { name: 'Yearly', months: 12, discount: 20 };
                 const cycleInfo = activePlan?.cycles?.find(c => c.months === activeCycle.months);
+                const grossPaise = Math.round(Number(liveOrder?.quote?.recurring || 0) * 100) + Math.round(Number(liveOrder?.quote?.discount || 0) * 100);
+                const discountPaise = Math.round(Number(liveOrder?.quote?.discount || 0) * 100);
                 const exGstPaise = Math.round(Number(liveOrder?.quote?.recurring || 0) * 100);
                 const estGstPaise = Math.round(exGstPaise * 0.18);
                 const estTotalPaise = exGstPaise + estGstPaise;
@@ -1081,18 +1087,24 @@ export default function WorkspaceSignupPage() {
                       {(liveOrder?.quote?.lines || []).map(l => (
                         <div key={l.label} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
                           <span>{l.label} × {l.quantity}</span>
-                          <span>₹{Number(l.amount || 0).toLocaleString('en-IN')}/mo</span>
+                          <span>{formatPaiseINR(Math.round(Number(l.amount || 0) * 100))}/mo</span>
                         </div>
                       ))}
+                      {activeCycle.months > 1 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--login-muted)' }}>
+                          <span>Gross ({activeCycle.months} months before discount)</span>
+                          <span>{formatPaiseINR(grossPaise)}</span>
+                        </div>
+                      )}
                       {liveOrder?.quote?.pack?.amount > 0 && (
                         <div style={{ fontSize: '0.71rem', color: 'var(--login-muted)' }}>
                           Lowest-cost branch pack mix: <strong>{liveOrder.quote.pack.mix}</strong> (recurring per company, never multiplied by users)
                         </div>
                       )}
-                      {liveOrder?.quote?.discount > 0 && (
+                      {discountPaise > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--login-success)', fontWeight: 700 }}>
                           <span>Cycle savings ({activeCycle.discount}%)</span>
-                          <span>−₹{Number(liveOrder.quote.discount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                          <span>−{formatPaiseINR(discountPaise)}</span>
                         </div>
                       )}
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
@@ -1112,7 +1124,7 @@ export default function WorkspaceSignupPage() {
                       </div>
                     </div>
                     {pubCatalog.isPreview && (
-                      <div style={{ fontSize: '0.72rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', padding: '0.45rem 0.65rem', borderRadius: '0.5rem' }}>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--login-text)', background: 'color-mix(in srgb, #f59e0b 14%, var(--login-surface))', border: '1px solid color-mix(in srgb, #f59e0b 40%, transparent)', padding: '0.48rem 0.68rem', borderRadius: '0.5rem' }}>
                         Preview catalog active — online checkout unlocks once Master Admin publishes the live catalog and completes GST settings.
                       </div>
                     )}
@@ -1284,18 +1296,27 @@ export default function WorkspaceSignupPage() {
                   <input style={inputStyle} placeholder="Coupon Code (optional)" maxLength={40} value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} />
                 </div>
                 <input style={inputStyle} placeholder="Registered Address (optional)" maxLength={240} value={billingAddress} onChange={e => setBillingAddress(e.target.value)} />
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.5rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: intentMode === 'buy' ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.5rem' }}>
                   <input style={inputStyle} placeholder="Referral code (optional)" maxLength={40} value={referralCode} onChange={e=>setReferralCode(e.target.value.toUpperCase())}/>
-                  <select disabled={!!purchase} style={inputStyle} value={billingCycleMonths} onChange={e => setBillingCycleMonths(Number(e.target.value))}>
-                    <option value={1}>Monthly (0% off)</option>
-                    <option value={3}>Quarterly (5% off)</option>
-                    <option value={6}>Half-Yearly (10% off)</option>
-                    <option value={12}>Yearly (20% off)</option>
-                  </select>
+                  {intentMode !== 'buy' && (
+                    <select style={inputStyle} value={billingCycleMonths} onChange={e => setBillingCycleMonths(Number(e.target.value))}>
+                      <option value={1}>Monthly (0% off)</option>
+                      <option value={3}>Quarterly (5% off)</option>
+                      <option value={6}>Half-Yearly (10% off)</option>
+                      <option value={12}>Yearly (20% off)</option>
+                    </select>
+                  )}
                 </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.75rem', color: 'var(--login-text)', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem', fontSize: '0.75rem', color: 'var(--login-text)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={termsAccepted} onChange={e => setTermsAccepted(e.target.checked)} />
-                  I accept the Terms of Service and Privacy Policy (required)
+                  <span>
+                    I accept the{' '}
+                    <a href="https://supujacreations.com/terms-and-conditions" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--login-accent)', fontWeight: 700, textDecoration: 'underline' }}>Terms of Service</a>,{' '}
+                    <a href="https://supujacreations.com/privacy-policy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--login-accent)', fontWeight: 700, textDecoration: 'underline' }}>Privacy Policy</a>
+                    {' '}and{' '}
+                    <a href="https://supujacreations.com/cancellation-policy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--login-accent)', fontWeight: 700, textDecoration: 'underline' }}>Cancellation Policy</a>
+                    {' '}(required)
+                  </span>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.73rem', color: 'var(--login-muted)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={analyticsConsent} onChange={e => setAnalyticsConsent(e.target.checked)} />
@@ -1303,26 +1324,44 @@ export default function WorkspaceSignupPage() {
                 </label>
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting || verifyingOrder || !isEmailVerified || !hasPasswordLen || !passwordsMatch || !termsAccepted || (intentMode === 'buy' ? Boolean(pubCatalog?.isPreview) : policy?.enabled === false)}
-                style={{
-                  width: '100%',
-                  height: '44px',
-                  borderRadius: '0.7rem',
-                  border: 'none',
-                  background: 'var(--login-accent-fill)',
-                  color: 'var(--login-on-accent)',
-                  fontSize: '0.92rem',
-                  fontWeight: 800,
-                  cursor: submitting || verifyingOrder || !isEmailVerified || !hasPasswordLen || !passwordsMatch || !termsAccepted ? 'not-allowed' : 'pointer',
-                  opacity: submitting || verifyingOrder || !isEmailVerified || !hasPasswordLen || !passwordsMatch || !termsAccepted ? 0.65 : 1,
-                }}
-              >
-                {submitting
-                  ? (intentMode === 'buy' ? 'Opening Cashfree Checkout...' : 'Submitting Registration Request...')
-                  : intentMode === 'buy' ? 'Pay & Activate Workspace' : `Request ${trialDays}-Day Free Trial`}
-              </button>
+              {(() => {
+                const blockedReasons = [];
+                if (intentMode === 'buy' && pubCatalog?.isPreview) blockedReasons.push('live catalog publish pending');
+                if (intentMode !== 'buy' && policy?.enabled === false) blockedReasons.push('trials paused');
+                if (!isEmailVerified) blockedReasons.push('verify Email OTP');
+                if (!hasPasswordLen) blockedReasons.push('enter password (min 8 chars)');
+                else if (!passwordsMatch) blockedReasons.push('confirm matching password');
+                if (!termsAccepted) blockedReasons.push('accept Terms & Privacy');
+                const isDisabled = submitting || verifyingOrder || blockedReasons.length > 0;
+                return (
+                  <>
+                    <button
+                      type="submit"
+                      disabled={isDisabled}
+                      style={{
+                        width: '100%',
+                        height: '44px',
+                        borderRadius: '0.7rem',
+                        border: isDisabled ? '1px solid var(--login-line)' : 'none',
+                        background: isDisabled ? 'var(--login-raised)' : 'var(--login-accent-fill)',
+                        color: isDisabled ? 'var(--login-muted)' : 'var(--login-on-accent)',
+                        fontSize: '0.92rem',
+                        fontWeight: 800,
+                        cursor: isDisabled ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {submitting
+                        ? (intentMode === 'buy' ? 'Opening Cashfree Checkout...' : 'Submitting Registration Request...')
+                        : intentMode === 'buy' ? 'Pay & Activate Workspace' : `Request ${trialDays}-Day Free Trial`}
+                    </button>
+                    {!submitting && blockedReasons.length > 0 && (
+                      <p style={{ margin: '-0.35rem 0 0', textAlign: 'center', fontSize: '0.71rem', color: 'var(--login-muted)' }}>
+                        To continue: {blockedReasons.join(' · ')}
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
 
               <p style={{ margin: 0, textAlign: 'center', fontSize: '0.72rem', color: 'var(--login-muted)' }}>
                 <ShieldCheck size={12} style={{ verticalAlign: 'middle', marginRight: '4px', color: 'var(--login-accent)' }} />

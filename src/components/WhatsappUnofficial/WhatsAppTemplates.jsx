@@ -245,6 +245,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
   const [selectedVariableCategory, setSelectedVariableCategory] = useState('all');
   const [variableSearch, setVariableSearch] = useState('');
   const textareaRef = useRef(null);
+  const [mobilePane, setMobilePane] = useState('list'); // mobile-only (< md): 'list' | 'editor' | 'preview'
 
   // Test Dispatch State
   const [testNumber, setTestNumber] = useState('916283362279');
@@ -332,6 +333,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
     setSelectedTemplate(newTpl);
     setIsEditing(true);
     setTestResult(null);
+    setMobilePane('editor');
   };
 
   const handleStartEdit = (tpl) => {
@@ -356,6 +358,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
     setSelectedTemplate(tpl);
     setIsEditing(true);
     setTestResult(null);
+    setMobilePane('editor');
   };
 
   const handleInsertTag = (tag) => {
@@ -500,8 +503,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', background: '#f8fafc' }}>
       
       {/* Top Action Bar */}
-      <div style={{ 
-        padding: '0.85rem 1.25rem', 
+      <div className="px-3 py-2.5 md:px-5 md:py-3.5" style={{ 
         background: '#fff', 
         borderBottom: '1px solid var(--border-light)', 
         display: 'flex', 
@@ -510,21 +512,21 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
         flexWrap: 'wrap',
         gap: '0.75rem'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="min-w-0 flex-1" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <FileText size={20} color="#0284c7" />
           </div>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+          <div className="min-w-0">
+            <h3 className="m-0 text-[15px] md:text-[1.15rem] font-extrabold" style={{ color: 'var(--text-primary)' }}>
               WhatsApp Rich Message Templates
             </h3>
-            <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+            <p className="m-0 text-[12px] md:text-[0.78rem]" style={{ marginTop: '0.15rem', color: 'var(--text-secondary)' }}>
               Create &amp; dispatch rich media templates: <strong>Text, Image, Video, Docs (PDF), Polls &amp; Event Invitations</strong>.
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <button
             type="button"
             onClick={loadData}
@@ -565,21 +567,39 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
         </div>
       </div>
 
+      {/* Mobile-only pane switcher (< md) */}
+      <div className="flex md:hidden items-center gap-1.5 px-3 py-2 bg-white border-0 border-b border-solid border-slate-200 shrink-0 overflow-x-auto no-scrollbar">
+        {[
+          { id: 'list', label: `Templates (${filteredTemplates.length})` },
+          { id: 'editor', label: isEditing ? 'Editing' : 'Editor' },
+          { id: 'preview', label: 'Preview & Test' }
+        ].map(pane => {
+          const isAct = mobilePane === pane.id;
+          return (
+            <button
+              key={pane.id}
+              type="button"
+              onClick={() => setMobilePane(pane.id)}
+              className={`flex-1 px-3 py-1.5 rounded-lg border-0 text-[12px] font-bold whitespace-nowrap cursor-pointer transition ${
+                isAct ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {pane.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Main Content Area */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
         
         {/* Left Column: Template Cards List & Filters */}
-        <div style={{ 
-          width: '360px', 
-          borderRight: '1px solid var(--border-light)', 
-          background: '#fff', 
-          display: 'flex', 
-          flexDirection: 'column',
-          flexShrink: 0
+        <div className={`${mobilePane === 'list' ? 'flex' : 'hidden'} md:flex flex-col w-full md:w-[360px] flex-1 md:flex-none min-h-0 md:shrink-0 md:border-r md:border-solid md:border-[var(--border-light)]`} style={{ 
+          background: '#fff'
         }}>
           {/* Type Filter Pills */}
           <div style={{ padding: '0.75rem 0.85rem', borderBottom: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflowX: 'auto', paddingBottom: '3px' }}>
+            <div className="no-scrollbar" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflowX: 'auto', paddingBottom: '3px' }}>
               <button
                 type="button"
                 onClick={() => setActiveFilterType('ALL')}
@@ -663,6 +683,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                       setSelectedTemplate(tpl);
                       if (isEditing) setEditForm({ ...tpl });
                       setTestResult(null);
+                      setMobilePane('editor');
                     }}
                     style={{
                       padding: '0.75rem 0.85rem',
@@ -738,22 +759,18 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
         </div>
 
         {/* Center / Right: Template Editor & Live Phone Simulator */}
-        <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
+        <div className={`${mobilePane === 'list' ? 'hidden' : 'flex'} md:flex flex-1 min-w-0 min-h-0 flex-col md:flex-row overflow-hidden`}>
           
           {/* Middle: Template Edit / View Form */}
-          <div style={{ 
-            flex: '1 1 55%', 
-            padding: '1.25rem 1.5rem', 
-            overflowY: 'auto', 
-            borderRight: '1px solid var(--border-light)',
+          <div className={`${mobilePane === 'editor' ? 'block' : 'hidden'} md:block flex-1 md:flex-[1_1_55%] p-3.5 md:px-6 md:py-5 overflow-y-auto md:border-r md:border-solid md:border-[var(--border-light)]`} style={{ 
             background: '#fff'
           }}>
             {activeTemplate ? (
               <div>
                 {/* Header Controls */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid #f1f5f9' }}>
+                <div className="flex flex-wrap items-center justify-between gap-2.5" style={{ marginBottom: '1.25rem', paddingBottom: '0.75rem', borderBottom: '1px solid #f1f5f9' }}>
                   <div>
-                    <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                    <h4 className="m-0 text-[15px] md:text-[1.05rem] font-extrabold" style={{ color: '#0f172a' }}>
                       {isEditing ? (editForm.id ? 'Edit Template' : 'Create New Template') : activeTemplate.title}
                     </h4>
                     <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
@@ -815,7 +832,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                 <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   
                   {/* Title & Category Grid */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '0.85rem' }}>
+                  <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-3 md:gap-[0.85rem]">
                     <div>
                       <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.3rem', color: '#1e293b' }}>
                         Template Title *
@@ -850,7 +867,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                     <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem', color: '#1e293b' }}>
                       Message Format &amp; Type *
                     </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                       {Object.entries(TYPE_CONFIG).map(([tKey, tConf]) => {
                         const isCurrent = (isEditing ? editForm.type : activeTemplate.type) === tKey;
                         const Icon = tConf.icon;
@@ -891,7 +908,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                         </span>
                         
                         {/* Quick Search */}
-                        <div style={{ position: 'relative', width: '220px' }}>
+                        <div className="relative w-full md:w-[220px]">
                           <Search size={13} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                           <input
                             type="text"
@@ -913,7 +930,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                       </div>
 
                       {/* Category Tabs */}
-                      <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginBottom: '0.65rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.5rem' }}>
+                      <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap" style={{ gap: '0.3rem', marginBottom: '0.65rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.5rem' }}>
                         <button
                           type="button"
                           onClick={() => setSelectedVariableCategory('all')}
@@ -1039,7 +1056,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.82rem', color: '#ea580c' }}>
                         <File size={15} /> Document Attachment Configuration
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '0.6rem' }}>
+                      <div className="grid grid-cols-1 md:grid-cols-[1.5fr_1fr] gap-2.5">
                         <div>
                           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '0.25rem' }}>
                             PDF / Document URL *
@@ -1138,7 +1155,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.82rem', color: '#d97706' }}>
                         <Calendar size={15} /> WhatsApp Event &amp; Invitation Setup
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '0.6rem' }}>
+                      <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-2.5">
                         <div>
                           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '0.25rem' }}>
                             Event Title *
@@ -1167,7 +1184,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
                         </div>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.6rem' }}>
+                      <div className="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-2.5">
                         <div>
                           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, marginBottom: '0.25rem' }}>
                             Venue / Address
@@ -1271,15 +1288,8 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
           </div>
 
           {/* Right Sub-Column: Live Realistic WhatsApp Phone Mockup & Test Dispatch */}
-          <div style={{ 
-            flex: '1 1 45%', 
-            background: '#f1f5f9', 
-            padding: '1.25rem', 
-            overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'flex-start'
+          <div className={`${mobilePane === 'preview' ? 'flex' : 'hidden'} md:flex flex-1 md:flex-[1_1_45%] p-3.5 md:p-5 overflow-y-auto flex-col items-center justify-start`} style={{ 
+            background: '#f1f5f9'
           }}>
             
             <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -1287,8 +1297,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
             </div>
 
             {/* Smartphone Mockup */}
-            <div style={{
-              width: '320px',
+            <div className="w-full max-w-[320px]" style={{
               background: '#efeae2',
               borderRadius: '28px',
               boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
@@ -1498,8 +1507,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
             </div>
 
             {/* Test Dispatch Card below phone */}
-            <div style={{ 
-              width: '320px', 
+            <div className="w-full max-w-[320px]" style={{ 
               marginTop: '1.25rem', 
               background: '#fff', 
               padding: '0.85rem 1rem', 

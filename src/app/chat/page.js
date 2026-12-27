@@ -820,6 +820,84 @@ export default function PublicChatPage() {
           background-color: rgba(30, 58, 138, 0.04) !important;
           border-color: rgba(30, 58, 138, 0.08) !important;
         }
+
+        @media (max-width: 767.98px) {
+          html, body {
+            height: 100dvh !important;
+            max-height: 100dvh !important;
+          }
+          .chat-container, .chat-workspace {
+            height: 100dvh;
+            max-height: 100dvh;
+          }
+          .chat-header {
+            padding: 0.7rem 0.85rem;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+          }
+          .chat-header-title {
+            font-size: 0.9rem !important;
+          }
+          .chat-header-actions {
+            gap: 0.5rem !important;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+          }
+          .chat-user-row {
+            gap: 0.5rem !important;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+          }
+          .chat-auth-btn {
+            padding: 0.45rem 0.75rem !important;
+            font-size: 0.78rem !important;
+            white-space: nowrap;
+          }
+          .chat-messages {
+            padding: 0.85rem;
+            gap: 0.85rem;
+          }
+          .message-bubble {
+            max-width: 88%;
+            padding: 0.75rem 0.9rem;
+            font-size: 0.875rem;
+            line-height: 1.5;
+            border-radius: 14px;
+            overflow-wrap: anywhere;
+          }
+          .message-bubble table {
+            display: block;
+            overflow-x: auto;
+            max-width: 100%;
+          }
+          .chat-input-area {
+            padding: 0.65rem 0.75rem;
+            padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+          }
+          .chat-input-wrapper {
+            gap: 0.5rem;
+          }
+          .chat-input {
+            padding: 0.7rem 0.9rem !important;
+            font-size: 16px;
+            min-width: 0;
+          }
+          .chat-send-btn {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 12px;
+          }
+          .paywall-overlay {
+            padding: 0.75rem;
+          }
+          .paywall-modal {
+            padding: 1.25rem;
+            border-radius: 18px;
+            max-height: 92dvh;
+            overflow-y: auto;
+          }
+        }
       `}</style>
 
       {/* Glow Blobs */}
@@ -970,9 +1048,9 @@ export default function PublicChatPage() {
       {/* Main Workspace */}
       <div className="chat-workspace">
         <header className="chat-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <MessageSquare size={20} style={{ color: '#3b82f6' }} />
-            <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>Swan Chat Lounge</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', minWidth: 0 }}>
+            <MessageSquare size={20} style={{ color: '#3b82f6', flexShrink: 0 }} />
+            <span className="chat-header-title" style={{ fontWeight: 600, fontSize: '0.95rem' }}>Swan Chat Lounge</span>
             {chatId && (
               <span style={{ 
                 fontSize: '0.75rem', 
@@ -981,16 +1059,19 @@ export default function PublicChatPage() {
                 padding: '0.25rem 0.5rem', 
                 borderRadius: '6px', 
                 fontWeight: 600,
-                border: '1px solid rgba(30, 58, 138, 0.15)' 
+                border: '1px solid rgba(30, 58, 138, 0.15)',
+                whiteSpace: 'nowrap'
               }}>
                 ID: {chatId}
               </span>
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <div className="chat-header-actions" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             {!user ? (
               <button 
+                type="button"
+                className="chat-auth-btn"
                 onClick={() => { setAuthMode('login'); setShowPaywall(true); }}
                 style={{ 
                   background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', 
@@ -1010,7 +1091,7 @@ export default function PublicChatPage() {
                 <Lock size={14} /> Log In / Sign Up
               </button>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+              <div className="chat-user-row" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
                 {/* Profile Section */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <div style={{ 
@@ -1024,11 +1105,12 @@ export default function PublicChatPage() {
                     justifyContent: 'center', 
                     fontWeight: 'bold', 
                     fontSize: '0.9rem',
-                    boxShadow: '0 2px 5px rgba(0,0,0,0.1)'
+                    boxShadow: '0 2px 5px rgba(0,0,0,0.1)',
+                    flexShrink: 0
                   }}>
                     {profileName ? profileName.charAt(0).toUpperCase() : user.email.charAt(0).toUpperCase()}
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>
                       {profileName || user.email.split('@')[0]}
                     </span>
@@ -1041,6 +1123,8 @@ export default function PublicChatPage() {
                 {/* Dashboard Button */}
                 {profileRole !== 'customer' && (
                   <button 
+                    type="button"
+                    className="chat-auth-btn"
                     onClick={() => window.location.href = '/'}
                     style={{ 
                       background: 'rgba(30, 58, 138, 0.08)', 
@@ -1059,6 +1143,8 @@ export default function PublicChatPage() {
 
                 {/* Logout Button */}
                 <button 
+                  type="button"
+                  className="chat-auth-btn"
                   onClick={async () => {
                     localStorage.removeItem('swan_public_messages');
                     localStorage.removeItem('swan_public_chat_id');
@@ -1109,6 +1195,20 @@ export default function PublicChatPage() {
 
         {/* Chat Input Bar */}
         <div className="chat-input-area">
+          {messages.length <= 1 && !loading && (user || messageCount < 5) && (
+            <div className="md:hidden flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar gap-2 pb-2.5">
+              {suggestedPrompts.map((p, idx) => (
+                <button
+                  type="button"
+                  key={idx}
+                  onClick={() => handleSendMessage(p)}
+                  className="shrink-0 bg-slate-50 border border-solid border-slate-200 rounded-full px-3 py-1.5 text-xs font-medium text-slate-700 cursor-pointer"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="chat-input-wrapper">
             <input 
               type="text"
@@ -1120,6 +1220,7 @@ export default function PublicChatPage() {
               disabled={loading || (!user && messageCount >= 5)}
             />
             <button 
+              type="button"
               className="chat-send-btn" 
               onClick={() => handleSendMessage()}
               disabled={loading || (!user && messageCount >= 5)}
@@ -1128,7 +1229,7 @@ export default function PublicChatPage() {
             </button>
           </div>
           {!user && (
-            <p style={{ textAlign: 'center', fontSize: '0.75rem', color: '#64748b', marginTop: '0.75rem' }}>
+            <p className="m-0" style={{ textAlign: 'center', fontSize: '0.75rem', color: '#64748b', marginTop: '0.5rem' }}>
               Free Trial: {messageCount}/5 queries used. Sign up for unlimited queries and chat history.
             </p>
           )}
@@ -1144,10 +1245,10 @@ export default function PublicChatPage() {
               <div style={{ background: 'rgba(59, 130, 246, 0.1)', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem', color: '#3b82f6' }}>
                 <Lock size={28} />
               </div>
-              <h2 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '0.4rem' }}>
+              <h2 className="m-0" style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '0.4rem' }}>
                 {messageCount >= 5 ? 'Free Limit Reached' : 'Unlock Swan AI'}
               </h2>
-              <p style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: '1.4' }}>
+              <p className="m-0" style={{ color: '#94a3b8', fontSize: '0.85rem', lineHeight: '1.4' }}>
                 Create a free account to unlock unlimited messaging, personalized recommendations, and save your chat details.
               </p>
             </div>

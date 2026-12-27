@@ -107,11 +107,11 @@ export default function ConfigMasterPanel({
                 <h1 className="m-0 text-xl font-bold tracking-tight">Config Master</h1>
                 <span className={styles.badge}><ShieldCheck size={13} /> Master Admin</span>
               </div>
-              <p className="mt-1 mb-0 text-sm text-muted">{currentTabObj.description}</p>
+              <p className="hidden md:block mt-1 mb-0 text-sm text-muted">{currentTabObj.description}</p>
             </div>
           </div>
         </div>
-        <CRMTabs id="config-master" className={styles.tabs} label="Config Master views"
+        <CRMTabs id="config-master" className={`${styles.tabs} no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap!`} label="Config Master views"
           items={CONFIG_TABS} value={activeTab} onChange={handleTabClick} />
       </header>
       <div role="tabpanel" id={`config-master-panel-${activeTab}`}

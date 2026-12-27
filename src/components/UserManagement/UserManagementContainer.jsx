@@ -1142,7 +1142,7 @@ export default function UserManagementContainer({
     <div className="w-full min-w-0 min-h-[80vh] px-3 sm:px-4 pt-2 pb-5 flex flex-col shrink-0 gap-2.5 bg-transparent">
       {/* Toast Banner */}
       {toast.show && (
-        <div className={`fixed top-5 right-5 z-[99999] flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl backdrop-blur-sm ${
+        <div className={`fixed top-4 md:top-5 left-3 right-3 md:left-auto md:right-5 z-[99999] flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl backdrop-blur-sm ${
           toast.type === 'error'
             ? 'border-rose-400/40 bg-gradient-to-r from-rose-600 to-red-600'
             : 'border-emerald-400/40 bg-gradient-to-r from-emerald-600 to-teal-600'
@@ -1155,7 +1155,7 @@ export default function UserManagementContainer({
       {/* Unified Single-Row Top Bar: Borderless Sub-Tabs (Left) + Context Badges, View Toggle & Refresh (Right) */}
       <div className="crm-saas-card px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
         {/* Left: Segmented Subpage Navigation Bar */}
-        <div className="um-mobile-subtabs mobile-scroll-row crm-saas-pill-track overflow-x-auto max-w-full">
+        <div className="um-mobile-subtabs mobile-scroll-row crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full min-w-0">
           {visibleSubpages.map(sub => {
             const Icon = sub.icon;
             const isActive = activeTab === sub.id;
@@ -1237,11 +1237,11 @@ export default function UserManagementContainer({
       {/* Tab Content Rendering */}
       <div className="flex-1 w-full min-w-0">
         {!visibleSubpages.some(t => t.id === activeTab) && (
-          <div className="crm-saas-card px-8 py-14 text-center">
+          <div className="crm-saas-card px-4 py-10 md:px-8 md:py-14 text-center">
             <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center">
               <Shield size={28} />
             </div>
-            <h3 className="m-0 text-lg font-bold text-ink">Access Restricted</h3>
+            <h3 className="m-0 text-base md:text-lg font-bold text-ink">Access Restricted</h3>
             <p className="text-muted text-[13px] max-w-[440px] mx-auto mt-2 mb-0 leading-relaxed">
               Aapke account ko iss User Management section ({activeTab}) ka access nahi diya gaya hai.
             </p>

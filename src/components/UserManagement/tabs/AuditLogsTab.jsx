@@ -314,19 +314,19 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
       {/* Compact Security Audit Command Card */}
       <div className="crm-saas-card overflow-visible">
         {/* Top Row: Title + Subtitle + Event Count together on Left */}
-        <div className="px-3.5 py-2 border-b border-solid border-line flex items-center justify-between flex-wrap gap-2">
+        <div className="px-3 py-2 md:px-3.5 border-b border-solid border-line flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
               <ShieldCheck size={16} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="m-0 text-[13.5px] font-bold text-ink">Security &amp; User Activity Audit Trail</h3>
+                <h3 className="m-0 text-[15px] md:text-[13.5px] font-bold text-ink">Security &amp; User Activity Audit Trail</h3>
                 <span className="inline-flex items-center rounded-full border border-solid border-line bg-canvas px-2 py-0.5 text-[11px] font-bold text-ink tabular-nums">
                   {Number(totalCount || 0).toLocaleString('en-IN')} Events
                 </span>
               </div>
-              <p className="m-0 text-[11px] text-muted">
+              <p className="hidden md:block m-0 text-[11px] text-muted">
                 Page visits, user actions, role changes &amp; session events
               </p>
             </div>
@@ -334,7 +334,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
         </div>
 
         {/* Bottom Filter Bar (Left -> Right): Search -> Date -> Branch -> Module -> Platform | Reset */}
-        <div className="px-3 py-2 bg-canvas/40 flex items-center gap-2 flex-wrap rounded-b-2xl">
+        <div className="px-2.5 py-2 md:px-3 bg-canvas/40 flex items-center gap-2 flex-wrap rounded-b-2xl">
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5 m-0 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[320px]">
             <div className="relative flex-1 min-w-0">
               <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
@@ -343,7 +343,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search user, action, target, IP..."
-                className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-surface pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
+                className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-surface pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
               />
               {searchQuery && (
                 <button
@@ -385,7 +385,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
           />
 
-          <div className="w-[calc(50%-0.25rem)] sm:w-[170px]">
+          <div className="w-full sm:w-[170px] min-w-0">
             <UniversalBranchSelect
               mode="filter"
               valueField="name"
@@ -411,7 +411,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
             aria-label="Filter Audit Logs by User"
             title="Filter by User"
-            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[195px] ${
+            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[195px] min-w-0 ${
               userFilter !== 'all'
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-line bg-surface text-ink'
@@ -431,7 +431,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
             aria-label="Filter Audit Logs by Module"
             title="Filter by Module"
-            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[165px] ${
+            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[165px] min-w-0 ${
               moduleFilter !== 'all'
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-line bg-surface text-ink'
@@ -450,7 +450,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
             }}
             aria-label="Filter Audit Logs by Platform"
             title="Filter by Platform"
-            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[145px] ${
+            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[145px] min-w-0 ${
               platformFilter !== 'all'
                 ? 'border-accent bg-accent/12 text-accent'
                 : 'border-line bg-surface text-ink'
@@ -598,7 +598,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                             <div className="font-semibold text-[12.5px] text-ink whitespace-normal break-words leading-snug" title={performer}>
                               {performer}
                             </div>
-                            <div className="text-[11px] text-muted truncate leading-snug mt-0.5" title={log.email || 'system@internal'}>
+                            <div className="text-[12px] md:text-[11px] text-muted break-all md:truncate leading-snug mt-0.5" title={log.email || 'system@internal'}>
                               {log.email || 'system@internal'}
                             </div>
                           </div>
@@ -667,7 +667,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                       </td>
 
                       {/* IP Address */}
-                      <td style={{ width: `${colWidths.ip_address}px` }} className="box-border px-3.5 py-2.5 align-top whitespace-nowrap" title={resolvedIp}>
+                      <td style={{ width: `${colWidths.ip_address}px` }} className="box-border px-3.5 py-2.5 align-top whitespace-normal md:whitespace-nowrap" title={resolvedIp}>
                         {(() => {
                           const ipCopyKey = `ip-${log.id ?? idx}`;
                           const isCopied = copiedKey === ipCopyKey;
@@ -678,13 +678,13 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                               onClick={(e) => handleCopyText(ipCopyKey, resolvedIp, e)}
                               title={isCopied ? 'Copied!' : `Copy ${resolvedIp}`}
                               aria-label={`Copy IP address ${resolvedIp}`}
-                              className={`inline-flex items-center gap-1.5 max-w-full rounded-md border border-solid px-2 py-0.5 font-mono text-[11px] tabular-nums cursor-pointer transition-colors ${
+                              className={`inline-flex items-center gap-1.5 max-w-full rounded-md border border-solid px-2 py-0.5 font-mono text-[12px] md:text-[11px] tabular-nums cursor-pointer transition-colors ${
                                 isCopied
                                   ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                                   : 'border-line bg-canvas text-muted hover:text-ink hover:border-accent/50'
                               }`}
                             >
-                              <span className="truncate">{resolvedIp}</span>
+                              <span className="break-all md:truncate">{resolvedIp}</span>
                               {isCopied ? <Check size={11} className="shrink-0" /> : <Copy size={11} className="shrink-0 opacity-70" />}
                             </button>
                           );
@@ -712,16 +712,16 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
       {/* Audit Log Details Modal */}
       {selectedLog && (
         <div
-          className="fixed inset-0 z-[120000] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120000] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-3 md:p-4"
           onClick={() => setSelectedLog(null)}
         >
           <div
             className="w-full max-w-[640px] max-h-[85vh] flex flex-col rounded-2xl border border-solid border-line bg-surface shadow-2xl overflow-hidden"
             onClick={e => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-solid border-line flex items-center justify-between gap-3">
+            <div className="px-3.5 py-2.5 md:px-4 md:py-3 border-b border-solid border-line flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h4 className="m-0 text-[14px] font-bold text-ink truncate">Audit Log Details</h4>
+                <h4 className="m-0 text-[15px] md:text-[14px] font-bold text-ink truncate">Audit Log Details</h4>
                 <p className="m-0 text-[11px] text-muted tabular-nums">{formatISTDateTime(selectedLog.created_at || selectedLog.timestamp)}</p>
               </div>
               <button
@@ -734,13 +734,13 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 <X size={14} />
               </button>
             </div>
-            <div className="p-4 overflow-y-auto flex flex-col gap-3 text-[12.5px]">
+            <div className="p-3 md:p-4 overflow-y-auto flex flex-col gap-3 text-[12.5px]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
                   <div className="text-[10.5px] font-bold uppercase text-muted">User / Performer</div>
                   <div className="font-semibold text-ink mt-0.5">{selectedLog.emp_name || selectedLog.user || 'System User'}</div>
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-[11px] text-muted truncate" title={selectedLog.email || 'system@internal'}>{selectedLog.email || 'system@internal'}</span>
+                    <span className="text-[12px] md:text-[11px] text-muted break-all md:truncate" title={selectedLog.email || 'system@internal'}>{selectedLog.email || 'system@internal'}</span>
                     <button
                       type="button"
                       data-flat="true"
@@ -767,7 +767,7 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
                 </div>
                 <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">
                   <div className="text-[10.5px] font-bold uppercase text-muted">IP Address</div>
-                  <div className="font-mono text-[11.5px] text-ink mt-0.5 break-all">{selectedLog.ip || selectedLog.ip_address || '127.0.0.1 (Local)'}</div>
+                  <div className="font-mono text-[12px] md:text-[11.5px] text-ink mt-0.5 break-all">{selectedLog.ip || selectedLog.ip_address || '127.0.0.1 (Local)'}</div>
                 </div>
               </div>
               <div className="rounded-lg border border-solid border-line bg-canvas/50 p-2.5">

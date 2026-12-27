@@ -387,17 +387,17 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
   if (!agentData) {
     return (
       <div data-spc-module-theme className="flex min-h-[80%] items-center justify-center p-8">
-        <div className="crm-saas-card w-full max-w-[520px] rounded-2xl border border-solid border-view-border bg-view-surface p-10 text-center shadow-[0_10px_25px_-5px_rgba(0,0,0,0.08),0_8px_10px_-6px_rgba(0,0,0,0.04)]">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]">
+        <div className="crm-saas-card w-full max-w-[520px] rounded-2xl border border-solid border-view-border bg-view-surface p-5 md:p-10 text-center shadow-[0_10px_25px_-5px_rgba(0,0,0,0.08),0_8px_10px_-6px_rgba(0,0,0,0.04)]">
+          <div className="mx-auto mb-4 md:mb-5 flex h-14 w-14 md:h-16 md:w-16 items-center justify-center rounded-full bg-[var(--spc-view-info-bg)] text-[var(--spc-view-info)]">
             <PhoneCall size={32} />
           </div>
           <span className="mb-3 inline-block rounded-full bg-view-raised px-3 py-1 text-[0.78rem] font-semibold uppercase tracking-[0.05em] text-view-muted">
             {userCompany || 'Workspace Telecalling'}
           </span>
-          <h2 className="m-0 mb-2 text-[1.4rem] font-bold text-view-text">
+          <h2 className="m-0 mb-5 md:mb-2 text-base md:text-[1.4rem] font-bold text-view-text">
             Telecalling Desk Activation
           </h2>
-          <p className="m-0 mb-7 text-[0.9rem] leading-[1.5] text-view-muted">
+          <p className="hidden md:block m-0 mb-7 text-[0.9rem] leading-[1.5] text-view-muted">
             Welcome to your workspace Telecalling Desk. Click below to activate your telecalling extension and start tracking customer calls, dialer history, and calling analytics.
           </p>
           <button
@@ -448,7 +448,7 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
       </header>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5">
-        <label className="relative min-w-0 flex-[1_1_200px] @max-[730px]:basis-[calc(100%-170px)]">
+        <label className="relative min-w-0 w-full sm:w-auto sm:flex-[1_1_200px] md:@max-[730px]:basis-[calc(100%-170px)]">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted" />
           <input
             type="search"
@@ -459,7 +459,7 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
             className="box-border h-[34px] w-full min-w-0 rounded-lg border border-solid border-view-border bg-view-surface pl-8 pr-2 text-[13px] text-view-text focus:border-[var(--spc-view-accent)]"
           />
         </label>
-        <label className="relative">
+        <label className="relative min-w-0 w-full sm:w-auto">
           <Calendar size={15} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted" />
           <select
             aria-label="Call date range (IST)"
@@ -506,15 +506,15 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
 
       {datePreset === 'custom' && (
         <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 text-xs text-view-muted">
-          <label className="flex items-center gap-2">From
+          <label className="flex w-full sm:w-auto min-w-0 items-center gap-2">From
             <input type="date" value={customStartDate}
               onChange={(e) => { setCustomStartDate(e.target.value); setPage(0); }}
-              className="h-[34px] rounded-lg border border-solid border-view-border bg-view-surface px-2 text-[13px] text-view-text" />
+              className="h-[34px] flex-1 sm:flex-none min-w-0 rounded-lg border border-solid border-view-border bg-view-surface px-2 text-[13px] text-view-text" />
           </label>
-          <label className="flex items-center gap-2">To
+          <label className="flex w-full sm:w-auto min-w-0 items-center gap-2">To
             <input type="date" value={customEndDate}
               onChange={(e) => { setCustomEndDate(e.target.value); setPage(0); }}
-              className="h-[34px] rounded-lg border border-solid border-view-border bg-view-surface px-2 text-[13px] text-view-text" />
+              className="h-[34px] flex-1 sm:flex-none min-w-0 rounded-lg border border-solid border-view-border bg-view-surface px-2 text-[13px] text-view-text" />
           </label>
         </div>
       )}

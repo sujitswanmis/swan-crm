@@ -1798,11 +1798,11 @@ export default function AnalyticsDashboard({
       {/* ========================================================================= */}
       {/* FIXED / STICKY COMPACT TOP CONTROL BAR                                    */}
       {/* ========================================================================= */}
-      <div className={`${phase31 ? 'an-phase-toolbar ' : ''}sticky top-0 z-30 rounded-xl border border-solid border-line bg-surface px-2.5 py-1.5 shadow-xs`} title={`Viewing: ${viewingLabel} · ${dateFilterLabel}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+      <div className={`${phase31 ? 'an-phase-toolbar ' : ''}static md:sticky md:top-0 z-30 rounded-xl border border-solid border-line bg-surface px-2.5 py-1.5 shadow-xs`} title={`Viewing: ${viewingLabel} · ${dateFilterLabel}`}>
+        <div className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 w-full md:w-auto md:flex-1">
             {/* My Work / All Team switch */}
-            <div className="inline-flex items-center gap-0.5 rounded-lg border border-solid border-line bg-surface-subtle p-0.5 shrink-0">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-solid border-line bg-surface-subtle p-0.5 shrink-0 max-w-full overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 disabled={!myTeamMember}
@@ -1846,19 +1846,21 @@ export default function AnalyticsDashboard({
               />
             </div>
 
-            <DateRangePicker
-              preset={datePreset}
-              startDate={startDate}
-              endDate={endDate}
-              allowAllTime={true}
-              title="Select Performance Period"
-              onChange={({ preset, startDate, endDate }) => {
-                setDatePreset(preset); setStartDate(startDate); setEndDate(endDate);
-              }}
-            />
+            <div className="w-full sm:w-auto min-w-0 max-w-full">
+              <DateRangePicker
+                preset={datePreset}
+                startDate={startDate}
+                endDate={endDate}
+                allowAllTime={true}
+                title="Select Performance Period"
+                onChange={({ preset, startDate, endDate }) => {
+                  setDatePreset(preset); setStartDate(startDate); setEndDate(endDate);
+                }}
+              />
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center justify-between md:justify-end gap-1.5 w-full md:w-auto shrink-0">
             {/* Local DB / Delta Sync Status Badge */}
             {isSyncing ? (
               <span
@@ -1898,16 +1900,16 @@ export default function AnalyticsDashboard({
         <div className="an-phase-body">
 
           {/* 5 Top Core KPI Cards */}
-          <div className="an-phase-kpis lux-stagger">
+          <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
             {/* KPI 1: Assigned Leads */}
-            <div className="card an-card-hover p-4 border-l-4 border-l-blue-500 flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-blue-500 flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   {isAllTime ? 'Assigned Leads' : `Leads Active (${dateFilterLabel})`}
                 </span>
                 <Target size={15} className="text-[var(--an-report-info)]" />
               </div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.total.toLocaleString('en-IN')}</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.total.toLocaleString('en-IN')}</div>
               <div className="text-xs flex gap-2.5 flex-wrap items-center">
                 <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-bold"><Zap size={12} /> {kpis.actionNeeded} Need Action</span>
                 <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><Award size={12} /> {kpis.won} Won</span>
@@ -1919,12 +1921,12 @@ export default function AnalyticsDashboard({
             </div>
 
             {/* KPI 2: Follow-ups */}
-            <div className={`card an-card-hover p-4 border-l-4 ${kpis.overdueFollowups > 0 ? 'border-l-red-500' : 'border-l-amber-500'} flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
+            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${kpis.overdueFollowups > 0 ? 'border-l-red-500' : 'border-l-amber-500'} flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Follow-ups</span>
+                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Follow-ups</span>
                 <CalendarClock size={15} className={kpis.overdueFollowups > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-warning)]'} />
               </div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.followUps.toLocaleString('en-IN')}</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.followUps.toLocaleString('en-IN')}</div>
               <div className="text-xs flex gap-2.5 flex-wrap items-center">
                 {kpis.overdueFollowups > 0 && <span className="inline-flex items-center gap-1 text-[var(--an-report-danger)] font-bold"><AlertTriangle size={12} /> {kpis.overdueFollowups} Overdue</span>}
                 <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-semibold"><Clock size={12} /> {kpis.todayFollowups} Today</span>
@@ -1935,12 +1937,12 @@ export default function AnalyticsDashboard({
             </div>
 
             {/* KPI 3: Deals Won */}
-            <div className="card an-card-hover p-4 border-l-4 border-l-emerald-500 flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-emerald-500 flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Deals Won</span>
+                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Deals Won</span>
                 <CheckCircle2 size={15} className="text-[var(--an-report-success)]" />
               </div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.won}</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.won}</div>
               <div className="text-xs text-[var(--text-secondary)]">{kpis.inPipeline} in active pipeline</div>
               <button onClick={() => setActiveTab('lead-data')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-success)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
                 <span>Lead Data View</span> <ArrowRight size={12} />
@@ -1948,12 +1950,12 @@ export default function AnalyticsDashboard({
             </div>
 
             {/* KPI 4: Delegated Tasks */}
-            <div className={`card an-card-hover p-4 border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-purple-500'} flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
+            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-purple-500'} flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Delegated Tasks</span>
+                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Delegated Tasks</span>
                 {loadingAssignedWork ? <Loader2 size={14} className="animate-spin text-[var(--an-report-violet)]" /> : <CheckSquare size={15} className="text-[var(--an-report-violet)]" />}
               </div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">
                 {loadingAssignedWork ? '—' : delegation.total}
               </div>
               <div className="text-xs flex gap-2.5 flex-wrap items-center">
@@ -1968,12 +1970,12 @@ export default function AnalyticsDashboard({
             </div>
 
             {/* KPI 5: Work Health */}
-            <div className={`card an-card-hover p-4 border-l-4 ${workHealthScore >= 75 ? 'border-l-emerald-500' : workHealthScore >= 45 ? 'border-l-amber-500' : 'border-l-red-500'} flex flex-col gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
+            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${workHealthScore >= 75 ? 'border-l-emerald-500' : workHealthScore >= 45 ? 'border-l-amber-500' : 'border-l-red-500'} flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)] max-md:col-span-2`}>
               <div className="flex justify-between items-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Work Health</span>
+                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Work Health</span>
                 <Zap size={15} className={workHealthScore >= 75 ? 'text-[var(--an-report-success)]' : workHealthScore >= 45 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'} />
               </div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{workHealthScore}%</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{workHealthScore}%</div>
               <div className="w-full h-1.5 bg-[var(--border-light)] rounded-full overflow-hidden">
                 <div 
                   className={`h-full transition-all duration-500 rounded-full ${workHealthScore >= 75 ? 'bg-emerald-500' : workHealthScore >= 45 ? 'bg-amber-500' : 'bg-red-500'}`} 
@@ -2016,7 +2018,7 @@ export default function AnalyticsDashboard({
           )}
 
           {/* Unified Compact Operations Pulse Banner */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 bg-[var(--bg-surface)] p-4 rounded-xl border border-[var(--border-light)] shadow-sm">
+          <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-4 gap-2.5 md:gap-4 bg-[var(--bg-surface)] p-2.5 md:p-4 rounded-xl border border-[var(--border-light)] shadow-sm">
             {/* Pulse 1: Attendance */}
             <div className="flex flex-col gap-1.5 md:border-r md:border-[var(--border-light)] md:pr-4">
               <div className="flex justify-between items-center">
@@ -2027,7 +2029,7 @@ export default function AnalyticsDashboard({
                   View Ops →
                 </span>
               </div>
-              <div className="text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
+              <div className="text-base md:text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {attendanceStats.effectivePresent} / {attendanceStats.total} Staff Active
               </div>
               <div className="text-xs flex gap-2.5 flex-wrap items-center">
@@ -2047,7 +2049,7 @@ export default function AnalyticsDashboard({
                   View Ops →
                 </span>
               </div>
-              <div className="text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
+              <div className="text-base md:text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {dashboardSummaries.checklistSummary?.complianceRate ?? checklists.complianceRate}% Completed
               </div>
               <div className="text-xs flex gap-2.5 flex-wrap items-center">
@@ -2069,7 +2071,7 @@ export default function AnalyticsDashboard({
                   Full Scorecard →
                 </span>
               </div>
-              <div className="text-xl font-extrabold text-[var(--text-primary)] truncate">
+              <div className="text-base md:text-xl font-extrabold text-[var(--text-primary)] truncate">
                 {teamScorecardData[0]?.empName || 'Team'} · #1
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
@@ -2087,7 +2089,7 @@ export default function AnalyticsDashboard({
                   View Talent →
                 </span>
               </div>
-              <div className="text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
+              <div className="text-base md:text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
                 {dashboardSummaries.recruitmentSummary?.openPositions || 0} Open Positions
               </div>
               <div className="text-xs flex gap-2.5 flex-wrap items-center">
@@ -2112,21 +2114,21 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* Pipeline & Outreach Summary Card */}
-              <div className="card an-card-hover p-4.5 flex flex-col gap-3 rounded-xl shadow-sm bg-[var(--bg-surface)] border border-[var(--border-light)]">
+              <div className="card an-card-hover p-2.5 md:p-4.5 flex flex-col gap-2.5 md:gap-3 rounded-xl shadow-sm bg-[var(--bg-surface)] border border-[var(--border-light)]">
                 <div className="flex justify-between items-center">
                   <h3 className="m-0 text-sm font-bold text-[var(--text-primary)]">Communication & Pipeline Overview</h3>
                   <span className="text-xs text-[var(--text-secondary)]">{dateFilterLabel}</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-2.5">
                   {[
                     { label: 'Fresh / New Leads', value: kpis.newLeads, color: '#3b82f6' },
                     { label: 'In Active Pipeline', value: kpis.inPipeline, color: '#8b5cf6' },
                     { label: 'Follow-ups Pending', value: kpis.followUps, color: '#f59e0b' },
                     { label: `WhatsApp Sent (${dateFilterLabel})`, value: loading ? '…' : metrics.whatsappStats.period, color: '#10b981' },
                   ].map(item => (
-                    <div key={item.label} className="p-3 rounded-lg bg-[var(--th-bg)] border border-[var(--border-light)]">
-                      <div className="text-[11px] text-[var(--text-secondary)] font-semibold mb-1 truncate">{item.label}</div>
-                      <div className="text-xl font-extrabold tabular-nums" style={{ color: phaseInk(item.color) }}>
+                    <div key={item.label} className="p-2.5 md:p-3 rounded-lg bg-[var(--th-bg)] border border-[var(--border-light)]">
+                      <div className="text-xs md:text-[11px] text-[var(--text-secondary)] font-semibold mb-1 truncate">{item.label}</div>
+                      <div className="text-lg md:text-xl font-extrabold tabular-nums" style={{ color: phaseInk(item.color) }}>
                         {typeof item.value === 'number' ? item.value.toLocaleString('en-IN') : item.value}
                       </div>
                     </div>
@@ -2178,19 +2180,19 @@ export default function AnalyticsDashboard({
       {activeTab === 'scorecard' && (
         <div className="an-phase-body">
           {/* Header Banner */}
-          <div className="flex justify-between items-center flex-wrap gap-4 bg-[var(--bg-surface)] p-4.5 rounded-xl border border-[var(--border-light)] shadow-sm">
+          <div className="flex justify-between items-center flex-wrap gap-3 md:gap-4 bg-[var(--bg-surface)] p-3 md:p-4.5 rounded-xl border border-[var(--border-light)] shadow-sm">
             <div>
-              <h3 className="m-0 text-lg font-bold flex items-center gap-2 text-[var(--text-primary)]">
+              <h3 className="m-0 text-[15px] md:text-lg font-bold flex items-center gap-2 text-[var(--text-primary)]">
                 <Award size={22} className="text-[var(--an-report-warning)]" /> Team Performance Scorecard & Leaderboard
               </h3>
-              <p className="mt-1 mb-0 text-xs text-[var(--text-secondary)]">
+              <p className="hidden md:block mt-1 mb-0 text-xs text-[var(--text-secondary)]">
                 Multi-process operational index (100 pts max) across Calling/Recruitment (30 pts), Follow-up Adherence (25 pts), Daily Checklists (20 pts), Delegation Tasks (15 pts), and Attendance (10 pts).
               </p>
             </div>
 
-            <div className="flex items-center gap-3 flex-wrap w-full lg:w-auto">
+            <div className="flex items-center gap-2.5 md:gap-3 flex-wrap w-full lg:w-auto">
               {/* Role filter buttons */}
-              <div className="an-phase-filters flex gap-1.5 bg-[var(--bg-primary)] p-1 rounded-lg border border-[var(--border-light)]" role="group" aria-label="Filter scorecard by role">
+              <div className="an-phase-filters flex max-md:flex-nowrap! max-md:overflow-x-auto no-scrollbar max-md:w-full gap-1.5 bg-[var(--bg-primary)] p-1 rounded-lg border border-[var(--border-light)]" role="group" aria-label="Filter scorecard by role">
                 {[
                   { key: 'ALL', label: 'All Roles', count: teamScorecardData.length },
                   { key: 'SALES', label: 'Sales & Calls', count: teamScorecardData.filter(s => s.roleCategory === 'SALES').length },
@@ -2202,7 +2204,7 @@ export default function AnalyticsDashboard({
                     type="button"
                     aria-pressed={scorecardDeptFilter === tab.key}
                     onClick={() => setScorecardDeptFilter(tab.key)}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-all duration-150 ${
+                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0 ${
                       scorecardDeptFilter === tab.key
                         ? 'bg-blue-500/10 text-[var(--accent-color,#2563eb)] font-bold border border-[var(--accent-color,#2563eb)]/30 shadow-xs'
                         : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
@@ -2322,7 +2324,7 @@ export default function AnalyticsDashboard({
                 <h4 className="m-0 text-sm font-bold text-[var(--text-primary)]">
                   Process-Wise Performance Leaderboard ({filteredScorecard.length})
                 </h4>
-                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                <div className="hidden md:block text-xs text-[var(--text-secondary)] mt-0.5">
                   Transparent scoring breakdown: Calling/Leads (30p) + Recruiter (30p) + Follow-up/Requisitions (25p) + Checklists (20p) + Delegation (15p) + Attendance (10p)
                 </div>
               </div>
@@ -2474,16 +2476,16 @@ export default function AnalyticsDashboard({
       {activeTab === 'delegation' && (
         <div className="an-phase-body">
           {/* Header Metric Cards */}
-          <div className="an-phase-kpis lux-stagger">
-            <div className="card an-card-hover p-4 border-l-4 border-l-purple-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Total Tasks</div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1 leading-none">{delegation.total}</div>
+          <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-purple-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Total Tasks</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1 leading-none">{delegation.total}</div>
               <div className="text-xs text-[var(--text-secondary)]">In current scope</div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-l-blue-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">In Progress / Active</div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1 leading-none">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-blue-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">In Progress / Active</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1 leading-none">
                 {delegation.active !== undefined ? delegation.active : Math.max(0, delegation.total - delegation.completed)}
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
@@ -2491,24 +2493,24 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-l-emerald-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Completed</div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1 leading-none">{delegation.completed}</div>
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-emerald-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Completed</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1 leading-none">{delegation.completed}</div>
               <div className="text-xs text-[var(--an-report-success)] font-semibold">
                 {delegation.total > 0 ? `${Math.round((delegation.completed / delegation.total) * 100)}% Done` : '0%'}
               </div>
             </div>
 
-            <div className={`card an-card-hover p-4 border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-emerald-500'} rounded-xl bg-[var(--bg-surface)] shadow-sm`}>
-              <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Overdue Tasks</div>
-              <div className={`text-3xl font-extrabold tabular-nums my-1 leading-none ${delegation.overdue > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>{delegation.overdue}</div>
+            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-emerald-500'} rounded-xl bg-[var(--bg-surface)] shadow-sm`}>
+              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Overdue Tasks</div>
+              <div className={`text-xl md:text-3xl font-extrabold tabular-nums my-1 leading-none ${delegation.overdue > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>{delegation.overdue}</div>
               <div className={`text-xs font-semibold ${delegation.overdue > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>
                 {delegation.overdue > 0 ? 'Action required' : 'All on time'}
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-l-amber-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Priority Split</div>
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-amber-500 rounded-xl bg-[var(--bg-surface)] shadow-sm max-md:col-span-2">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Priority Split</div>
               <div className="text-xs flex flex-col gap-1.5 mt-2 tabular-nums">
                 <span className="inline-flex items-center gap-1.5 text-[var(--an-report-danger)] font-bold"><span className="w-2 h-2 rounded-full bg-red-500 shrink-0" /> High: {delegation.priorityBreakdown?.high || 0}</span>
                 <span className="inline-flex items-center gap-1.5 text-[var(--an-report-warning)] font-semibold"><span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" /> Medium: {delegation.priorityBreakdown?.medium || 0}</span>
@@ -2597,10 +2599,10 @@ export default function AnalyticsDashboard({
       {activeTab === 'checklist' && (
         <div className="flex flex-col gap-5">
           {/* Header Metric Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 lux-stagger">
-            <div className="card an-card-hover p-4 border-l-4 border-l-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Scheduled Slots</div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1 leading-none">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3.5 lux-stagger">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Scheduled Slots</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1 leading-none">
                 {checklistAggregates.assignedTotal}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -2608,9 +2610,9 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-l-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Completed</div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1 leading-none">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Completed</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1 leading-none">
                 {checklistAggregates.completedTotal}
               </div>
               <div className="text-xs text-[var(--an-report-success)] font-semibold">
@@ -2618,17 +2620,17 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-l-[var(--an-report-warning)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Pending Slots</div>
-              <div className="text-3xl font-extrabold tabular-nums text-[var(--an-report-warning)] my-1 leading-none">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-warning)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Pending Slots</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-warning)] my-1 leading-none">
                 {checklistAggregates.pendingTotal}
               </div>
               <div className="text-xs text-[var(--an-report-warning)] font-semibold">Awaiting submission</div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-l-[var(--an-report-danger)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Completed Late</div>
-              <div className={`text-3xl font-extrabold tabular-nums my-1 leading-none ${checklistAggregates.completedLate > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-danger)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
+              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Completed Late</div>
+              <div className={`text-xl md:text-3xl font-extrabold tabular-nums my-1 leading-none ${checklistAggregates.completedLate > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>
                 {checklistAggregates.completedLate}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">Past deadline cutoff</div>
@@ -2637,13 +2639,13 @@ export default function AnalyticsDashboard({
 
           {/* Checklist Dual View Selector & Actions */}
           <div className="card an-card-hover p-0 overflow-hidden rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-            <div className="px-4.5 py-3 border-b border-[var(--border-light)] bg-[var(--th-bg)] flex justify-between items-center flex-wrap gap-2.5">
+            <div className="px-3 md:px-4.5 py-2.5 md:py-3 border-b border-[var(--border-light)] bg-[var(--th-bg)] flex justify-between items-center flex-wrap gap-2.5">
               {/* Toggle: By Employee vs By Slots */}
-              <div className="flex items-center gap-2">
-                <div className="flex bg-[var(--bg-primary)] p-1 rounded-lg border border-[var(--border-light)]">
+              <div className="flex items-center gap-2 max-w-full overflow-x-auto no-scrollbar">
+                <div className="flex flex-nowrap bg-[var(--bg-primary)] p-1 rounded-lg border border-[var(--border-light)]">
                   <button
                     onClick={() => setChecklistViewMode('BY_EMPLOYEE')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-all duration-150 ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0 ${
                       checklistViewMode === 'BY_EMPLOYEE'
                         ? 'bg-[var(--an-report-info-bg)] text-[var(--an-report-accent)] font-bold border border-[var(--accent-color,#2563eb)]/30 shadow-xs'
                         : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--th-bg)] border border-transparent'
@@ -2653,7 +2655,7 @@ export default function AnalyticsDashboard({
                   </button>
                   <button
                     onClick={() => setChecklistViewMode('BY_SLOTS')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-all duration-150 ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0 ${
                       checklistViewMode === 'BY_SLOTS'
                         ? 'bg-[var(--an-report-info-bg)] text-[var(--an-report-accent)] font-bold border border-[var(--accent-color,#2563eb)]/30 shadow-xs'
                         : 'bg-transparent text-[var(--text-primary)] hover:bg-[var(--th-bg)] border border-transparent'
@@ -2838,18 +2840,18 @@ export default function AnalyticsDashboard({
       {activeTab === 'attendance' && (
         <div className="flex flex-col gap-5">
           {/* Header Metric Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 lux-stagger">
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Approved Staff</div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1">{attendanceStats.total}</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 lux-stagger">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Approved Staff</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1">{attendanceStats.total}</div>
               <div className="text-xs text-[var(--an-report-muted)]">Active team members</div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
                 {isAttendanceRange ? 'Period Presence Rate' : 'Effective Present'}
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
                 {isAttendanceRange ? `${attendanceStats.effectivePercent}%` : attendanceStats.effectivePresent}
               </div>
               <div className="text-xs text-[var(--an-report-success)]  font-semibold">
@@ -2857,12 +2859,12 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="inline-flex items-center gap-1 text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="inline-flex items-center gap-1 text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
                 {!isAttendanceRange && <Zap size={12} className="text-[var(--an-report-info)]" />}
                 {isAttendanceRange ? 'Working Days in Period' : 'Active on CRM'}
               </div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)]  my-1">
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)]  my-1">
                 {isAttendanceRange ? `${attendanceWorkingDays} Days` : attendanceStats.crmActiveOnly}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -2870,11 +2872,11 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-danger)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-danger)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
                 {isAttendanceRange ? 'Active Punched Staff' : 'Absent'}
               </div>
-              <div className={`text-2xl sm:text-3xl font-extrabold tabular-nums my-1 ${isAttendanceRange ? 'text-[var(--an-report-success)] ' : (attendanceStats.absent > 0 ? 'text-[var(--an-report-danger)] ' : 'text-[var(--an-report-success)] ')}`}>
+              <div className={`text-xl md:text-3xl font-extrabold tabular-nums my-1 ${isAttendanceRange ? 'text-[var(--an-report-success)] ' : (attendanceStats.absent > 0 ? 'text-[var(--an-report-danger)] ' : 'text-[var(--an-report-success)] ')}`}>
                 {isAttendanceRange ? `${attendanceStats.punched} / ${attendanceStats.total}` : attendanceStats.absent}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -2885,12 +2887,12 @@ export default function AnalyticsDashboard({
 
           {/* Attendance List Table */}
           <div className="card p-0 overflow-hidden rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-            <div className="px-4 py-3 border-b border-[var(--border-light)] bg-[var(--th-bg)] flex justify-between items-center flex-wrap gap-2.5">
+            <div className="px-3 md:px-4 py-2.5 md:py-3 border-b border-[var(--border-light)] bg-[var(--th-bg)] flex justify-between items-center flex-wrap gap-2.5">
               <div>
                 <h4 className="m-0 text-sm font-bold text-[var(--text-primary)]">
                   {isAttendanceRange ? `Team Attendance & Working Days Summary (${dateFilterLabel})` : "Today's Team Attendance & Activity Status"}
                 </h4>
-                <span className="text-xs text-[var(--an-report-muted)]">
+                <span className="hidden md:block text-xs text-[var(--an-report-muted)]">
                   {isAttendanceRange ? `Aggregated punch logs across ${attendanceWorkingDays} working days in selected period` : "Combines Web Terminal Punch with CRM Lead Activity"}
                 </span>
               </div>
@@ -2899,7 +2901,7 @@ export default function AnalyticsDashboard({
                 <select
                   value={attendanceFilter}
                   onChange={(e) => setAttendanceFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs rounded-md border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
+                  className="w-full sm:w-auto px-2.5 py-1.5 text-xs rounded-md border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
                 >
                   <option value="ALL">All Staff ({attendanceStats.total})</option>
                   <option value="PRESENT">{isAttendanceRange ? `Active Staff (${attendanceStats.punched})` : `Punched Present (${attendanceStats.punched})`}</option>
@@ -3015,13 +3017,13 @@ export default function AnalyticsDashboard({
       {(activeTab === 'lead-data' || activeTab === 'pipeline') && (
         <div className="an-phase-body">
           {/* Header Action Banner */}
-          <div className="flex justify-between items-center flex-wrap gap-3.5 p-4.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
+          <div className="flex justify-between items-center flex-wrap gap-3 md:gap-3.5 p-3 md:p-4.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
             <div>
-              <h3 className="m-0 text-base font-bold flex items-center gap-2 text-[var(--text-primary)]">
+              <h3 className="m-0 text-[15px] md:text-base font-bold flex items-center gap-2 text-[var(--text-primary)]">
                 <Database size={18} className="text-[var(--accent-color)]" />
                 Lead Data & Pipeline Analytics
               </h3>
-              <div className="text-xs text-[var(--text-secondary)] mt-1">
+              <div className="hidden md:block text-xs text-[var(--text-secondary)] mt-1">
                 Total lead distribution across CRM sales stages, outreach touchpoints, and caller allocations
               </div>
             </div>
@@ -3036,7 +3038,7 @@ export default function AnalyticsDashboard({
           </div>
 
           {/* Quick Stats Grid */}
-          <div className="an-phase-kpis lux-stagger">
+          <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
             {[
               { label: isAllTime ? 'Total Leads in CRM' : `Leads Active (${dateFilterLabel})`, value: kpis.total, color: '#3b82f6', icon: Database },
               { label: isAllTime ? 'Fresh / New Leads' : 'New Leads Created', value: kpis.newLeads, color: '#06b6d4', icon: Zap },
@@ -3047,12 +3049,12 @@ export default function AnalyticsDashboard({
             ].map(card => {
               const Icon = card.icon;
               return (
-                <div key={card.label} className="card an-card-hover p-3.5 flex flex-col gap-1.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
+                <div key={card.label} className="card an-card-hover p-2.5 md:p-3.5 flex flex-col gap-1 md:gap-1.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">{card.label}</span>
+                    <span className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">{card.label}</span>
                     <Icon size={14} style={{ color: phaseInk(card.color) }} />
                   </div>
-                  <div className="text-2xl font-extrabold tabular-nums" style={{ color: phaseInk(card.color) }}>
+                  <div className="text-xl md:text-2xl font-extrabold tabular-nums" style={{ color: phaseInk(card.color) }}>
                     {typeof card.value === 'number' ? card.value.toLocaleString('en-IN') : card.value}
                   </div>
                 </div>
@@ -3061,14 +3063,14 @@ export default function AnalyticsDashboard({
           </div>
 
           {/* Pipeline Stage & Sub-Stage Breakdown Interactive Grid */}
-          <div className="card an-card-hover p-5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-            <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
+          <div className="card an-card-hover p-3 md:p-5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
+            <div className="flex justify-between items-center mb-3 md:mb-4 flex-wrap gap-2">
               <div>
-                <h3 className="m-0 text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <h3 className="m-0 text-[15px] md:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <Layers size={18} className="text-[var(--accent-color)]" />
                   Pipeline Stage & Sub-Stage Breakdown
                 </h3>
-                <p className="mt-1 mb-0 text-xs text-[var(--text-secondary)]">
+                <p className="hidden md:block mt-1 mb-0 text-xs text-[var(--text-secondary)]">
                   Click any stage card to jump directly to those filtered leads in the database.
                 </p>
               </div>
@@ -3077,12 +3079,12 @@ export default function AnalyticsDashboard({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8 gap-2 md:gap-3.5">
               {detailedStageBreakdown.map(item => (
                 <div
                   key={item.fullStage}
                   onClick={() => onNavigateTab?.('leads', null, item.fullStage)}
-                  className="an-card-hover bg-[var(--bg-surface)] p-3.5 rounded-xl border cursor-pointer transition-all duration-150 flex flex-col"
+                  className="an-card-hover bg-[var(--bg-surface)] p-2.5 md:p-3.5 rounded-xl border cursor-pointer transition-all duration-150 flex flex-col"
                   style={{
                     borderColor: `${item.color}33`,
                     borderLeftWidth: '4px',
@@ -3215,7 +3217,7 @@ export default function AnalyticsDashboard({
                   <Users size={17} className="text-[var(--accent-color)]" />
                   Team Member Lead & Stage-Wise Breakdown Matrix
                 </h3>
-                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                <div className="hidden md:block text-xs text-[var(--text-secondary)] mt-0.5">
                   Live distribution of leads across Stages 1 to 7 and operational performance per representative
                 </div>
               </div>
@@ -3233,7 +3235,7 @@ export default function AnalyticsDashboard({
                   />
                 </div>
 
-                <div className="an-phase-filters inline-flex rounded-lg border border-[var(--border-light)] overflow-hidden" role="group" aria-label="Filter lead representatives by activity">
+                <div className="an-phase-filters inline-flex max-md:flex-nowrap! max-md:overflow-x-auto no-scrollbar max-md:w-full rounded-lg border border-[var(--border-light)] overflow-hidden" role="group" aria-label="Filter lead representatives by activity">
                   {[
                     { id: 'ALL', label: 'All Reps' },
                     { id: 'WITH_LEADS', label: 'With Leads' },
@@ -3244,7 +3246,7 @@ export default function AnalyticsDashboard({
                       type="button"
                       aria-pressed={leadBreakdownFilter === f.id}
                       onClick={() => setLeadBreakdownFilter(f.id)}
-                      className={`px-2.5 py-1 text-xs font-bold border-0 cursor-pointer transition-colors ${
+                      className={`px-2.5 py-1 text-xs font-bold border-0 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                         leadBreakdownFilter === f.id
                           ? 'bg-blue-500/15 text-[var(--accent-color,#2563eb)] shadow-xs'
                           : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -3328,13 +3330,13 @@ export default function AnalyticsDashboard({
       {activeTab === 'recruiter' && (
         <div className="flex flex-col gap-5">
           {/* Header Action Banner */}
-          <div className="flex justify-between items-center flex-wrap gap-3.5 p-4.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
+          <div className="flex justify-between items-center flex-wrap gap-3 md:gap-3.5 p-3 md:p-4.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
             <div>
-              <h3 className="m-0 text-base font-bold flex items-center gap-2 text-[var(--text-primary)]">
+              <h3 className="m-0 text-[15px] md:text-base font-bold flex items-center gap-2 text-[var(--text-primary)]">
                 <Briefcase size={18} className="text-[var(--an-report-accent)]" />
                 Recruitment & Talent Acquisition Hub
               </h3>
-              <div className="text-xs text-[var(--an-report-muted)] mt-1">
+              <div className="hidden md:block text-xs text-[var(--an-report-muted)] mt-1">
                 Live job requisitions, candidate pipeline tracking & multi-stage interview progress
               </div>
             </div>
@@ -3349,10 +3351,10 @@ export default function AnalyticsDashboard({
           </div>
 
           {/* Top KPI Metric Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3.5 lux-stagger">
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Open Positions</div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 md:gap-3.5 lux-stagger">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Open Positions</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1">
                 {dashboardSummaries.recruitmentSummary?.openPositions || 0}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -3360,9 +3362,9 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Total Candidates</div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Total Candidates</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
                 {dashboardSummaries.recruitmentSummary?.totalCandidates || 0}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -3370,9 +3372,9 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">In Interview</div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">In Interview</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
                 {dashboardSummaries.recruitmentSummary?.inInterview || 0}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -3380,9 +3382,9 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Shortlisted</div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Shortlisted</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
                 {dashboardSummaries.recruitmentSummary?.shortlisted || 0}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -3390,9 +3392,9 @@ export default function AnalyticsDashboard({
               </div>
             </div>
 
-            <div className="card an-card-hover p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Offers & Joined</div>
-              <div className="text-2xl sm:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
+            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm max-md:col-span-2">
+              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Offers & Joined</div>
+              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
                 {dashboardSummaries.recruitmentSummary?.hired || 0}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
@@ -3409,7 +3411,7 @@ export default function AnalyticsDashboard({
                   <Briefcase size={15} className="text-[var(--an-report-accent)]" />
                   Active Job Positions ({dashboardSummaries.recruitmentSummary?.positions?.length || 0})
                 </h4>
-                <span className="text-xs text-[var(--an-report-muted)]">
+                <span className="hidden md:block text-xs text-[var(--an-report-muted)]">
                   Current open requisitions and department headcount requirements
                 </span>
               </div>
@@ -3517,7 +3519,7 @@ export default function AnalyticsDashboard({
                   <Users size={15} className="text-[var(--an-report-accent)]" />
                   Candidate Talent Pipeline ({filteredCandidatesList.length})
                 </h4>
-                <span className="text-xs text-[var(--an-report-muted)]">
+                <span className="hidden md:block text-xs text-[var(--an-report-muted)]">
                   Screening, evaluation stages & hiring decisions
                 </span>
               </div>
@@ -3546,7 +3548,7 @@ export default function AnalyticsDashboard({
                 <select
                   value={recruiterFilter}
                   onChange={(e) => setRecruiterFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs rounded-md border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
+                  className="w-full sm:w-auto px-2.5 py-1.5 text-xs rounded-md border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
                 >
                   <option value="ALL">All Stages ({dashboardSummaries.recruitmentSummary?.candidates?.length || 0})</option>
                   <option value="INTERVIEW">In Interview ({dashboardSummaries.recruitmentSummary?.inInterview || 0})</option>

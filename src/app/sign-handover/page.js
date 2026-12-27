@@ -141,8 +141,8 @@ function PublicHandoverSignContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-5 font-sans">
-        <div className="bg-white border border-solid border-slate-200 px-10 py-8 rounded-2xl shadow-lg text-center max-w-[420px]">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 md:p-5 font-sans">
+        <div className="bg-white border border-solid border-slate-200 px-5 py-6 md:px-10 md:py-8 rounded-2xl shadow-lg text-center w-full max-w-[420px]">
           <div className="text-[15px] font-bold text-slate-900">Loading Handover Receipt...</div>
           <div className="text-xs text-slate-500 mt-1.5">Verifying temporary signing token</div>
         </div>
@@ -152,12 +152,12 @@ function PublicHandoverSignContent() {
 
   if (errorMsg || !receipt) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-5 font-sans">
-        <div className="bg-white p-8 rounded-2xl border border-solid border-red-200 shadow-lg text-center max-w-[440px]">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 md:p-5 font-sans">
+        <div className="bg-white p-5 md:p-8 rounded-2xl border border-solid border-red-200 shadow-lg text-center w-full max-w-[440px]">
           <span className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 inline-flex items-center justify-center mb-3">
             <AlertTriangle size={26} />
           </span>
-          <h2 className="m-0 mb-2 text-[17px] font-extrabold text-red-900">Temporary Signing Link Unavailable</h2>
+          <h2 className="m-0 mb-2 text-[15px] md:text-[17px] font-extrabold text-red-900">Temporary Signing Link Unavailable</h2>
           <p className="m-0 text-[13px] text-slate-600 leading-relaxed">{errorMsg}</p>
         </div>
       </div>
@@ -172,36 +172,36 @@ function PublicHandoverSignContent() {
   const activePhotoSrc = photoDraft || urls.photoUrl;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-3 pt-6 pb-12 font-sans text-slate-900">
+    <div className="min-h-screen bg-slate-50 px-2.5 pt-3 pb-8 md:px-3 md:pt-6 md:pb-12 font-sans text-slate-900">
       <div className="max-w-[800px] mx-auto bg-white border border-solid border-slate-200 rounded-2xl shadow-xl overflow-hidden">
         <div
-          className={`px-6 py-5 text-white flex justify-between items-center flex-wrap gap-3 ${
+          className={`px-4 py-3.5 md:px-6 md:py-5 text-white flex justify-between items-center flex-wrap gap-2.5 md:gap-3 ${
             isReturnMode ? 'bg-gradient-to-br from-amber-700 to-amber-900' : 'bg-gradient-to-br from-teal-700 to-teal-900'
           }`}
         >
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-semibold opacity-90 tracking-wider uppercase">
-              <ShieldCheck size={14} /> {String(receipt.companyName || 'SPC Workspace').toUpperCase()} · {isReturnMode ? 'NO-LOGIN RETURN CLEARANCE PORTAL' : 'NO-LOGIN HANDOVER PORTAL'}
+              <ShieldCheck size={14} className="shrink-0" /> {String(receipt.companyName || 'SPC Workspace').toUpperCase()} · {isReturnMode ? 'NO-LOGIN RETURN CLEARANCE PORTAL' : 'NO-LOGIN HANDOVER PORTAL'}
             </div>
-            <h1 className="m-0 mt-1.5 text-lg font-extrabold tracking-tight">
+            <h1 className="m-0 mt-1.5 text-[15px] md:text-lg font-extrabold tracking-tight leading-snug">
               {isReturnMode ? 'Digital Asset Return & Clearance Receipt' : 'Digital Asset Handover Receipt'} ({assets.length === 1 ? assets[0].asset_tag : `${assets.length} Items`})
             </h1>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold tabular-nums">
-              <Clock size={12} /> Valid till {formatISTDateTime(receipt.expiresAt)}
+          <div className="flex items-center gap-2 flex-wrap w-full md:w-auto justify-between md:justify-end">
+            <span className="inline-flex items-center gap-1.5 px-2.5 md:px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold tabular-nums">
+              <Clock size={12} className="shrink-0" /> Valid till {formatISTDateTime(receipt.expiresAt)}
             </span>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-0 bg-white hover:bg-slate-50 text-teal-800 text-xs font-bold cursor-pointer shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-0 bg-white hover:bg-slate-50 text-teal-800 text-xs font-bold cursor-pointer shadow-sm transition-colors shrink-0"
             >
               <Printer size={13} /> Print
             </button>
           </div>
         </div>
 
-        <div className="p-6">
+        <div className="p-3.5 md:p-6">
           {toast && (
             <div
               className={`mb-4 px-4 py-3 rounded-xl border border-solid text-xs font-semibold ${
@@ -225,8 +225,8 @@ function PublicHandoverSignContent() {
           )}
 
           {/* Employee Summary */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-solid border-slate-200 mb-4">
-            <div className="text-sm font-bold text-slate-900">
+          <div className="p-3 md:p-4 rounded-xl bg-slate-50 border border-solid border-slate-200 mb-4">
+            <div className="text-[13px] md:text-sm font-bold text-slate-900">
               {isReturnMode ? 'Returning Employee' : 'Employee'}: {receipt.empName} {receipt.empCode ? `(Emp ID: ${receipt.empCode})` : ''}
             </div>
             <div className="text-xs text-slate-500 mt-1 tabular-nums">
@@ -236,7 +236,7 @@ function PublicHandoverSignContent() {
 
           {/* Assets Table */}
           <div className="overflow-x-auto mb-5 rounded-xl border border-solid border-slate-200">
-            <table className="w-full border-collapse text-xs">
+            <table className="w-full min-w-[520px] md:min-w-0 border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-0 border-b border-solid border-slate-200">
                   <th className="px-3 py-2.5 text-left">Tag &amp; Asset</th>
@@ -285,7 +285,7 @@ function PublicHandoverSignContent() {
                 ? 'Signed receipt permanently locked for this link.'
                 : <>Phone par aaram se sign karne ke liye har box par <strong>Landscape Sign</strong> button tap karein.</>}
             </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3 md:gap-3.5">
               <SignaturePadBox
                 key={`pub_issuer:${receipt.receiptMode || 'handover'}:${urls.issuerUrl || 'none'}`}
                 label={isReturnMode ? 'Received By (Admin / IT)' : 'Issued By (Admin / IT)'}
@@ -309,11 +309,11 @@ function PublicHandoverSignContent() {
 
           {/* Condition Photo + Submit (Hidden once single-use link is submitted & locked) */}
           {!linkLocked && (
-          <div className="flex justify-between items-center flex-wrap gap-3 p-3.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 mb-4">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-solid border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors">
-                <Camera size={14} /> {activePhotoSrc ? 'Retake Condition Photo' : 'Capture / Upload Condition Photo'}
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handlePhotoSelect(e.target.files?.[0])} />
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center items-stretch gap-3 p-3 md:p-3.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 mb-4">
+            <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
+              <label className="inline-flex justify-center w-full sm:w-auto items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-solid border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition-colors">
+                <Camera size={14} className="shrink-0" /> {activePhotoSrc ? 'Retake Condition Photo' : 'Capture / Upload Condition Photo'}
+                <input type="file" accept="image/*" capture="environment" className="hidden border-0" onChange={(e) => handlePhotoSelect(e.target.files?.[0])} />
               </label>
               {activePhotoSrc && (
                 <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-semibold">
@@ -326,7 +326,7 @@ function PublicHandoverSignContent() {
               type="button"
               disabled={saving || (!issuerDraft && !employeeDraft && !photoDraft)}
               onClick={handleSave}
-              className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-[13px] font-bold cursor-pointer shadow-sm transition-colors ${
+              className={`inline-flex justify-center w-full sm:w-auto items-center gap-1.5 px-5 py-2.5 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-[13px] font-bold cursor-pointer shadow-sm transition-colors ${
                 saving || (!issuerDraft && !employeeDraft && !photoDraft) ? 'opacity-50' : 'opacity-100'
               }`}
             >
@@ -336,11 +336,11 @@ function PublicHandoverSignContent() {
           )}
 
           {activePhotoSrc && (
-            <div className="p-3.5 rounded-xl border border-solid border-slate-200 bg-slate-50">
+            <div className="p-3 md:p-3.5 rounded-xl border border-solid border-slate-200 bg-slate-50">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 {isReturnMode ? 'RETURN CONDITION PHOTO' : 'HANDOVER CONDITION PHOTO'}
               </div>
-              <img src={activePhotoSrc} alt="Handover Condition" className="max-h-[220px] rounded-xl border border-solid border-slate-200" />
+              <img src={activePhotoSrc} alt="Handover Condition" className="max-w-full max-h-[220px] h-auto rounded-xl border border-solid border-slate-200" />
             </div>
           )}
         </div>

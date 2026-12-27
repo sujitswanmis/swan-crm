@@ -113,14 +113,14 @@ export default function ManageDepartments() {
   }, [departments, searchQuery]);
 
   return (
-    <div data-settings-page="" className="min-w-0 w-full h-full box-border flex flex-col gap-6 p-0">
+    <div data-settings-page="" className="min-w-0 w-full h-full box-border flex flex-col gap-3.5 md:gap-6 p-0">
       {/* Header */}
-      <div data-panel-toolbar="" className="flex items-start justify-between border-b border-solid border-line pb-4">
+      <div data-panel-toolbar="" className="flex items-start justify-between border-b border-solid border-line pb-3 md:pb-4">
         <div>
-          <h2 className="m-0 flex items-center gap-2 text-xl font-bold tracking-tight text-ink">
+          <h2 className="m-0 flex items-center gap-2 text-base md:text-xl font-bold tracking-tight text-ink">
             <Building2 size={22} className="text-accent shrink-0" /> Manage Departments
           </h2>
-          <p className="m-0 mt-1 text-xs text-muted">
+          <p className="hidden md:block m-0 mt-1 text-xs text-muted">
             Configure CRM-wide company departments. Syncs instantly with recruitment requirements and team creation.
           </p>
         </div>
@@ -139,13 +139,13 @@ export default function ManageDepartments() {
       )}
 
       {/* Control Panel: Add & Filter */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-5">
         {/* Add Form */}
-        <div className="crm-saas-card flex flex-col gap-4 p-5">
+        <div className="crm-saas-card flex flex-col gap-3 md:gap-4 p-3 md:p-5">
           <h3 className="m-0 text-sm font-semibold text-ink">Add New Department</h3>
-          <form onSubmit={handleAddDept} className="flex gap-2">
+          <form onSubmit={handleAddDept} className="flex flex-col sm:flex-row gap-2">
             <input
-              className="crm-saas-input flex-1 border border-solid border-line bg-surface px-3 py-2 text-sm text-ink"
+              className="crm-saas-input w-full sm:flex-1 min-w-0 border border-solid border-line bg-surface px-3 py-2 text-sm text-ink"
               type="text"
               placeholder="e.g. Finance, PPC, Tool Room..."
               value={newDeptName}
@@ -156,7 +156,7 @@ export default function ManageDepartments() {
             <button
               type="submit"
               disabled={saving || !newDeptName.trim()}
-              className="crm-saas-btn-primary inline-flex cursor-pointer items-center gap-1.5 border-0 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+              className="crm-saas-btn-primary w-full sm:w-auto justify-center shrink-0 inline-flex cursor-pointer items-center gap-1.5 border-0 px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add
             </button>
@@ -164,12 +164,12 @@ export default function ManageDepartments() {
         </div>
 
         {/* Filter Input */}
-        <div className="crm-saas-card flex flex-col gap-4 p-5">
+        <div className="crm-saas-card flex flex-col gap-3 md:gap-4 p-3 md:p-5">
           <h3 className="m-0 text-sm font-semibold text-ink">Filter Departments</h3>
           <div className="relative">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
-              className="crm-saas-input box-border w-full border border-solid border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink"
+              className="crm-saas-input box-border w-full min-w-0 border border-solid border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink"
               type="text"
               placeholder="Search department by name..."
               value={searchQuery}
@@ -200,7 +200,7 @@ export default function ManageDepartments() {
               <div
                 data-panel-toolbar=""
                 key={dept.id}
-                className="flex items-center justify-between border-b border-solid border-line px-4 py-3 transition-colors last:border-b-0 hover:bg-raised/60"
+                className="flex items-center justify-between border-b border-solid border-line px-3 py-2.5 md:px-4 md:py-3 transition-colors last:border-b-0 hover:bg-raised/60"
               >
                 <span className="text-sm font-medium text-ink">{dept.name}</span>
                 <button

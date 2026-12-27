@@ -1265,11 +1265,11 @@ export default function FieldTaskManager({
       {/* Top Header */}
       <div className="crm-saas-card flex justify-between items-center flex-wrap gap-2 mb-2 px-3 py-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-bold m-0 text-ink flex items-center gap-2">
+          <h2 className="text-base md:text-xl font-bold m-0 text-ink flex items-center gap-2">
             <Calendar size={22} className="text-accent shrink-0" />
             <span>Field Tasks Manager</span>
           </h2>
-          <p className="mt-1 mb-0 text-[13px] text-muted hidden sm:block">
+          <p className="mt-1 mb-0 text-[13px] text-muted hidden md:block">
             Track visits and reassign tasks by lead or party.
           </p>
         </div>
@@ -1567,7 +1567,7 @@ export default function FieldTaskManager({
                 key={kpi.key}
                 type="button"
                 onClick={kpi.onClick}
-                className={`last:max-sm:col-span-2 border border-solid rounded-lg px-3 py-2.5 text-left cursor-pointer flex flex-wrap items-center justify-between gap-1 transition-colors ${kpi.cls}`}
+                className={`last:max-sm:col-span-2 border border-solid rounded-lg p-2.5 md:px-3 md:py-2.5 text-left cursor-pointer flex flex-wrap items-center justify-between gap-1 transition-colors ${kpi.cls}`}
               >
                 <span className="text-xs font-semibold text-muted">{kpi.label}</span>
                 <span className="text-[1.35rem] font-extrabold tabular-nums">{kpi.value}</span>
@@ -1577,7 +1577,7 @@ export default function FieldTaskManager({
 
           {/* Scope Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="crm-saas-pill-track flex-wrap max-w-full box-border">
+            <div className="crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full box-border">
               {[
                 { id: 'assigned_by_me', label: 'Created by Me' },
                 { id: 'all_team', label: 'All Team Tasks' },
@@ -1593,7 +1593,7 @@ export default function FieldTaskManager({
                       setViewScope(tab.id);
                       setLeadFilter(null);
                     }}
-                    className={`px-[9px] py-[7px] rounded-md border-0 cursor-pointer text-[0.8rem] font-bold transition-colors ${
+                    className={`px-[9px] py-[7px] rounded-md border-0 cursor-pointer text-[0.8rem] font-bold shrink-0 whitespace-nowrap transition-colors ${
                       active
                         ? 'bg-accent text-white shadow-xs'
                         : 'bg-transparent text-muted hover:text-ink'
@@ -1621,7 +1621,7 @@ export default function FieldTaskManager({
           </div>
 
           {/* Filter Bar */}
-          <div className="crm-saas-card flex flex-wrap items-center gap-2 p-2.5 max-sm:[&>select]:flex-[1_1_42%] max-sm:[&>select]:min-w-0">
+          <div className="crm-saas-card flex flex-wrap items-center gap-2 p-2.5">
             <div className="relative min-w-0 flex-[1_1_220px] max-sm:basis-full">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
               <input
@@ -1638,7 +1638,7 @@ export default function FieldTaskManager({
               aria-label="Task status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
+              className="crm-saas-input w-full sm:w-auto px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
             >
               <option value="ALL">All Statuses</option>
               <option value="SCHEDULED">Scheduled</option>
@@ -1652,7 +1652,7 @@ export default function FieldTaskManager({
               aria-label="Task priority"
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
-              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
+              className="crm-saas-input w-full sm:w-auto px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
             >
               <option value="ALL">All Priorities</option>
               <option value="CRITICAL">🔴 Critical</option>
@@ -1946,13 +1946,13 @@ export default function FieldTaskManager({
                           <div>
                             <div className="font-bold text-[0.92rem] text-ink">{t.party_name || 'Lead Party'}</div>
                             {t.party_phone && (
-                              <div className="text-[0.74rem] text-muted mt-[3px] flex items-center gap-1 tabular-nums">
+                              <div className="text-xs md:text-[0.74rem] text-muted mt-[3px] flex items-center gap-1 tabular-nums">
                                 <Phone size={11} className="text-blue-500 shrink-0" />
                                 <span>{t.party_phone}</span>
                               </div>
                             )}
                             {t.party_address && (
-                              <div className="text-[0.72rem] text-muted mt-0.5 flex items-start gap-1">
+                              <div className="text-xs md:text-[0.72rem] text-muted mt-0.5 flex items-start gap-1">
                                 <MapPin size={11} className="text-muted shrink-0 mt-0.5" />
                                 <span className="overflow-hidden text-ellipsis line-clamp-1">
                                   {t.party_address}
@@ -1968,19 +1968,19 @@ export default function FieldTaskManager({
                               <span>{t.task_type || 'Field Visit'}</span>
                             </div>
                             {stageVal && (
-                              <div className="mt-[3px] text-blue-600 dark:text-blue-400 font-semibold text-[0.7rem]">
+                              <div className="mt-[3px] text-blue-600 dark:text-blue-400 font-semibold text-xs md:text-[0.7rem]">
                                 {stageLabel}: {stageVal}
                               </div>
                             )}
                             {instructions && (
-                              <div className="mt-1 text-muted text-[0.72rem] line-clamp-2 overflow-hidden">
+                              <div className="mt-1 text-muted text-xs md:text-[0.72rem] line-clamp-2 overflow-hidden">
                                 {instructions}
                               </div>
                             )}
                           </div>
 
                           {/* Execution & Assignment Grid */}
-                          <div className="grid grid-cols-2 gap-1.5 text-[0.72rem] border-t border-solid border-line pt-[0.45rem]">
+                          <div className="grid grid-cols-2 gap-1.5 text-xs md:text-[0.72rem] border-t border-solid border-line pt-[0.45rem]">
                             <div>
                               <span className="text-muted block text-[0.66rem] uppercase">ASSIGNED TO</span>
                               <strong className="text-ink">{t.assigned_to_name}</strong>
@@ -1992,7 +1992,7 @@ export default function FieldTaskManager({
                           </div>
 
                           {/* Delay & Check Duration Badges */}
-                          <div className="grid grid-cols-2 gap-1.5 text-[0.72rem] bg-canvas p-[0.45rem] rounded-md">
+                          <div className="grid grid-cols-2 gap-1.5 text-xs md:text-[0.72rem] bg-canvas p-[0.45rem] rounded-md">
                             <div>
                               <span className="text-muted block text-[0.65rem] uppercase">DELAY STATUS</span>
                               <span

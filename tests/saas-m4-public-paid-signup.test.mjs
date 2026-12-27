@@ -79,9 +79,29 @@ test('new public routes & helper compile cleanly with Next SWC', async () => {
     'src/app/api/public/saas-enquiry/route.js',
     'src/app/api/public/saas-signup-order/route.js',
     'src/app/api/public/saas-signup-verify/route.js',
+    'src/app/api/payments/cashfree/create-order/route.js',
     'src/app/workspace-signup/page.js',
   ]) {
     const code = await compile(file);
     assert.ok(code.length > 100, file);
   }
+});
+
+test('default catalog trial eligibility, IST calendar validity, and safe Cashfree retry guards', () => {
+  const catalog = catalogMod.createPlanCatalog();
+  const trialIds = catalog.plans.filter(p => p.trial).map(p => p.id);
+  const nonTrialIds = catalog.plans.filter(p => !p.trial).map(p => p.id);
+  assert.deepEqual([...trialIds], ['lite', 'starter', 'plus', 'pro']);
+  assert.deepEqual([...nonTrialIds], ['pro_plus', 'growth', 'growth_plus', 'ultra', 'ultra_plus', 'infinite']);
+
+  const paidSignupSrc = fs.readFileSync('src/lib/saasPublicPaidSignup.js', 'utf8');
+  assert.match(paidSignupSrc, /import \{ addMonthsIST \} from '@\/lib\/saasMoney'/);
+  assert.match(paidSignupSrc, /addMonthsIST\(nowDate, termMonths\)\.toISOString\(\)/);
+  assert.doesNotMatch(paidSignupSrc, /\*\s*30\s*\*\s*86400000/);
+
+  const createOrderSrc = fs.readFileSync('src/app/api/payments/cashfree/create-order/route.js', 'utf8');
+  assert.match(createOrderSrc, /\bfetchCashfreeOrder\b/);
+  assert.match(createOrderSrc, /\['PAID', 'NEEDS_MANUAL_REVIEW'\]\.includes\(r\.status\)/);
+  assert.match(createOrderSrc, /priorRows\.length >= 5/);
+  assert.match(createOrderSrc, /`\$\{baseOrderId\}_R\$\{attemptNumber\}`/);
 });

@@ -399,17 +399,17 @@ export default function OrderPipelineConfig({
   return (
     <div data-settings-page="" className="min-w-0 w-full flex flex-col gap-5 p-0">
       {/* Header Banner */}
-      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl px-6 py-5 flex justify-between items-center flex-wrap gap-4">
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl p-3 md:px-6 md:py-5 flex justify-between items-center flex-wrap gap-3 md:gap-4">
         <div>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] flex items-center justify-center text-[var(--spc-view-info)] shrink-0">
               <Truck size={22} />
             </div>
             <div>
-              <h2 className="text-[1.2rem] font-extrabold m-0 text-view-text tracking-tight">
+              <h2 className="text-base md:text-[1.2rem] font-extrabold m-0 text-view-text tracking-tight">
                 Order to Delivery Pipeline Configuration
               </h2>
-              <p className="m-0 mt-1 text-[0.82rem] text-view-muted">
+              <p className="hidden md:block m-0 mt-1 text-[0.82rem] text-view-muted">
                 Customize 13 lifecycle stages, TAT SLAs, dynamic custom fields, and split lot policies per Tenant &amp; Branch.
               </p>
             </div>
@@ -460,16 +460,16 @@ export default function OrderPipelineConfig({
       </div>
 
       {/* Scope Selector Bar (Tenant Code & Branch Code) */}
-      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl px-5 py-4 flex gap-5 flex-wrap items-center">
+      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl p-3 md:px-5 md:py-4 flex gap-3 md:gap-5 flex-wrap items-center">
         {/* Tenant Scope */}
-        <div className="flex items-center gap-2 flex-[1_1_280px] min-w-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto sm:flex-[1_1_280px] min-w-0">
           <Building2 size={16} className="text-[var(--spc-view-info)] shrink-0" />
           <span className="text-[0.82rem] font-bold text-view-muted whitespace-nowrap">
             Tenant / Company:
           </span>
           {isMaster ? (
             <select
-              className="crm-saas-input flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.84rem] font-bold cursor-pointer"
+              className="crm-saas-input w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.84rem] font-bold cursor-pointer"
               value={selectedTenant}
               onChange={e => {
                 setSelectedTenant(e.target.value);
@@ -496,13 +496,13 @@ export default function OrderPipelineConfig({
         </div>
 
         {/* Branch Scope */}
-        <div className="flex items-center gap-2 flex-[1_1_340px] min-w-0">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto sm:flex-[1_1_340px] min-w-0">
           <Layers size={16} className="text-[var(--spc-view-violet)] shrink-0" />
           <span className="text-[0.82rem] font-bold text-view-muted whitespace-nowrap">
             Branch / Plant Scope:
           </span>
           <select
-            className="crm-saas-input flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.84rem] font-bold cursor-pointer"
+            className="crm-saas-input w-full sm:w-auto sm:flex-1 min-w-0 px-3 py-2 bg-canvas border border-solid border-view-border rounded-[0.65rem] text-view-text text-[0.84rem] font-bold cursor-pointer"
             value={selectedBranch}
             onChange={e => setSelectedBranch(e.target.value)}
           >
@@ -523,7 +523,7 @@ export default function OrderPipelineConfig({
       )}
 
       {/* Global Commercial & TAT Rules Card */}
-      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl p-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-5">
+      <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl p-3 md:p-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3.5 md:gap-5">
         {/* TAT Mode */}
         <div className="flex flex-col gap-1.5">
           <label className="text-[0.82rem] font-bold text-view-text">
@@ -582,7 +582,7 @@ export default function OrderPipelineConfig({
       <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl overflow-hidden">
         <div
           data-panel-toolbar=""
-          className="px-5 py-4 border-0 border-b border-solid border-view-border flex justify-between items-center gap-3 flex-wrap"
+          className="px-3 py-3 md:px-5 md:py-4 border-0 border-b border-solid border-view-border flex justify-between items-center gap-3 flex-wrap"
         >
           <div>
             <h3 className="m-0 text-[0.98rem] font-extrabold text-view-text">
@@ -598,7 +598,7 @@ export default function OrderPipelineConfig({
         </div>
 
         {/* 3-Tier Execution Control Banner */}
-        <div className="mx-5 my-3.5 px-4 py-3 bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] rounded-xl flex items-start gap-3 text-[0.8rem] text-view-muted">
+        <div className="mx-3 my-3 md:mx-5 md:my-3.5 px-3 py-2.5 md:px-4 md:py-3 bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] rounded-xl flex items-start gap-3 text-[0.8rem] text-view-muted">
           <ShieldCheck size={18} className="text-[var(--spc-view-info)] shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
             <strong className="text-view-text">3-Tier Stage Execution Control &amp; Permission Matrix Fallback:</strong>
@@ -836,7 +836,7 @@ export default function OrderPipelineConfig({
             {/* Modal Header */}
             <div
               data-panel-toolbar=""
-              className="px-6 py-5 border-0 border-b border-solid border-view-border flex justify-between items-center gap-3"
+              className="p-3.5 md:px-6 md:py-5 border-0 border-b border-solid border-view-border flex justify-between items-center gap-3"
             >
               <div>
                 <h3 className="m-0 text-[1.1rem] font-extrabold text-view-text">
@@ -856,7 +856,7 @@ export default function OrderPipelineConfig({
             </div>
 
             {/* Modal Content */}
-            <div className="px-6 py-5 overflow-y-auto flex flex-col gap-5">
+            <div className="p-3.5 md:px-6 md:py-5 overflow-y-auto flex flex-col gap-4 md:gap-5">
               {/* Existing Fields List */}
               <div>
                 <label className="text-[0.82rem] font-bold text-view-text mb-2 block tabular-nums">
@@ -1001,7 +1001,7 @@ export default function OrderPipelineConfig({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 border-0 border-t border-solid border-view-border flex justify-end bg-view-surface">
+            <div className="p-3.5 md:px-6 md:py-4 border-0 border-t border-solid border-view-border flex justify-end bg-view-surface">
               <button
                 className="crm-saas-btn-primary border-0 px-5 py-2 text-[0.84rem] font-bold cursor-pointer"
                 type="button"

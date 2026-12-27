@@ -74,11 +74,11 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
 
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="bg-surface border border-solid border-line rounded-xl p-3.5 flex justify-between items-center flex-wrap gap-2.5">
+      <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 flex justify-between items-center flex-wrap gap-2.5">
         <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto">
           <Landmark size={18} className="shrink-0 text-teal-700 dark:text-teal-400" />
           <span className="font-bold text-sm text-ink">Select Payroll Run:</span>
-          <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className={`${inputBaseCls} w-full sm:w-auto sm:min-w-[230px]`}>
+          <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className={`${inputBaseCls} w-full sm:w-auto min-w-0 sm:min-w-[230px]`}>
             {runs.length === 0 && <option value="">No runs available</option>}
             {runs.map((r) => (
               <option key={r.id} value={r.id}>
@@ -88,7 +88,7 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
           </select>
         </div>
 
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap w-full sm:w-auto">
           <button
             type="button"
             disabled={!runDetail || loading}
@@ -109,34 +109,34 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
       </div>
 
       {/* Statutory Challan Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+      <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
+        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
           <div className="text-[11px] font-bold text-teal-700 dark:text-teal-300">BANK PAYOUT READY</div>
-          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.bankNet)}</div>
+          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.bankNet)}</div>
           <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             {items.length - summary.holdCount} Payable · {summary.holdCount} On Hold
           </div>
         </div>
 
-        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
           <div className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">TOTAL EPF CHALLAN</div>
-          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pfEe + summary.pfEr)}</div>
+          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pfEe + summary.pfEr)}</div>
           <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             EE: {formatINR(summary.pfEe)} · ER: {formatINR(summary.pfEr)}
           </div>
         </div>
 
-        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
           <div className="text-[11px] font-bold text-cyan-700 dark:text-cyan-300">TOTAL ESIC CHALLAN</div>
-          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.esiEe + summary.esiEr)}</div>
+          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.esiEe + summary.esiEr)}</div>
           <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             EE: {formatINR(summary.esiEe)} · ER: {formatINR(summary.esiEr)}
           </div>
         </div>
 
-        <div className="bg-surface border border-solid border-line rounded-xl p-3.5 min-w-0">
+        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
           <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">PT & TDS LIABILITY</div>
-          <div className="text-xl font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pt + summary.tds)}</div>
+          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pt + summary.tds)}</div>
           <div className="text-[11px] text-muted mt-0.5 tabular-nums">
             PT: {formatINR(summary.pt)} · TDS: {formatINR(summary.tds)}
           </div>
@@ -144,7 +144,7 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
       </div>
 
       {/* Department Cost Center Table */}
-      <div className="bg-surface border border-solid border-line rounded-xl p-4">
+      <div className="bg-surface border border-solid border-line rounded-xl p-3 md:p-4">
         <div className="flex items-center gap-2 mb-3">
           <Building2 size={16} className="shrink-0 text-muted" />
           <h3 className="m-0 text-[15px] font-bold text-ink">Department Cost Center Summary</h3>

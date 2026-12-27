@@ -86,7 +86,7 @@ export default function DocumentsVaultTab({
       {canWrite && (
         <form
           onSubmit={handleUpload}
-          className="crm-saas-card p-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 items-end"
+          className="crm-saas-card p-3 md:p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5 md:gap-3 items-end"
         >
           <div>
             <label className="block text-xs font-semibold text-muted mb-1">Document Title</label>
@@ -158,7 +158,7 @@ export default function DocumentsVaultTab({
 
       {/* Search & Filter */}
       <div className="flex flex-wrap gap-2.5 items-center">
-        <div className="relative w-full sm:w-auto sm:flex-[1_1_240px] sm:max-w-[360px]">
+        <div className="relative w-full sm:w-auto min-w-0 sm:flex-[1_1_240px] sm:max-w-[360px]">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
           <input
             placeholder="Search bill, receipt, filename..."
@@ -170,7 +170,7 @@ export default function DocumentsVaultTab({
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="crm-saas-input border border-solid border-line-strong px-3 py-2 text-[13px]"
+          className="crm-saas-input border border-solid border-line-strong px-3 py-2 text-[13px] w-full sm:w-auto min-w-0"
         >
           <option value="ALL">All Categories ({attachments.length})</option>
           {CATEGORIES.map((c) => (

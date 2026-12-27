@@ -724,7 +724,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
   };
 
   return (
-    <div className="p-6 text-ink">
+    <div className="p-3 md:p-6 text-ink">
       {workflowError && (
         <div role="alert" className="p-3 mb-4 text-red-700 bg-red-500/15 border border-solid border-red-500/30 rounded-lg text-sm">
           {workflowError}
@@ -734,18 +734,18 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
       {legacyWorkflowNotice && <p className="m-0 mb-3 text-[0.85rem] text-muted">Older local stage settings remain preserved in this browser. Supabase records are shown as the saved source.</p>}
 
       {/* Top Header */}
-      <div className="flex justify-between items-center mb-5 flex-wrap gap-4">
+      <div className="flex justify-between items-center mb-4 md:mb-5 flex-wrap gap-3 md:gap-4">
         <div>
-          <h1 className="text-2xl font-bold m-0 flex items-center gap-2.5 text-ink">
-            <GitMerge size={26} className="text-accent shrink-0" />
+          <h1 className="text-base md:text-2xl font-bold m-0 flex items-center gap-2 md:gap-2.5 text-ink">
+            <GitMerge size={24} className="text-accent shrink-0" />
             Universal Workflow Builder
           </h1>
-          <p className="text-muted text-[0.85rem] m-0 mt-1">
+          <p className="hidden md:block text-muted text-[0.85rem] m-0 mt-1">
             Build dynamic multi-stage process flows, assign designated workers & approvers, and track live executions in real-time.
           </p>
         </div>
 
-        <div className="flex gap-3 items-center">
+        <div className="flex flex-wrap gap-2 md:gap-3 items-center w-full sm:w-auto">
           <button
             type="button"
             disabled={workflowPending}
@@ -769,6 +769,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
       <CRMTabs
         id="workflow-builder-tabs"
         label="Workflow Builder pages"
+        className="no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-md:[scrollbar-width:none]! max-md:[&::-webkit-scrollbar]:hidden!"
         items={[
           {
             id: 'active',
@@ -795,12 +796,12 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       {/* SUB-PAGE 2: LIVE WORKING TRACKER VIEW */}
       {workflowFilter === 'tracker' && (
-        <div className="crm-saas-card text-ink bg-surface border border-solid border-line rounded-xl p-6 shadow-sm">
+        <div className="crm-saas-card text-ink bg-surface border border-solid border-line rounded-xl p-3 md:p-6 shadow-sm">
           <div className="flex items-center gap-3 mb-4">
             <PlayCircle size={24} className="text-accent shrink-0" />
             <div>
-              <h3 className="text-[1.1rem] font-bold m-0 text-ink">Live Working Execution & Operational Integration</h3>
-              <p className="text-[0.85rem] text-muted m-0 mt-0.5">
+              <h3 className="text-[15px] md:text-[1.1rem] font-bold m-0 text-ink">Live Working Execution & Operational Integration</h3>
+              <p className="hidden md:block text-[0.85rem] text-muted m-0 mt-0.5">
                 Track real-time workflow orders, review completed stages, and advance pending operational handovers.
               </p>
             </div>
@@ -1400,12 +1401,12 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                                           required
                                           value={editingField.field_name}
                                           onChange={e => setEditingField({ ...editingField, field_name: e.target.value })}
-                                          className="px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs w-[120px]"
+                                          className="w-full sm:w-[120px] px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs"
                                         />
                                         <select
                                           value={editingField.data_type}
                                           onChange={e => setEditingField({ ...editingField, data_type: e.target.value })}
-                                          className="px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs"
+                                          className="w-full sm:w-auto px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs"
                                         >
                                           <option value="TEXT">TEXT</option>
                                           <option value="NUMBER">NUMBER</option>
@@ -1416,7 +1417,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                                         <select
                                           value={editingField.is_required ? 'REQ' : 'OPT'}
                                           onChange={e => setEditingField({ ...editingField, is_required: e.target.value === 'REQ' })}
-                                          className="px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs"
+                                          className="w-full sm:w-auto px-1.5 py-0.5 bg-surface border border-solid border-line-strong rounded text-ink text-xs"
                                         >
                                           <option value="REQ">Required*</option>
                                           <option value="OPT">Optional</option>
@@ -1474,12 +1475,12 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                                 placeholder="+ Field Name (e.g. Batch Code, Heat No)"
                                 value={fieldForm.field_name}
                                 onChange={e => setFieldForm({ ...fieldForm, field_name: e.target.value })}
-                                className="px-2.5 py-1 bg-canvas border border-solid border-line-strong rounded-md text-ink text-xs min-w-[180px]"
+                                className="w-full sm:w-auto px-2.5 py-1 bg-canvas border border-solid border-line-strong rounded-md text-ink text-xs sm:min-w-[180px]"
                               />
                               <select
                                 value={fieldForm.data_type}
                                 onChange={e => setFieldForm({ ...fieldForm, data_type: e.target.value })}
-                                className="px-2 py-1 bg-canvas border border-solid border-line-strong rounded-md text-ink text-xs"
+                                className="w-full sm:w-auto px-2 py-1 bg-canvas border border-solid border-line-strong rounded-md text-ink text-xs"
                               >
                                 <option value="TEXT">TEXT Input</option>
                                 <option value="NUMBER">NUMBER Value</option>

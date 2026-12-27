@@ -122,19 +122,19 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
   const visibleSecret=secret?.page===activePage&&secret.tenantCode===tenantCode&&(secret.branchCode || null)===(branchCode || null)&&snapshot?.canManage?secret:null;
   return (
     <section data-integration-panel="" data-settings-page="" className="min-w-0 w-full max-w-[1600px] mx-auto p-0 box-border">
-      <div data-panel-toolbar="" className="flex flex-wrap justify-between items-center gap-3 mb-4">
+      <div data-panel-toolbar="" className="flex flex-wrap justify-between items-center gap-3 mb-3 md:mb-4">
         <div className="min-w-0">
-          <h2 className="m-0 flex items-center gap-2.5 text-xl font-bold text-ink tracking-tight">
+          <h2 className="m-0 flex items-center gap-2.5 text-base md:text-xl font-bold text-ink tracking-tight">
             <Plug size={23} className="text-accent shrink-0"/> Integrations & API
           </h2>
-          <p className="m-0 mt-1 text-muted text-[0.87rem]">Connect your company and branches to external systems and Meta Lead Ads.</p>
+          <p className="hidden md:block m-0 mt-1 text-muted text-[0.87rem]">Connect your company and branches to external systems and Meta Lead Ads.</p>
         </div>
         <Button secondary disabled={pending} onClick={()=>setRefreshKey(value=>value+1)}>
           <RefreshCw size={16}/> Refresh
         </Button>
       </div>
       {snapshot&&<IntegrationScopeSelector data={{...snapshot,tenantCode,branchCode}} disabled={pending} onChange={value=>{if(value.tenantCode===tenantCode&&(value.branchCode || null)===(branchCode || null))return;setSecret(null);setSnapshot(null);setScope(value);}}/>}
-      <nav className="crm-saas-pill-track flex flex-wrap gap-1.5 mb-5" role="tablist" aria-label="Integration tabs">
+      <nav className="crm-saas-pill-track flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1.5 mb-4 md:mb-5" role="tablist" aria-label="Integration tabs">
         {tabs.map((tab,index)=>(
           <Button
             key={tab.id}
@@ -144,6 +144,7 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
             aria-controls="integration-tab-panel"
             tabIndex={activePage===tab.id?0:-1}
             secondary={activePage!==tab.id}
+            className="shrink-0"
             onClick={()=>changeTab(tab.id)}
             onKeyDown={event=>onTabKeyDown(event,index)}
           >
@@ -161,7 +162,7 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
           {!snapshot.setup.enabled&&<Notice>Integrations are paused at the server. Configuration can be prepared; receiving and delivering data starts after activation.</Notice>}
           {snapshot.policy?.enabled&&!snapshot.canManage&&<Notice>This account has view-only integration access. Ask your tenant admin to review your write permissions or the company&apos;s read-only status.</Notice>}
           {visibleSecret&&visibleSecret.kind!=='api_key'&&(
-            <div className="crm-saas-card p-5 rounded-2xl border-2 border-solid border-emerald-500/50 bg-emerald-500/5 mb-4">
+            <div className="crm-saas-card p-3 md:p-5 rounded-2xl border-2 border-solid border-emerald-500/50 bg-emerald-500/5 mb-4">
               <div className="flex justify-between items-center gap-3">
                 <strong className="text-ink text-sm">{visibleSecret.message}</strong>
                 <Button secondary aria-label="Dismiss secret" onClick={()=>setSecret(null)}><X size={16}/></Button>
@@ -176,7 +177,7 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
         </>}
         <div id="integration-tab-panel" role="tabpanel" aria-labelledby={`integration-tab-${activePage}`} tabIndex={0}>
           {activePage!=='integrations'&&(!snapshot.setup.databaseReady||!featureAvailable)?(
-            <div className="crm-saas-card p-5 rounded-2xl border border-solid border-line bg-surface mb-4">
+            <div className="crm-saas-card p-3 md:p-5 rounded-2xl border border-solid border-line bg-surface mb-4">
               <h3 className="m-0 mb-2 text-base font-semibold text-ink">{activeTab.label}</h3>
               <p className="m-0 mb-4 text-sm text-muted">{activeTab.description}</p>
               <Button disabled>{!snapshot.setup.databaseReady?'Available after setup':snapshot.policy?.enabled?'Feature not enabled for this scope':'Master Admin activation required'}</Button>

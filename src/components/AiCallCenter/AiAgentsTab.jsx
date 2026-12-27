@@ -374,8 +374,8 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
   if (editingId) {
     return (
-      <div className="crm-saas-card p-5 sm:p-7 max-w-[960px]">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className="crm-saas-card p-3 md:p-7 max-w-[960px]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 md:gap-3 mb-4 md:mb-5">
           <button
             type="button"
             onClick={() => setEditingId(null)}
@@ -384,20 +384,20 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           >
             <ArrowLeft size={16} /> Back to AI Agents
           </button>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full md:w-auto max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
             {onNavigateTab && (
               <>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('aiknowledgebase')}
-                  className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
+                  className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
                 >
                   <BookOpen size={14} /> Manage Knowledge Base <ExternalLink size={12} />
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('aiadmin')}
-                  className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
+                  className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer"
                 >
                   <Cpu size={14} /> Manage AI Models <ExternalLink size={12} />
                 </button>
@@ -406,7 +406,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           </div>
         </div>
 
-        <h3 className="text-lg font-bold text-view-text m-0 mb-4 break-words tracking-tight">
+        <h3 className="text-[15px] md:text-lg font-bold text-view-text m-0 mb-3 md:mb-4 break-words tracking-tight">
           {editingId === 'new' ? 'Create AI Voice Agent' : `Edit AI Voice Agent: ${form.name}`}
         </h3>
 
@@ -727,7 +727,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               <p className="text-[11px] text-view-muted m-0 mb-2.5">
                 Applying a template replaces the greeting and instructions below. You can edit both before saving.
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
                 {rolePresets.map((preset) => (
                   <button
                     key={preset.id}
@@ -737,7 +737,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
                       greeting_message: preset.greeting,
                       system_prompt: preset.prompt,
                     }))}
-                    className="crm-saas-btn-secondary border border-solid border-view-border px-2.5 py-1.5 text-[11px] cursor-pointer"
+                    className="crm-saas-btn-secondary border border-solid border-view-border shrink-0 whitespace-nowrap px-2.5 py-1.5 text-[11px] cursor-pointer"
                   >
                     {preset.label}
                   </button>
@@ -798,27 +798,27 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
   return (
     <div className="flex flex-col gap-5">
       {/* Header Banner */}
-      <div className="crm-saas-card p-5 flex flex-wrap justify-between items-center gap-4">
+      <div className="crm-saas-card p-3 md:p-5 flex flex-wrap justify-between items-center gap-3 md:gap-4">
         <div>
-          <h2 className="text-lg font-bold text-view-text m-0 tracking-tight">AI Voice Agents</h2>
-          <p className="text-xs sm:text-sm text-view-muted mt-1 mb-0">
+          <h2 className="text-[15px] md:text-lg font-bold text-view-text m-0 tracking-tight">AI Voice Agents</h2>
+          <p className="hidden md:block text-xs sm:text-sm text-view-muted mt-1 mb-0">
             Configure how each agent speaks, which knowledge it can use, and where it hands off calls.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full md:w-auto max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
           {onNavigateTab && (
             <>
               <button
                 type="button"
                 onClick={() => onNavigateTab('aiknowledgebase')}
-                className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
+                className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 md:px-3.5 py-2 text-xs cursor-pointer"
               >
                 <BookOpen size={15} /> Manage Knowledge Base <ExternalLink size={12} />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateTab('aiadmin')}
-                className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
+                className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 md:px-3.5 py-2 text-xs cursor-pointer"
               >
                 <Cpu size={15} /> Manage AI Models <ExternalLink size={12} />
               </button>
@@ -827,7 +827,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           <button
             type="button"
             onClick={openCreate}
-            className="crm-saas-btn-primary border-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+            className="crm-saas-btn-primary border-0 inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3.5 md:px-4 py-2 text-xs cursor-pointer"
           >
             <Plus size={15} /> New AI Agent
           </button>
@@ -869,14 +869,14 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
           const direction = Object.hasOwn(AGENT_DIRECTIONS, ag.direction) ? AGENT_DIRECTIONS[ag.direction] : 'Unspecified';
 
           return (
-            <div key={ag.id} className="crm-saas-card crm-saas-card-interactive min-w-0 p-4 sm:p-5 flex flex-col gap-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            <div key={ag.id} className="crm-saas-card crm-saas-card-interactive min-w-0 p-3 md:p-5 flex flex-col gap-2.5 md:gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-2.5 md:gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="p-2 rounded-xl bg-accent/12 text-view-accent border border-solid border-accent/20 shrink-0">
                     <Bot size={20} aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h3 className="text-base font-bold text-view-text m-0 break-words min-w-0">{ag.name}</h3>
+                    <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 break-words min-w-0">{ag.name}</h3>
                     <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${status.badgeClass}`}>
                       {status.label}
                     </span>
@@ -963,7 +963,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
 
       {/* Inline Knowledge Retrieval Tester */}
       {selectedAgentDetail && (
-        <div className="crm-saas-card p-5 border-accent/40">
+        <div className="crm-saas-card p-3 md:p-5 border-accent/40">
           <div className="flex justify-between items-center mb-3">
             <h4 className="m-0 text-sm font-bold text-view-text flex items-center gap-2">
               <Sparkles size={16} className="text-view-accent" /> Knowledge Retrieval Test — {selectedAgentDetail.name}
@@ -972,7 +972,7 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               Close
             </button>
           </div>
-          <form className="flex flex-wrap gap-2 mb-3" onSubmit={(event) => {
+          <form className="flex flex-col sm:flex-row gap-2 mb-3" onSubmit={(event) => {
             event.preventDefault();
             if (!testingRag) runRetrievalTest(selectedAgentDetail.id);
           }}>
@@ -981,12 +981,12 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
               onChange={(e) => setTestQuery(e.target.value)}
               aria-label="Knowledge retrieval question"
               placeholder="Ask a customer question from this agent's approved Knowledge Base..."
-              className="crm-saas-input border border-solid border-view-border flex-1 min-w-0 px-3 py-2 text-sm"
+              className="crm-saas-input border border-solid border-view-border w-full sm:flex-1 min-w-0 px-3 py-2 text-sm"
             />
             <button
               type="submit"
               disabled={testingRag || !testQuery.trim()}
-              className="crm-saas-btn-primary border-0 px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
+              className="crm-saas-btn-primary border-0 w-full sm:w-auto shrink-0 px-4 py-2 text-xs cursor-pointer disabled:opacity-60"
             >
               {testingRag ? 'Testing...' : 'Test Retrieval'}
             </button>
@@ -1021,18 +1021,18 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
       )}
 
       {/* Knowledge Availability Status Summary */}
-      <div className="crm-saas-card p-5">
-        <h4 className="text-sm font-bold text-view-text m-0 mb-3">Shared Knowledge Base Availability for Voice Calls</h4>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs lux-stagger">
-          <div className="p-3.5 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-400">
+      <div className="crm-saas-card p-3 md:p-5">
+        <h4 className="text-sm font-bold text-view-text m-0 mb-2.5 md:mb-3">Shared Knowledge Base Availability for Voice Calls</h4>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3.5 text-xs lux-stagger">
+          <div className="p-2.5 md:p-4 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-400">
             <div className="font-bold text-lg tabular-nums">{voiceEligibleDocs.length}</div>
             <div className="mt-0.5 font-medium">Active, Public &amp; Voice-Approved Docs</div>
           </div>
-          <div className="p-3.5 rounded-xl bg-amber-500/12 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-400">
+          <div className="p-2.5 md:p-4 rounded-xl bg-amber-500/12 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-400">
             <div className="font-bold text-lg tabular-nums">{internalOrUnapprovedDocs.length}</div>
             <div className="mt-0.5 font-medium">Protected / Internal Docs (Blocked from External Callers)</div>
           </div>
-          <div className="p-3.5 rounded-xl bg-raised border border-solid border-line text-ink">
+          <div className="col-span-2 md:col-span-1 p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line text-ink">
             <div className="font-bold text-lg tabular-nums">{docs.filter((d) => (d.indexingStatus || 'indexed') === 'indexed').length}</div>
             <div className="mt-0.5 font-medium text-muted">Total Indexed Docs Shared Across Chat &amp; Voice</div>
           </div>

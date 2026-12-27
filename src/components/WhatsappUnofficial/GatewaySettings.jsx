@@ -512,14 +512,14 @@ export default function GatewaySettings({
   const isMyTapiSelected = config.provider === 'mytapi';
 
   return (
-    <div style={{ flex: 1, padding: '1.75rem', overflowY: 'auto' }}>
+    <div className="flex-1 overflow-y-auto p-3.5 md:p-7">
       
       {/* Page Header */}
       <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Settings size={22} style={{ color: '#059669' }} />
-            <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800 }}>
+            <Settings size={22} style={{ color: '#059669', flexShrink: 0 }} />
+            <h2 className="m-0 text-[16px] md:text-[1.35rem] font-extrabold">
               WhatsApp Unofficial &bull; BSP &amp; API Setup
             </h2>
           </div>
@@ -528,7 +528,7 @@ export default function GatewaySettings({
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div className="flex flex-wrap items-center gap-2 md:gap-3 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}
@@ -562,10 +562,11 @@ export default function GatewaySettings({
 
       {/* View Switcher for Master Admin */}
       {isMasterAdmin && (
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
+        <div className="flex overflow-x-auto no-scrollbar gap-2 mb-6 pb-3" style={{ borderBottom: '1px solid var(--border-light)' }}>
           <button
             type="button"
             onClick={() => setActiveViewTab('matrix')}
+            className="whitespace-nowrap shrink-0"
             style={{
               padding: '0.5rem 1.15rem',
               borderRadius: '8px',
@@ -585,6 +586,7 @@ export default function GatewaySettings({
           <button
             type="button"
             onClick={() => setActiveViewTab('byok')}
+            className="whitespace-nowrap shrink-0"
             style={{
               padding: '0.5rem 1.15rem',
               borderRadius: '8px',
@@ -608,10 +610,10 @@ export default function GatewaySettings({
       {activeViewTab === 'matrix' && isMasterAdmin && (
         <div>
           {/* Top Grid: Master Global Setup + Test Box */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(450px, 1.4fr) minmax(300px, 0.8fr)', gap: '1.5rem', marginBottom: '2rem' }}>
+          <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)] lg:grid-cols-[minmax(450px,1.4fr)_minmax(300px,0.8fr)] gap-4 md:gap-6 mb-6 md:mb-8">
             
             {/* Left Column: Global Provider Config */}
-            <div className="card" style={{ padding: '1.75rem', borderRadius: '12px' }}>
+            <div className="card p-4 md:p-7" style={{ borderRadius: '12px' }}>
           
           <form onSubmit={handleSaveGlobal}>
             
@@ -649,7 +651,7 @@ export default function GatewaySettings({
                 </button>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '0.6rem', maxHeight: '240px', overflowY: 'auto', padding: '2px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))', gap: '0.6rem', maxHeight: '240px', overflowY: 'auto', padding: '2px' }}>
                 {allProviders.map(prov => {
                   const isSelected = config.provider === prov.id;
                   return (
@@ -819,7 +821,7 @@ export default function GatewaySettings({
                 />
 
                 {isAdmin && (
-                  <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  <div className="flex flex-wrap gap-1.5">
                     {[1, 2, 5, 10, 0].map(val => (
                       <button
                         key={val}
@@ -845,7 +847,7 @@ export default function GatewaySettings({
             </div>
 
             {/* Save Button */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 {saveSuccess && (
                   <span style={{ color: '#059669', fontSize: '0.85rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -1122,7 +1124,7 @@ export default function GatewaySettings({
       {/* ========================================================================= */}
       {/* 🏢 SaaS Multi-Tenant Allocation Matrix ("main tenant ko kaise duga?") */}
       {/* ========================================================================= */}
-      <div className="card" style={{ padding: '1.75rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+      <div className="card p-4 md:p-7" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
         
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div>
@@ -1610,7 +1612,7 @@ export default function GatewaySettings({
           </div>
 
           {/* Mode Selector Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1rem' }}>
             
             {/* Option A: Platform Default */}
             <div 
@@ -1678,13 +1680,13 @@ export default function GatewaySettings({
 
           {/* BYOK Configuration Form */}
           {byokForm.use_custom && (
-            <div className="card" style={{ padding: '1.75rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <div className="card p-4 md:p-7" style={{ borderRadius: '12px', border: '1px solid #e2e8f0' }}>
               
               <div style={{ marginBottom: '1.25rem' }}>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.5rem' }}>
                   Select Your WhatsApp BSP Provider *
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '0.6rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))', gap: '0.6rem' }}>
                   {allProviders.map(prov => {
                     const isSelected = byokForm.provider === prov.id;
                     return (
@@ -1715,7 +1717,7 @@ export default function GatewaySettings({
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
                 
                 {/* API Token / Key */}
                 <div>
@@ -1800,7 +1802,8 @@ export default function GatewaySettings({
                     value={byokTestPhone}
                     onChange={(e) => setByokTestPhone(e.target.value)}
                     placeholder="Recipient Mobile (e.g. 917261902348)"
-                    style={{ flex: 1, minWidth: '220px', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.82rem' }}
+                    className="flex-1 w-full sm:w-auto sm:min-w-[220px]"
+                    style={{ padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.82rem' }}
                   />
                   <button
                     type="button"
@@ -1899,13 +1902,12 @@ export default function GatewaySettings({
           zIndex: 9999,
           padding: '1rem'
         }}>
-          <div style={{
+          <div className="max-h-[90vh] overflow-y-auto" style={{
             backgroundColor: '#ffffff',
             borderRadius: '12px',
             width: '100%',
             maxWidth: '520px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            overflow: 'hidden'
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
           }}>
             
             {/* Modal Header */}

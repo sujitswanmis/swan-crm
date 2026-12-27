@@ -237,7 +237,7 @@ export default function NotificationsConfig() {
   );
 
   const popupCardClass = (selected) =>
-    `crm-saas-card-interactive flex flex-col justify-between rounded-xl p-4 cursor-pointer transition-all border-solid ${
+    `crm-saas-card-interactive flex flex-col justify-between rounded-xl p-3 md:p-4 cursor-pointer transition-all border-solid ${
       selected
         ? 'border-2 border-accent bg-[var(--nav-active-bg)] shadow-sm'
         : 'border border-line bg-raised'
@@ -245,13 +245,13 @@ export default function NotificationsConfig() {
 
   return (
     <div data-settings-page="" className="min-w-0 w-full box-border">
-      <div data-panel-toolbar="" className="mb-6 flex items-center justify-between flex-wrap gap-4">
+      <div data-panel-toolbar="" className="mb-4 md:mb-6 flex items-center justify-between flex-wrap gap-3 md:gap-4">
         <div className="min-w-0">
-          <h2 className="m-0 mb-1 flex items-center gap-2.5 text-xl font-bold text-ink">
+          <h2 className="m-0 mb-1 flex items-center gap-2.5 text-base md:text-xl font-bold text-ink">
             <Bell size={24} className="text-accent shrink-0" />
             Notifications &amp; Alerts Management
           </h2>
-          <p className="m-0 text-sm text-muted">
+          <p className="hidden md:block m-0 text-sm text-muted">
             Customize how Checklist open times, Delegation task assignments, and Lead alerts pop up on your screen.
           </p>
         </div>
@@ -286,21 +286,21 @@ export default function NotificationsConfig() {
         </div>
       )}
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3.5 md:gap-6">
         
         {/* SECTION 1: POPUP DISPLAY STYLE SELECTOR */}
-        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 sm:p-6 min-w-0">
-          <div className="mb-5">
-            <h3 className="m-0 mb-1.5 flex items-center gap-2 text-[1.08rem] font-semibold text-ink">
+        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-6 min-w-0">
+          <div className="mb-3.5 md:mb-5">
+            <h3 className="m-0 mb-1.5 flex items-center gap-2 text-[0.95rem] md:text-[1.08rem] font-semibold text-ink">
               <Sparkles size={20} className="text-accent shrink-0" />
               Screen Popup Alert Style (स्क्रीन पर पॉपअप कैसा दिखे?)
             </h3>
-            <p className="m-0 text-[0.85rem] text-muted">
+            <p className="m-0 text-[0.82rem] md:text-[0.85rem] text-muted">
               Choose how you want to be alerted on screen when a task is delegated to you or a checklist slot opens.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-4">
             {/* Style 1: Corner Toast Popup */}
             <div
               onClick={() => setPrefs(p => ({ ...p, popupStyle: 'corner_toast' }))}
@@ -416,7 +416,7 @@ export default function NotificationsConfig() {
         </div>
 
         {/* SECTION 2: MODULE ALERT TRIGGERS */}
-        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 sm:p-6 min-w-0">
+        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-6 min-w-0">
           <h3 className="m-0 mb-1.5 text-[1.08rem] font-semibold text-ink">
             Module Alert Triggers (किन-किन चीजों के अलर्ट चाहिए?)
           </h3>
@@ -426,7 +426,7 @@ export default function NotificationsConfig() {
           
           <div className="flex flex-col gap-3.5">
             {/* Checklist trigger */}
-            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="p-3 rounded-full bg-blue-500/10 text-accent shrink-0 flex items-center justify-center">
                   <CheckSquare size={20} />
@@ -444,7 +444,7 @@ export default function NotificationsConfig() {
             </div>
 
             {/* Delegation trigger */}
-            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="p-3 rounded-full bg-emerald-500/10 text-[var(--spc-view-success)] shrink-0 flex items-center justify-center">
                   <Sparkles size={20} />
@@ -462,7 +462,7 @@ export default function NotificationsConfig() {
             </div>
 
             {/* Leads follow-up trigger */}
-            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="p-3 rounded-full bg-amber-500/10 text-[var(--spc-view-warning)] shrink-0 flex items-center justify-center">
                   <Clock size={20} />
@@ -482,12 +482,12 @@ export default function NotificationsConfig() {
         </div>
 
         {/* SECTION 3: DELIVERY CHANNELS & DESKTOP PUSH */}
-        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 sm:p-6 min-w-0">
+        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-6 min-w-0">
           <h3 className="m-0 mb-5 text-[1.08rem] font-semibold text-ink">Delivery Channels</h3>
           
           <div className="flex flex-col gap-3.5">
             {/* Desktop Push */}
-            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-4 flex items-center justify-between flex-wrap gap-3">
+            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-4 flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3.5 min-w-0 flex-1">
                 <div className="p-3 rounded-full bg-[var(--th-filtered-bg)] text-accent shrink-0 flex items-center justify-center">
                   <MonitorSmartphone size={20} />
@@ -541,7 +541,7 @@ export default function NotificationsConfig() {
             </div>
 
             {/* In-App Bell Icon */}
-            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="p-3 rounded-full bg-[var(--th-filtered-bg)] text-accent shrink-0 flex items-center justify-center"><Bell size={20} /></div>
                 <div className="min-w-0">
@@ -553,7 +553,7 @@ export default function NotificationsConfig() {
             </div>
 
             {/* Email Notifications */}
-            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="p-3 rounded-full bg-[var(--th-filtered-bg)] text-accent shrink-0 flex items-center justify-center"><Mail size={20} /></div>
                 <div className="min-w-0">
@@ -565,7 +565,7 @@ export default function NotificationsConfig() {
             </div>
 
             {/* Confirm stage changes */}
-            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div data-panel-toolbar="" className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-4 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="p-3 rounded-full bg-[var(--th-filtered-bg)] text-accent shrink-0 flex items-center justify-center"><AlertTriangle size={20} /></div>
                 <div className="min-w-0">
@@ -579,7 +579,7 @@ export default function NotificationsConfig() {
         </div>
 
         {/* SECTION 4: CUSTOM SOUNDS & AUDIO */}
-        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 sm:p-6 min-w-0">
+        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-6 min-w-0">
           <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-3 mb-4">
             <div className="min-w-0">
               <h3 className="m-0 mb-1 text-[1.08rem] font-semibold text-ink">Alert Sounds &amp; Audio (आवाज़)</h3>
@@ -599,7 +599,7 @@ export default function NotificationsConfig() {
                 Upload Custom Notification Sound (.mp3, .wav)
               </label>
               <div className="flex gap-3 items-center flex-wrap">
-                <div className="flex-1 min-w-[220px] rounded-xl border border-dashed border-line-strong bg-raised px-4 py-2.5 text-[0.9rem] text-muted">
+                <div className="w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-[220px] rounded-xl border border-dashed border-line-strong bg-raised px-3 md:px-4 py-2.5 text-[0.85rem] md:text-[0.9rem] text-muted">
                   {alertSound ? <span className="text-[var(--spc-view-success)] font-medium">Custom Audio Selected ✓</span> : 'No file chosen (Using default CRM beep)'}
                 </div>
                 
@@ -666,12 +666,12 @@ export default function NotificationsConfig() {
         </div>
 
         {/* SECTION 5: DAILY DIGEST TIME */}
-        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-5 sm:p-6 min-w-0">
+        <div className="crm-saas-card bg-view-surface border border-solid border-line rounded-2xl p-3 md:p-6 min-w-0">
           <h3 className="m-0 mb-4 text-[1.08rem] font-semibold text-ink">Daily Digest &amp; Reminders</h3>
           <div className="flex items-center gap-6">
             <div className="flex-1">
               <label className="block text-[0.85rem] font-semibold text-muted mb-2">Time for Daily Summary Email</label>
-              <div className="relative max-w-[210px]">
+              <div className="relative w-full sm:max-w-[210px] min-w-0">
                 <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-view-muted flex items-center">
                   <Clock size={16} />
                 </div>

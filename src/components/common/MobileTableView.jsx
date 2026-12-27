@@ -86,7 +86,7 @@ export function TableViewToggle({ view, onChange, style }) {
     <div
       role="group"
       aria-label="Data view"
-      className="crm-saas-pill-track ml-auto select-none shrink-0"
+      className="crm-saas-pill-track hidden md:inline-flex ml-auto select-none shrink-0"
       style={style}
     >
       {[['table', 'Table', Table], ['tiles', 'Tiles', LayoutGrid]].map(([mode, label, Icon]) => (
@@ -197,14 +197,37 @@ const cardTitleLabel = /^(?:user\s*\/\s*employee|employee|user|company|customer|
 const cardEntityLabel = /^(?:user\s*\/\s*employee|employee|user|company|customer|party|task|template|agent|candidate|branch|location|tenant|member)$/i;
 const cardStatusLabel = /^(?:(?:current|task|account|call|approval|payment|attendance|leave) )?status$/i;
 
+function isEmptyFieldValue(children) {
+  const nodes = childNodes(children);
+  if (!nodes.length) return true;
+  return nodes.every(child => {
+    if (child == null || typeof child === 'boolean') return true;
+    if (typeof child === 'string' || typeof child === 'number') {
+      const text = String(child).trim();
+      return text === '' || /^[-–—]+$/.test(text) || /^(n\/a|null|undefined|none)$/i.test(text);
+    }
+    if (React.isValidElement(child) && !isResizer(child)) {
+      if (['button', 'input', 'select', 'textarea', 'a', 'img', 'svg'].includes(child.type) || child.props.onClick || child.props.onChange) {
+        return false;
+      }
+      return isEmptyFieldValue(child.props.children);
+    }
+    return false;
+  });
+}
+
 function getMobileTileSections({ actions, summary, remaining }) {
   const fields = [...summary, ...remaining];
   const namedFields = fields.filter(({ cell }) => !(cell.props.colSpan > 1) && cell.props.children != null && cell.props.children !== '');
   const heading = namedFields.find(({ label }) => cardTitleLabel.test(label)) || namedFields.find(({ label }) => cardEntityLabel.test(label));
   const status = namedFields.find(({ label }) => cardStatusLabel.test(label));
   const detailFields = fields.filter(field => field !== heading && field !== status);
-  const summaryCount = summary.length - Number(Boolean(heading)) - Number(Boolean(status));
-  return { actions, heading, status, summary: detailFields.slice(0, summaryCount), remaining: detailFields.slice(summaryCount) };
+  const nonEmptyDetails = detailFields.filter(field => !isEmptyFieldValue(field.cell.props.children));
+  const emptyDetails = detailFields.filter(field => isEmptyFieldValue(field.cell.props.children));
+  const summaryCount = Math.max(0, Math.min(4, summary.length - Number(Boolean(heading)) - Number(Boolean(status))));
+  const compactSummary = nonEmptyDetails.slice(0, summaryCount);
+  const compactRemaining = [...nonEmptyDetails.slice(summaryCount), ...emptyDetails];
+  return { actions, heading, status, summary: compactSummary, remaining: compactRemaining };
 }
 
 function TileFields({ fields, prefix = 'sum', emphasis }) {
@@ -284,7 +307,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
         className={`min-w-0 w-full ${mobileCards ? styles.mobileCards : ''}`.trim()}
       >
         {!hideToggle && (
-          <div className="flex justify-end items-center px-1.5 py-1 mb-1.5">
+          <div className="hidden md:flex justify-end items-center px-1.5 py-1 mb-1.5">
             <TableViewToggle view={view} onChange={setView} />
           </div>
         )}
@@ -364,14 +387,16 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
                       ))}
                     </div>
                   )}
-                  <TileFields key="mobile-summary-fields" fields={summary} prefix="sum" />
-                  {expanded && <TileFields key="mobile-remaining-fields" fields={remaining} prefix="rem" />}
+                  <div className={mobileCards ? styles.fieldsGrid : ''}>
+                    <TileFields key="mobile-summary-fields" fields={summary} prefix="sum" />
+                    {expanded && <TileFields key="mobile-remaining-fields" fields={remaining} prefix="rem" />}
+                  </div>
                   {remaining.length > 0 && (
                     <button
                       key="mobile-expand-btn"
                       type="button"
                       aria-expanded={expanded}
-                      className={`mt-1.5 py-1 border-0 bg-transparent cursor-pointer text-accent hover:text-accent-hover text-xs font-semibold transition-colors ${mobileCards ? styles.expand : ''}`.trim()}
+                      className={`mt-1 py-1 border-0 bg-transparent cursor-pointer text-accent hover:text-accent-hover text-[13px] font-semibold transition-colors ${mobileCards ? styles.expand : ''}`.trim()}
                       onClick={event => {
                         event.stopPropagation();
                         setExpandedRows(current => {
@@ -381,7 +406,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
                         });
                       }}
                     >
-                      {expanded ? 'Show less' : `View details (${remaining.length})`}
+                      {expanded ? 'Less Info ▴' : `More Info (${remaining.length}) ▾`}
                     </button>
                   )}
                 </article>

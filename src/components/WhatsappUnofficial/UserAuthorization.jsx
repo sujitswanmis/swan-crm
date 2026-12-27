@@ -79,16 +79,16 @@ export default function UserAuthorization() {
   };
 
   return (
-    <div style={{ flex: 1, padding: '2rem', overflowY: 'auto' }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h2>User Authorization</h2>
-        <p style={{ color: 'var(--text-secondary)' }}>Assign CRM users to specific WhatsApp instances and control their permissions.</p>
+    <div className="flex-1 overflow-y-auto p-3.5 md:p-8">
+      <div className="mb-4 md:mb-8">
+        <h2 className="m-0 mb-1 text-[16px] md:text-2xl font-bold">User Authorization</h2>
+        <p className="m-0 text-[13px] md:text-sm" style={{ color: 'var(--text-secondary)' }}>Assign CRM users to specific WhatsApp instances and control their permissions.</p>
       </div>
 
-      <div className="card" style={{ padding: '1.5rem', marginBottom: '2rem' }}>
+      <div className="card p-4 md:p-6 mb-4 md:mb-8">
         <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 500 }}>Select Instance to Manage</label>
         <select 
-          className="input-field" 
+          className="input-field w-full" 
           value={selectedInstance} 
           onChange={(e) => setSelectedInstance(e.target.value)}
           style={{ maxWidth: '400px' }}

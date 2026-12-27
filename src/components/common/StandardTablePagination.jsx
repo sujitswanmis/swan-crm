@@ -131,7 +131,7 @@ export default function StandardTablePagination({
   return (
     <div
       className={`flex items-center flex-wrap border-0 border-t border-solid border-line bg-canvas text-muted [[data-crm-tables]_&]:px-2.5 [[data-crm-tables]_&]:py-1.5 [[data-crm-tables]_&]:gap-1.5 ${
-        isMobile ? 'flex-col justify-center px-2.5 py-2 text-xs gap-2' : 'justify-between px-4 py-2.5 text-[13px] gap-2.5'
+        isMobile ? 'static flex-col justify-center px-3 py-2.5 text-[13px] gap-2' : 'justify-between px-4 py-2.5 text-[13px] gap-2.5'
       } ${className}`.trim()}
       style={style}
     >

@@ -164,13 +164,13 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
   };
 
   return (
-    <div style={{ flex: 1, padding: '2rem', overflowY: 'auto' }}>
+    <div className="flex-1 overflow-y-auto p-3.5 md:p-8">
       
       {/* Header with Title and Capacity Badge */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800 }}>Instance Management</h2>
+          <div className="flex items-center flex-wrap gap-2 md:gap-3">
+            <h2 className="m-0 text-[16px] md:text-[1.35rem] font-extrabold">Instance Management</h2>
             
             {/* Master Admin Capacity Limit Badge */}
             <span style={{ 
@@ -194,7 +194,7 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+        <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
           {onNavigateToSettings && (
             <button 
               type="button"
@@ -283,7 +283,7 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
                     <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{inst.instance_name}</div>
                   </td>
                   <td style={{ padding: '0.85rem 1rem' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: 'var(--th-filtered-bg)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.8rem', fontFamily: 'monospace' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: 'var(--th-filtered-bg)', padding: '2px 8px', borderRadius: '4px', fontSize: '0.8rem', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
                       <span>{inst.instance_key}</span>
                       <button 
                         onClick={() => handleCopyKey(inst.instance_key)}
@@ -294,7 +294,7 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
                       </button>
                     </div>
                   </td>
-                  <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                  <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
                     {inst.phone_number || 'N/A'}
                   </td>
                   <td style={{ padding: '0.85rem 1rem' }}>
@@ -375,9 +375,9 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
 
       {/* Create Instance Modal */}
       {showCreateModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(3px)' }}>
-          <div className="card" style={{ width: '420px', padding: '1.75rem', borderRadius: '12px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)' }}>
-            <h3 style={{ marginTop: 0, fontSize: '1.2rem', fontWeight: 700 }}>Create New WhatsApp Instance</h3>
+        <div className="p-3 md:p-0" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(3px)' }}>
+          <div className="card w-full max-w-[420px] p-5 md:p-7 max-h-[90vh] overflow-y-auto" style={{ borderRadius: '12px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.3)' }}>
+            <h3 className="m-0 text-[16px] md:text-[1.2rem] font-bold mb-2">Create New WhatsApp Instance</h3>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.25rem', lineHeight: '1.4' }}>
               A new instance creates a unique identifier on the WhatsApp Gateway. Once created, you can immediately scan the QR code to link your phone.
             </p>
@@ -412,9 +412,9 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
 
       {/* QR Code Scan Modal */}
       {selectedInstanceForQr && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
-          <div className="card" style={{ width: '380px', padding: '2rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', borderRadius: '14px', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)' }}>
-            <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '1.25rem', fontWeight: 700 }}>
+        <div className="p-3 md:p-0" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
+          <div className="card w-full max-w-[380px] p-5 md:p-8 max-h-[92vh] overflow-y-auto" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', borderRadius: '14px', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)' }}>
+            <h3 className="m-0 mb-2 text-[16px] md:text-[1.25rem] font-bold">
               {selectedInstanceForQr.status === 'CONNECTED' ? 'WhatsApp Connected' : 'Scan WhatsApp QR Code'}
             </h3>
             
@@ -442,6 +442,7 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
                   <img 
                     src={selectedInstanceForQr.qrCode} 
                     alt="WhatsApp QR Code" 
+                    className="max-w-full h-auto"
                     style={{ width: 220, height: 220, display: 'block', margin: '0 auto', borderRadius: '6px' }} 
                   />
                 ) : (

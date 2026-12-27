@@ -1696,11 +1696,11 @@ export default function LeadDashboard({
       <div className="crm-saas-card flex flex-col gap-3 px-4 py-3.5">
         <div className="flex justify-between items-center flex-wrap gap-3">
           <div>
-            <h2 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
-              <Sparkles size={22} className="text-accent shrink-0" />
+            <h2 className="m-0 text-[16px] md:text-lg font-bold text-ink flex items-center gap-2">
+              <Sparkles size={20} className="text-accent shrink-0" />
               {canViewAll ? 'Enterprise Lead Dashboard' : `${userName}'s Lead Performance Dashboard`}
             </h2>
-            <p className="m-0 mt-1 text-xs text-muted">
+            <p className="hidden md:block m-0 mt-1 text-xs text-muted">
               {canViewAll ? 'Role-based summary across all team leads, pipeline stages, & agent allocations.' : 'Personalized summary of your assigned leads, stage progress, & urgent follow-ups.'}
             </p>
           </div>
@@ -1845,12 +1845,12 @@ export default function LeadDashboard({
 
         {/* Navigation Sub-Tabs: Overview vs Hourly Work */}
         <div className="flex items-center gap-2 flex-wrap border-0 border-t border-solid border-line pt-3 mt-1">
-          <div className="crm-saas-pill-track">
+          <div className="crm-saas-pill-track flex max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
             {canViewOverview && (
               <button
                 type="button"
                 onClick={() => setActiveDashboardTab('overview')}
-                className={`px-3.5 py-1.5 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 text-sm transition-colors ${
+                className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 text-sm transition-colors ${
                   activeDashboardTab === 'overview'
                     ? 'border-accent bg-accent text-white font-bold shadow-xs'
                     : 'border-transparent bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
@@ -1865,7 +1865,7 @@ export default function LeadDashboard({
               <button
                 type="button"
                 onClick={() => setActiveDashboardTab('hourly')}
-                className={`px-3.5 py-1.5 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 text-sm transition-colors ${
+                className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 text-sm transition-colors ${
                   activeDashboardTab === 'hourly'
                     ? 'border-accent bg-accent text-white font-bold shadow-xs'
                     : 'border-transparent bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
@@ -1874,7 +1874,7 @@ export default function LeadDashboard({
                 <Timer size={15} />
                 <span>Hourly Work</span>
                 {hourlyWorkData.totalDayActions > 0 && (
-                  <span className={`text-[0.72rem] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                  <span className={`text-[12px] md:text-[0.72rem] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
                     activeDashboardTab === 'hourly'
                       ? 'bg-white/25 text-white'
                       : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
@@ -1910,69 +1910,69 @@ export default function LeadDashboard({
           <div className="lead-metrics lux-stagger">
         
         {/* Total Leads */}
-        <div className="crm-saas-card px-3.5 py-3">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-muted font-semibold">{canViewAll ? 'Total System Leads' : 'My Total Leads'}</span>
-            <div className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
+        <div className="crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3">
+          <div className="flex justify-between items-center gap-1">
+            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">{canViewAll ? 'Total System Leads' : 'My Total Leads'}</span>
+            <div className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
               <Users size={18} />
             </div>
           </div>
-          <div className="text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">{metrics.total}</div>
-          <div className="text-xs text-muted mt-1 flex items-center gap-1 tabular-nums">
-            <TrendingUp size={12} className="text-emerald-500" /> {metrics.winRate}% Conversion Rate
+          <div className="text-[1.45rem] md:text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">{metrics.total}</div>
+          <div className="text-[12px] md:text-xs text-muted mt-1 flex items-center gap-1 tabular-nums">
+            <TrendingUp size={12} className="text-emerald-500 shrink-0" /> {metrics.winRate}% Conversion Rate
           </div>
         </div>
 
         {/* Follow-ups Due Today */}
-        <div className={`crm-saas-card px-3.5 py-3 ${metrics.dueToday > 0 ? 'border-amber-500/40' : ''}`}>
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-muted font-semibold">Due Today</span>
-            <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
+        <div className={`crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3 ${metrics.dueToday > 0 ? 'border-amber-500/40' : ''}`}>
+          <div className="flex justify-between items-center gap-1">
+            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">Due Today</span>
+            <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
               <Clock size={18} />
             </div>
           </div>
-          <div className={`text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.dueToday > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>{metrics.dueToday}</div>
-          <div className="text-xs text-muted mt-1">Requires action today</div>
+          <div className={`text-[1.45rem] md:text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.dueToday > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>{metrics.dueToday}</div>
+          <div className="text-[12px] md:text-xs text-muted mt-1">Requires action today</div>
         </div>
 
         {/* Overdue Follow-ups */}
-        <div className={`crm-saas-card px-3.5 py-3 ${metrics.overdue > 0 ? 'border-red-500/40' : ''}`}>
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-muted font-semibold">Overdue Follow-ups</span>
-            <div className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400">
+        <div className={`crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3 ${metrics.overdue > 0 ? 'border-red-500/40' : ''}`}>
+          <div className="flex justify-between items-center gap-1">
+            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">Overdue Follow-ups</span>
+            <div className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
               <AlertCircle size={18} />
             </div>
           </div>
-          <div className={`text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>{metrics.overdue}</div>
-          <div className={`text-xs mt-1 ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>Pending past due date</div>
+          <div className={`text-[1.45rem] md:text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>{metrics.overdue}</div>
+          <div className={`text-[12px] md:text-xs mt-1 ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>Pending past due date</div>
         </div>
 
         {/* Unassigned Leads / New Leads */}
-        <div className="crm-saas-card px-3.5 py-3">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-muted font-semibold">{canViewAll ? 'Unassigned Leads' : 'New Stage Leads'}</span>
-            <div className="w-7 h-7 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+        <div className="crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3">
+          <div className="flex justify-between items-center gap-1">
+            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">{canViewAll ? 'Unassigned Leads' : 'New Stage Leads'}</span>
+            <div className="w-7 h-7 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
               <UserCheck size={18} />
             </div>
           </div>
-          <div className="text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">
+          <div className="text-[1.45rem] md:text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">
             {canViewAll ? metrics.unassigned : metrics.newLeads}
           </div>
-          <div className="text-xs text-muted mt-1">
+          <div className="text-[12px] md:text-xs text-muted mt-1">
             {canViewAll ? 'Open for allocation' : 'Fresh incoming leads'}
           </div>
         </div>
 
         {/* Conversions / Won */}
-        <div className="crm-saas-card px-3.5 py-3">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-muted font-semibold">Converted / Final</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+        <div className="crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3">
+          <div className="flex justify-between items-center gap-1">
+            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">Converted / Final</span>
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
               <CheckCircle2 size={18} />
             </div>
           </div>
-          <div className="text-[1.75rem] font-extrabold text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">{metrics.conversion}</div>
-          <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">Successfully converted</div>
+          <div className="text-[1.45rem] md:text-[1.75rem] font-extrabold text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">{metrics.conversion}</div>
+          <div className="text-[12px] md:text-xs text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">Successfully converted</div>
         </div>
 
       </div>
@@ -1985,7 +1985,7 @@ export default function LeadDashboard({
               <Layers size={18} className="text-accent" />
               Pipeline Stage Breakdown
             </h3>
-            <p className="m-0 mt-0.5 text-xs text-muted">
+            <p className="hidden md:block m-0 mt-0.5 text-xs text-muted">
               Click any stage card to jump directly to those filtered leads.
             </p>
           </div>
@@ -2138,7 +2138,7 @@ export default function LeadDashboard({
                   Period: {dateRangeFilter === 'all' ? 'All Time' : dateRangeFilter === 'today' ? 'Today' : dateRangeFilter === 'yesterday' ? 'Yesterday' : dateRangeFilter === 'this_week' ? 'This Week' : dateRangeFilter === 'last_week' ? 'Last Week' : dateRangeFilter === 'this_month' ? 'This Month' : dateRangeFilter === 'last_month' ? 'Last Month' : 'Custom Range'}
                 </span>
               </div>
-              <p className="m-0 mt-0.5 text-xs text-muted">
+              <p className="hidden md:block m-0 mt-0.5 text-xs text-muted">
                 Overview of leads created, stage transitions, and pipeline stage breakdown across all team members.
               </p>
             </div>
@@ -2421,7 +2421,7 @@ export default function LeadDashboard({
                 <Clock size={18} className="text-amber-600 dark:text-amber-400" />
                 Today's Urgent Follow-up Queue ({urgentQueue.length})
               </h3>
-              <p className="m-0 mt-0.5 text-xs text-muted">
+              <p className="hidden md:block m-0 mt-0.5 text-xs text-muted">
                 Leads requiring immediate follow-up or scheduled for today.
               </p>
             </div>
@@ -2469,16 +2469,16 @@ export default function LeadDashboard({
                 <span className="font-bold text-sm text-ink">
                   Hourly Time Slots:
                 </span>
-                <span className="text-xs text-muted">
+                <span className="hidden md:inline text-xs text-muted">
                   (Click any 1-hour window to inspect team activity in that exact time slot)
                 </span>
               </div>
-              <span className="text-xs bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25 px-2.5 py-0.5 rounded-md font-bold tabular-nums">
+              <span className="text-[12px] md:text-xs bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25 px-2.5 py-0.5 rounded-md font-bold tabular-nums">
                 Active Slot: {HOURLY_SLOTS.find(s => s.id === selectedHourlySlot)?.label || 'All Hours'}
               </span>
             </div>
 
-            <div className="flex gap-2 overflow-x-auto pb-1.5 [scrollbar-width:thin]">
+            <div className="flex gap-2 overflow-x-auto whitespace-nowrap pb-1.5 no-scrollbar md:[scrollbar-width:thin]">
               {HOURLY_SLOTS.map(slot => {
                 const isSelected = selectedHourlySlot === slot.id;
                 const slotActions = slot.id === 'all' 
@@ -2520,7 +2520,7 @@ export default function LeadDashboard({
                   <Activity size={18} className="text-accent" />
                   Hourly Team Productivity Trend
                 </h3>
-                <p className="m-0 mt-0.5 text-xs text-muted">
+                <p className="hidden md:block m-0 mt-0.5 text-xs text-muted">
                   Total output volume distribution across hourly intervals (Leads Created, Stage Changes, Remarks Added).
                 </p>
               </div>
@@ -2584,21 +2584,21 @@ export default function LeadDashboard({
                     Slot: {HOURLY_SLOTS.find(s => s.id === selectedHourlySlot)?.label || 'All Hours'}
                   </span>
                 </div>
-                <p className="m-0 mt-0.5 text-xs text-muted">
+                <p className="hidden md:block m-0 mt-0.5 text-xs text-muted">
                   Time ke anusar employee actions (Leads Created, Stage Changes, Notes) ki live reporting.
                 </p>
               </div>
 
               {/* Controls: View Mode Buttons + Search */}
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap max-w-full">
                 
                 {/* View Mode Toggle Buttons */}
-                <div className="crm-saas-pill-track">
+                <div className="crm-saas-pill-track flex max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
                   <button
                     type="button"
                     onClick={() => setHourlyViewMode('timeline')}
                     title="Hour-by-Hour Timeline View"
-                    className={`px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
+                    className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
                       hourlyViewMode === 'timeline'
                         ? 'bg-accent text-white font-bold shadow-xs'
                         : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
@@ -2612,7 +2612,7 @@ export default function LeadDashboard({
                     type="button"
                     onClick={() => setHourlyViewMode('table')}
                     title="Unified Table with Time Column"
-                    className={`px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
+                    className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
                       hourlyViewMode === 'table'
                         ? 'bg-accent text-white font-bold shadow-xs'
                         : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'
@@ -2626,7 +2626,7 @@ export default function LeadDashboard({
                     type="button"
                     onClick={() => setHourlyViewMode('matrix')}
                     title="Employee × Hours Grid Matrix"
-                    className={`px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
+                    className={`shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg border-0 text-xs cursor-pointer flex items-center gap-1.5 transition-colors ${
                       hourlyViewMode === 'matrix'
                         ? 'bg-accent text-white font-bold shadow-xs'
                         : 'bg-transparent text-muted font-medium hover:text-ink hover:bg-surface'

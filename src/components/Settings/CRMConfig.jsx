@@ -387,21 +387,21 @@ export default function CRMConfig({ userCompany = '' }) {
     <div data-settings-page="" className="min-w-0 w-full h-full flex flex-col box-border gap-4">
       
       {/* Header */}
-      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface px-5 py-4 flex justify-between items-center flex-wrap gap-4">
+      <div data-panel-toolbar="" className="crm-saas-card bg-view-surface p-3 md:px-5 md:py-4 flex justify-between items-center flex-wrap gap-3 md:gap-4">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[var(--spc-view-info-bg)] text-accent flex items-center justify-center shrink-0">
             <Settings2 size={20} />
           </div>
           <div className="min-w-0">
-            <h2 className="m-0 text-xl font-bold text-view-text tracking-tight">
+            <h2 className="m-0 text-base md:text-xl font-bold text-view-text tracking-tight">
               CRM &amp; Lead Configurations
             </h2>
-            <p className="m-0 mt-0.5 text-[13px] text-view-muted">
+            <p className="hidden md:block m-0 mt-0.5 text-[13px] text-view-muted">
               Customize pipeline stages, tenant form fields, and lead rules {userCompany ? `for ${userCompany}` : ''}.
             </p>
           </div>
         </div>
-        <div className="flex items-center flex-wrap gap-3">
+        <div className="flex items-center flex-wrap gap-2 md:gap-3 w-full sm:w-auto">
           {saveStatus === 'success' && (
             <div className="flex items-center gap-1.5 text-[var(--spc-view-success)] text-[13px] font-semibold bg-[var(--spc-view-success-bg)] border border-solid border-[var(--spc-view-success-border)] px-3.5 py-2 rounded-lg">
               <CheckCircle2 size={15} /> {saveMessage}
@@ -414,7 +414,7 @@ export default function CRMConfig({ userCompany = '' }) {
           )}
           <button
             type="button"
-            className="crm-saas-btn-primary border-0 px-5 py-2.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 font-semibold text-sm flex items-center gap-2 whitespace-nowrap"
+            className="crm-saas-btn-primary w-full sm:w-auto justify-center border-0 px-5 py-2.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 font-semibold text-sm flex items-center gap-2 whitespace-nowrap"
             onClick={handleSave}
             disabled={loading}
           >
@@ -425,8 +425,8 @@ export default function CRMConfig({ userCompany = '' }) {
       </div>
 
       {/* Submenu Tabs */}
-      <div className="w-full overflow-x-auto pb-1">
-        <div className="crm-saas-pill-track inline-flex min-w-max gap-1 p-1">
+      <div className="w-full overflow-x-auto no-scrollbar pb-1">
+        <div className="crm-saas-pill-track inline-flex min-w-max flex-nowrap whitespace-nowrap gap-1 p-1 md:flex-wrap">
           {subTabs.map(tab => {
             const isActive = activeSubTab === tab.id;
             return (
@@ -465,7 +465,7 @@ export default function CRMConfig({ userCompany = '' }) {
         
         {/* TAB 1: PIPELINE STAGES (WITH ACTIVE/DISABLED TOGGLES) */}
         {activeSubTab === 'stages' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <div data-panel-toolbar="" className="flex justify-between items-start flex-wrap gap-3 mb-5">
               <div>
                 <h3 className="m-0 mb-1 text-base font-bold text-view-text">
@@ -495,7 +495,7 @@ export default function CRMConfig({ userCompany = '' }) {
                   >
                     
                     {/* Main Stage Header */}
-                    <div className="flex items-center gap-3 px-4 py-2.5 flex-wrap sm:flex-nowrap">
+                    <div className="flex items-center gap-2.5 md:gap-3 px-2.5 py-2 md:px-4 md:py-2.5 flex-wrap sm:flex-nowrap">
                       <div className="flex flex-col gap-0.5 shrink-0">
                         <button
                           type="button"
@@ -523,7 +523,7 @@ export default function CRMConfig({ userCompany = '' }) {
                           newStages[i].name = e.target.value;
                           setStages(newStages);
                         }}
-                        className={`flex-1 min-w-[160px] px-2 py-1.5 border-0 border-b border-solid border-transparent focus:border-b-accent bg-transparent outline-none font-semibold text-sm transition-colors ${
+                        className={`flex-1 min-w-0 sm:min-w-[160px] px-2 py-1.5 border-0 border-b border-solid border-transparent focus:border-b-accent bg-transparent outline-none font-semibold text-sm transition-colors ${
                           isStageActive ? 'text-view-text' : 'text-view-muted line-through'
                         }`}
                       />
@@ -614,8 +614,8 @@ export default function CRMConfig({ userCompany = '' }) {
                                   </button>
                                 </div>
                                 
-                                <div className="flex flex-1 min-w-0 items-center bg-canvas rounded-md overflow-hidden border border-solid border-view-border focus-within:border-accent transition-colors">
-                                  <span className="px-2 py-1 text-view-muted text-[11px] font-mono tabular-nums select-none border-r border-solid border-view-border whitespace-nowrap bg-view-raised/60">
+                                <div className="flex flex-1 min-w-0 flex-col items-stretch sm:flex-row sm:items-center bg-canvas rounded-md overflow-hidden border border-solid border-view-border focus-within:border-accent transition-colors">
+                                  <span className="px-2 py-1 text-view-muted text-[11px] font-mono tabular-nums select-none border-b sm:border-b-0 sm:border-r border-solid border-view-border whitespace-nowrap bg-view-raised/60 overflow-x-auto no-scrollbar">
                                     {prefix}
                                   </span>
                                   <input 
@@ -698,7 +698,7 @@ export default function CRMConfig({ userCompany = '' }) {
 
         {/* TAB 2: CLIENT REGISTRATION FORM FIELDS CONFIG */}
         {activeSubTab === 'client_form' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <div data-panel-toolbar="" className="flex justify-between items-start flex-wrap gap-3 mb-5">
               <div>
                 <h3 className="m-0 mb-1 text-base font-bold text-view-text flex items-center gap-2">
@@ -794,7 +794,7 @@ export default function CRMConfig({ userCompany = '' }) {
 
         {/* TAB 3: BUSINESS TYPES */}
         {activeSubTab === 'business_types' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <div data-panel-toolbar="" className="flex justify-between items-start flex-wrap gap-3 mb-5">
               <div>
                 <h3 className="m-0 mb-1 text-base font-bold text-view-text flex items-center gap-2">
@@ -866,7 +866,7 @@ export default function CRMConfig({ userCompany = '' }) {
 
         {/* TAB 3: SOURCES */}
         {activeSubTab === 'sources' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <h3 className="m-0 mb-1 text-base font-bold text-view-text">Lead Sources</h3>
             <p className="m-0 mb-5 text-[13px] text-view-muted">Manage where your leads originate from.</p>
             
@@ -922,7 +922,7 @@ export default function CRMConfig({ userCompany = '' }) {
 
         {/* TAB 4: CLIENT STATUSES */}
         {activeSubTab === 'client_status' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <h3 className="m-0 mb-1 text-base font-bold text-view-text">Client Statuses</h3>
             <p className="m-0 mb-5 text-[13px] text-view-muted">Manage client status badges like Hot, Warm, Cold.</p>
             
@@ -978,7 +978,7 @@ export default function CRMConfig({ userCompany = '' }) {
 
         {/* TAB 5: PRIORITIES */}
         {activeSubTab === 'priority' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <h3 className="m-0 mb-1 text-base font-bold text-view-text">Priority Types</h3>
             <p className="m-0 mb-5 text-[13px] text-view-muted">Set lead priority levels for better triage.</p>
             
@@ -1034,7 +1034,7 @@ export default function CRMConfig({ userCompany = '' }) {
 
         {/* TAB 6: AUTO-ASSIGNMENT */}
         {activeSubTab === 'assignment' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <h3 className="m-0 mb-1 text-base font-bold text-view-text">Lead Auto-Assignment Rules</h3>
             <p className="m-0 mb-5 text-[13px] text-view-muted">Define how incoming unassigned leads get distributed.</p>
 
@@ -1086,7 +1086,7 @@ export default function CRMConfig({ userCompany = '' }) {
 
         {/* TAB 7: LEAD SYNC CHUNK SIZE */}
         {activeSubTab === 'sync' && (
-          <div className="crm-saas-card bg-view-surface p-5 sm:p-6">
+          <div className="crm-saas-card bg-view-surface p-3 md:p-6">
             <h3 className="m-0 mb-1 text-base font-bold text-view-text">Database Sync Performance Settings</h3>
             <p className="m-0 mb-5 text-[13px] text-view-muted">Configure batch sizes for local lead updates and cache sync.</p>
 

@@ -676,7 +676,7 @@ export default function UserManageTab({
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 flex-wrap text-[11.5px] text-muted whitespace-normal break-all leading-snug">
+                <div className="mt-0.5 flex items-center gap-1.5 flex-wrap text-[12px] md:text-[11.5px] text-muted whitespace-normal break-all leading-snug">
                   {u.emp_id && <span className="font-mono font-semibold text-ink tabular-nums">#{u.emp_id}</span>}
                   {u.email && (
                     <span className="inline-flex items-center gap-1">
@@ -686,7 +686,7 @@ export default function UserManageTab({
                   )}
                 </div>
                 {u.emp_mobile && (
-                  <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-muted whitespace-normal break-words tabular-nums">
+                  <div className="mt-0.5 inline-flex items-center gap-1 text-[12px] md:text-[11px] text-muted whitespace-normal break-words tabular-nums">
                     <Phone size={10} className="shrink-0 opacity-75" />
                     <span>{u.emp_mobile}</span>
                   </div>
@@ -1193,20 +1193,20 @@ export default function UserManageTab({
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
             selectedStatusTab === 'All' && approvalQuickFilter === 'all'
               ? '!border-accent bg-accent/5'
               : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Total Workforce</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Total Workforce</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="text-lg font-extrabold text-ink tabular-nums leading-tight">{kpiSummary.total}</span>
-              <span className="text-[10.5px] font-semibold text-muted">Members</span>
+              <span className="hidden md:inline text-[10.5px] font-semibold text-muted">Members</span>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
             <Users size={16} />
           </div>
         </button>
@@ -1219,14 +1219,14 @@ export default function UserManageTab({
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
             selectedStatusTab === 'Active'
               ? '!border-accent bg-accent/5'
               : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Active Staff</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Active Staff</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-tight">{kpiSummary.active}</span>
               <span className="rounded-full bg-emerald-500/12 border border-solid border-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
@@ -1234,7 +1234,7 @@ export default function UserManageTab({
               </span>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
             <UserCheck size={16} />
           </div>
         </button>
@@ -1246,22 +1246,22 @@ export default function UserManageTab({
             setApprovalQuickFilter(prev => prev === 'pending' ? 'all' : 'pending');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
             approvalQuickFilter === 'pending'
               ? '!border-accent bg-accent/5'
               : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Pending Approval</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Pending Approval</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="text-lg font-extrabold text-amber-700 dark:text-amber-300 tabular-nums leading-tight">{kpiSummary.pendingApproval}</span>
-              <span className="text-[10.5px] font-semibold text-muted truncate">
+              <span className="hidden md:inline text-[10.5px] font-semibold text-muted truncate">
                 {kpiSummary.pendingApproval > 0 ? 'Needs Review' : 'All Cleared'}
               </span>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
             <Clock size={16} />
           </div>
         </button>
@@ -1274,20 +1274,20 @@ export default function UserManageTab({
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-3 py-2 flex items-center justify-between gap-2.5 text-left cursor-pointer ${
+          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
             selectedStatusTab === 'InActive'
               ? '!border-accent bg-accent/5'
               : ''
           }`}
         >
           <div className="min-w-0">
-            <div className="text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Inactive / Hold / Other</div>
+            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Inactive / Hold / Other</div>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="text-lg font-extrabold text-red-700 dark:text-red-300 tabular-nums leading-tight">{kpiSummary.nonActive}</span>
-              <span className="text-[10.5px] font-semibold text-muted truncate">Archived &amp; Hold</span>
+              <span className="hidden md:inline text-[10.5px] font-semibold text-muted truncate">Archived &amp; Hold</span>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
             <UserMinus size={16} />
           </div>
         </button>
@@ -1296,7 +1296,7 @@ export default function UserManageTab({
       {/* Unified Compact 2-Tier Command Deck (Responsive Single-Line Controls) */}
       <div className="crm-saas-card overflow-visible">
         {/* Row 1: Search + Branch / Dept / Sub-Dept + Icon Filter & Columns + Import / Export / Add User */}
-        <div className="px-3 py-2 flex flex-wrap items-center gap-2 border-b border-solid border-line">
+        <div className="px-2.5 py-2 md:px-3 flex flex-wrap items-center gap-2 border-b border-solid border-line">
           <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[180px] sm:max-w-[250px]">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
             <input
@@ -1307,7 +1307,7 @@ export default function UserManageTab({
                 setCurrentPage(1);
               }}
               placeholder="Search name, code, email, mobile..."
-              className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[12px] text-ink outline-none focus:border-accent"
+              className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
             />
             {searchQuery && (
               <button
@@ -1325,7 +1325,7 @@ export default function UserManageTab({
             )}
           </div>
 
-          <div className="w-[calc(50%-0.25rem)] sm:w-[165px]">
+          <div className="w-full sm:w-[165px] min-w-0">
             <UniversalBranchSelect
               mode="filter"
               valueField="name"
@@ -1348,7 +1348,7 @@ export default function UserManageTab({
             onChange={e => handleDepartmentChange(e.target.value)}
             aria-label="Filter by Department"
             title="Filter by Department"
-            className={`h-8 py-0 px-2.5 w-[calc(50%-0.25rem)] sm:w-auto sm:max-w-[155px] rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition ${
+            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] min-w-0 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition ${
               selectedDepartment !== 'All'
                 ? 'border-accent bg-accent/10 text-accent'
                 : 'border-line bg-canvas text-ink'
@@ -1368,7 +1368,7 @@ export default function UserManageTab({
             }}
             aria-label="Filter by Sub-Department"
             title="Filter by Sub-Department"
-            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] rounded-lg border border-solid text-[12px] font-semibold cursor-pointer outline-none transition ${
+            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] min-w-0 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition ${
               selectedSubDepartment !== 'All'
                 ? 'border-accent bg-accent/10 text-accent'
                 : 'border-line bg-canvas text-ink'
@@ -1493,8 +1493,8 @@ export default function UserManageTab({
         </div>
 
         {/* Row 2: Compact Status Filter Strip */}
-        <div className="px-3 py-1.5 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-2xl">
-          <div className="mobile-scroll-row flex flex-wrap items-center gap-1.5">
+        <div className="px-2.5 py-1.5 md:px-3 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-2xl">
+          <div className="mobile-scroll-row flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5 max-w-full min-w-0">
             {[
               { id: 'All', label: 'All', dotClass: 'bg-accent' },
               { id: 'Active', label: 'Active', dotClass: 'bg-emerald-500' },
@@ -1516,7 +1516,7 @@ export default function UserManageTab({
                     setSelectedStatusTab(st.id);
                     setCurrentPage(1);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border border-solid px-2.5 py-0.5 text-[11.5px] font-semibold cursor-pointer transition whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border border-solid px-2.5 py-0.5 text-[12px] md:text-[11.5px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 ${
                     isSelected
                       ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                       : 'border-line bg-surface text-ink hover:border-line-strong'
@@ -1536,7 +1536,7 @@ export default function UserManageTab({
             })}
 
             {approvalQuickFilter === 'pending' && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-solid border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1 rounded-full border border-solid border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 shrink-0 whitespace-nowrap">
                 <Clock size={11} />
                 <span>Pending Approval Only</span>
                 <button

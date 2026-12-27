@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import { COMPLAINT_DATE_PRESETS, COMPLAINT_STATUSES, filterComplaintTickets, getComplaintDateRange, getComplaintISTDay, getComplaintStatus, isComplaintSlaBreached } from '@/utils/complaintFilters';
 import {
   getComplaintsTickets,
@@ -442,30 +443,30 @@ export default function ComplaintManagementModule({
           <h1 className="m-0 text-[15px] font-bold text-ink leading-tight whitespace-nowrap">
             Complaint Management
           </h1>
-          <div className="pl-2 border-0 border-l border-solid border-line flex items-center flex-wrap gap-1.5 text-[11.5px] tabular-nums lux-stagger">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/10 border border-solid border-red-500/25 text-red-600 dark:text-red-400 font-semibold">
+          <div className="md:pl-2 md:border-0 md:border-l md:border-solid md:border-line flex items-center flex-nowrap overflow-x-auto no-scrollbar max-w-full md:flex-wrap gap-1.5 text-[12px] md:text-[11.5px] tabular-nums lux-stagger w-full md:w-auto">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/10 border border-solid border-red-500/25 text-red-600 dark:text-red-400 font-semibold whitespace-nowrap shrink-0">
               Active: <strong className="tabular-nums">{kpis.open}</strong>
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap shrink-0">
               Tech: <strong className="tabular-nums">{kpis.underService}</strong>
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0">
               Closed: <strong className="tabular-nums">{kpis.closed}</strong>
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/12 border border-solid border-red-500/30 text-red-600 dark:text-red-400 font-bold">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/12 border border-solid border-red-500/30 text-red-600 dark:text-red-400 font-bold whitespace-nowrap shrink-0">
               SLA: <strong className="tabular-nums">{kpis.breached}</strong>
             </span>
           </div>
         </div>
 
         {/* Right: View Switcher (List | Board | Customers) + Refresh + Table/Tiles + Log Complaint */}
-        <div className="flex items-center flex-wrap gap-1.5 ml-auto shrink-0">
-          <div className="inline-flex items-center gap-0.5 bg-raised p-0.5 rounded-lg border border-solid border-line">
+        <div className="flex items-center flex-wrap gap-1.5 w-full md:w-auto md:ml-auto shrink-0">
+          <div className="inline-flex items-center gap-0.5 bg-raised p-0.5 rounded-lg border border-solid border-line overflow-x-auto no-scrollbar max-w-full flex-nowrap">
             <button
               type="button"
               aria-pressed={viewMode === 'table'}
               onClick={() => updateFilter(setViewMode, 'table')}
-              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold transition ${
+              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold whitespace-nowrap shrink-0 transition ${
                 viewMode === 'table'
                   ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -478,7 +479,7 @@ export default function ComplaintManagementModule({
               type="button"
               aria-pressed={viewMode === 'pipeline'}
               onClick={() => updateFilter(setViewMode, 'pipeline')}
-              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold transition ${
+              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold whitespace-nowrap shrink-0 transition ${
                 viewMode === 'pipeline'
                   ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -491,7 +492,7 @@ export default function ComplaintManagementModule({
               type="button"
               aria-pressed={viewMode === 'customers'}
               onClick={() => updateFilter(setViewMode, 'customers')}
-              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold transition tabular-nums ${
+              className={`px-2.5 py-1 rounded-md border-0 cursor-pointer flex items-center gap-1 text-xs font-semibold whitespace-nowrap shrink-0 transition tabular-nums ${
                 viewMode === 'customers'
                   ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink'
@@ -529,12 +530,12 @@ export default function ComplaintManagementModule({
       {viewMode !== 'customers' && (
         <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
           {/* Row 1: All + C01–C06 (short labels + full-name hover tooltip) + SLA */}
-          <div className="flex flex-wrap items-center gap-0.5 bg-raised p-[3px] rounded-xl border border-solid border-line">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap items-center gap-1 md:gap-0.5 bg-raised p-[3px] rounded-xl border border-solid border-line">
             <button
               type="button"
               aria-pressed={stageFilter === 'ALL'}
               onClick={() => updateFilter(setStageFilter, 'ALL')}
-              className={`flex-1 justify-center px-2 py-1 rounded-lg border-0 cursor-pointer text-xs font-semibold whitespace-nowrap flex items-center gap-1 transition ${
+              className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-2 py-1 rounded-lg border-0 cursor-pointer text-xs font-semibold whitespace-nowrap flex items-center gap-1 transition ${
                 stageFilter === 'ALL'
                   ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                   : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
@@ -542,7 +543,7 @@ export default function ComplaintManagementModule({
             >
               <span>All</span>
               <span
-                className={`text-[10.5px] px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${
+                className={`text-[12px] md:text-[10.5px] px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${
                   stageFilter === 'ALL' ? 'bg-white/25 text-white' : 'bg-surface text-ink'
                 }`}
               >
@@ -564,7 +565,7 @@ export default function ComplaintManagementModule({
                     background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 14%, var(--spc-view-surface))`,
                     borderColor: st.color
                   } : undefined}
-                  className={`flex-1 justify-center px-2 py-1 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1 transition text-xs ${
+                  className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-2 py-1 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1 transition text-xs ${
                     isSelected ? 'border border-solid font-bold text-ink shadow-xs' : 'border border-solid border-transparent bg-transparent hover:bg-surface font-medium text-muted hover:text-ink'
                   }`}
                 >
@@ -573,7 +574,7 @@ export default function ComplaintManagementModule({
                       color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 35%, var(--spc-view-text))`,
                       background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 14%, var(--spc-view-surface))`
                     }}
-                    className="text-[10.5px] font-bold px-1.5 py-0.5 rounded tabular-nums leading-none whitespace-nowrap shrink-0"
+                    className="text-[12px] md:text-[10.5px] font-bold px-1.5 py-0.5 rounded tabular-nums leading-none whitespace-nowrap shrink-0"
                   >
                     {st.id}
                   </span>
@@ -583,7 +584,7 @@ export default function ComplaintManagementModule({
                       background: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 18%, var(--spc-view-surface))`,
                       color: `color-mix(in srgb, ${st.color || 'var(--spc-view-info)'} 35%, var(--spc-view-text))`
                     } : undefined}
-                    className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${isSelected ? '' : 'bg-surface text-ink'}`}
+                    className={`text-[12px] md:text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${isSelected ? '' : 'bg-surface text-ink'}`}
                   >
                     {count}
                   </span>
@@ -596,7 +597,7 @@ export default function ComplaintManagementModule({
               title="SLA Breached"
               aria-pressed={stageFilter === 'BREACHED'}
               onClick={() => updateFilter(setStageFilter, stageFilter === 'BREACHED' ? 'ALL' : 'BREACHED')}
-              className={`flex-1 justify-center px-2 py-1 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1 transition text-xs text-red-600 dark:text-red-400 ${
+              className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-2 py-1 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1 transition text-xs text-red-600 dark:text-red-400 ${
                 stageFilter === 'BREACHED'
                   ? 'bg-red-500/12 border border-solid border-red-500/45 font-bold shadow-xs'
                   : 'bg-transparent border border-solid border-transparent hover:bg-surface font-semibold'
@@ -604,7 +605,7 @@ export default function ComplaintManagementModule({
             >
               <AlertTriangle size={12} className="shrink-0" />
               <span>SLA</span>
-              <span className="bg-red-500/15 text-red-600 dark:text-red-400 text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0">
+              <span className="bg-red-500/15 text-red-600 dark:text-red-400 text-[12px] md:text-[10.5px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0">
                 {stageCounts.BREACHED}
               </span>
             </button>
@@ -633,30 +634,40 @@ export default function ComplaintManagementModule({
               )}
             </div>
 
-            <div className="flex items-center flex-wrap gap-1.5 shrink-0">
-              <DateRangePicker
-                preset={datePreset}
-                startDate={dateRange.startDate}
-                endDate={dateRange.endDate}
-                onChange={handleDateRangeChange}
-                allowAllTime
-                title="Filter Complaints by Date (IST)"
-                presetOptions={COMPLAINT_PICKER_OPTIONS}
-                rangeResolver={resolveComplaintPickerRange}
-                style={{
-                  padding: '0.22rem 0.55rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  borderRadius: '6px'
-                }}
-              />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-2 sm:gap-1.5 w-full sm:w-auto sm:shrink-0">
+              <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto sm:contents">
+                <DateRangePicker
+                  preset={datePreset}
+                  startDate={dateRange.startDate}
+                  endDate={dateRange.endDate}
+                  onChange={handleDateRangeChange}
+                  allowAllTime
+                  title="Filter Complaints by Date (IST)"
+                  presetOptions={COMPLAINT_PICKER_OPTIONS}
+                  rangeResolver={resolveComplaintPickerRange}
+                  style={{
+                    padding: '0.22rem 0.55rem',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    borderRadius: '6px'
+                  }}
+                />
+
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="sm:order-4 px-2.5 py-1 rounded-lg bg-surface border border-solid border-line text-muted hover:text-ink hover:bg-raised text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
 
               <select
                 id="complaint-status-filter"
                 aria-label="Complaint status"
                 value={statusFilter}
                 onChange={e => updateFilter(setStatusFilter, e.target.value)}
-                className="px-2 py-1 bg-canvas text-ink border border-solid border-line rounded-lg text-xs outline-none focus:border-accent transition"
+                className="w-full sm:w-auto sm:order-2 px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas text-ink border border-solid border-line rounded-lg text-[13px] sm:text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All Statuses</option>
                 {Object.entries(COMPLAINT_STATUSES).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}
@@ -666,21 +677,13 @@ export default function ComplaintManagementModule({
                 aria-label="Complaint category"
                 value={categoryFilter}
                 onChange={e => updateFilter(setCategoryFilter, e.target.value)}
-                className="px-2 py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
+                className="w-full sm:w-auto sm:order-3 px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
               >
                 <option value="ALL">All 8 Categories</option>
                 {DEFAULT_CATEGORIES.map(c => (
                   <option key={c.id} value={c.id}>{c.label}</option>
                 ))}
               </select>
-
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="px-2.5 py-1 rounded-lg bg-surface border border-solid border-line text-muted hover:text-ink hover:bg-raised text-xs font-semibold transition cursor-pointer"
-              >
-                Reset
-              </button>
             </div>
           </div>
 
@@ -692,7 +695,7 @@ export default function ComplaintManagementModule({
       {viewMode === 'pipeline' && (
         <div
           style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(260px, 1fr))` }}
-          className="grid gap-2.5 overflow-x-auto pb-2 min-h-[420px]"
+          className="grid gap-2.5 overflow-x-auto no-scrollbar pb-2 min-h-[420px]"
         >
           {stages.map(st => {
             const columnTickets = filteredTickets.filter(t => resolveTicketStage(t).id === st.id);
@@ -752,7 +755,8 @@ export default function ComplaintManagementModule({
                         >
                           {/* Ticket Number & Urgency */}
                           <div className="flex justify-between items-center gap-1.5">
-                            <span className="text-[0.78rem] font-extrabold text-accent tabular-nums">
+                            <MobileCopyId value={ticket.ticket_number} prefix="#" className="md:hidden text-accent" />
+                            <span className="hidden md:inline text-[0.78rem] font-extrabold text-accent tabular-nums">
                               #{ticket.ticket_number}
                             </span>
 
@@ -859,7 +863,10 @@ export default function ComplaintManagementModule({
                     return (
                       <tr key={ticket.id} className="border-0 border-b border-solid border-line hover:bg-raised/50 transition-colors">
                         <td className="px-3 py-2">
-                          <strong className="text-accent tabular-nums">#{ticket.ticket_number}</strong>
+                          <div className="md:hidden mb-0.5">
+                            <MobileCopyId value={ticket.ticket_number} prefix="#" className="text-accent" />
+                          </div>
+                          <strong className="hidden md:inline text-accent tabular-nums">#{ticket.ticket_number}</strong>
                           <div className="text-[0.72rem] text-muted tabular-nums">
                             {formatIST(ticket.created_at)}
                           </div>

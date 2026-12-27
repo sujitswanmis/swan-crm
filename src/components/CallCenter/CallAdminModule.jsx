@@ -1049,7 +1049,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
               className="m-0 min-h-0 w-full min-w-0 border-0 bg-transparent p-0 text-[0.82rem] leading-[1.3] text-view-text shadow-none outline-none"
             />
           </div>
-          <div data-endpoint-actions>
+          <div data-endpoint-actions className="max-md:flex-nowrap! max-md:overflow-x-auto max-md:whitespace-nowrap no-scrollbar">
             <button
               disabled={!verified || loading || savingPassword}
               onClick={() => {
@@ -1061,7 +1061,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                 setCreateError('');
                 setShowCreateModal(true);
               }}
-              className={`flex h-[38px] items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 px-3 text-[0.85rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(37,99,235,0.2)] transition-colors ${
+              className={`flex shrink-0 h-[38px] items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 px-3 text-[0.85rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(37,99,235,0.2)] transition-colors ${
                 isQuotaReached
                   ? 'cursor-not-allowed bg-[#94a3b8]'
                   : 'cursor-pointer bg-[var(--spc-view-action,var(--accent-color))] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]'
@@ -1073,11 +1073,11 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
             <button
               disabled={loading}
               onClick={fetchEndpoints}
-              className="flex h-[38px] cursor-pointer items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 bg-view-raised px-3 text-[0.85rem] font-medium text-view-text hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex shrink-0 h-[38px] cursor-pointer items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 bg-view-raised px-3 text-[0.85rem] font-medium text-view-text hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
             </button>
-            <TableViewToggle view={endpointView} onChange={setEndpointView} style={{ marginLeft:'auto', height:38, boxSizing:'border-box' }} />
+            <TableViewToggle view={endpointView} onChange={setEndpointView} style={{ marginLeft:'auto', height:38, boxSizing:'border-box', flexShrink: 0 }} />
           </div>
         </div>
         {endpointError && <div role="alert" className="px-4 py-3 text-[var(--spc-view-danger)]">{endpointError}</div>}
@@ -1227,14 +1227,14 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
       {showCreateModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(15,23,42,0.6)] p-4 backdrop-blur-[4px]">
           <div className="w-full max-w-[520px] overflow-hidden rounded-[14px] border border-solid border-view-border bg-view-surface shadow-[0_20px_25px_-5px_rgba(0,0,0,0.2)]">
-            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border px-6 py-5">
+            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border px-4 md:px-6 py-4 md:py-5">
               <div className="flex items-center gap-[0.6rem]">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--spc-view-info-bg)]">
                   <Server size={18} color="#2563eb" />
                 </div>
                 <div>
-                  <h3 className="m-0 text-[1.05rem] font-bold text-view-text">Create Plivo SIP Endpoint</h3>
-                  <p className="m-0 text-[0.75rem] text-view-muted">Creates live endpoint on Plivo API instantly</p>
+                  <h3 className="m-0 text-[15px] md:text-[1.05rem] font-bold text-view-text">Create Plivo SIP Endpoint</h3>
+                  <p className="hidden md:block m-0 text-[0.75rem] text-view-muted">Creates live endpoint on Plivo API instantly</p>
                 </div>
               </div>
               <button
@@ -1245,7 +1245,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
               </button>
             </div>
 
-            <form onSubmit={handleCreateEndpoint} className="flex flex-col gap-[1.1rem] p-6">
+            <form onSubmit={handleCreateEndpoint} className="flex flex-col gap-[1.1rem] p-4 md:p-6">
               {createError && (
                 <div className="flex items-center gap-2 rounded-lg border border-solid border-[var(--spc-view-danger-border)] bg-[var(--spc-view-danger-bg)] px-4 py-3 text-[0.82rem] text-[var(--spc-view-danger)]">
                   <AlertCircle size={16} />
@@ -1768,20 +1768,20 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
       {/* Controls */}
       <div data-admin-bar data-call-toolbar="logs">
         {/* Source Switcher */}
-        <div className="flex rounded-lg bg-view-raised p-1">
+        <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar rounded-lg bg-view-raised p-1">
           {[{v:'db',l:'DB Records'},{v:'plivo',l:'Plivo CDR'}].map(opt => (
             <button key={opt.v} aria-pressed={source === opt.v} onClick={() => {
               if (source === opt.v) return;
               setSource(opt.v); setPage(0); setCalls([]); setCdr(null); setSyncError(''); setLogsError(''); setTotal(0); setLoading(true);
             }}
-              className={`cursor-pointer rounded-md border-0 px-[10px] py-[7px] text-[0.82rem] font-semibold transition-all ${source === opt.v ? 'bg-view-surface text-view-text shadow-[0_1px_3px_rgba(0,0,0,0.1)]' : 'bg-transparent text-view-muted hover:text-view-text'}`}>
+              className={`shrink-0 whitespace-nowrap cursor-pointer rounded-md border-0 px-[10px] py-[7px] text-[0.82rem] font-semibold transition-all ${source === opt.v ? 'bg-view-surface text-view-text shadow-[0_1px_3px_rgba(0,0,0,0.1)]' : 'bg-transparent text-view-muted hover:text-view-text'}`}>
               {opt.l}
             </button>
           ))}
         </div>
 
         {/* Search Input */}
-        <div className="relative min-w-0 flex-[1_1_160px]">
+        <div className="relative min-w-0 w-full sm:w-auto flex-[1_1_160px]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-view-muted" />
           <input
             type="search" aria-label="Search calls" placeholder="Search calls…"
@@ -1959,7 +1959,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.created_at)}</td>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.72rem] text-view-muted" title={c.agent_call_uuid}>{c.agent_call_uuid || '—'}</td>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.85rem] font-semibold">{c.call_agents?.display_name || '—'}</td>
-                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.customer_number || '—'}</td>
+                      <td className="box-border break-all md:overflow-hidden md:text-ellipsis md:whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.customer_number || '—'}</td>
                       <td className="box-border whitespace-nowrap px-[10px] py-[8px]">{directionBadge(c.direction || 'outbound')}</td>
                       <td className="box-border whitespace-nowrap px-[10px] py-[8px]">{callStatusBadge(c.status)}</td>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.start_time)}</td>
@@ -2000,8 +2000,8 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                     <tr key={rowKey} className={`border-0 border-b border-solid border-view-border ${i % 2 === 0 ? 'bg-view-surface' : 'bg-view-canvas'}`}>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] text-view-muted tabular-nums">{fmtDate(c.initiation_time || c.end_time)}</td>
                       <td className="box-border px-[10px] py-[8px] font-mono text-[0.78rem] [overflow-wrap:anywhere]">{c.call_uuid || '—'}</td>
-                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.from_number || '—'}</td>
-                      <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.to_number || '—'}</td>
+                      <td className="box-border break-all md:overflow-hidden md:text-ellipsis md:whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.from_number || '—'}</td>
+                      <td className="box-border break-all md:overflow-hidden md:text-ellipsis md:whitespace-nowrap px-[10px] py-[8px] font-mono text-[0.82rem] tabular-nums">{c.to_number || '—'}</td>
                       <td className="box-border whitespace-nowrap px-[10px] py-[8px]">{directionBadge(c.call_direction)}</td>
                       <td className="box-border whitespace-nowrap px-[10px] py-[8px] text-[0.82rem] tabular-nums">{fmtDur(c.call_duration)}</td>
                       <td className="box-border overflow-hidden text-ellipsis whitespace-nowrap px-[10px] py-[8px] text-[0.8rem] text-[var(--spc-view-danger)]">{c.hangup_cause_name || '—'}</td>
@@ -2026,9 +2026,9 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-[rgba(15,23,42,0.65)] p-4 backdrop-blur-[4px]">
           <div className="w-[520px] max-w-full overflow-hidden rounded-[16px] border border-solid border-view-border bg-view-surface shadow-[0_20px_40px_rgba(0,0,0,0.2)]">
             {/* Header */}
-            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border bg-view-canvas px-5 py-4">
+            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border bg-view-canvas px-4 md:px-5 py-3.5 md:py-4">
               <div>
-                <h3 className="m-0 text-[1rem] font-bold text-view-text">
+                <h3 className="m-0 text-[15px] md:text-[1rem] font-bold text-view-text">
                   Select Download Speed (Parallel Streams)
                 </h3>
                 <p className="m-0 mt-[0.2rem] text-[0.78rem] text-view-muted">
@@ -2044,7 +2044,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
             </div>
 
             {/* Options Body */}
-            <div className="flex flex-col gap-[0.7rem] p-5">
+            <div className="flex flex-col gap-[0.7rem] p-4 md:p-5">
               {[
                 { id: '1', label: 'Single File (1x Slow Speed 1Mbps)' },
                 { id: '5', label: '5 Files Parallel (5x Faster Mobile Data Speed 5Mbps)' },
@@ -2091,7 +2091,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
             </div>
 
             {/* Footer */}
-            <div className="flex justify-end gap-3 border-0 border-t border-solid border-view-border bg-view-canvas px-5 py-[0.85rem]">
+            <div className="flex flex-wrap justify-end gap-2 md:gap-3 border-0 border-t border-solid border-view-border bg-view-canvas px-4 md:px-5 py-[0.85rem]">
               <button
                 onClick={() => setShowSpeedModal(false)}
                 className="cursor-pointer rounded-md border border-solid border-view-border bg-view-surface px-4 py-2 text-[0.85rem] font-semibold text-view-muted hover:bg-view-raised"
@@ -2726,8 +2726,8 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
 
       {/* Filter & Search Bar */}
       <div data-admin-bar>
-        <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3">
-          <div className="relative w-full max-w-[360px]">
+        <div className="flex min-w-0 w-full md:w-auto flex-[1_1_240px] items-center gap-3">
+          <div className="relative w-full md:max-w-[360px]">
             <Search size={16} color="#94a3b8" className="pointer-events-none absolute left-[10px] top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -2738,11 +2738,11 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full md:w-auto flex-wrap items-center gap-2 md:gap-3">
           <select aria-label="Telephony mode"
             value={filterMode}
             onChange={e => { setFilterMode(e.target.value); setPage(0); }}
-            className="box-border rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
+            className="box-border w-full sm:w-auto min-w-0 rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
           >
             <option value="all">All Telephony Modes</option>
             <option value="managed">Managed Platform</option>
@@ -2751,13 +2751,13 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
           <select aria-label="Tenant status"
             value={filterStatus}
             onChange={e => { setFilterStatus(e.target.value); setPage(0); }}
-            className="box-border rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
+            className="box-border w-full sm:w-auto min-w-0 rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
           >
             <option value="all">All Statuses</option>
             <option value="ACTIVE">Active</option>
             <option value="TRIAL">Trial</option>
           </select>
-          <button type="button" onClick={fetchAllTenantsTelephony} data-refresh-tenants className="border border-solid border-view-border">
+          <button type="button" onClick={fetchAllTenantsTelephony} data-refresh-tenants className="w-full sm:w-auto justify-center border border-solid border-view-border">
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
         </div>
@@ -2992,9 +2992,9 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[rgba(15,23,42,0.65)] p-4 backdrop-blur-[4px]">
           <div className="flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-y-auto rounded-[14px] border border-solid border-view-border bg-view-surface shadow-[0_20px_25px_-5px_rgba(0,0,0,0.2)]">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border px-6 py-5">
+            <div className="flex items-center justify-between border-0 border-b border-solid border-view-border px-4 md:px-6 py-4 md:py-5">
               <div>
-                <h3 className="m-0 flex items-center gap-2 text-[1.1rem] font-extrabold text-view-text">
+                <h3 className="m-0 flex items-center gap-2 text-[15px] md:text-[1.1rem] font-extrabold text-view-text">
                   <Globe size={18} color="#2563eb" /> Edit Telephony &amp; Seats
                 </h3>
                 <p className="m-0 mt-1 text-[0.82rem] text-view-muted">
@@ -3010,9 +3010,9 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveEdit} className="flex flex-col gap-5 p-6">
+            <form onSubmit={handleSaveEdit} className="flex flex-col gap-4 md:gap-5 p-4 md:p-6">
               {/* Plivo Live Wallet Credits Banner */}
-              <div className="flex items-center justify-between rounded-lg border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-4 py-[0.85rem]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-3.5 md:px-4 py-[0.75rem] md:py-[0.85rem]">
                 <div className="flex items-center gap-[0.6rem]">
                   <span className="text-[1.3rem]">💰</span>
                   <div>
@@ -3176,7 +3176,7 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
               </div>
 
               {/* Modal Action Buttons */}
-              <div className="mt-2 flex items-center justify-between border-0 border-t border-solid border-view-border pt-4">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2.5 md:gap-3 border-0 border-t border-solid border-view-border pt-4">
                 <button
                   type="button"
                   onClick={() => handleTestConnection(editForm.plivoAuthId, editForm.plivoAuthToken, editingTenant)}
@@ -3222,11 +3222,11 @@ function TabTelephonyGateway({ userCompany = '', tenantId = null, onRefresh = nu
       {isMasterAdmin && (
         <div data-admin-bar>
           <h2 className="m-0"><ShieldCheck size={17} /> Master admin</h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setViewMode('all_tenants')}
-              className={`flex cursor-pointer items-center gap-[0.4rem] rounded-[7px] border-solid px-[0.95rem] py-[0.45rem] text-[0.82rem] ${
+              className={`flex shrink-0 whitespace-nowrap cursor-pointer items-center gap-[0.4rem] rounded-[7px] border-solid px-[0.95rem] py-[0.45rem] text-[0.82rem] ${
                 viewMode === 'all_tenants'
                   ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] font-bold text-[var(--spc-view-info)]'
                   : 'border border-view-border bg-view-surface font-medium text-view-muted hover:bg-view-canvas'
@@ -3237,7 +3237,7 @@ function TabTelephonyGateway({ userCompany = '', tenantId = null, onRefresh = nu
             <button
               type="button"
               onClick={() => setViewMode('single_workspace')}
-              className={`flex cursor-pointer items-center gap-[0.4rem] rounded-[7px] border-solid px-[0.95rem] py-[0.45rem] text-[0.82rem] ${
+              className={`flex shrink-0 whitespace-nowrap cursor-pointer items-center gap-[0.4rem] rounded-[7px] border-solid px-[0.95rem] py-[0.45rem] text-[0.82rem] ${
                 viewMode === 'single_workspace'
                   ? 'border-2 border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] font-bold text-[var(--spc-view-info)]'
                   : 'border border-view-border bg-view-surface font-medium text-view-muted hover:bg-view-canvas'
@@ -3672,7 +3672,7 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
         <h3 className="m-0 mb-2! flex items-center gap-2 text-[1rem]! font-bold text-view-text">
           <ArrowRight size={18} color="#3b82f6" /> Live Inbound Call Routing Flow
         </h3>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2">
           {[
             { label:'Customer Dials +918035340622', cls:'bg-[#3b82f6]/10 border-[#3b82f6]/25 text-[#3b82f6]' },
             { label:'CRM Lead Lookup (Name & Company)', cls:'bg-[#0891b2]/10 border-[#0891b2]/25 text-[#0891b2]' },
@@ -3681,10 +3681,10 @@ function TabSettings({ agents = [], userCompany = '', tenantId = null }) {
             { label:`Fallback Mobile: ${defaultForward || '+91XXXXXXXXXX'}`, cls:'bg-[#ef4444]/10 border-[#ef4444]/25 text-[#ef4444]' },
           ].map((step, i, arr) => (
             <React.Fragment key={step.label}>
-              <div className={`rounded-lg border border-solid px-4 py-2 text-[0.8rem] font-semibold ${step.cls}`}>
+              <div className={`shrink-0 whitespace-nowrap rounded-lg border border-solid px-3 md:px-4 py-2 text-[0.8rem] font-semibold ${step.cls}`}>
                 {i+1}. {step.label}
               </div>
-              {i < arr.length-1 && <ChevronRight size={16} color="#94a3b8" />}
+              {i < arr.length-1 && <ChevronRight size={16} color="#94a3b8" className="shrink-0" />}
             </React.Fragment>
           ))}
         </div>
@@ -3863,7 +3863,7 @@ function CallAdminPage({
 
   return (
     <div className={`${adminClass} flex h-full min-w-0 flex-col bg-view-canvas`} data-spc-module-theme>
-      <nav aria-label="Call admin" data-admin-nav>
+      <nav aria-label="Call admin" data-admin-nav className="no-scrollbar whitespace-nowrap">
         <h1 data-admin-heading className="m-0">Call Center Administration</h1>
         {visibleTabs.map(tab => {
           const Icon = tab.icon;
@@ -3874,7 +3874,7 @@ function CallAdminPage({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => handleTabClick(tab.id)}
               type="button"
-              className="border-0"
+              className="border-0 shrink-0 whitespace-nowrap"
             >
               <Icon size={16} />
               {tab.label}
