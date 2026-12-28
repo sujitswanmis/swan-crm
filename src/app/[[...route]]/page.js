@@ -9,6 +9,16 @@ import {
   normalizeThemePreferences,
   parseThemePrefsCookie,
 } from '@/config/crmTheme';
+import {
+  consumeImpersonateLaunchToken,
+  createImpersonateSessionToken,
+  verifyImpersonateSessionToken,
+} from '@/lib/impersonateStore';
+import {
+  assertCanManageTargetUser,
+  isMasterAdminRole,
+  resolveUserTenantId,
+} from '@/lib/serverAuthGuard';
 
 // Next.js config to ensure this page stays dynamic (always fetches latest data)
 export const dynamic = 'force-dynamic';
@@ -17,6 +27,8 @@ export default async function Home({ params, searchParams }) {
   const resolvedParams = await params;
   const resolvedSearchParams = await searchParams;
   const route = resolvedParams?.route;
+  const impToken = resolvedSearchParams?.imp_token;
+  const impSession = resolvedSearchParams?.imp_session;
   const viewAsUserId = resolvedSearchParams?.view_as || resolvedSearchParams?.impersonate;
 
   let initialTheme = 'default';
@@ -72,6 +84,14 @@ export default async function Home({ params, searchParams }) {
   const isMasterAdminEmail = userEmailLower === 'supujacreations@gmail.com';
   const callerRole = isMasterAdminEmail ? 'Admin' : (roleData?.role || 'agent');
   const isAdmin = isMasterAdminEmail || callerRole === 'admin' || callerRole === 'Admin';
+  const isCallerMaster = isMasterAdminEmail || isMasterAdminRole(user, roleData);
+  const actorForGuard = {
+    user,
+    roleRow: roleData,
+    isMaster: isCallerMaster,
+    isAdmin: isCallerMaster || isAdmin,
+    tenantId: resolveUserTenantId(roleData, user.email),
+  };
 
   if (callerRole === 'customer') {
     redirect('/chat');
@@ -80,9 +100,71 @@ export default async function Home({ params, searchParams }) {
   let effectiveRoleData = roleData;
   let isImpersonating = false;
   let impersonatorAdmin = null;
+  let impersonationSessionToken = null;
 
-  // If Admin requested to view as another user (Tab-Isolated Preview)
-  if (viewAsUserId && isAdmin) {
+  if (impToken) {
+    if (!actorForGuard.isAdmin) {
+      redirect('/auth/impersonate/expired?reason=invalid');
+    }
+    const consumed = await consumeImpersonateLaunchToken(adminClient, impToken, {
+      currentAdminId: user.id,
+      adminEmail: user.email,
+      adminName: roleData?.emp_name || user.email,
+    });
+    if (!consumed.valid) {
+      redirect(`/auth/impersonate/expired?reason=${consumed.reason || 'expired'}`);
+    }
+    const { data: targetRoleData } = await adminClient
+      .from('user_roles')
+      .select('*')
+      .eq('user_id', consumed.targetUserId)
+      .maybeSingle();
+
+    if (!targetRoleData) {
+      redirect('/auth/impersonate/expired?reason=invalid');
+    }
+    try {
+      assertCanManageTargetUser(actorForGuard, targetRoleData, { allowCustomer: false });
+    } catch {
+      redirect('/auth/impersonate/expired?reason=invalid');
+    }
+
+    effectiveRoleData = targetRoleData;
+    isImpersonating = true;
+    impersonatorAdmin = roleData?.emp_name || user.email;
+    impersonationSessionToken = createImpersonateSessionToken({
+      adminId: user.id,
+      targetUserId: targetRoleData.user_id,
+    }).token;
+  } else if (impSession) {
+    if (!actorForGuard.isAdmin) {
+      redirect('/auth/impersonate/expired?reason=invalid');
+    }
+    const verified = verifyImpersonateSessionToken(impSession, user.id);
+    if (!verified.valid) {
+      redirect(`/auth/impersonate/expired?reason=${verified.reason || 'expired'}`);
+    }
+    const { data: targetRoleData } = await adminClient
+      .from('user_roles')
+      .select('*')
+      .eq('user_id', verified.targetUserId)
+      .maybeSingle();
+
+    if (!targetRoleData) {
+      redirect('/auth/impersonate/expired?reason=invalid');
+    }
+    try {
+      assertCanManageTargetUser(actorForGuard, targetRoleData, { allowCustomer: false });
+    } catch {
+      redirect('/auth/impersonate/expired?reason=invalid');
+    }
+
+    effectiveRoleData = targetRoleData;
+    isImpersonating = true;
+    impersonatorAdmin = roleData?.emp_name || user.email;
+    impersonationSessionToken = impSession;
+  } else if (viewAsUserId && actorForGuard.isAdmin) {
+    // Legacy backward-compatibility with hardened guard + immediate upgrade to imp_session
     const { data: targetRoleData } = await adminClient
       .from('user_roles')
       .select('*')
@@ -90,9 +172,16 @@ export default async function Home({ params, searchParams }) {
       .maybeSingle();
 
     if (targetRoleData) {
-      effectiveRoleData = targetRoleData;
-      isImpersonating = true;
-      impersonatorAdmin = roleData?.emp_name || user.email;
+      try {
+        assertCanManageTargetUser(actorForGuard, targetRoleData, { allowCustomer: false });
+        effectiveRoleData = targetRoleData;
+        isImpersonating = true;
+        impersonatorAdmin = roleData?.emp_name || user.email;
+        impersonationSessionToken = createImpersonateSessionToken({
+          adminId: user.id,
+          targetUserId: targetRoleData.user_id,
+        }).token;
+      } catch {}
     }
   }
 
@@ -101,11 +190,17 @@ export default async function Home({ params, searchParams }) {
   const canImportExport = isMasterAdminUser || userRole === 'admin' || userRole === 'Admin' || effectiveRoleData?.can_import_export;
   const canRead = isMasterAdminUser || userRole === 'admin' || userRole === 'Admin' || effectiveRoleData?.can_read !== false;
   const canWrite = isMasterAdminUser || userRole === 'admin' || userRole === 'Admin' || effectiveRoleData?.can_write !== false;
+  const effectiveEmailLower = String(
+    effectiveRoleData?.email ||
+    effectiveRoleData?.emp_official_mail_id ||
+    (isImpersonating ? '' : user.email) ||
+    ''
+  ).toLowerCase().trim();
   let userTenantId = effectiveRoleData?.tenant_id;
   const compLower = String(effectiveRoleData?.company || '').toLowerCase().trim();
-  if (compLower.includes('supuja') || userEmailLower.includes('supuja')) {
+  if (compLower.includes('supuja') || effectiveEmailLower.includes('supuja')) {
     userTenantId = '0a37b8e8-1c28-4e19-8891-951fc3f8f8af';
-  } else if (compLower.includes('testing') || userEmailLower.includes('testing') || userEmailLower === 'sujitswanmis@gmail.com') {
+  } else if (compLower.includes('testing') || effectiveEmailLower.includes('testing') || effectiveEmailLower === 'sujitswanmis@gmail.com') {
     userTenantId = '922d3e72-6588-457f-a562-4f1bdbf10d98';
   } else if (!userTenantId) {
     userTenantId = '00000000-0000-0000-0000-000000000001';
@@ -140,9 +235,9 @@ export default async function Home({ params, searchParams }) {
   const isApproved = isMasterAdminUser || effectiveRoleData?.is_approved;
   let userCompany = effectiveRoleData?.company || '';
   if (!userCompany || userCompany.toLowerCase() === 'default') {
-    if (userTenantId === '0a37b8e8-1c28-4e19-8891-951fc3f8f8af' || userEmailLower.includes('supuja')) {
+    if (userTenantId === '0a37b8e8-1c28-4e19-8891-951fc3f8f8af' || effectiveEmailLower.includes('supuja')) {
       userCompany = 'SuPuja Creations';
-    } else if (userTenantId === '922d3e72-6588-457f-a562-4f1bdbf10d98' || userEmailLower.includes('testing')) {
+    } else if (userTenantId === '922d3e72-6588-457f-a562-4f1bdbf10d98' || effectiveEmailLower.includes('testing')) {
       userCompany = 'Testing New Swan Group';
     } else {
       userCompany = 'New Swan Group';
@@ -201,6 +296,7 @@ export default async function Home({ params, searchParams }) {
           isImpersonating={isImpersonating}
           impersonatorAdmin={impersonatorAdmin}
           impersonatedUser={isImpersonating ? effectiveRoleData : null}
+          impersonationSessionToken={impersonationSessionToken}
           initialRoute={Array.isArray(route) ? route.join('/') : (route || '')}
           initialSearchParams={resolvedSearchParams}
           initialTheme={isImpersonating ? initialTheme : resolvedInitialTheme}

@@ -27,6 +27,19 @@ export function checkIsMasterAdmin(moduleAccess, userRole, userEmail = '') {
   );
 }
 
+const VALID_PREVIEW_PLATFORMS = new Set(['all', 'web', 'windows', 'android', 'ios']);
+const IMPERSONATE_PREVIEW_GLOBAL_KEY = '__CRM_IMPERSONATE_PREVIEW_PLATFORM__';
+
+export function setImpersonatePreviewPlatform(platformKey = null) {
+  if (typeof window === 'undefined') return;
+  const norm = platformKey ? String(platformKey).trim().toLowerCase() : '';
+  if (VALID_PREVIEW_PLATFORMS.has(norm)) {
+    window[IMPERSONATE_PREVIEW_GLOBAL_KEY] = norm;
+  } else {
+    delete window[IMPERSONATE_PREVIEW_GLOBAL_KEY];
+  }
+}
+
 export function getActiveClientPlatformKey(platformOverride = null) {
   if (platformOverride) {
     const raw = String(platformOverride).trim().toLowerCase();
@@ -37,6 +50,10 @@ export function getActiveClientPlatformKey(platformOverride = null) {
     return 'web';
   }
   if (typeof window === 'undefined') return 'all';
+  const previewOverride = window[IMPERSONATE_PREVIEW_GLOBAL_KEY];
+  if (previewOverride && VALID_PREVIEW_PLATFORMS.has(previewOverride)) {
+    return previewOverride;
+  }
   try {
     const detected = detectClientPlatform();
     if (detected?.platform === PLATFORM_LABELS.ANDROID_APP) return 'android';

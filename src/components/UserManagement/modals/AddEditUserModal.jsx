@@ -349,7 +349,7 @@ function buildInitialFormData(user, departments, tenantId, currentUserCompany) {
       emp_designation: user.emp_designation || '',
       role: user.role || 'agent',
       role_template_id: user.module_access?.role_template_id || '',
-      role_preset_key: user.module_access?.role_preset_key || (user.role?.toLowerCase() === 'admin' ? 'admin' : (user.role?.toLowerCase() === 'crm' ? 'crm' : (user.role?.toLowerCase() === 'telecaller' ? 'telecaller' : ''))),
+      role_preset_key: user.module_access?.role_preset_key || (user.module_access?.is_custom_access === true ? '' : (user.role?.toLowerCase() === 'admin' ? 'admin' : (user.role?.toLowerCase() === 'crm' ? 'crm' : (user.role?.toLowerCase() === 'telecaller' ? 'telecaller' : '')))),
       company: initCompany,
       branch_name: user.branch_name || (user.module_access?.branch_name) || '',
       ...branchArrays,
@@ -1322,7 +1322,7 @@ export default function AddEditUserModal({
                           handleChange('role_preset_key', pKey);
                           const systemRoleMap = {
                             admin: 'Admin',
-                            crm: 'Admin',
+                            crm: 'agent',
                             telecaller: 'agent',
                             sales_coordinator: 'Sales',
                             process_coordinator: 'Supervisor',

@@ -1,0 +1,13 @@
+import {
+  USER_GUIDE_CATEGORIES,
+  ROLE_QUICK_START_FLOWS,
+  CORE_GUIDE_MODULES,
+} from './userGuideDataCore';
+import { OPS_GUIDE_MODULES } from './userGuideDataOps';
+
+export { USER_GUIDE_CATEGORIES, ROLE_QUICK_START_FLOWS };
+
+export const USER_GUIDE_MODULES = [
+  ...CORE_GUIDE_MODULES,
+  ...OPS_GUIDE_MODULES,
+];

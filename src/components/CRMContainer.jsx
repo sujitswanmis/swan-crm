@@ -62,7 +62,8 @@ import {
   getActiveClientPlatformKey,
   checkIsMasterAdmin,
   checkIsAdminRole,
-  PLATFORM_ACCESS_OPTIONS
+  PLATFORM_ACCESS_OPTIONS,
+  setImpersonatePreviewPlatform
 } from '@/utils/permissionUtils';
 import { sameLeadList } from '@/utils/sameLeadList';
 import { getReportingTeam, getLeadAssignees, isLeadInAssignmentScope, getLeadStageKey, getLeadStageAccess } from '@/utils/reportingHierarchy';
@@ -380,9 +381,9 @@ const ModuleComingSoonCard = React.memo(function ModuleComingSoonCard({ icon: Ic
   );
 });
 
-export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '', userEmail = '') {
+export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '', userEmail = '', platformKey = null) {
   if (checkIsMasterAdmin(moduleAccess, userRole, userEmail)) return true;
-  if (!isUserPlatformAllowed(moduleAccess, userRole, null, userEmail)) return false;
+  if (!isUserPlatformAllowed(moduleAccess, userRole, platformKey, userEmail)) return false;
 
   const baseId = typeof tabId === 'string' && (tabId.startsWith('party/') || tabId.startsWith('party_'))
     ? 'party'
@@ -410,11 +411,11 @@ export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '
   return modKeys.some(k => {
     const entry = moduleAccess?.[k];
     if (!entry || typeof entry !== 'object') return true;
-    return isPlatformEntryAllowed(entry.platforms);
+    return isPlatformEntryAllowed(entry.platforms, null, platformKey);
   });
 }
 
-export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEntitlements = null, tenantId = null, userEmail = '') {
+export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEntitlements = null, tenantId = null, userEmail = '', platformKey = null) {
   const activeEntitlements = tenantEntitlements || moduleAccess?._tenantEntitlements || null;
   const activeTenantId = tenantId || moduleAccess?._tenantId || null;
 
@@ -429,14 +430,14 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
   }
 
   // 2b. Device Platform Gate (Layer 1 Global + Layer 2 Per-Module)
-  if (!isModuleVisibleOnPlatform(tabId, moduleAccess, userRole, userEmail)) {
+  if (!isModuleVisibleOnPlatform(tabId, moduleAccess, userRole, userEmail, platformKey)) {
     return false;
   }
 
   // Home Workspace is available to all authenticated employees
   if (tabId === 'home') return true;
   if (tabId === 'call_contacts') {
-    return getModulePermissions(moduleAccess, userRole, 'call_contacts').view;
+    return getModulePermissions(moduleAccess, userRole, 'call_contacts', platformKey).view;
   }
 
   const isAdmin = checkIsAdminRole(userRole);
@@ -447,7 +448,7 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
   if (tabId === 'ai') return moduleAccess['ai']?.view === true || moduleAccess['new_swan_ai']?.view === true;
   if (tabId === 'callcenter') return moduleAccess['callcenter']?.view === true;
   if (tabId === 'registration') return moduleAccess['registration']?.view === true;
-  if (tabId === 'report') return moduleAccess['report']?.view === true || getSubItemPermissions(moduleAccess, userRole, 'registration', 'report').view === true;
+  if (tabId === 'report') return moduleAccess['report']?.view === true || getSubItemPermissions(moduleAccess, userRole, 'registration', 'report', platformKey).view === true;
   if (tabId === 'leads') return moduleAccess['leads']?.view === true;
   if (tabId === 'orders') return moduleAccess['orders']?.view === true;
   if (tabId === 'mrp') return moduleAccess['mrp']?.view === true;
@@ -896,6 +897,7 @@ export default function CRMContainer({
   isImpersonating = false,
   impersonatorAdmin = null,
   impersonatedUser = null,
+  impersonationSessionToken = null,
   initialRoute = '',
   initialSearchParams = null,
   initialTheme = 'default',
@@ -1024,7 +1026,6 @@ export default function CRMContainer({
   const checkPaidPlan = !isMasterAdmin && hasPaidPlanControls(effectiveTenantEntitlements);
   const planAllows = (id, sub) => !checkPaidPlan || planAllowsSubItem(effectiveTenantEntitlements, id, sub);
   const isCallingEntitled = isFeatureEntitled('callcenter', effectiveTenantEntitlements, effectiveTenantId);
-  const canOpenCallContacts = isCallingEntitled && isTabPermitted('call_contacts', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail);
 
   const hasLeadsAccess = isAdmin || 
     !!(moduleAccess?.['leads']?.view || 
@@ -1174,7 +1175,8 @@ export default function CRMContainer({
     if (typeof window !== 'undefined' && activeTab === 'home') {
       const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
       if (!path) {
-        window.history.replaceState(null, '', '/home');
+        const suffix = `${window.location.search || ''}${window.location.hash || ''}`;
+        window.history.replaceState(null, '', `/home${suffix}`);
       }
     }
   }, [activeTab]);
@@ -1820,6 +1822,48 @@ export default function CRMContainer({
   const [isSyncing, setIsSyncing] = useState(false);
   const [impersonationInfo, setImpersonationInfo] = useState(null);
   const [adminRestoreToken, setAdminRestoreToken] = useState(null);
+  const [impersonatePreviewPlatform, setImpersonatePreviewPlatformState] = useState(() => {
+    if (!isImpersonating) return null;
+    const allowedKeys = PLATFORM_ACCESS_OPTIONS
+      .filter((p) => isUserPlatformAllowed(initialModuleAccess, userRole, p.key, initialUserEmail))
+      .map((p) => p.key);
+    return allowedKeys.length === 1 ? allowedKeys[0] : 'all';
+  });
+
+  // Restore saved preview platform for this tab on mount and sync global override for permissionUtils
+  React.useLayoutEffect(() => {
+    if (typeof window === 'undefined' || !isImpersonating) {
+      setImpersonatePreviewPlatform(null);
+      return;
+    }
+    let next = impersonatePreviewPlatform || 'all';
+    try {
+      const saved = sessionStorage.getItem('crm_imp_preview_platform');
+      if (saved && ['all', 'web', 'windows', 'android', 'ios'].includes(saved)) {
+        next = saved;
+        if (saved !== impersonatePreviewPlatform) {
+          setImpersonatePreviewPlatformState(saved);
+        }
+      }
+    } catch (_e) {}
+    setImpersonatePreviewPlatform(next);
+    return () => {
+      setImpersonatePreviewPlatform(null);
+    };
+  }, [isImpersonating]);
+
+  if (typeof window !== 'undefined' && isImpersonating && isMounted) {
+    setImpersonatePreviewPlatform(impersonatePreviewPlatform || 'all');
+  }
+
+  const handleSelectImpersonatePlatform = (nextPlatform) => {
+    const normalized = ['all', 'web', 'windows', 'android', 'ios'].includes(nextPlatform) ? nextPlatform : 'all';
+    setImpersonatePreviewPlatform(normalized);
+    setImpersonatePreviewPlatformState(normalized);
+    try {
+      sessionStorage.setItem('crm_imp_preview_platform', normalized);
+    } catch (_e) {}
+  };
 
   // Live Field Visit Session Persistence & Global Indicator
   const [activeFieldVisit, setActiveFieldVisit] = useState(null);
@@ -1881,7 +1925,11 @@ export default function CRMContainer({
     try {
       if (typeof window !== 'undefined') {
         const search = new URLSearchParams(window.location.search);
-        const viewAs = search.get('view_as') || search.get('impersonate');
+        const viewAs =
+          search.get('view_as') ||
+          search.get('impersonate') ||
+          search.get('imp_session') ||
+          search.get('imp_token');
         if (viewAs || isImpersonating) {
           setImpersonationInfo({
             impersonated: true,
@@ -1916,16 +1964,79 @@ export default function CRMContainer({
     }
   }, [isImpersonating, userName, userRole, impersonatorAdmin]);
 
+  // Tab-isolated impersonation session persistence:
+  // Upgrades one-time imp_token -> imp_session in the URL and preserves it across pushState/replaceState
+  // strictly inside this impersonated tab so F5/Refresh never drops back to Admin.
+  React.useLayoutEffect(() => {
+    if (typeof window === 'undefined' || !isImpersonating || !impersonationSessionToken) return;
+
+    try {
+      sessionStorage.setItem('crm_imp_session_token', impersonationSessionToken);
+    } catch (_e) {}
+
+    const withImpSession = (rawUrl) => {
+      try {
+        const target = new URL(
+          rawUrl === undefined || rawUrl === null || rawUrl === '' ? window.location.href : String(rawUrl),
+          window.location.href
+        );
+        if (target.origin !== window.location.origin) return rawUrl;
+        const p = target.pathname || '/';
+        if (p.startsWith('/auth/') || p.startsWith('/login') || p.startsWith('/logout')) {
+          return rawUrl;
+        }
+        target.searchParams.delete('imp_token');
+        target.searchParams.delete('view_as');
+        target.searchParams.delete('impersonate');
+        target.searchParams.set('imp_session', impersonationSessionToken);
+        return `${target.pathname}${target.search}${target.hash}`;
+      } catch (_e) {
+        return rawUrl;
+      }
+    };
+
+    const origPushState = window.history.pushState.bind(window.history);
+    const origReplaceState = window.history.replaceState.bind(window.history);
+
+    const cleanPath = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '');
+    const initialTarget = cleanPath
+      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : `/home${window.location.search}${window.location.hash}`;
+    const normalizedInitial = withImpSession(initialTarget);
+    const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (normalizedInitial && normalizedInitial !== currentFull) {
+      origReplaceState(window.history.state, '', normalizedInitial);
+    }
+
+    window.history.pushState = function (state, unused, url) {
+      const nextUrl = url !== undefined && url !== null ? withImpSession(url) : url;
+      return origPushState(state, unused, nextUrl);
+    };
+
+    window.history.replaceState = function (state, unused, url) {
+      const nextUrl = url !== undefined && url !== null ? withImpSession(url) : url;
+      return origReplaceState(state, unused, nextUrl);
+    };
+
+    return () => {
+      window.history.pushState = origPushState;
+      window.history.replaceState = origReplaceState;
+    };
+  }, [isImpersonating, impersonationSessionToken]);
+
   const handleReturnToAdmin = () => {
     try {
       sessionStorage.removeItem('crm_impersonator');
+      sessionStorage.removeItem('crm_imp_session_token');
+      sessionStorage.removeItem('crm_imp_preview_platform');
     } catch (e) {}
+    setImpersonatePreviewPlatform(null);
     if (impersonationInfo?.isTabIsolated || isImpersonating) {
       if (window.opener) {
         window.close();
         return;
       }
-      window.location.href = '/';
+      window.location.href = '/home';
       return;
     }
     if (adminRestoreToken) {
@@ -1938,7 +2049,10 @@ export default function CRMContainer({
   const handleExitImpersonation = () => {
     try {
       sessionStorage.removeItem('crm_impersonator');
+      sessionStorage.removeItem('crm_imp_session_token');
+      sessionStorage.removeItem('crm_imp_preview_platform');
     } catch (e) {}
+    setImpersonatePreviewPlatform(null);
     window.location.href = '/auth/logout';
   };
   const [syncLoadedCount, setSyncLoadedCount] = useState(0);
@@ -2837,12 +2951,13 @@ export default function CRMContainer({
         
         // 1. Check if admin terminated this session FIRST
         // When in impersonation mode, the admin is actively viewing the employee view
-        const isImpersonating = typeof window !== 'undefined' && !!(
-          sessionStorage.getItem('crm_impersonator') || 
+        const isCurrentlyImpersonating = Boolean(isImpersonating) || (typeof window !== 'undefined' && !!(
+          sessionStorage.getItem('crm_impersonator') ||
+          sessionStorage.getItem('crm_imp_session_token') ||
           document.cookie.includes('crm_impersonator_info')
-        );
+        ));
 
-        if (!isImpersonating && typeof navigator !== 'undefined' && navigator.onLine) {
+        if (!isCurrentlyImpersonating && typeof navigator !== 'undefined' && navigator.onLine) {
           const validity = await checkSessionValidity(device);
           if (isMounted && validity && validity.valid === false && validity.forceLogout === true) {
             alert("Your session has been terminated by the administrator.");
@@ -2855,7 +2970,7 @@ export default function CRMContainer({
         // 2. Send heartbeat only if session is active
         if (typeof navigator !== 'undefined' && navigator.onLine) {
           const logRes = await logUserSession(device);
-          if (!isImpersonating && isMounted && logRes && logRes.valid === false && logRes.forceLogout === true) {
+          if (!isCurrentlyImpersonating && isMounted && logRes && logRes.valid === false && logRes.forceLogout === true) {
             alert("Your session has been terminated by the administrator.");
             await supabase.auth.signOut({ scope: 'local' });
             window.location.href = '/auth/logout?reason=force_logout';
@@ -7268,7 +7383,134 @@ export default function CRMContainer({
     setPendingMinimizedLead(current => current?.id === id ? null : current);
   };
 
-  if (isMounted && !isUserPlatformAllowed(moduleAccess, userRole, null, userEmail)) {
+  const ssrSafePlatformKey = isMounted ? (isImpersonating ? (impersonatePreviewPlatform || 'all') : null) : 'all';
+  const canShowSidebarModule = (modId, legacyAllowed = false) => {
+    if (checkPaidPlan && !isFeatureEntitled(modId, effectiveTenantEntitlements, effectiveTenantId)) return false;
+    if (isMounted && !isModuleVisibleOnPlatform(modId, moduleAccess, userRole, userEmail, ssrSafePlatformKey)) {
+      return false;
+    }
+    return Boolean(legacyAllowed);
+  };
+  const canShowExistingSettings = canShowSidebarModule('settings', userRole === 'admin' || userRole === 'Admin' || moduleAccess['settings']?.view || globalRolePermissions?.editSettings);
+  const canOpenCallingDesk = canShowSidebarModule('callcenter', isTabPermitted('callcenter', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail, ssrSafePlatformKey) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['callcenter']?.view);
+  const canOpenCallContacts = isCallingEntitled && isTabPermitted('call_contacts', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey);
+  const canOpenAiVoice = isTabPermitted('aicallcenter', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey);
+  const aiVoiceSubpages = canOpenAiVoice
+    ? AI_VOICE_SUBPAGES.filter(({ id }) => isMasterAdmin || getSubItemPermissions(moduleAccess, userRole, 'aicallcenter', id, ssrSafePlatformKey).view)
+    : [];
+  const aiVoiceRoute = resolveAiVoiceRoute(pathname, searchParams, aiVoiceSubpages);
+
+  const showAnalyticsModule = canShowSidebarModule('dashboard', userRole === 'admin' || userRole === 'Admin' || moduleAccess['analytics']?.view);
+  const showAiChatbotModule = canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail, ssrSafePlatformKey) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view);
+  const showCallCenterModule = Boolean(canOpenCallingDesk || canOpenCallContacts);
+  const showAiVoiceModule = aiVoiceSubpages.length > 0;
+  const showAttendanceModule = canShowSidebarModule('attendance', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['attendance']?.view === true);
+  const showChecklistModule = canShowSidebarModule('checklist', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['checklist']?.view === true);
+  const showDelegationModule = canShowSidebarModule('delegation', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['delegation']?.view === true);
+  const showTaskPlannerModule = canShowSidebarModule(
+    'task_planner',
+    isFeatureEntitled('task_planner', effectiveTenantEntitlements, effectiveTenantId) &&
+      ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('task_planner', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey))
+  );
+  const showFieldForceModule = canShowSidebarModule(
+    'field_force',
+    isFeatureEntitled('field_force', effectiveTenantEntitlements, effectiveTenantId) &&
+      ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('field_force', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey))
+  );
+  const hasWorkspaceModules = Boolean(
+    showAnalyticsModule ||
+    showAiChatbotModule ||
+    showCallCenterModule ||
+    showAiVoiceModule ||
+    showAttendanceModule ||
+    showChecklistModule ||
+    showDelegationModule ||
+    showTaskPlannerModule ||
+    showFieldForceModule
+  );
+  const activeSidebarCategory = getCategoryForTab(activeTab);
+
+  const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey)
+    ? ANALYTICS_CHANNEL_PAGES.filter(page =>
+        getSubItemPermissions(moduleAccess, userRole, 'analytics', page.id, ssrSafePlatformKey).view &&
+        (checkIsAdminRole(userRole) ||
+          moduleAccess?.analytics?.sub_items?.[page.id]?.view === true ||
+          (isTabPermitted(page.moduleId, moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey) &&
+            getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab, ssrSafePlatformKey).view)))
+    : [];
+  const selectedAnalyticsChannelPage = getAnalyticsChannelPage(dashboardSubTab);
+  const channelPlanPage = channelOpsSubTab === 'order_pipeline' ? orderPipelineStage :
+    channelOpsSubTab === 'complaints' ? complaintStageFilter : channelOpsSubTab;
+  const selectedPlanPages = {
+    dashboard: dashboardSubTab, leads: leadsFilterStage, recruiter: recruiterFilterStage,
+    attendance: attendanceSubTab, user_management_new: userManagementSubTab, party: partySubTab,
+    channel_ops: channelPlanPage, 'channel-operations': channelPlanPage, payroll: payrollSubTab,
+  };
+  const planPageBlocked = checkPaidPlan && !planAllows(activeTab, selectedPlanPages[activeTab]);
+  const activeAnalyticsChannelPage = activeTab === 'dashboard' ? selectedAnalyticsChannelPage : undefined;
+  const showAnalyticsChannelPage = allowedAnalyticsChannelPages.includes(activeAnalyticsChannelPage);
+  const heading = resolveShellHeading(activeTab, {
+    analytics: dashboardSubTab, saas_master: saasSubTab, config_master: configMasterSubTab,
+    calladmin: callAdminSubTab, aicallcenter: aiVoiceRoute?.tabId || aiVoiceSubpages[0]?.id,
+    attendance: attendanceSubTab, checklist: checklistSubTab, delegation: delegationSubTab,
+    task_planner: taskPlannerSubTab, field_force: fieldForceSubTab,
+    leads: leadsFilterStage === 'dashboard' ? 'lead_dashboard' : leadsFilterStage || 'all_leads',
+    party: partySubTab, channel_ops: channelOpsSubTab, recruiter: recruiterFilterStage,
+    finance_gst: financeGstSubTab, payroll: payrollSubTab, compliance_assets: complianceAssetsSubTab,
+    user_management_new: userManagementSubTab, workplace: workflowSubTab,
+    whatsapp_official: waOfficialSubTab, email_config: emailSubTab,
+    settings: currentSettingSubTab === INTEGRATION_PAGE.id ? activeIntegrationSubTab : currentSettingSubTab,
+  }, {
+    path: pathname || initialRoute, recruiterStages: recruiterPipelineStages, voicePages: aiVoiceSubpages,
+    orderStage: orderPipelineStage, complaintStage: complaintStageFilter,
+  });
+
+  // Track every page & sub-tab visit in Audit Logs (debounced, deduplicated, non-blocking)
+  const lastLoggedPageRef = useRef({ key: '', ts: 0 });
+  const recentPageLogTsRef = useRef(new Map());
+  useEffect(() => {
+    if (!isMounted || !userId || !activeTab) return;
+    if (isThemePreview) return;
+    if (userRole === 'customer' || (!isImpersonating && !isUserPlatformAllowed(moduleAccess, userRole, null, userEmail))) return;
+    const moduleId = String(heading?.id || activeTab || '').trim();
+    const pageTitle = String(heading?.page || activeTab || 'Dashboard').trim();
+    const subTitle = String(heading?.subpage || '').trim();
+    const pageKey = `${moduleId}::${pageTitle}::${subTitle}`;
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : String(pathname || initialRoute || '');
+
+    const timer = setTimeout(() => {
+      const now = Date.now();
+      if (lastLoggedPageRef.current.key === pageKey) return;
+      const lastSameTs = recentPageLogTsRef.current.get(pageKey) || 0;
+      if (now - lastSameTs < 15000) return;
+
+      lastLoggedPageRef.current = { key: pageKey, ts: now };
+      recentPageLogTsRef.current.set(pageKey, now);
+      if (recentPageLogTsRef.current.size > 100) {
+        const oldestKey = recentPageLogTsRef.current.keys().next().value;
+        if (oldestKey !== undefined) recentPageLogTsRef.current.delete(oldestKey);
+      }
+
+      const displayTarget = subTitle ? `${pageTitle} → ${subTitle}` : pageTitle;
+      const targetWithPath = currentPath ? `${displayTarget} (${currentPath})` : displayTarget;
+      logAuditAction({
+        action: 'Page Visit',
+        module: 'navigation',
+        target: targetWithPath
+      }).catch(() => {});
+    }, 2000);
+
+    return () => clearTimeout(timer);
+  }, [isMounted, userId, activeTab, heading?.id, heading?.page, heading?.subpage, pathname, initialRoute, isThemePreview, userRole, isImpersonating, moduleAccess, userEmail]);
+
+  const searchShortcut = isMounted && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+
+  const canManageSaaSBilling = !isMasterAdmin && ['admin', 'tenant_admin', 'superadmin'].includes(String(userRole || '').trim().toLowerCase());
+  const enableTableFormatting = !(activeTab === 'field_force' && fieldForceSubTab === 'live_radar');
+  const allowExpiredBilling = Boolean(canManageSaaSBilling && expiredBillingView && activeTab === 'settings' && currentSettingSubTab === 'subscription_billing');
+  const showCompactSidebarBar = isSidebarScrolled && (!isSidebarCollapsed || isSidebarOpen);
+
+  if (!isImpersonating && isMounted && !isUserPlatformAllowed(moduleAccess, userRole, null, userEmail)) {
     const currentPlatKey = getActiveClientPlatformKey();
     const currentPlatMeta = PLATFORM_ACCESS_OPTIONS.find(p => p.key === currentPlatKey) || PLATFORM_ACCESS_OPTIONS[0];
     const allowedPlatList = PLATFORM_ACCESS_OPTIONS.filter(p => !moduleAccess?.allowed_platforms || moduleAccess.allowed_platforms[p.key] !== false);
@@ -7337,131 +7579,6 @@ export default function CRMContainer({
       </div>
     );
   }
-
-  const ssrSafePlatformKey = isMounted ? null : 'all';
-  const canShowSidebarModule = (modId, legacyAllowed = false) => {
-    if (checkPaidPlan && !isFeatureEntitled(modId, effectiveTenantEntitlements, effectiveTenantId)) return false;
-    if (isMounted && !isModuleVisibleOnPlatform(modId, moduleAccess, userRole, userEmail)) {
-      return false;
-    }
-    return Boolean(legacyAllowed);
-  };
-  const canShowExistingSettings = canShowSidebarModule('settings', userRole === 'admin' || userRole === 'Admin' || moduleAccess['settings']?.view || globalRolePermissions?.editSettings);
-  const canOpenCallingDesk = canShowSidebarModule('callcenter', isTabPermitted('callcenter', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['callcenter']?.view);
-  const canOpenAiVoice = isTabPermitted('aicallcenter', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail);
-  const aiVoiceSubpages = canOpenAiVoice
-    ? AI_VOICE_SUBPAGES.filter(({ id }) => isMasterAdmin || getSubItemPermissions(moduleAccess, userRole, 'aicallcenter', id, ssrSafePlatformKey).view)
-    : [];
-  const aiVoiceRoute = resolveAiVoiceRoute(pathname, searchParams, aiVoiceSubpages);
-
-  const showAnalyticsModule = canShowSidebarModule('dashboard', userRole === 'admin' || userRole === 'Admin' || moduleAccess['analytics']?.view);
-  const showAiChatbotModule = canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view);
-  const showCallCenterModule = Boolean(canOpenCallingDesk || canOpenCallContacts);
-  const showAiVoiceModule = aiVoiceSubpages.length > 0;
-  const showAttendanceModule = canShowSidebarModule('attendance', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['attendance']?.view === true);
-  const showChecklistModule = canShowSidebarModule('checklist', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['checklist']?.view === true);
-  const showDelegationModule = canShowSidebarModule('delegation', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['delegation']?.view === true);
-  const showTaskPlannerModule = canShowSidebarModule(
-    'task_planner',
-    isFeatureEntitled('task_planner', effectiveTenantEntitlements, effectiveTenantId) &&
-      ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('task_planner', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail))
-  );
-  const showFieldForceModule = canShowSidebarModule(
-    'field_force',
-    isFeatureEntitled('field_force', effectiveTenantEntitlements, effectiveTenantId) &&
-      ((userRole === 'admin' || userRole === 'Admin') || isTabPermitted('field_force', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail))
-  );
-  const hasWorkspaceModules = Boolean(
-    showAnalyticsModule ||
-    showAiChatbotModule ||
-    showCallCenterModule ||
-    showAiVoiceModule ||
-    showAttendanceModule ||
-    showChecklistModule ||
-    showDelegationModule ||
-    showTaskPlannerModule ||
-    showFieldForceModule
-  );
-  const activeSidebarCategory = getCategoryForTab(activeTab);
-
-  const allowedAnalyticsChannelPages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)
-    ? ANALYTICS_CHANNEL_PAGES.filter(page =>
-        getSubItemPermissions(moduleAccess, userRole, 'analytics', page.id, ssrSafePlatformKey).view &&
-        (checkIsAdminRole(userRole) ||
-          moduleAccess?.analytics?.sub_items?.[page.id]?.view === true ||
-          (isTabPermitted(page.moduleId, moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) &&
-            getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab, ssrSafePlatformKey).view)))
-    : [];
-  const selectedAnalyticsChannelPage = getAnalyticsChannelPage(dashboardSubTab);
-  const channelPlanPage = channelOpsSubTab === 'order_pipeline' ? orderPipelineStage :
-    channelOpsSubTab === 'complaints' ? complaintStageFilter : channelOpsSubTab;
-  const selectedPlanPages = {
-    dashboard: dashboardSubTab, leads: leadsFilterStage, recruiter: recruiterFilterStage,
-    attendance: attendanceSubTab, user_management_new: userManagementSubTab, party: partySubTab,
-    channel_ops: channelPlanPage, 'channel-operations': channelPlanPage, payroll: payrollSubTab,
-  };
-  const planPageBlocked = checkPaidPlan && !planAllows(activeTab, selectedPlanPages[activeTab]);
-  const activeAnalyticsChannelPage = activeTab === 'dashboard' ? selectedAnalyticsChannelPage : undefined;
-  const showAnalyticsChannelPage = allowedAnalyticsChannelPages.includes(activeAnalyticsChannelPage);
-  const heading = resolveShellHeading(activeTab, {
-    analytics: dashboardSubTab, saas_master: saasSubTab, config_master: configMasterSubTab,
-    calladmin: callAdminSubTab, aicallcenter: aiVoiceRoute?.tabId || aiVoiceSubpages[0]?.id,
-    attendance: attendanceSubTab, checklist: checklistSubTab, delegation: delegationSubTab,
-    task_planner: taskPlannerSubTab, field_force: fieldForceSubTab,
-    leads: leadsFilterStage === 'dashboard' ? 'lead_dashboard' : leadsFilterStage || 'all_leads',
-    party: partySubTab, channel_ops: channelOpsSubTab, recruiter: recruiterFilterStage,
-    finance_gst: financeGstSubTab, payroll: payrollSubTab, compliance_assets: complianceAssetsSubTab,
-    user_management_new: userManagementSubTab, workplace: workflowSubTab,
-    whatsapp_official: waOfficialSubTab, email_config: emailSubTab,
-    settings: currentSettingSubTab === INTEGRATION_PAGE.id ? activeIntegrationSubTab : currentSettingSubTab,
-  }, {
-    path: pathname || initialRoute, recruiterStages: recruiterPipelineStages, voicePages: aiVoiceSubpages,
-    orderStage: orderPipelineStage, complaintStage: complaintStageFilter,
-  });
-
-  // Track every page & sub-tab visit in Audit Logs (debounced, deduplicated, non-blocking)
-  const lastLoggedPageRef = useRef({ key: '', ts: 0 });
-  const recentPageLogTsRef = useRef(new Map());
-  useEffect(() => {
-    if (!isMounted || !userId || !activeTab) return;
-    if (isThemePreview) return;
-    const moduleId = String(heading?.id || activeTab || '').trim();
-    const pageTitle = String(heading?.page || activeTab || 'Dashboard').trim();
-    const subTitle = String(heading?.subpage || '').trim();
-    const pageKey = `${moduleId}::${pageTitle}::${subTitle}`;
-    const currentPath = typeof window !== 'undefined' ? window.location.pathname : String(pathname || initialRoute || '');
-
-    const timer = setTimeout(() => {
-      const now = Date.now();
-      if (lastLoggedPageRef.current.key === pageKey) return;
-      const lastSameTs = recentPageLogTsRef.current.get(pageKey) || 0;
-      if (now - lastSameTs < 15000) return;
-
-      lastLoggedPageRef.current = { key: pageKey, ts: now };
-      recentPageLogTsRef.current.set(pageKey, now);
-      if (recentPageLogTsRef.current.size > 100) {
-        const oldestKey = recentPageLogTsRef.current.keys().next().value;
-        if (oldestKey !== undefined) recentPageLogTsRef.current.delete(oldestKey);
-      }
-
-      const displayTarget = subTitle ? `${pageTitle} → ${subTitle}` : pageTitle;
-      const targetWithPath = currentPath ? `${displayTarget} (${currentPath})` : displayTarget;
-      logAuditAction({
-        action: 'Page Visit',
-        module: 'navigation',
-        target: targetWithPath
-      }).catch(() => {});
-    }, 2000);
-
-    return () => clearTimeout(timer);
-  }, [isMounted, userId, activeTab, heading?.id, heading?.page, heading?.subpage, pathname, initialRoute, isThemePreview]);
-
-  const searchShortcut = isMounted && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
-
-  const canManageSaaSBilling = !isMasterAdmin && ['admin', 'tenant_admin', 'superadmin'].includes(String(userRole || '').trim().toLowerCase());
-  const enableTableFormatting = !(activeTab === 'field_force' && fieldForceSubTab === 'live_radar');
-  const allowExpiredBilling = Boolean(canManageSaaSBilling && expiredBillingView && activeTab === 'settings' && currentSettingSubTab === 'subscription_billing');
-  const showCompactSidebarBar = isSidebarScrolled && (!isSidebarCollapsed || isSidebarOpen);
 
   return (
     <div className="app-layout">
@@ -9009,7 +9126,7 @@ export default function CRMContainer({
                                   </>
                                 );
                               })()}
-                              {canShowSidebarModule('report', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['report']?.view || getSubItemPermissions(moduleAccess, userRole, 'registration', 'report').view) && (
+                              {canShowSidebarModule('report', (userRole === 'admin' || userRole === 'Admin') || moduleAccess['report']?.view || getSubItemPermissions(moduleAccess, userRole, 'registration', 'report', ssrSafePlatformKey).view) && (
                                 <button
                                   onClick={() => {
                                     handleTabChange('report');
@@ -10195,7 +10312,7 @@ export default function CRMContainer({
             )}
 
             {/* Quick AI Voice Command & Summary Popover (Any Page) */}
-            {activeTab !== 'ai' && canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view) && (
+            {activeTab !== 'ai' && canShowSidebarModule('ai', isTabPermitted('ai', moduleAccess, userRole, tenantEntitlements, tenantId, userEmail, ssrSafePlatformKey) || userRole === 'admin' || userRole === 'Admin' || moduleAccess['ai']?.view || moduleAccess['new_swan_ai']?.view) && (
               <ErrorBoundary fallback={null}>
                 <GlobalQuickAiCommand
                   userId={userId}
@@ -11851,6 +11968,17 @@ export default function CRMContainer({
                       <button
                         type="button"
                         data-flat="true"
+                        className="profile-menu-item w-full flex items-center gap-2 py-2.5 px-4 bg-transparent hover:bg-canvas border-0 cursor-pointer text-ink text-[0.84rem] font-semibold text-left transition-colors"
+                        onClick={() => {
+                          setShowProfileMenu(false);
+                          window.open('/user-guide', '_blank', 'noopener,noreferrer');
+                        }}
+                      >
+                        <BookOpen size={16} className="text-accent shrink-0" /> User Guide
+                      </button>
+                      <button
+                        type="button"
+                        data-flat="true"
                         className="profile-menu-item profile-menu-item-danger w-full flex items-center gap-2 py-3 px-4 bg-transparent hover:bg-red-500/10 border-0 cursor-pointer text-red-500 text-[0.85rem] font-semibold text-left transition-colors"
                         onClick={handleLogout}
                       >
@@ -11873,6 +12001,65 @@ export default function CRMContainer({
               <span>
                 <strong>Impersonation Mode:</strong> Currently logged in as <span className="underline">{userName}</span> ({userRole})
               </span>
+              {isImpersonating && isMounted && (() => {
+                const activePreviewKey = impersonatePreviewPlatform || 'all';
+                const activePreviewMeta = PLATFORM_ACCESS_OPTIONS.find((p) => p.key === activePreviewKey);
+                const isSelectedBlocked =
+                  activePreviewKey !== 'all' &&
+                  !isUserPlatformAllowed(moduleAccess, userRole, activePreviewKey, userEmail);
+                return (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-indigo-100/90 ml-1">
+                      Preview Access:
+                    </span>
+                    <div className="inline-flex items-center gap-1 rounded-lg bg-black/20 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectImpersonatePlatform('all')}
+                        className={`cursor-pointer border-0 rounded-md px-2 py-0.5 text-[0.7rem] transition-colors ${
+                          activePreviewKey === 'all'
+                            ? 'bg-white text-indigo-700 font-bold shadow-sm'
+                            : 'bg-transparent text-white/90 hover:bg-white/15 font-medium'
+                        }`}
+                        title="Show all assigned modules across all platforms"
+                      >
+                        All
+                      </button>
+                      {PLATFORM_ACCESS_OPTIONS.map((p) => {
+                        const allowedOnPlatform = isUserPlatformAllowed(moduleAccess, userRole, p.key, userEmail);
+                        const isActive = activePreviewKey === p.key;
+                        return (
+                          <button
+                            key={p.key}
+                            type="button"
+                            onClick={() => handleSelectImpersonatePlatform(p.key)}
+                            className={`cursor-pointer border-0 rounded-md px-2 py-0.5 text-[0.7rem] inline-flex items-center gap-1 transition-colors ${
+                              isActive
+                                ? 'bg-white text-indigo-700 font-bold shadow-sm'
+                                : allowedOnPlatform
+                                  ? 'bg-transparent text-white/90 hover:bg-white/15 font-medium'
+                                  : 'bg-transparent text-rose-100/75 hover:bg-white/15 font-medium'
+                            }`}
+                            title={`${p.label}: ${allowedOnPlatform ? 'Allowed for this user' : 'Blocked for this user'}`}
+                          >
+                            <span
+                              className={`inline-block h-1.5 w-1.5 rounded-full ${
+                                allowedOnPlatform ? 'bg-emerald-300' : 'bg-rose-300'
+                              }`}
+                            />
+                            <span>{p.emoji} {p.shortLabel}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {isSelectedBlocked && activePreviewMeta && (
+                      <span className="rounded-full bg-amber-400/25 px-2 py-0.5 text-[0.68rem] font-semibold text-amber-100">
+                        Restricted on {activePreviewMeta.label} for this user
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
             <div className="flex items-center gap-2 flex-nowrap">
               <button
@@ -11961,6 +12148,7 @@ export default function CRMContainer({
               >
                 <ErrorBoundary>
                   <WorkspaceHome
+                    key={isImpersonating ? `home-${impersonatePreviewPlatform || 'all'}` : 'home'}
                     userName={userName}
                     userRole={userRole}
                     userId={userId}

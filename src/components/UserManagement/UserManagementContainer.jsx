@@ -392,6 +392,37 @@ export default function UserManagementContainer({
     });
   };
 
+  const buildCleanPresetAccess = useCallback((existingAccess, preset, trackingPolicy = null) => {
+    const roleData = structuredClone(preset.presetData || {});
+    delete roleData.is_master_admin;
+
+    MODULES_CONFIG.forEach(mod => {
+      if (roleData[mod.id]?.view && mod.subItems?.length && !roleData[mod.id].sub_items) {
+        const subs = {};
+        mod.subItems.forEach(s => {
+          if (s.adminOnly === true) return;
+          subs[s.id] = { view: true, add: false, edit: false, delete: false };
+        });
+        roleData[mod.id].sub_items = subs;
+      }
+    });
+
+    const nextAccess = { ...(existingAccess || {}) };
+    MODULES_CONFIG.forEach(mod => { delete nextAccess[mod.id]; });
+    Object.keys(ROLE_PRESETS[0]?.presetData || {}).forEach(k => {
+      if (typeof ROLE_PRESETS[0].presetData[k] === 'boolean') delete nextAccess[k];
+    });
+    ['require_lead_work_checkin', 'allow_multi_punch', 'can_decrease_recruiter_stage', 'can_manage_integrations', 'allowed_platforms', 'is_draft', 'can_import_export', 'role_template_id', 'role_template_name', 'is_custom_access', 'custom_access_updated_at', 'custom_access_base_role'].forEach(k => {
+      delete nextAccess[k];
+    });
+
+    Object.assign(nextAccess, roleData, {
+      role_preset_key: preset.key,
+      role_preset_name: preset.name
+    });
+    return enforcePolicyPlatformSafety(nextAccess, trackingPolicy || nextAccess.tracking_policy);
+  }, []);
+
   const handleAssignPreset = (user, preset) => {
     if (!user?.user_id || !preset) return;
     confirmUserChange({
@@ -401,35 +432,18 @@ export default function UserManagementContainer({
       action: async () => {
         setAssigningRoleUserId(user.user_id);
         try {
-          const roleData = structuredClone(preset.presetData || {});
-          delete roleData.is_master_admin;
-
-          MODULES_CONFIG.forEach(mod => {
-            if (roleData[mod.id]?.view && mod.subItems?.length && !roleData[mod.id].sub_items) {
-              const subs = {};
-              mod.subItems.forEach(s => {
-                if (s.adminOnly === true) return;
-                subs[s.id] = { view: true, add: false, edit: false, delete: false };
-              });
-              roleData[mod.id].sub_items = subs;
-            }
-          });
-
-          const nextAccess = {
-            ...(user.module_access || {}),
-            ...roleData,
-            role_preset_key: preset.key,
-            role_preset_name: preset.name
-          };
-          delete nextAccess.role_template_id;
-          delete nextAccess.role_template_name;
+          const nextAccess = buildCleanPresetAccess(
+            user.module_access,
+            preset,
+            user.tracking_policy || user.module_access?.tracking_policy
+          );
 
           const res = await updateModuleAccess(user.user_id, nextAccess);
           if (!res?.success) throw new Error(res?.error || 'Could not update permissions.');
 
           const systemRoleMap = {
             admin: 'Admin',
-            crm: 'Admin',
+            crm: 'agent',
             telecaller: 'agent',
             sales_coordinator: 'Sales',
             process_coordinator: 'Supervisor',
@@ -440,17 +454,30 @@ export default function UserManagementContainer({
             read_only_viewer: 'agent'
           };
           const mappedRole = systemRoleMap[preset.key] || user.role || 'agent';
+          let appliedRole = user.role || 'agent';
+          let roleUpdateWarning = '';
           if (mappedRole !== user.role) {
-            try { await updateUserRole(user.user_id, mappedRole); } catch (e) { console.warn(e); }
+            try {
+              await updateUserRole(user.user_id, mappedRole);
+              appliedRole = mappedRole;
+            } catch (e) {
+              console.warn(e);
+              roleUpdateWarning = e?.message || 'Base system role could not be changed.';
+            }
           }
 
           setUsers(previous => previous.map(member => member.user_id === user.user_id ? {
             ...member,
-            role: mappedRole,
+            role: appliedRole,
             module_access: res.moduleAccess || nextAccess
           } : member));
 
-          showToast(`Role "${preset.name}" assigned to ${user.emp_name || user.email}.`);
+          showToast(
+            roleUpdateWarning
+              ? `Permissions updated to "${preset.name}", but base role update failed: ${roleUpdateWarning}`
+              : `Role "${preset.name}" assigned to ${user.emp_name || user.email}.`,
+            roleUpdateWarning ? 'error' : 'success'
+          );
 
           try {
             const supabase = createClient();
@@ -600,43 +627,48 @@ export default function UserManagementContainer({
         };
         const res = await updateEmployeeDetailsAdmin(addEditModal.user.user_id, editPayload);
         if (res && res.success) {
+          let postUpdateError = '';
           if (role && role !== addEditModal.user.role) {
-            try { await updateUserRole(addEditModal.user.user_id, role); } catch (e) { console.warn('Role update notice:', e); }
+            try { await updateUserRole(addEditModal.user.user_id, role); } catch (e) {
+              console.warn('Role update notice:', e);
+              postUpdateError = e?.message || 'Could not update system role.';
+            }
           }
           if (role_template_id && role_template_id !== addEditModal.user.module_access?.role_template_id) {
-            try { await assignRoleTemplate(addEditModal.user.user_id, role_template_id); } catch (e) { console.warn('Role template assign notice:', e); }
+            try {
+              const roleRes = await assignRoleTemplate(addEditModal.user.user_id, role_template_id);
+              if (roleRes && !roleRes.success) {
+                postUpdateError = roleRes.error || 'Could not assign role template.';
+              }
+            } catch (e) {
+              console.warn('Role template assign notice:', e);
+              postUpdateError = e?.message || 'Could not assign role template.';
+            }
           } else if (role_preset_key) {
             const preset = ROLE_PRESETS.find(p => p.key === role_preset_key);
             if (preset) {
               try {
-                const roleData = structuredClone(preset.presetData || {});
-                delete roleData.is_master_admin;
-                MODULES_CONFIG.forEach(mod => {
-                  if (roleData[mod.id]?.view && mod.subItems?.length && !roleData[mod.id].sub_items) {
-                    const subs = {};
-                    mod.subItems.forEach(s => {
-                      if (s.adminOnly === true) return;
-                      subs[s.id] = { view: true, add: false, edit: false, delete: false };
-                    });
-                    roleData[mod.id].sub_items = subs;
-                  }
-                });
-                const nextAccess = {
-                  ...(addEditModal.user.module_access || {}),
-                  ...roleData,
-                  role_preset_key: preset.key,
-                  role_preset_name: preset.name
-                };
-                delete nextAccess.role_template_id;
-                delete nextAccess.role_template_name;
-                const safeAccess = enforcePolicyPlatformSafety(nextAccess, formData.tracking_policy);
-                await updateModuleAccess(addEditModal.user.user_id, safeAccess);
+                const safeAccess = buildCleanPresetAccess(
+                  addEditModal.user.module_access,
+                  preset,
+                  formData.tracking_policy
+                );
+                const accessRes = await updateModuleAccess(addEditModal.user.user_id, safeAccess);
+                if (accessRes && !accessRes.success) {
+                  postUpdateError = accessRes.error || 'Could not apply role preset permissions.';
+                }
               } catch (e) {
                 console.warn('Role preset assign notice:', e);
+                postUpdateError = e?.message || 'Could not apply role preset permissions.';
               }
             }
           }
-          showToast(`Profile updated for ${formData.emp_name}!`, 'success');
+          showToast(
+            postUpdateError
+              ? `Profile updated for ${formData.emp_name}, but role/access update failed: ${postUpdateError}`
+              : `Profile updated for ${formData.emp_name}!`,
+            postUpdateError ? 'error' : 'success'
+          );
           setAddEditModal({ isOpen: false, user: null });
           fetchUsers(false);
         } else {
@@ -749,13 +781,15 @@ export default function UserManagementContainer({
           console.warn('Realtime permission broadcast warning:', realtimeErr);
         }
 
+        setUsers(previous => previous.map(member =>
+          member.user_id === userId ? { ...member, module_access: savedAccess } : member
+        ));
         showToast('Permissions Matrix updated & broadcasted successfully!', 'success');
         setPermissionModal({ isOpen: false, user: null });
         fetchUsers(false);
         fetchModuleUsage();
       } else {
         const errMsg = res?.error || 'Failed to save permissions';
-        showToast(errMsg, 'error');
         throw new Error(errMsg);
       }
     } catch (err) {
@@ -1139,7 +1173,7 @@ export default function UserManagementContainer({
   }, [users]);
 
   return (
-    <div className="w-full min-w-0 min-h-[80vh] px-3 sm:px-4 pt-2 pb-5 flex flex-col shrink-0 gap-2.5 bg-transparent">
+    <div className="w-full min-w-0 min-h-[80vh] px-0 pt-0 pb-3 flex flex-col shrink-0 gap-2.5 bg-transparent">
       {/* Toast Banner */}
       {toast.show && (
         <div className={`fixed top-4 md:top-5 left-3 right-3 md:left-auto md:right-5 z-[99999] flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl backdrop-blur-sm ${
@@ -1209,7 +1243,7 @@ export default function UserManagementContainer({
               {internalStaffSummary.pendingApproval > 0 && (
                 <>
                   <span className="text-line-strong">·</span>
-                  <span className="text-amber-700 dark:text-amber-300">{internalStaffSummary.pendingApproval} Pending</span>
+                  <span className="text-amber-700 dark:text-amber-300" title="Staff accounts awaiting approval (independent of Active employment status)">{internalStaffSummary.pendingApproval} Pending Approval</span>
                 </>
               )}
             </div>
@@ -1283,6 +1317,7 @@ export default function UserManagementContainer({
             users={users}
             onManagePermissions={(u) => setPermissionModal({ isOpen: true, user: u })}
             onAssignRoleToUser={handleAssignRole}
+            onAssignPresetToUser={handleAssignPreset}
             onAddRole={() => { setEditingRole(null); setRoleModalOpen(true); }}
             onEditRole={(role) => { setEditingRole(role); setRoleModalOpen(true); }}
             onDeleteRole={handleDeleteRole}

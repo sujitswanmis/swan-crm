@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { ROLE_PRESETS } from '../utils/rolePresets';
+import { groupModulesBySidebarOrder, getMatrixSectionLabel } from '../utils/matrixDisplayOrder';
 import { INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
 import {
   officialAction,
@@ -63,6 +64,23 @@ const TABLE_COLUMNS = [
 ];
 const COLUMN_WIDTHS_KEY = 'crm-permission-matrix-modal-column-widths';
 const COLUMN_COUNT = TABLE_COLUMNS.length;
+
+const detachRoleLink = (state) => {
+  const baseRole =
+    state.custom_access_base_role ||
+    state.role_template_name ||
+    state.role_preset_name ||
+    '';
+  const next = { ...state };
+  delete next.role_template_id;
+  delete next.role_template_name;
+  delete next.role_preset_key;
+  delete next.role_preset_name;
+  next.is_custom_access = true;
+  next.custom_access_updated_at = new Date().toISOString();
+  if (baseRole) next.custom_access_base_role = baseRole;
+  return next;
+};
 
 const isThemeConfig = (moduleId, subId) => moduleId === 'settings' && subId === 'theme-config';
 
@@ -270,9 +288,10 @@ export default function PermissionMatrixModal({
     return assignableModules.filter(module => {
       const matchLabel = (module.label || '').toLowerCase().includes(query);
       const matchCat = (module.category || '').toLowerCase().includes(query);
+      const matchSection = getMatrixSectionLabel(module).toLowerCase().includes(query);
       const matchSubs = (module.subItems || []).some(s => (s.label || '').toLowerCase().includes(query) || (s.tabLabel || '').toLowerCase().includes(query));
       const matchGroups = (module.subItemGroups || []).some(g => (g.label || '').toLowerCase().includes(query));
-      return matchLabel || matchCat || matchSubs || matchGroups;
+      return matchLabel || matchCat || matchSection || matchSubs || matchGroups;
     });
   }, [assignableModules, query]);
 
@@ -304,25 +323,7 @@ export default function PermissionMatrixModal({
     };
   };
 
-  const categories = useMemo(() => {
-    const defaultOrder = [
-      'General',
-      'AI Chatbot',
-      'Call Center',
-      'Sales',
-      'Purchase',
-      'Human Resource',
-      'User Management',
-      'Communication Center',
-      'Workflow Builder',
-      'System',
-      'Settings'
-    ];
-    const presentCategories = [...new Set(visibleModules.map(m => m.category || 'General'))];
-    return defaultOrder.filter(c => presentCategories.includes(c)).concat(
-      presentCategories.filter(c => !defaultOrder.includes(c))
-    );
-  }, [visibleModules]);
+  const moduleSections = useMemo(() => groupModulesBySidebarOrder(visibleModules), [visibleModules]);
 
   const tableWidth = TABLE_COLUMNS.reduce((sum, c) => sum + (columnWidths[c.id] || c.width), 0);
 
@@ -399,7 +400,7 @@ export default function PermissionMatrixModal({
 
       if (perm === 'view') {
         if (!nextVal) {
-          const nextState = { ...prev };
+          const nextState = detachRoleLink(prev);
           delete nextState[module.id];
           if (module.id === 'registration') delete nextState.report;
           return nextState;
@@ -431,9 +432,7 @@ export default function PermissionMatrixModal({
             });
             updated.sub_items = defaultSubs;
           }
-          delete updated.role_template_id;
-          delete updated.role_template_name;
-          return { ...prev, [module.id]: updated };
+          return { ...detachRoleLink(prev), [module.id]: updated };
         }
       } else {
         const wasParentActive = currentPerms.view;
@@ -458,9 +457,7 @@ export default function PermissionMatrixModal({
           ...(nextSubs ? { sub_items: nextSubs } : {})
         };
         if (perm === 'add') updated.write = nextVal;
-        delete updated.role_template_id;
-        delete updated.role_template_name;
-        return { ...prev, [module.id]: updated };
+        return { ...detachRoleLink(prev), [module.id]: updated };
       }
     });
   };
@@ -511,7 +508,7 @@ export default function PermissionMatrixModal({
       const activeSubCount = (module.subItems || []).filter(s => nextSubs[s.id]?.view === true).length;
 
       if (activeSubCount === 0) {
-        const nextState = { ...prev };
+        const nextState = detachRoleLink(prev);
         delete nextState[module.id];
         if (module.id === 'registration') delete nextState.report;
         return nextState;
@@ -550,9 +547,7 @@ export default function PermissionMatrixModal({
         }
       }
 
-      delete updatedMod.role_template_id;
-      delete updatedMod.role_template_name;
-      return { ...prev, [module.id]: updatedMod };
+      return { ...detachRoleLink(prev), [module.id]: updatedMod };
     });
   };
 
@@ -560,7 +555,7 @@ export default function PermissionMatrixModal({
     if (isTargetAdmin || module.roleAssignable === false || module.masterAdminOnly === true) return;
     setAccessForm(prev => {
       if (perm === 'view' && !value) {
-        const nextState = { ...prev };
+        const nextState = detachRoleLink(prev);
         delete nextState[module.id];
         if (module.id === 'registration') delete nextState.report;
         return nextState;
@@ -605,9 +600,7 @@ export default function PermissionMatrixModal({
         delete: module.viewOnly ? false : anyDelete,
         sub_items: newSubs
       };
-      delete updatedMod.role_template_id;
-      delete updatedMod.role_template_name;
-      return { ...prev, [module.id]: updatedMod };
+      return { ...detachRoleLink(prev), [module.id]: updatedMod };
     });
   };
 
@@ -645,7 +638,7 @@ export default function PermissionMatrixModal({
 
       const activeSubCount = (module.subItems || []).filter(s => newSubs[s.id]?.view === true).length;
       if (activeSubCount === 0) {
-        const nextState = { ...prev };
+        const nextState = detachRoleLink(prev);
         delete nextState[module.id];
         if (module.id === 'registration') delete nextState.report;
         return nextState;
@@ -665,9 +658,7 @@ export default function PermissionMatrixModal({
         delete: module.viewOnly ? false : anyDelete,
         sub_items: newSubs
       };
-      delete updatedMod.role_template_id;
-      delete updatedMod.role_template_name;
-      return { ...prev, [module.id]: updatedMod };
+      return { ...detachRoleLink(prev), [module.id]: updatedMod };
     });
   };
 
@@ -676,7 +667,7 @@ export default function PermissionMatrixModal({
     setAccessForm(prev => {
       const cur = prev[moduleId] || { view: true, read: true, write: true, add: true, edit: true };
       return {
-        ...prev,
+        ...detachRoleLink(prev),
         [moduleId]: {
           ...cur,
           view: true,
@@ -699,7 +690,7 @@ export default function PermissionMatrixModal({
     setError('');
     setAccessForm(prev => {
       const nextMap = togglePlatformKeyInMap(prev.allowed_platforms, platformKey);
-      const next = { ...prev };
+      const next = isTargetAdmin ? { ...prev } : detachRoleLink(prev);
       if (nextMap) next.allowed_platforms = nextMap;
       else delete next.allowed_platforms;
       return next;
@@ -710,7 +701,7 @@ export default function PermissionMatrixModal({
     if (isTargetMasterAdmin) return;
     setError('');
     setAccessForm(prev => {
-      const next = { ...prev };
+      const next = isTargetAdmin ? { ...prev } : detachRoleLink(prev);
       delete next.allowed_platforms;
       return next;
     });
@@ -733,7 +724,7 @@ export default function PermissionMatrixModal({
       };
       if (nextPlatforms) updated.platforms = nextPlatforms;
       else delete updated.platforms;
-      return { ...prev, [module.id]: updated };
+      return { ...(isTargetAdmin ? prev : detachRoleLink(prev)), [module.id]: updated };
     });
   };
 
@@ -755,7 +746,7 @@ export default function PermissionMatrixModal({
       if (nextPlatforms) nextSub.platforms = nextPlatforms;
       else delete nextSub.platforms;
       return {
-        ...prev,
+        ...(isTargetAdmin ? prev : detachRoleLink(prev)),
         [moduleId]: {
           ...parent,
           view: true,
@@ -794,7 +785,7 @@ export default function PermissionMatrixModal({
         newSubs[sub.id] = updatedSub;
       });
       return {
-        ...prev,
+        ...(isTargetAdmin ? prev : detachRoleLink(prev)),
         [module.id]: {
           ...parent,
           view: true,
@@ -810,8 +801,9 @@ export default function PermissionMatrixModal({
     const powerDef = OPERATIONAL_POWERS.find(p => p.key === key);
     setAccessForm(prev => {
       const currentlyOn = powerDef?.defaultOn ? prev[key] !== false : prev[key] === true;
+      const base = isTargetAdmin ? prev : detachRoleLink(prev);
       return {
-        ...prev,
+        ...base,
         [key]: !currentlyOn
       };
     });
@@ -834,6 +826,11 @@ export default function PermissionMatrixModal({
         delete next.can_import_export;
         delete next.role_template_id;
         delete next.role_template_name;
+        delete next.role_preset_key;
+        delete next.role_preset_name;
+        delete next.is_custom_access;
+        delete next.custom_access_updated_at;
+        delete next.custom_access_base_role;
         delete next.allowed_platforms;
 
         const roleData = withoutThemeConfigPermission(structuredClone(customRole ? customRole.permissions : preset.presetData));
@@ -853,7 +850,9 @@ export default function PermissionMatrixModal({
         return {
           ...next,
           ...roleData,
-          ...(customRole ? { role_template_id: customRole.id, role_template_name: customRole.name } : {})
+          ...(customRole
+            ? { role_template_id: customRole.id, role_template_name: customRole.name }
+            : { role_preset_key: preset.key, role_preset_name: preset.name })
         };
       });
     }
@@ -863,7 +862,7 @@ export default function PermissionMatrixModal({
   const handleGrantAllView = () => {
     if (isTargetAdmin) return;
     setAccessForm(prev => {
-      const updated = { ...prev };
+      const updated = detachRoleLink(prev);
       MODULES_CONFIG.forEach(m => {
         if (m.roleAssignable === false || m.masterAdminOnly === true) return;
         const cur = updated[m.id] || {};
@@ -895,7 +894,7 @@ export default function PermissionMatrixModal({
   const handleGrantFullAccess = () => {
     if (isTargetAdmin) return;
     setAccessForm(prev => {
-      const updated = { ...prev };
+      const updated = detachRoleLink(prev);
       MODULES_CONFIG.forEach(m => {
         if (m.roleAssignable === false || m.masterAdminOnly === true) return;
         const cur = updated[m.id] || {};
@@ -930,7 +929,7 @@ export default function PermissionMatrixModal({
   const handleSetReadOnly = () => {
     if (isTargetAdmin) return;
     setAccessForm(prev => {
-      const updated = { ...prev };
+      const updated = detachRoleLink(prev);
       MODULES_CONFIG.forEach(m => {
         if (updated[m.id]) {
           const subs = updated[m.id].sub_items || {};
@@ -957,7 +956,7 @@ export default function PermissionMatrixModal({
     if (isTargetAdmin) return;
     if (window.confirm('Clear all assigned permissions for this user?')) {
       setAccessForm(prev => {
-        const next = { ...prev };
+        const next = detachRoleLink(prev);
         MODULES_CONFIG.forEach(m => { delete next[m.id]; });
         OPERATIONAL_POWERS.forEach(p => { delete next[p.key]; });
         delete next.allowed_platforms;
@@ -1017,6 +1016,7 @@ export default function PermissionMatrixModal({
       delete updatedForm.report;
     }
 
+    updatedForm.can_import_export = updatedForm.can_import_data === true && updatedForm.can_export_data === true;
     const safeForm = enforcePolicyPlatformSafety(updatedForm, userTrackingPolicy);
 
     try {
@@ -1309,26 +1309,18 @@ export default function PermissionMatrixModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {categories.map(category => {
-                    const catModules = visibleModules.filter(m => (m.category || 'General') === category);
-                    if (catModules.length === 0) return null;
-
-                    return (
-                      <React.Fragment key={category}>
+                  {moduleSections.map(section => (
+                      <React.Fragment key={section.id}>
                         <tr>
                           <td
                             colSpan={COLUMN_COUNT}
                             className="py-2.5 px-4 font-bold bg-raised border-0 border-b border-solid border-line text-ink text-[0.78rem] uppercase tracking-wider"
                           >
-                            {category === 'General'
-                              ? 'Core Features & Dashboards'
-                              : ['AI Chatbot', 'Call Center', 'Communication Center', 'Workflow Builder', 'Settings'].includes(category)
-                              ? category
-                              : `${category} Department`}
+                            {section.label}
                           </td>
                         </tr>
 
-                        {catModules.map(module => {
+                        {section.modules.map(module => {
                           const mPerms = getModulePerms(module.id);
                           const locked = module.roleAssignable === false || module.masterAdminOnly === true;
                           const checkboxLocked = locked || isTargetAdmin;
@@ -1750,8 +1742,7 @@ export default function PermissionMatrixModal({
                           );
                         })}
                       </React.Fragment>
-                    );
-                  })}
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -1759,21 +1750,32 @@ export default function PermissionMatrixModal({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex justify-between items-center px-7 py-4 border-0 border-t border-solid border-line bg-surface gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="crm-saas-btn-secondary border border-solid border-line-strong px-5 py-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[0.85rem]"
-          >
-            Cancel
-          </button>
+        <div className="shrink-0 flex justify-between items-center px-7 py-4 border-0 border-t border-solid border-line bg-surface gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-5 py-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[0.85rem] shrink-0"
+            >
+              Cancel
+            </button>
+            {error && (
+              <div
+                role="alert"
+                className="flex items-center gap-1.5 text-red-600 text-[0.82rem] font-semibold min-w-0"
+              >
+                <Info size={15} className="shrink-0" />
+                <span className="truncate">{error}</span>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="border-0 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-6 py-2 font-semibold text-[0.85rem] cursor-pointer disabled:cursor-wait disabled:opacity-75 flex items-center gap-2 shadow-[0_4px_12px_rgba(124,58,237,0.25)] transition-colors"
+            className="border-0 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-6 py-2 font-semibold text-[0.85rem] cursor-pointer disabled:cursor-wait disabled:opacity-75 flex items-center gap-2 shadow-[0_4px_12px_rgba(124,58,237,0.25)] transition-colors shrink-0"
           >
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             Save Permissions Matrix

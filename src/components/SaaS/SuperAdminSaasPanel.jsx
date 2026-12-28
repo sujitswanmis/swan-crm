@@ -401,20 +401,43 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
     }
   };
 
-  const handleLaunchImpersonation = (targetUser) => {
+  const handleLaunchImpersonation = async (targetUser) => {
     if (!targetUser?.user_id) {
       showNotification('Target user ID is missing.', true);
       return;
     }
     setLaunchingUserId(targetUser.user_id);
-    const impersonateUrl = `/?view_as=${encodeURIComponent(targetUser.user_id)}`;
-    const newTab = window.open(impersonateUrl, '_blank');
-    if (!newTab || newTab.closed || typeof newTab.closed === 'undefined') {
-      router.push(impersonateUrl);
+    // Open blank tab synchronously so browser popup blockers allow navigation after async fetch
+    const newTab = window.open('about:blank', '_blank');
+    try {
+      const res = await fetch('/api/admin/impersonate-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId: targetUser.user_id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.launchUrl) {
+        if (newTab && !newTab.closed) {
+          try { newTab.close(); } catch {}
+        }
+        showNotification(data?.error || 'Failed to generate temporary 1-time link.', true);
+        return;
+      }
+      if (newTab && !newTab.closed) {
+        newTab.location.href = data.launchUrl;
+      } else {
+        router.push(data.launchUrl);
+      }
+    } catch (err) {
+      if (newTab && !newTab.closed) {
+        try { newTab.close(); } catch {}
+      }
+      showNotification(err.message || 'Failed to launch impersonation session.', true);
+    } finally {
+      setTimeout(() => {
+        setLaunchingUserId(null);
+      }, 1200);
     }
-    setTimeout(() => {
-      setLaunchingUserId(null);
-    }, 1200);
   };
 
   const loadMasterInvoices = async () => {

@@ -310,6 +310,11 @@ export async function assignRoleTemplate(userId, roleId) {
     delete nextAccess.can_import_export;
     delete nextAccess.role_template_id;
     delete nextAccess.role_template_name;
+    delete nextAccess.role_preset_key;
+    delete nextAccess.role_preset_name;
+    delete nextAccess.is_custom_access;
+    delete nextAccess.custom_access_updated_at;
+    delete nextAccess.custom_access_base_role;
     Object.assign(nextAccess, permissions, { role_template_id: template.id, role_template_name: template.name });
 
     await assertTenantModuleSeatsAvailable(
@@ -374,7 +379,7 @@ export async function updateRoleTemplate(input) {
       const { data: preAssignedUsers } = await db.from('user_roles')
         .select('*')
         .contains('module_access', { role_template_id: roleId });
-      const scopedAssigned = (preAssignedUsers || []).filter(u => sameWorkspace(actor, u));
+      const scopedAssigned = (preAssignedUsers || []).filter(u => sameWorkspace(actor, u) && u.module_access?.is_custom_access !== true);
       if (scopedAssigned.length > 0) {
         const proposedChanges = scopedAssigned.map(u => {
           const nextAccess = { ...(u.module_access || {}) };
@@ -412,6 +417,7 @@ export async function updateRoleTemplate(input) {
 
         if (Array.isArray(assignedUsers) && assignedUsers.length > 0) {
           for (const u of assignedUsers) {
+            if (u.module_access?.is_custom_access === true) continue;
             const nextAccess = { ...(u.module_access || {}) };
             for (const moduleDef of MODULES_CONFIG) delete nextAccess[moduleDef.id];
             for (const flag of GLOBAL_PERMISSION_KEYS) delete nextAccess[flag];

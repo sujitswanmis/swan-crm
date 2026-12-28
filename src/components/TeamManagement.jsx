@@ -353,18 +353,31 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
   const handleConfirmImpersonate = async () => {
     if (!impersonateModal.user) return;
     setImpersonateModal(prev => ({ ...prev, loading: true, errorMsg: null, successMsg: null }));
+    const targetUserId = impersonateModal.user.user_id;
+    const targetName = impersonateModal.user.emp_name || impersonateModal.user.email || 'Employee';
+
+    // Open blank tab synchronously so browser popup blockers allow navigation after async fetch
+    const newTab = window.open('about:blank', '_blank');
+
     try {
-      const targetUserId = impersonateModal.user.user_id;
-      const targetName = impersonateModal.user.emp_name || impersonateModal.user.email || 'Employee';
+      const res = await fetch('/api/admin/impersonate-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.launchUrl) {
+        if (newTab && !newTab.closed) {
+          try { newTab.close(); } catch {}
+        }
+        setImpersonateModal(prev => ({ ...prev, loading: false, errorMsg: data?.error || 'Failed to generate temporary 1-time link.' }));
+        return;
+      }
 
-      // Tab-Isolated View URL (Zero Cookie Mutation -> Admin Tab Remains 100% Admin!)
-      const impersonateUrl = `/?view_as=${encodeURIComponent(targetUserId)}`;
-
-      // Open user session in a new window/tab
-      const newTab = window.open(impersonateUrl, '_blank');
-
-      if (!newTab || newTab.closed || typeof newTab.closed === 'undefined') {
-        // If popup was blocked, fallback to direct navigation
+      const impersonateUrl = data.launchUrl;
+      if (newTab && !newTab.closed) {
+        newTab.location.href = impersonateUrl;
+      } else {
         window.location.href = impersonateUrl;
         return;
       }
@@ -379,6 +392,9 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
         setImpersonateModal({ show: false, user: null, loading: false, errorMsg: null, successMsg: null });
       }, 1500);
     } catch (err) {
+      if (newTab && !newTab.closed) {
+        try { newTab.close(); } catch {}
+      }
       setImpersonateModal(prev => ({ ...prev, loading: false, errorMsg: err.message || 'An unexpected error occurred.' }));
     }
   };

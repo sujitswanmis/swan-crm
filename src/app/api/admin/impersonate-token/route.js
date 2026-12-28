@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { saveImpersonateToken } from '@/lib/impersonateStore';
+import { createImpersonateLaunchToken } from '@/lib/impersonateStore';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import {
   requireAdminUser,
@@ -46,38 +46,43 @@ export async function POST(request) {
 
     assertCanManageTargetUser(actor, targetUser, { allowCustomer: false });
 
-    const targetEmail = targetUser.email || targetUser.emp_official_mail_id;
-    if (!targetEmail) {
-      return NextResponse.json({ error: 'Target employee has no registered email.' }, { status: 400 });
-    }
+    const targetEmail = targetUser.email || targetUser.emp_official_mail_id || '';
+    const targetName = targetUser.emp_name || targetEmail || 'Employee';
+    const targetRole = targetUser.role || 'agent';
 
-    const linkRes = await adminClient.auth.admin.generateLink({
-      type: 'magiclink',
-      email: targetEmail,
+    const launch = createImpersonateLaunchToken({
+      adminId: actor.user.id,
+      targetUserId: targetUser.user_id,
+      targetName,
+      targetRole,
     });
 
-    if (!linkRes.data?.properties?.hashed_token) {
-      return NextResponse.json({ error: 'Failed to generate session token.' }, { status: 500 });
+    try {
+      await adminClient.from('audit_logs').insert([
+        {
+          user_id: actor.user.id,
+          emp_name: String(actor.roleRow?.emp_name || actor.user.email || 'Admin').slice(0, 120),
+          email: String(actor.roleRow?.email || actor.user.email || 'admin').slice(0, 200),
+          action: 'Impersonate Link Generated',
+          target: `User: ${targetName} (${targetRole}) | jti:${launch.jti}`.slice(0, 500),
+          ip_address: 'Web App',
+          platform: 'Web App',
+        },
+      ]);
+    } catch (auditErr) {
+      console.error('impersonate-token audit log warning:', auditErr?.message || auditErr);
     }
 
-    const adminEmail = actor.roleRow?.email || actor.user.email;
-    let adminRestoreToken = null;
-    if (adminEmail) {
-      const adminLinkRes = await adminClient.auth.admin.generateLink({
-        type: 'magiclink',
-        email: adminEmail,
-      });
-      adminRestoreToken = adminLinkRes.data?.properties?.hashed_token || null;
-    }
-
-    const oneTimeKey = saveImpersonateToken({
-      tokenHash: linkRes.data.properties.hashed_token,
-      adminRestoreToken,
-      name: targetUser.emp_name || targetEmail,
-      role: targetUser.role || 'agent',
+    return NextResponse.json({
+      success: true,
+      key: launch.jti,
+      token: launch.token,
+      launchUrl: `/?imp_token=${encodeURIComponent(launch.token)}`,
+      expiresAt: launch.expiresAt,
+      ttlSeconds: launch.ttlSeconds,
+      targetName,
+      targetRole,
     });
-
-    return NextResponse.json({ key: oneTimeKey });
   } catch (err) {
     if (err?.status) return authErrorResponse(err);
     console.error('impersonate-token error:', err);

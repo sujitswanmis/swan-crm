@@ -402,7 +402,8 @@ export default function UserManageTab({
       if (colKey === 'role') {
         const matched = roleTemplates.find(rt => rt.id === (u.role_template_id || u.module_access?.role_template_id));
         const presetMatched = ROLE_PRESETS.find(p => p.key === u.module_access?.role_preset_key);
-        v = matched?.name || presetMatched?.name || (isMasterAdmin(u) ? 'Master Admin' : (u.role || 'Staff'));
+        const isManualCustom = !matched && u.module_access?.is_custom_access === true && !isMasterAdmin(u);
+        v = matched?.name || (isManualCustom ? 'Custom Access (Manual)' : (presetMatched?.name || (isMasterAdmin(u) ? 'Master Admin' : (u.role || 'Staff'))));
       } else if (colKey === 'approval_status') {
         const isApproved = u.is_approved === true || u.is_approved === 'true' || u.module_access?.is_approved === true;
         v = isApproved ? 'Approved' : 'Pending';
@@ -464,7 +465,9 @@ export default function UserManageTab({
         const dept = (u.emp_department || '').toLowerCase();
         const subDept = (u.emp_sub_department || '').toLowerCase();
         const desig = (u.emp_designation || '').toLowerCase();
-        const roleName = (roleTemplates.find(rt => rt.id === (u.role_template_id || u.module_access?.role_template_id))?.name || u.role || '').toLowerCase();
+        const matchedRoleForSearch = roleTemplates.find(rt => rt.id === (u.role_template_id || u.module_access?.role_template_id));
+        const isManualCustomSearch = !matchedRoleForSearch && u.module_access?.is_custom_access === true && !isMasterAdmin(u);
+        const roleName = (matchedRoleForSearch?.name || (isManualCustomSearch ? `Custom Access (Manual) ${u.module_access?.custom_access_base_role || ''}` : (u.role || ''))).toLowerCase();
         const branchSearch = [
           u.company,
           u.branch_name,
@@ -490,7 +493,8 @@ export default function UserManageTab({
         const isApproved = u.is_approved === true || u.is_approved === 'true' || u.module_access?.is_approved === true;
         const matchedRole = roleTemplates.find(rt => rt.id === (u.role_template_id || u.module_access?.role_template_id));
         const presetMatched = ROLE_PRESETS.find(p => p.key === u.module_access?.role_preset_key);
-        const roleLabel = matchedRole?.name || presetMatched?.name || (isMasterAdmin(u) ? 'Master Admin' : (u.role || 'Staff'));
+        const isManualCustom = !matchedRole && u.module_access?.is_custom_access === true && !isMasterAdmin(u);
+        const roleLabel = matchedRole?.name || (isManualCustom ? 'Custom Access (Manual)' : (presetMatched?.name || (isMasterAdmin(u) ? 'Master Admin' : (u.role || 'Staff'))));
 
         for (let i = 0; i < compiledRules.length; i++) {
           const { key, condition, targetVal } = compiledRules[i];
@@ -906,6 +910,7 @@ export default function UserManageTab({
       case 'role': {
         const resolveUserRoleValue = (member) => {
           if (member.module_access?.role_template_id) return `custom:${member.module_access.role_template_id}`;
+          if (member.module_access?.is_custom_access === true) return 'custom_access:manual';
           if (member.module_access?.role_preset_key) return `preset:${member.module_access.role_preset_key}`;
           const r = String(member.role || '').toLowerCase().trim();
           if (r === 'admin') return 'preset:admin';
@@ -933,6 +938,7 @@ export default function UserManageTab({
                 value={activeValue}
                 onChange={(e) => {
                   const val = e.target.value;
+                  if (val === 'custom_access:manual') return;
                   if (val.startsWith('custom:')) {
                     const tId = val.replace('custom:', '');
                     const template = (roleTemplates || []).find(r => r.id === tId);
@@ -945,9 +951,24 @@ export default function UserManageTab({
                     onChangeRole(u, val);
                   }
                 }}
-                className="w-full h-7 py-0 rounded-lg border border-solid border-line bg-canvas px-2 text-[11.5px] font-semibold text-ink cursor-pointer outline-none focus:border-accent transition"
-                title="Change System Role or Assign Role Template"
+                className={`w-full h-7 py-0 rounded-lg border border-solid px-2 text-[11.5px] font-semibold cursor-pointer outline-none focus:border-accent transition ${
+                  activeValue === 'custom_access:manual'
+                    ? 'border-violet-500/45 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                    : 'border-line bg-canvas text-ink'
+                }`}
+                title={
+                  activeValue === 'custom_access:manual'
+                    ? `Manually customized permissions${u.module_access?.custom_access_base_role ? ` (from ${u.module_access.custom_access_base_role})` : ''} — select a role to re-assign`
+                    : 'Change System Role or Assign Role Template'
+                }
               >
+                {activeValue === 'custom_access:manual' && (
+                  <optgroup label="Manual Override">
+                    <option value="custom_access:manual" disabled>
+                      Custom Access (Manual)
+                    </option>
+                  </optgroup>
+                )}
                 <optgroup label="Roles &amp; Permissions Presets">
                   {ROLE_PRESETS.filter(p => p.key !== 'master_admin').map(preset => (
                     <option key={preset.key} value={`preset:${preset.key}`}>

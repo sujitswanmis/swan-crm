@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { ROLE_PRESETS } from '../utils/rolePresets';
+import { groupModulesBySidebarOrder, getMatrixSectionLabel } from '../utils/matrixDisplayOrder';
 import { INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
 import { officialAction, withOfficialAdminDefaults, getSubItemPermissions } from '@/utils/permissionUtils';
 import { WHATSAPP_LOG_VIEW_IDS } from '@/config/whatsappMessageLogsConfig';
@@ -127,6 +128,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
       .filter(u => {
         if (u.role === 'customer' || u.emp_status === 'Trash') return false;
         if (String(u.role || '').toLowerCase() === 'masteradmin' || String(u.emp_id || '').toUpperCase() === 'MASTERADMIN') return false;
+        if (u.module_access?.is_custom_access === true) return false;
         if (roleName && (u.module_access?.role_template_name || '').trim().toLowerCase() === roleName) return true;
         if (roleKey && (u.module_access?.role_preset_key || '').trim().toLowerCase() === roleKey) return true;
         if (roleName && (u.role || '').trim().toLowerCase() === roleName) return true;
@@ -175,32 +177,15 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     return assignableModules.filter(module => {
       const matchLabel = (module.label || '').toLowerCase().includes(query);
       const matchCat = (module.category || '').toLowerCase().includes(query);
+      const matchSection = getMatrixSectionLabel(module).toLowerCase().includes(query);
       const matchSubs = (module.subItems || []).some(s => (s.label || '').toLowerCase().includes(query) || (s.tabLabel || '').toLowerCase().includes(query));
       const matchGroups = (module.subItemGroups || []).some(g => (g.label || '').toLowerCase().includes(query));
       const matchTabs = (module.roleDisplayTabs || []).some(t => (t.label || '').toLowerCase().includes(query));
-      return matchLabel || matchCat || matchSubs || matchGroups || matchTabs;
+      return matchLabel || matchCat || matchSection || matchSubs || matchGroups || matchTabs;
     });
   }, [assignableModules, query]);
 
-  const categories = useMemo(() => {
-    const defaultOrder = [
-      'General',
-      'AI Chatbot',
-      'Call Center',
-      'Sales',
-      'Purchase',
-      'Human Resource',
-      'User Management',
-      'Communication Center',
-      'Workflow Builder',
-      'System',
-      'Settings'
-    ];
-    const presentCategories = [...new Set(visibleModules.map(m => m.category || 'General'))];
-    return defaultOrder.filter(c => presentCategories.includes(c)).concat(
-      presentCategories.filter(c => !defaultOrder.includes(c))
-    );
-  }, [visibleModules]);
+  const moduleSections = useMemo(() => groupModulesBySidebarOrder(visibleModules), [visibleModules]);
 
   // Eligible Staff members for Role-wise assignment
   const eligibleStaff = useMemo(() => {
@@ -1309,26 +1294,18 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                   </tr>
                 </thead>
                 <tbody>
-                  {categories.map(category => {
-                    const catModules = visibleModules.filter(m => (m.category || 'General') === category);
-                    if (catModules.length === 0) return null;
-
-                    return (
-                      <React.Fragment key={category}>
+                  {moduleSections.map(section => (
+                      <React.Fragment key={section.id}>
                         <tr>
                           <td
                             colSpan={COLUMN_COUNT}
                             className="py-2.5 px-4 font-bold bg-raised border-0 border-b border-solid border-line text-ink text-[0.78rem] uppercase tracking-wider"
                           >
-                            {category === 'General'
-                              ? 'Core Features & Dashboards'
-                              : ['AI Chatbot', 'Call Center', 'Communication Center', 'Workflow Builder', 'Settings'].includes(category)
-                              ? category
-                              : `${category} Department`}
+                            {section.label}
                           </td>
                         </tr>
 
-                        {catModules.map(module => {
+                        {section.modules.map(module => {
                           const mPerms = getModulePerms(module.id);
                           const locked = module.roleAssignable === false || module.masterAdminOnly === true;
                           const children = module.subItems || [];
@@ -1684,8 +1661,7 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
                           );
                         })}
                       </React.Fragment>
-                    );
-                  })}
+                  ))}
                 </tbody>
               </table>
             </div>
