@@ -73,6 +73,16 @@
   :global(.sidebar.collapsed) .sidebarHeader:global(.sidebar-header) {
     padding: 0 8px !important;
   }
+  .leading :global(.mobile-menu-toggle) {
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 /* The available header width changes with the sidebar and the user's enabled tools. */
@@ -439,7 +449,7 @@
   }
   .workspace[data-mobile-nav] > :global(.sidebar) {
     left: 0;
-    width: min(290px, 86vw);
+    width: min(308px, 86vw);
     transform: translate3d(var(--drawer-offset, -100%), 0, 0);
     visibility: hidden;
     transition: transform var(--drawer-time) var(--drawer-ease), visibility 0s var(--drawer-time);
