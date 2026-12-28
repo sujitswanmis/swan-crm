@@ -10,7 +10,7 @@ import {
   normalizeWhatsappRecipient, summarizeWhatsappMessageLogs, getWhatsappMessageTrend
 } from '../src/utils/whatsappMessageAnalytics.js';
 import * as cache from '../src/utils/whatsappMessageLogsCache.js';
-import { getSubItemPermissions, officialAction, withOfficialAdminDefaults, PLATFORM_ACCESS_OPTIONS } from '../src/utils/permissionUtils.js';
+import { checkIsAdminRole, checkIsMasterAdmin, getSubItemPermissions, officialAction, withOfficialAdminDefaults, PLATFORM_ACCESS_OPTIONS } from '../src/utils/permissionUtils.js';
 import * as logConfig from '../src/config/whatsappMessageLogsConfig.js';
 import * as integrationConfig from '../src/config/integrationsConfig.js';
 import { ROLE_PRESETS } from '../src/components/UserManagement/utils/rolePresets.js';
@@ -224,13 +224,16 @@ function compile(filename, dependencies, globals = {}) {
 const icon = () => null;
 const mockResize = (key, defaults) => ({ colWidths: defaults, getTotalTableWidth: () => Object.values(defaults).reduce((sum, value) => sum + value, 0) });
 const commonDependencies = {
+  '@/components/common/MobileTableView': Object.assign(({ children }) => children, {
+      TableViewToggle: () => null, useTableViewPreference: () => ['table', () => {}]
+    }),
   react: React, 'react-dom': { createPortal: content => content },
   'lucide-react': new Proxy({}, { get: () => icon }),
   '@/components/common/StandardTablePagination': { __esModule: true, default: () => null },
   '@/utils/tableColumnResize': { useTableColumnResize: mockResize, ColumnResizer: () => React.createElement('span', { className: 'column-resizer' }) },
   '@/utils/whatsappMessageAnalytics': { buildWhatsappMessageAnalytics, filterWhatsappMessageLogs, getWhatsappMessageTrend },
   '@/config/whatsappMessageLogsConfig': logConfig,
-  '@/utils/permissionUtils': { getSubItemPermissions, officialAction, withOfficialAdminDefaults, PLATFORM_ACCESS_OPTIONS }
+  '@/utils/permissionUtils': { checkIsAdminRole, checkIsMasterAdmin, getSubItemPermissions, officialAction, withOfficialAdminDefaults, PLATFORM_ACCESS_OPTIONS }
 };
 const filterModule = compile('src/components/WhatsappMessageLogsFilter.jsx', commonDependencies);
 commonDependencies['@/components/WhatsappMessageLogsFilter'] = filterModule;
@@ -735,6 +738,7 @@ test('all three views appear in the source registry and both permission editors 
   assert.equal(whatsappModule.subItemGroups[0].subItems.length, 3);
   const access = { whatsapp_official: { view: true, is_manager: true, sub_items: { sent_logs: { view: true } } } };
   const dependencies = { ...commonDependencies, '@/utils/saasEntitlements': { TAB_TO_ALLOWED_PROCESSES:{} }, '@/config/modulesConfig': { MODULES_CONFIG: [whatsappModule] }, '../utils/rolePresets': { ROLE_PRESETS }, '@/config/integrationsConfig': integrationConfig,
+    '../utils/matrixDisplayOrder': compile('src/components/UserManagement/utils/matrixDisplayOrder.js', commonDependencies),
     '../components/PlatformAccessPills': compile('src/components/UserManagement/components/PlatformAccessPills.jsx', commonDependencies) };
   const harness = hookHarness('src/components/UserManagement/modals/PermissionMatrixModal.jsx', dependencies,
     { isOpen: true, user: { user_id: 'actor', role: 'manager', module_access: access }, onClose() {}, onSave() {} }, 'default', {}, true);

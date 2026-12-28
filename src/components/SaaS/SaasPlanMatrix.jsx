@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { PLAN_CYCLES, PLAN_FEATURES } from '@/config/saasPlanCatalog';
+import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import s from './SaasPlanMatrix.module.css';
 
 const PREFERRED_FEATURED_IDS = ['starter', 'pro_plus', 'growth_plus', 'ultra_plus', 'infinite'];
@@ -180,6 +181,16 @@ export default function SaasPlanMatrix({
   getCardNote,
 }) {
   const plans = useMemo(() => (Array.isArray(catalog?.plans) ? catalog.plans : []), [catalog]);
+  const defaults = { feature: 215, custom: 115, ...Object.fromEntries(plans.map(plan => [plan.id, 108])) };
+  const minimums = Object.fromEntries(Object.keys(defaults).map(key => [key, key === 'feature' ? 130 : 96]));
+  const { colWidths, handleResizeStart, resetColWidth, resizingCol } =
+    useTableColumnResize('SaaS/plan-matrix', defaults, minimums);
+  const width = key => Math.max(minimums[key], Number(colWidths[key]) || defaults[key]);
+  const planWidth = plans.reduce((sum, plan) => sum + width(plan.id), width('custom') + 115);
+  const divider = key => (
+    <ColumnResizer colKey={key} isResizing={resizingCol === key}
+      onResizeStart={handleResizeStart} onReset={resetColWidth} />
+  );
   const cycles = useMemo(() => (Array.isArray(catalog?.cycles) && catalog.cycles.length ? catalog.cycles : PLAN_CYCLES), [catalog]);
   const rates = useMemo(() => catalog?.rates || Object.fromEntries(PLAN_FEATURES.map(f => [f.code, f.rate])), [catalog]);
   const featureMap = useMemo(() => {
@@ -425,32 +436,36 @@ export default function SaasPlanMatrix({
           </div>
 
           <div className={s.matrixShell}>
-            <div className={s.tableScroll}>
-              <table className={s.table} data-plain-table="true">
+            <div className={s.tableScroll} role="region" aria-label="Compare plans" tabIndex={0}
+              style={{ '--feature-width': `${width('feature')}px`, '--plans-width': `${planWidth}px` }}>
+              <table className={s.table} aria-label="Plan features and prices" data-plain-table="true" data-column-resize-managed="true">
                 <thead>
                   <tr>
-                    <th className={s.stickyCol}>
+                    <th scope="col" className={s.stickyCol}>
                       <span className={s.eyebrow}>Compare Tiers</span>
                       <div className={s.headTitle}>Category / Module (A-la-carte)</div>
+                      {divider('feature')}
                     </th>
                     {plans.map(plan => {
                       const isHl = plan.id === effectiveHighlightId;
                       const priced = computeCyclePaise(plan.rate, cycle, users);
                       return (
-                        <th key={plan.id} className={isHl ? s.hlHead : ''}>
+                        <th scope="col" key={plan.id} style={{ width: width(plan.id) }} className={isHl ? s.hlHead : ''}>
                           {isHl && <span className={s.hlBadge}>★ {plan.badge || 'Popular'}</span>}
                           <div className={s.planHeadName}>{plan.name}</div>
                           <div className={s.planHeadPrice}>{formatPaise(priced.effectiveMonthlyPerUserPaise)}</div>
                           <div className={s.planHeadSub}>/ user / mo</div>
+                          {divider(plan.id)}
                         </th>
                       );
                     })}
-                    <th>
+                    <th scope="col" style={{ width: width('custom') }}>
                       <div className={s.planHeadName}>Custom</div>
                       <div className={s.planHeadPrice}>Variable</div>
                       <div className={s.planHeadSub}>Flexible billing</div>
+                      {divider('custom')}
                     </th>
-                    <th>
+                    <th scope="col">
                       <div className={s.planHeadName}>Hybrid</div>
                       <div className={s.planHeadPrice}>Plan+Add</div>
                       <div className={s.planHeadSub}>Flexible billing</div>

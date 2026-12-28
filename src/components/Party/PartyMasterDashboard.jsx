@@ -25,13 +25,21 @@ export function PartyTable({ id, scope = '', widths, view, children }) {
   );
   const keys = Object.keys(widths);
   const last = keys[keys.length - 1];
+  const flexKey = keys.includes('firm') ? 'firm' : keys.includes('name') ? 'name' : last;
   const width = key => Number(colWidths[key]) > 0 ? Number(colWidths[key]) : widths[key];
   const grid = {
     count: keys.length,
     minWidth: keys.reduce((total, key) => total + width(key), 0),
     columns: (
       <colgroup>
-        {keys.map(key => <col key={key} style={key === last ? undefined : { width: width(key) }} />)}
+        {keys.map(key => (
+          <col
+            key={key}
+            style={key === flexKey && !(Number(colWidths[key]) > 0 && Number(colWidths[key]) !== widths[key])
+              ? undefined
+              : { width: width(key) }}
+          />
+        ))}
       </colgroup>
     ),
     handle: key => key === last ? null : (

@@ -40,7 +40,10 @@ export const CHANNEL_OPS_COMPLAINTS_TABS = [
 ];
 
 export const CHANNEL_OPS_END_CUSTOMER_TABS = [
-  { id: 'end_customers', label: '🚜 End Customer Master' },
+  { id: 'end_customers', label: '🚜 Registered End Customers' },
+  { id: 'end_customer_approvals', label: '✅ Pending Party Approvals' },
+  { id: 'end_customer_party_links', label: '🔗 Party Sale Links & PINs' },
+  { id: 'end_customer_daily_tracker', label: '📊 Daily Party Tracker' },
 ];
 
 export const CHANNEL_OPS_GROUPS = [
@@ -369,8 +372,7 @@ export const MODULES_CONFIG = [
       { id: 's07', label: 'S07 Sales Team Assignment' },
       { id: 's08', label: 'S08 Partner Activation' },
       { id: 'report', label: '📑 Party Master Report' },
-      { id: 'hierarchy_tree', label: '🌳 Channel Hierarchy Tree' },
-      { id: 'end_customers', label: '🚜 End Customer Master' }
+      { id: 'hierarchy_tree', label: '🌳 Channel Hierarchy Tree' }
     ]
   },
   { 

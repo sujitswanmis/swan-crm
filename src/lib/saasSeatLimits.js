@@ -13,7 +13,7 @@ const CHANNEL_PROCESS_SUBITEMS = {
   DAILY_ORDER_FOLLOWUP: ['orders', 'frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback', 'all_orders'],
   COMPLAINT_MANAGEMENT: ['complaints'],
   MONTHLY_PARTY_FEEDBACK: ['monthly_feedback'],
-  END_CUSTOMER_MASTER: ['end_customers']
+  END_CUSTOMER_MASTER: ['end_customers', 'end_customer_approvals', 'end_customer_party_links', 'end_customer_daily_tracker']
 };
 
 /**

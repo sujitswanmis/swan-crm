@@ -19,6 +19,13 @@ async function compile(file) {
 }
 
 const modalCode = await compile('src/components/UserManagement/modals/AddEditUserModal.jsx');
+const guard = loadExports(await compile('src/lib/serverAuthGuard.js'), {
+  'server-only': {}, 'node:async_hooks': require('node:async_hooks'), 'node:dns/promises': require('node:dns/promises'),
+  'node:net': require('node:net'), 'next/headers': {}, 'next/server': require('next/server'),
+  '@supabase/supabase-js': {}, '@/utils/supabase/server': {}
+});
+const testAdmin = { isMaster: true, isAdmin: true, user: { id: 'fixture-admin', email: 'admin@example.test' } };
+const teamGuard = { ...guard, requireAdminUser: async () => testAdmin, getOptionalAuthenticatedUser: async () => testAdmin };
 const teamCode = await compile('src/app/actions/team.js');
 const branchAccessCode = await compile('src/utils/branchAccess.js');
 const attendanceCode = await compile('src/app/actions/attendance.js');
@@ -113,8 +120,10 @@ function createModalHarness({ tenantId = '00000000-0000-0000-0000-000000000001',
   const Modal = loadDefault(modalCode, {
     react,
     'lucide-react': icons,
+    '@/app/actions/centralLocationMaster': { searchLocationMasterGlobal: async () => [] },
+    '@/app/actions/salesTargetLocations': { getSalesTargetLocations: async () => [] },
     '@/components/common/SearchableEmployeeSelect': () => null,
-    '@/components/common/UniversalBranchSelect': (props) => react.createElement('div', null, '+ Enter Custom Location...', props.branches?.map(b => b.branch_name).join(' ')),
+    '@/components/common/UniversalBranchSelect': function BranchSelect() { return null; },
     '@/utils/reportingHierarchy': { getReportingEmail: () => '', getReportingFields: () => ({}) },
     '@/utils/branchAccess': branchAccessModule,
     '../utils/userManagementUtils': {
@@ -229,8 +238,10 @@ test('Step 2 Job & Location loads tenant-wise branches in order Branch Name -> W
   assert.ok(branchIdx > -1 && locTypeIdx > branchIdx && locPlantIdx > locTypeIdx, 'Field order must be Branch Name -> Work Location Type -> Location / Branch / Plant Name');
 
   // Verify tenant branch options exist and Swan Hosting does not
-  assert.equal(fullText.includes('New Swan Multitech Limited Raian'), true);
-  assert.equal(fullText.includes('Swan Hosting'), false);
+  const selector = nodes(tree).find(node => node.props?.extraTopOptions);
+  const names = selector.props.branches.map(branch => branch.branch_name);
+  assert.ok(names.includes('New Swan Multitech Limited Raian'));
+  assert.ok(!names.includes('Swan Hosting'));
   assert.equal(fullText.includes('+ Enter Custom Location...') || fullText.includes('+ Type Custom Location'), true);
 
   // Switch tracking policy to LIVE_TRACKING
@@ -294,6 +305,9 @@ test('team.js registerEmployeeDetails & updateEmployeeDetailsAdmin persist tenan
   };
 
   const team = loadExports(teamCode, {
+    'node:crypto': require('node:crypto'), '@/lib/adminEmailOtpInternal': {},
+    '@/lib/saasSeatLimits': { assertTenantWorkspaceSeatAvailable: async () => {}, assertTenantModuleSeatsAvailable: async () => {} },
+    '@/lib/serverAuthGuard': teamGuard,
     '@supabase/supabase-js': { createClient: () => fakeDb },
     '@/utils/supabase/server': { createClient: async () => fakeDb },
     './adminMessageConfig': { sendAdminAccountEmailOtp: async () => ({}) },
@@ -390,14 +404,11 @@ test('Branch Name chip multi-select supports 2 branches, All Branches, and Prima
   stepBtns[0].props.onClick();
   tree = harness.render();
 
-  // Dropdown is the one containing __ALL__ option
-  const branchSelect = nodes(tree).find(n =>
-    n.type === 'select' && nodes(n).some(o => o.type === 'option' && o.props.value === '__ALL__')
-  );
+  const branchSelect = nodes(tree).find(node => node.props?.extraTopOptions?.some(option => option.value === '__ALL__'));
   assert.ok(branchSelect, 'Branch Name selector dropdown must offer All Branches & branch chips');
 
   // Add second branch: NSTLP
-  branchSelect.props.onChange({ target: { value: 'New Swan Technologies Limited Paharuwal' } });
+  branchSelect.props.onChange('New Swan Technologies Limited Paharuwal');
   tree = harness.render();
 
   assert.equal(text(tree).includes('Primary ·'), true, 'Multiple selected branches must tag first chip as Primary');
@@ -417,7 +428,7 @@ test('Branch Name chip multi-select supports 2 branches, All Branches, and Prima
   assert.deepEqual(multiSaved.assigned_branch_codes, ['TNT00002-B0002', 'TNT00002-B0003']);
 
   // Now switch to All Branches (re-query form from refreshed tree)
-  branchSelect.props.onChange({ target: { value: '__ALL__' } });
+  branchSelect.props.onChange('__ALL__');
   tree = harness.render();
   assert.equal(text(tree).includes('All Branches (Full Tenant Access)'), true);
 
@@ -536,6 +547,9 @@ test('team.js preserves assigned_branch_scope and assigned_branches during role 
   };
 
   const team = loadExports(teamCode, {
+    'node:crypto': require('node:crypto'), '@/lib/adminEmailOtpInternal': {},
+    '@/lib/saasSeatLimits': { assertTenantWorkspaceSeatAvailable: async () => {}, assertTenantModuleSeatsAvailable: async () => {} },
+    '@/lib/serverAuthGuard': teamGuard,
     '@supabase/supabase-js': { createClient: () => fakeDb },
     '@/utils/supabase/server': { createClient: async () => fakeDb },
     './adminMessageConfig': { sendAdminAccountEmailOtp: async () => ({}) },
@@ -657,6 +671,8 @@ test('attendance.js punchIn and punchOut avoid missing user_roles.company_name a
   };
 
   const attendance = loadExports(attendanceCode, {
+    'next/headers': { headers: async () => new Headers() },
+    '@/utils/permissionUtils': require('../src/utils/permissionUtils.js'),
     '@supabase/supabase-js': { createClient: () => fakeDb },
     '@/utils/supabase/server': {},
     '@/utils/reportingHierarchy': {},

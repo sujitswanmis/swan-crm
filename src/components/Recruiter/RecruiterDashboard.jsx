@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import CandidateProfilePanel from './CandidateProfilePanel';
 import CandidateStageHistoryModal from './CandidateStageHistoryModal';
 import PositionDetailsPanel from './PositionDetailsPanel';
@@ -2671,291 +2672,248 @@ export default function RecruiterDashboard({
         </div>
       ) : (
       <>
-      {/* Sub-Header & Stage Title */}
-      <div className="flex justify-between items-center flex-wrap gap-2 border-b border-solid border-line pb-2">
-        <div className="min-w-0">
-          <h2 className="text-base md:text-xl font-bold text-ink tracking-tight m-0 flex items-center gap-2">
-            {selectedStage === 'dashboard' ? (
-              <>
-                {dashboardSubTab === 'overview' && <ClipboardList size={20} className="text-accent shrink-0" />}
-                {dashboardSubTab === 'daily_activity' && <Activity size={20} className="text-accent shrink-0" />}
-                {dashboardSubTab === 'scoring' && <Award size={20} className="text-accent shrink-0" />}
-                {dashboardSubTab === 'overview' ? 'Recruiter Dashboard Overview' : dashboardSubTab === 'daily_activity' ? 'Recruiter Daily Activity' : 'Recruiter Scoring & Requirements Leaderboard'}
-              </>
-            ) : selectedStage === 'all_stages' ? (
-              <>
-                <Users size={20} className="text-accent shrink-0" /> Recruiter All Stage Pipeline
-              </>
-            ) : selectedStage === 'S00' || selectedStage === 'S01' ? (
-              <>
-                <Briefcase size={20} className="text-accent shrink-0" />{' '}
-                {selectedStage === 'S00' ? 'S00: Requirements Received' : 'S01: JDs Prepared & Posted'}
-              </>
+      {/* Bar 1: Ultra-compact single-line KPI + Action Bar (hidden on dashboard where sub-tabs carry Refresh) */}
+      {selectedStage !== 'dashboard' && (
+      <div className="crm-saas-card px-2.5 py-1.5 flex justify-between items-center flex-wrap gap-2">
+        <div className="flex items-center flex-wrap gap-2 min-w-0">
+          <div className="hidden md:flex items-center gap-1.5 shrink-0">
+            <div className="w-6 h-6 rounded-md bg-accent/12 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0">
+              {selectedStage === 'S00' || selectedStage === 'S01' ? (
+                <Briefcase size={13} />
+              ) : (
+                <Users size={13} />
+              )}
+            </div>
+            <span className="text-[13px] font-bold text-ink whitespace-nowrap">
+              {selectedStage === 'all_stages' ? 'Recruiter' : selectedStage}
+            </span>
+          </div>
+
+          <div className="md:pl-2 md:border-0 md:border-l md:border-solid md:border-line flex items-center gap-1.5 text-[12px] md:text-[11.5px] tabular-nums">
+            {selectedStage === 'S00' || selectedStage === 'S01' ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold whitespace-nowrap shrink-0">
+                Positions: <strong className="tabular-nums">{filteredPositions.length}</strong>
+              </span>
             ) : (
               <>
-                <Users size={20} className="text-accent shrink-0" /> {STAGES.find(s => s.id === selectedStage)?.label || 'Candidate Pipeline'}
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold whitespace-nowrap shrink-0">
+                  Total: <strong className="tabular-nums">{stageCandidatesPool.length}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0">
+                  Showing: <strong className="tabular-nums">{filteredCandidates.length}</strong>
+                </span>
               </>
             )}
-          </h2>
-          <p className="hidden md:block text-[13px] text-muted mt-1 mb-0 tabular-nums">
-            {selectedStage === 'dashboard' ? (
-              dashboardSubTab === 'overview'
-                ? "Overview of requirements, candidate metrics, pipeline funnel and recruiter performance."
-                : dashboardSubTab === 'daily_activity'
-                ? "Daily candidate movements, interviews, tests, joinings and recruiter workload in Strict IST."
-                : "Created job requirements fulfillment, pipeline throughput and delivery health scorecards."
-            ) : selectedStage === 'all_stages' ? (
-              `View and manage all registered candidates across all pipeline stages (${filteredCandidates.length} candidates).`
-            ) : selectedStage === 'S00' || selectedStage === 'S01' ? (
-              `Manage department requirements, prepare and track JD postings (${filteredPositions.length} positions).`
-            ) : (
-              `Manage applicants in this stage (${filteredCandidates.length} candidates).`
-            )}
-          </p>
+          </div>
         </div>
 
-        <div className="flex gap-2.5 items-center flex-wrap">
-
+        <div className="flex gap-1.5 items-center flex-wrap md:ml-auto shrink-0">
           <button
             type="button"
             onClick={() => loadData(true)}
-            className={`p-2 rounded-full border border-solid border-line bg-surface hover:border-accent/50 cursor-pointer flex items-center justify-center transition ${
-              isBackgroundSyncing ? 'text-accent' : 'text-muted hover:text-ink'
+            className={`px-2.5 py-1 rounded-lg border border-solid border-line bg-surface hover:bg-raised cursor-pointer inline-flex items-center gap-1 text-xs font-semibold transition ${
+              isBackgroundSyncing ? 'text-accent' : 'text-ink'
             }`}
             title={isBackgroundSyncing ? "Syncing fresh data from Supabase..." : "Refresh Data"}
           >
-            <RefreshCw size={16} className={isBackgroundSyncing ? 'animate-spin' : ''} />
+            <RefreshCw size={12} className={isBackgroundSyncing ? 'animate-spin' : ''} />
+            <span>Refresh</span>
           </button>
 
-          {selectedStage === 'dashboard' ? null : selectedStage === 'S00' || selectedStage === 'S01' ? (
+          <TableViewToggle view={recruiterTableView} onChange={setRecruiterTableView} style={{ marginLeft: 0 }} />
+
+          {selectedStage === 'S00' || selectedStage === 'S01' ? (
             <button
               type="button"
               onClick={() => setIsPositionModalOpen(true)}
               disabled={!canEditStage(selectedStage)}
-              className="crm-saas-btn-primary text-[13px] px-4 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="crm-saas-btn-primary text-xs px-3 py-1 rounded-lg inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
             >
-              <Plus size={16} /> <span>Create Position</span>
+              <Plus size={13} /> <span>Create Position</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setIsCandidateModalOpen(true)}
               disabled={!canEditStage('S02')}
-              className="crm-saas-btn-primary text-[13px] px-4 py-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="crm-saas-btn-primary text-xs px-3 py-1 rounded-lg inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
             >
-              <UserPlus size={16} /> <span>Add Candidate</span>
+              <UserPlus size={13} /> <span>Add Candidate</span>
             </button>
           )}
-            {selectedStage !== 'dashboard' && (
-              <TableViewToggle view={recruiterTableView} onChange={setRecruiterTableView} />
-            )}
         </div>
       </div>
+      )}
 
-      {syncError && <p role="status" className="text-xs text-muted m-0">{syncError}</p>}
+      {syncError && (
+        <p role="status" className="text-xs text-red-700 bg-red-50 border border-solid border-red-200 rounded-lg px-2.5 py-1 m-0">
+          {syncError}
+        </p>
+      )}
       {loading && positions.length === 0 && candidates.length === 0 ? (
         <div className="flex flex-1 justify-center items-center h-[300px] text-sm text-muted">
           Loading recruiter workspace...
         </div>
       ) : selectedStage === 'dashboard' ? (
         /* ==================== TAB: RECRUITER DASHBOARD ==================== */
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2.5">
 
-          {/* Universal Multi-Filter Bar (Strict IST) */}
-          <div className="crm-saas-card p-3 flex flex-col gap-2">
-            <div className="flex justify-between items-center flex-wrap gap-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
-                  <Filter size={16} />
-                </div>
-                <span className="text-sm font-bold text-ink">
-                  Recruitment Analysis &amp; Filter Options (Strict IST)
-                </span>
-                {hasActiveDashFilters ? (
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-accent/15 text-accent font-bold">
-                    Active Filters Applied
-                  </span>
-                ) : (
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-canvas text-muted font-medium">
-                    Showing All Records
-                  </span>
-                )}
-              </div>
-
-              {hasActiveDashFilters && (
-                <button
-                  type="button"
-                  onClick={handleResetDashFilters}
-                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold"
-                  title="Reset all filters to default"
-                >
-                  <RotateCcw size={12} /> Reset Filters
-                </button>
-              )}
+          {/* Compact Single-Line Multi-Filter Bar (Strict IST) */}
+          <div className="crm-saas-card p-2 flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-auto sm:min-w-[155px]" title="Date Range (Strict IST)">
+              <DateRangePicker
+                preset={dashDatePreset}
+                startDate={dashStartDate}
+                endDate={dashEndDate}
+                onChange={({ preset, startDate, endDate }) => {
+                  setDashDatePreset(preset);
+                  setDashStartDate(startDate);
+                  setDashEndDate(endDate);
+                }}
+                allowAllTime={true}
+                title="Select IST Date Range"
+              />
             </div>
 
-            {/* Filter Controls Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5 md:gap-3.5 items-end">
-
-              {/* Date Period Preset */}
-              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
-                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Calendar size={12} /> Date Range (IST)
-                </label>
-                <DateRangePicker
-                  preset={dashDatePreset}
-                  startDate={dashStartDate}
-                  endDate={dashEndDate}
-                  onChange={({ preset, startDate, endDate }) => {
-                    setDashDatePreset(preset);
-                    setDashStartDate(startDate);
-                    setDashEndDate(endDate);
-                  }}
-                  allowAllTime={true}
-                  title="Select IST Date Range"
-                />
-              </div>
-
-              {/* Branch / Plant Filter */}
-              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
-                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Building2 size={12} /> Branch / Plant
-                </label>
-                <UniversalBranchSelect
-                  mode="filter"
-                  allValue="All"
-                  allLabel="All Branches"
-                  value={dashBranchFilter}
-                  onChange={(val) => setDashBranchFilter(val || 'All')}
-                  branches={availableBranches}
-                  placeholder="All Branches"
-                  triggerStyle={{ padding: '0.45rem 0.65rem', minHeight: '38px', borderRadius: '8px', fontSize: '0.8rem' }}
-                />
-              </div>
-
-              {/* Department Filter */}
-              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
-                <label className="text-[11px] font-bold text-muted uppercase tracking-wider">
-                  Department
-                </label>
-                <select
-                  value={dashDeptFilter}
-                  onChange={(e) => setDashDeptFilter(e.target.value)}
-                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
-                >
-                  <option value="All">All Departments ({departments.length})</option>
-                  {departments.map((d, idx) => (
-                    <option key={`dash-dept-${d}-${idx}`} value={d}>{d}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Position / Role Filter */}
-              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
-                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Briefcase size={12} /> Position / Role
-                </label>
-                <select
-                  value={dashPosFilter}
-                  onChange={(e) => setDashPosFilter(e.target.value)}
-                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
-                >
-                  <option value="All">All Positions ({positions.length})</option>
-                  {positions.map((p, idx) => {
-                    const posCode = formatPositionCode(p);
-                    return (
-                      <option key={p.id || `dash-pos-${idx}`} value={p.id}>
-                        {posCode ? `[${posCode}] ` : ''}{p.title} ({p.department})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {/* Recruiter / HR Filter */}
-              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
-                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Users size={12} /> Recruiter
-                </label>
-                <select
-                  value={dashRecruiterFilter}
-                  onChange={(e) => setDashRecruiterFilter(e.target.value)}
-                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
-                >
-                  <option value="All">All Recruiters ({recruitersList.length})</option>
-                  {recruitersList.map((r, idx) => {
-                    const displayName = r.emp_name
-                      ? (r.emp_id && !r.emp_name.includes(r.emp_id) ? `${r.emp_name} (${r.emp_id})` : r.emp_name)
-                      : (r.name || r.email);
-                    const recVal = r.emp_name || r.name || r.email;
-                    return (
-                      <option key={r.id || r.user_id || r.emp_id || `dash-rec-${idx}`} value={recVal}>
-                        {displayName}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {/* Candidate Status & Funnel Health Filter */}
-              <div className="flex flex-col gap-1 min-w-0 w-full sm:w-auto">
-                <label className="text-[11px] font-bold text-muted uppercase tracking-wider flex items-center gap-1">
-                  <Target size={12} /> Pipeline Status
-                </label>
-                <select
-                  value={dashStatusFilter}
-                  onChange={(e) => setDashStatusFilter(e.target.value)}
-                  className="crm-saas-input w-full min-h-[38px] text-[13px] py-1.5 px-2.5 text-ink"
-                >
-                  <option value="All">All Statuses</option>
-                  <option value="active_pipeline">⏳ Active Pipeline (S02–S08)</option>
-                  {CANDIDATE_STAGES.map(s => (
-                    <option key={s.id} value={s.id}>{s.label || s.id}</option>
-                  ))}
-                  <option value="delayed">⚠️ SLA Overdue / Delayed</option>
-                  <option value="rejected">🔴 Dropped / Rejected</option>
-                </select>
-              </div>
-
+            <div className="w-full sm:w-auto sm:min-w-[160px]" title="Branch / Plant">
+              <UniversalBranchSelect
+                mode="filter"
+                allValue="All"
+                allLabel="All Branches"
+                value={dashBranchFilter}
+                onChange={(val) => setDashBranchFilter(val || 'All')}
+                branches={availableBranches}
+                placeholder="All Branches"
+                triggerStyle={{ padding: '0.35rem 0.6rem', minHeight: '34px', borderRadius: '8px', fontSize: '0.78rem' }}
+              />
             </div>
+
+            <select
+              aria-label="Department"
+              value={dashDeptFilter}
+              onChange={(e) => setDashDeptFilter(e.target.value)}
+              className="crm-saas-input flex-1 min-w-[140px] sm:flex-none h-[34px] text-xs py-1 px-2 text-ink"
+            >
+              <option value="All">All Departments ({departments.length})</option>
+              {departments.map((d, idx) => (
+                <option key={`dash-dept-${d}-${idx}`} value={d}>{d}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Position / Role"
+              value={dashPosFilter}
+              onChange={(e) => setDashPosFilter(e.target.value)}
+              className="crm-saas-input flex-1 min-w-[135px] sm:flex-none h-[34px] text-xs py-1 px-2 text-ink"
+            >
+              <option value="All">All Positions ({positions.length})</option>
+              {positions.map((p, idx) => {
+                const posCode = formatPositionCode(p);
+                return (
+                  <option key={p.id || `dash-pos-${idx}`} value={p.id}>
+                    {posCode ? `[${posCode}] ` : ''}{p.title} ({p.department})
+                  </option>
+                );
+              })}
+            </select>
+
+            <select
+              aria-label="Recruiter"
+              value={dashRecruiterFilter}
+              onChange={(e) => setDashRecruiterFilter(e.target.value)}
+              className="crm-saas-input flex-1 min-w-[135px] sm:flex-none h-[34px] text-xs py-1 px-2 text-ink"
+            >
+              <option value="All">All Recruiters ({recruitersList.length})</option>
+              {recruitersList.map((r, idx) => {
+                const displayName = r.emp_name
+                  ? (r.emp_id && !r.emp_name.includes(r.emp_id) ? `${r.emp_name} (${r.emp_id})` : r.emp_name)
+                  : (r.name || r.email);
+                const recVal = r.emp_name || r.name || r.email;
+                return (
+                  <option key={r.id || r.user_id || r.emp_id || `dash-rec-${idx}`} value={recVal}>
+                    {displayName}
+                  </option>
+                );
+              })}
+            </select>
+
+            <select
+              aria-label="Pipeline Status"
+              value={dashStatusFilter}
+              onChange={(e) => setDashStatusFilter(e.target.value)}
+              className="crm-saas-input flex-1 min-w-[130px] sm:flex-none h-[34px] text-xs py-1 px-2 text-ink"
+            >
+              <option value="All">All Statuses</option>
+              <option value="active_pipeline">⏳ Active Pipeline (S02–S08)</option>
+              {CANDIDATE_STAGES.map(s => (
+                <option key={s.id} value={s.id}>{s.label || s.id}</option>
+              ))}
+              <option value="delayed">⚠️ SLA Overdue / Delayed</option>
+              <option value="rejected">🔴 Dropped / Rejected</option>
+            </select>
+
+            {hasActiveDashFilters && (
+              <button
+                type="button"
+                onClick={handleResetDashFilters}
+                className="crm-saas-btn-secondary h-[34px] px-2.5 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+                title="Reset all filters to default"
+              >
+                <RotateCcw size={12} /> Reset
+              </button>
+            )}
           </div>
 
-          {/* Sub-Tab Navigation Switcher */}
-          <div className="crm-saas-pill-track flex md:inline-flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full md:w-fit">
-            <button
-              type="button"
-              onClick={() => handleSwitchSubTab('overview')}
-              className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg border-0 text-xs md:text-[13px] font-bold cursor-pointer transition-all ${
-                dashboardSubTab === 'overview'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
-              }`}
-            >
-              <LayoutDashboard size={15} /> Recruiter Dashboard Overview
-            </button>
+          {/* Sub-Tab Navigation Switcher + Refresh */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="crm-saas-pill-track flex md:inline-flex items-center gap-1 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full md:w-fit">
+              <button
+                type="button"
+                onClick={() => handleSwitchSubTab('overview')}
+                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-0 text-xs font-bold cursor-pointer transition-all ${
+                  dashboardSubTab === 'overview'
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
+                }`}
+              >
+                <LayoutDashboard size={13} /> Recruiter Dashboard Overview
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSwitchSubTab('daily_activity')}
+                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-0 text-xs font-bold cursor-pointer transition-all ${
+                  dashboardSubTab === 'daily_activity'
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
+                }`}
+              >
+                <Activity size={13} /> Recruiter Daily Activity
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSwitchSubTab('scoring')}
+                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-0 text-xs font-bold cursor-pointer transition-all ${
+                  dashboardSubTab === 'scoring'
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
+                }`}
+              >
+                <Award size={13} /> Recruiter Scoring
+              </button>
+            </div>
 
             <button
               type="button"
-              onClick={() => handleSwitchSubTab('daily_activity')}
-              className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg border-0 text-xs md:text-[13px] font-bold cursor-pointer transition-all ${
-                dashboardSubTab === 'daily_activity'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
+              onClick={() => loadData(true)}
+              className={`ml-auto px-2.5 py-1.5 rounded-lg border border-solid border-line bg-surface hover:bg-raised cursor-pointer inline-flex items-center gap-1 text-xs font-semibold transition shrink-0 ${
+                isBackgroundSyncing ? 'text-accent' : 'text-ink'
               }`}
+              title={isBackgroundSyncing ? "Syncing fresh data from Supabase..." : "Refresh Data"}
             >
-              <Activity size={15} /> Recruiter Daily Activity
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchSubTab('scoring')}
-              className={`shrink-0 flex items-center gap-2 px-3 md:px-4 py-2 rounded-lg border-0 text-xs md:text-[13px] font-bold cursor-pointer transition-all ${
-                dashboardSubTab === 'scoring'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface/60'
-              }`}
-            >
-              <Award size={15} /> Recruiter Scoring
+              <RefreshCw size={12} className={isBackgroundSyncing ? 'animate-spin' : ''} />
+              <span>Refresh</span>
             </button>
           </div>
 
@@ -2963,25 +2921,25 @@ export default function RecruiterDashboard({
           {/* SUB-TAB 1: RECRUITER DASHBOARD OVERVIEW                    */}
           {/* ========================================================= */}
           {dashboardSubTab === 'overview' && (
-            <div className="flex flex-col gap-6">
-              {/* 6 Executive Reporting KPI Cards */}
-              <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-4">
+            <div className="flex flex-col gap-2.5">
+              {/* 6 Compact Executive Reporting KPI Cards */}
+              <div className="lux-stagger grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
 
                 {/* Card 1: S00 Requirements */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('S00')}
-                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-accent ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-accent ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
-                    <Briefcase size={22} />
+                  <div className="p-1.5 rounded-lg bg-accent/10 text-accent shrink-0">
+                    <Briefcase size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Total Requirements</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Total Requirements</div>
+                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dashStats.s00Pos.length}
                     </div>
-                    <div className="text-[11px] text-muted mt-1 tabular-nums">
-                      {dashStats.s00Openings} Openings Pending JD
+                    <div className="text-[10.5px] text-muted mt-0.5 tabular-nums truncate">
+                      {dashStats.s00Openings} Pending JD
                     </div>
                   </div>
                 </div>
@@ -2989,18 +2947,18 @@ export default function RecruiterDashboard({
                 {/* Card 2: S01 Active JDs */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('S01')}
-                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-emerald-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-emerald-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
-                    <FileText size={22} />
+                  <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
+                    <FileText size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Active Job JDs (S01)</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Active Job JDs (S01)</div>
+                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dashStats.s01Pos.length}
                     </div>
-                    <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold tabular-nums">
-                      {dashStats.s01Openings} Active Openings Live
+                    <div className="text-[10.5px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-semibold tabular-nums truncate">
+                      {dashStats.s01Openings} Openings Live
                     </div>
                   </div>
                 </div>
@@ -3008,18 +2966,18 @@ export default function RecruiterDashboard({
                 {/* Card 3: Active Pipeline */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('all_stages')}
-                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-blue-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-blue-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
-                    <Users size={22} />
+                  <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-500 shrink-0">
+                    <Users size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Active Candidate Pipeline</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Active Pipeline</div>
+                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dashStats.activePipeline.length}
                     </div>
-                    <div className="text-[11px] text-muted mt-1 tabular-nums">
-                      Across S02–S08 Pipeline ({dashStats.totalApplicants} Total)
+                    <div className="text-[10.5px] text-muted mt-0.5 tabular-nums truncate">
+                      S02–S08 ({dashStats.totalApplicants} Total)
                     </div>
                   </div>
                 </div>
@@ -3027,18 +2985,18 @@ export default function RecruiterDashboard({
                 {/* Card 4: S09 Joined & Conversion */}
                 <div
                   onClick={() => onSelectStage && onSelectStage('S09')}
-                  className={`crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-green-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-green-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
                 >
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-green-500/10 text-green-500 shrink-0">
-                    <CheckCircle2 size={22} />
+                  <div className="p-1.5 rounded-lg bg-green-500/10 text-green-500 shrink-0">
+                    <CheckCircle2 size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Total Joined (S09)</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Total Joined (S09)</div>
+                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dashStats.joined.length}
                     </div>
-                    <div className="text-[11px] text-green-600 dark:text-green-400 mt-1 font-semibold tabular-nums">
-                      {dashStats.joinRatio}% Selection &amp; Join Ratio
+                    <div className="text-[10.5px] text-green-600 dark:text-green-400 mt-0.5 font-semibold tabular-nums truncate">
+                      {dashStats.joinRatio}% Join Ratio
                     </div>
                   </div>
                 </div>
@@ -3046,40 +3004,40 @@ export default function RecruiterDashboard({
                 {/* Card 5: Candidate Scoring Index */}
                 <div
                   onClick={() => handleSwitchSubTab('scoring')}
-                  className="crm-saas-card-interactive p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 border-l-purple-500 cursor-pointer"
+                  className="crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-purple-500 cursor-pointer"
                   title="Click to open Created Job Requirements Scoring & Fulfillment Leaderboard"
                 >
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
-                    <Star size={22} />
+                  <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-500 shrink-0">
+                    <Star size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Candidate Scoring Index</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Scoring Index</div>
+                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dashStats.avgInterviewRating ? `⭐ ${dashStats.avgInterviewRating}` : (dashStats.testPassRate !== null ? `${dashStats.testPassRate}%` : 'N/A')}
                     </div>
-                    <div className="text-[11px] text-purple-600 dark:text-purple-400 mt-1 font-semibold tabular-nums">
-                      {dashStats.testPassRate !== null ? `Test Pass Rate: ${dashStats.testPassRate}%` : (dashStats.avgInterviewRating ? 'Avg Interview Rating' : 'Awaiting Evaluations')}
+                    <div className="text-[10.5px] text-purple-600 dark:text-purple-400 mt-0.5 font-semibold tabular-nums truncate">
+                      {dashStats.testPassRate !== null ? `Pass: ${dashStats.testPassRate}%` : (dashStats.avgInterviewRating ? 'Avg Rating' : 'Awaiting Eval')}
                     </div>
                   </div>
                 </div>
 
                 {/* Card 6: SLA & TAT Compliance */}
                 <div
-                  className={`crm-saas-card p-2.5 md:p-5 flex items-center gap-2 md:gap-4 border-l-4 ${
+                  className={`crm-saas-card px-2.5 py-2 flex items-center gap-2 border-l-4 ${
                     dashStats.delayedCount > 0 ? 'border-l-amber-500' : 'border-l-emerald-500'
                   }`}
                 >
-                  <div className={`p-1.5 md:p-2.5 rounded-xl shrink-0 ${
+                  <div className={`p-1.5 rounded-lg shrink-0 ${
                     dashStats.delayedCount > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'
                   }`}>
-                    <Clock size={22} />
+                    <Clock size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">SLA &amp; TAT Health</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
+                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">SLA &amp; TAT Health</div>
+                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
                       {dashStats.onTrackPct}%
                     </div>
-                    <div className={`text-[11px] mt-1 font-semibold tabular-nums ${
+                    <div className={`text-[10.5px] mt-0.5 font-semibold tabular-nums truncate ${
                       dashStats.delayedCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
                     }`}>
                       {dashStats.delayedCount > 0 ? `⚠️ ${dashStats.delayedCount} Delayed` : '🟢 100% On Track'}
@@ -4035,70 +3993,85 @@ export default function RecruiterDashboard({
                     </div>
                   </div>
 
-                  {/* Search, Filter & Sort Controls */}
-                  <div className="flex gap-2 items-center flex-wrap w-full md:w-auto">
-                    {/* Search */}
-                    <div className="relative w-full sm:w-auto min-w-0">
-                      <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                      <input
-                        type="text"
-                        placeholder="Search requirement, role, dept..."
-                        value={reqSearch}
-                        onChange={(e) => setReqSearch(e.target.value)}
-                        className="crm-saas-input py-1.5 pr-2.5 pl-8 text-[13px] w-full sm:w-auto min-w-0 sm:min-w-[200px] text-ink"
-                      />
-                    </div>
+                  {/* Global Universal Search & Filter Bar */}
+                  <UniversalFilterBar
+                    variant="embedded"
+                    className="w-full"
+                    searchValue={reqSearch}
+                    onSearchChange={setReqSearch}
+                    searchPlaceholder="Search requirement, role, dept..."
+                    searchAriaLabel="Search job requirements"
+                    filterSheetTitle="Requirement Filters"
+                    activeFilterCount={
+                      (reqFulfillmentFilter !== 'All' ? 1 : 0) +
+                      (reqDeptFilter !== 'All' ? 1 : 0) +
+                      (reqRecruiterFilter !== 'All' ? 1 : 0) +
+                      (reqSort !== 'score_desc' ? 1 : 0)
+                    }
+                    onReset={() => {
+                      setReqSearch('');
+                      setReqFulfillmentFilter('All');
+                      setReqDeptFilter('All');
+                      setReqRecruiterFilter('All');
+                      setReqSort('score_desc');
+                    }}
+                    filters={
+                      <>
+                        <select
+                          aria-label="Fulfillment filter"
+                          value={reqFulfillmentFilter}
+                          onChange={(e) => setReqFulfillmentFilter(e.target.value)}
+                          className={UFB_SELECT_CLASS}
+                        >
+                          <option value="All">All Requirements</option>
+                          <option value="fulfilled">🏆 100% Fulfilled</option>
+                          <option value="in_progress">🟡 In Progress</option>
+                          <option value="unfilled">⏳ Unfilled (0 Joined)</option>
+                          <option value="overdue">🔴 Overdue Deadline</option>
+                        </select>
 
-                    {/* Fulfillment Filter */}
-                    <select
-                      value={reqFulfillmentFilter}
-                      onChange={(e) => setReqFulfillmentFilter(e.target.value)}
-                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
-                    >
-                      <option value="All">All Requirements</option>
-                      <option value="fulfilled">🏆 100% Fulfilled</option>
-                      <option value="in_progress">🟡 In Progress</option>
-                      <option value="unfilled">⏳ Unfilled (0 Joined)</option>
-                      <option value="overdue">🔴 Overdue Deadline</option>
-                    </select>
+                        <select
+                          aria-label="Department filter"
+                          value={reqDeptFilter}
+                          onChange={(e) => setReqDeptFilter(e.target.value)}
+                          className={UFB_SELECT_CLASS}
+                        >
+                          <option value="All">All Departments</option>
+                          {departments.map((d, idx) => (
+                            <option key={`req-score-dept-${d}-${idx}`} value={d}>{d}</option>
+                          ))}
+                        </select>
+                      </>
+                    }
+                    moreFilters={
+                      <>
+                        <select
+                          aria-label="Recruiter filter"
+                          value={reqRecruiterFilter}
+                          onChange={(e) => setReqRecruiterFilter(e.target.value)}
+                          className={`${UFB_SELECT_CLASS} w-full`}
+                        >
+                          <option value="All">All Recruiters</option>
+                          {recruiterMetrics.map(r => (
+                            <option key={`req-score-rec-${r.key}`} value={r.name}>{r.name}</option>
+                          ))}
+                        </select>
 
-                    {/* Department Filter */}
-                    <select
-                      value={reqDeptFilter}
-                      onChange={(e) => setReqDeptFilter(e.target.value)}
-                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
-                    >
-                      <option value="All">All Departments</option>
-                      {departments.map((d, idx) => (
-                        <option key={`req-score-dept-${d}-${idx}`} value={d}>{d}</option>
-                      ))}
-                    </select>
-
-                    {/* Recruiter Filter */}
-                    <select
-                      value={reqRecruiterFilter}
-                      onChange={(e) => setReqRecruiterFilter(e.target.value)}
-                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
-                    >
-                      <option value="All">All Recruiters</option>
-                      {recruiterMetrics.map(r => (
-                        <option key={`req-score-rec-${r.key}`} value={r.name}>{r.name}</option>
-                      ))}
-                    </select>
-
-                    {/* Sort */}
-                    <select
-                      value={reqSort}
-                      onChange={(e) => setReqSort(e.target.value)}
-                      className="crm-saas-input w-full sm:w-auto min-w-0 py-1.5 px-2.5 text-[13px] text-ink"
-                    >
-                      <option value="score_desc">Highest Health Score (Top)</option>
-                      <option value="score_asc">Lowest Health Score</option>
-                      <option value="openings_desc">Most Openings Target</option>
-                      <option value="deadline_near">Urgent / Nearing Deadline</option>
-                      <option value="title_asc">Position Title (A-Z)</option>
-                    </select>
-                  </div>
+                        <select
+                          aria-label="Sort requirements"
+                          value={reqSort}
+                          onChange={(e) => setReqSort(e.target.value)}
+                          className={`${UFB_SELECT_CLASS} w-full`}
+                        >
+                          <option value="score_desc">Highest Health Score (Top)</option>
+                          <option value="score_asc">Lowest Health Score</option>
+                          <option value="openings_desc">Most Openings Target</option>
+                          <option value="deadline_near">Urgent / Nearing Deadline</option>
+                          <option value="title_asc">Position Title (A-Z)</option>
+                        </select>
+                      </>
+                    }
+                  />
                 </div>
 
                 {/* Table */}
@@ -4258,85 +4231,62 @@ export default function RecruiterDashboard({
           {/* Top Search & Filter Bar with Status & Priority Count Pills */}
           <div className="crm-saas-card px-4 py-3.5 flex flex-col gap-3">
 
-            {/* Top Row: Search & Dropdowns */}
-            <div className="flex gap-3 items-center flex-wrap">
-              <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
-                <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Search openings by role, position code (POS-xxxx), department, recruiter..."
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  className="crm-saas-input py-2 px-8 w-full text-[13px] box-border text-ink"
-                />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchTerm('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5 flex items-center"
-                    title="Clear search"
+            {/* Global Universal Search & Filter Bar (Job Positions) */}
+            <UniversalFilterBar
+              variant="embedded"
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder="Search openings by role, position code (POS-xxxx), department, recruiter..."
+              searchAriaLabel="Search job openings"
+              filterSheetTitle="Position Filters"
+              activeFilterCount={(selectedPositionFilter !== 'All' ? 1 : 0) + (selectedRecruiterFilter !== 'All' ? 1 : 0) + (selectedStatusFilter !== 'All' ? 1 : 0)}
+              onReset={isAnyCandidateFilterActive ? handleClearCandidateFilters : undefined}
+              filters={
+                <>
+                  <select
+                    aria-label="Job position filter"
+                    value={selectedPositionFilter}
+                    onChange={e => setSelectedPositionFilter(e.target.value)}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[230px]`}
                   >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
+                    <option value="All">All Job Positions</option>
+                    {positions.map(p => {
+                      const posCode = formatPositionCode(p);
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {posCode ? `[${posCode}] ` : ''}{p.title} ({p.department})
+                        </option>
+                      );
+                    })}
+                  </select>
 
-              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
-                <Filter size={15} className="text-muted shrink-0" />
-                <select
-                  value={selectedPositionFilter}
-                  onChange={e => setSelectedPositionFilter(e.target.value)}
-                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
-                >
-                  <option value="All">All Job Positions</option>
-                  {positions.map(p => {
-                    const posCode = formatPositionCode(p);
-                    return (
-                      <option key={p.id} value={p.id}>
-                        {posCode ? `[${posCode}] ` : ''}{p.title} ({p.department})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[170px]">
-                <Users size={15} className="text-muted shrink-0" />
-                <select
-                  value={selectedRecruiterFilter}
-                  onChange={e => setSelectedRecruiterFilter(e.target.value)}
-                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
-                >
-                  <option value="All">All Recruiters ({recruitersList.length})</option>
-                  {recruitersList.map((r, idx) => {
-                    const recVal = r.emp_name || r.name || r.email;
-                    const displayName = r.emp_name
-                      ? (r.emp_id && !r.emp_name.includes(r.emp_id) ? `${r.emp_name} (${r.emp_id})` : r.emp_name)
-                      : (r.name || r.email);
-                    return (
-                      <option key={r.id || r.user_id || `pos-rec-${idx}`} value={recVal}>
-                        👤 {displayName}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {isAnyCandidateFilterActive && (
-                <button
-                  type="button"
-                  onClick={handleClearCandidateFilters}
-                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold"
-                  title="Reset all active filters"
-                >
-                  <RotateCcw size={13} /> Reset
-                </button>
-              )}
-
-              <div className="text-[13px] text-muted font-semibold w-full sm:w-auto sm:ml-auto whitespace-nowrap tabular-nums">
-                Showing <strong className="text-ink">{filteredPositions.length}</strong> of {stagePositionsPool.length} openings
-              </div>
-            </div>
+                  <select
+                    aria-label="Recruiter filter"
+                    value={selectedRecruiterFilter}
+                    onChange={e => setSelectedRecruiterFilter(e.target.value)}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[220px]`}
+                  >
+                    <option value="All">All Recruiters ({recruitersList.length})</option>
+                    {recruitersList.map((r, idx) => {
+                      const recVal = r.emp_name || r.name || r.email;
+                      const displayName = r.emp_name
+                        ? (r.emp_id && !r.emp_name.includes(r.emp_id) ? `${r.emp_name} (${r.emp_id})` : r.emp_name)
+                        : (r.name || r.email);
+                      return (
+                        <option key={r.id || r.user_id || `pos-rec-${idx}`} value={recVal}>
+                          👤 {displayName}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </>
+              }
+              actions={
+                <span className="text-[13px] text-muted font-semibold whitespace-nowrap tabular-nums">
+                  Showing <strong className="text-ink">{filteredPositions.length}</strong> of {stagePositionsPool.length} openings
+                </span>
+              }
+            />
 
             {/* Bottom Row: Status / Urgency Count Pills */}
             <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-0.5 items-center">
@@ -4988,138 +4938,56 @@ export default function RecruiterDashboard({
         /* ==================== TAB: CANDIDATE PIPELINE ==================== */
         <div className="flex min-w-0 flex-col gap-2 h-full">
 
-          {/* Top Search & Filter Card with Dynamic Status Count Pills */}
-          <div className="crm-saas-card px-4 py-3.5 flex flex-col gap-3">
+          {/* Bar 2: Row 1 = Slim Single-Row Stage Pills, Row 2 = Embedded UniversalFilterBar */}
+          <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
 
-            {/* Top Row: Main Search & Dropdowns */}
-            <div className="flex gap-3 items-center flex-wrap">
-              <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
-                <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Search candidate by name, phone, email, candidate code (POS-xxxx-xxx)..."
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  className="crm-saas-input py-2 px-8 w-full text-[13px] box-border text-ink"
-                />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchTerm('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0.5 flex items-center"
-                    title="Clear search"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
-                <Filter size={15} className="text-muted shrink-0" />
-                <select
-                  value={selectedPositionFilter}
-                  onChange={e => setSelectedPositionFilter(e.target.value)}
-                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
-                >
-                  <option value="All">All Job Positions</option>
-                  {positions.map(p => {
-                    const posCode = formatPositionCode(p);
-                    return (
-                      <option key={p.id} value={p.id}>
-                        {posCode ? `[${posCode}] ` : ''}{p.title} ({p.department})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:min-w-[170px]">
-                <Users size={15} className="text-muted shrink-0" />
-                <select
-                  value={selectedRecruiterFilter}
-                  onChange={e => setSelectedRecruiterFilter(e.target.value)}
-                  className="crm-saas-input py-1.5 px-3 w-full text-[13px] text-ink"
-                >
-                  <option value="All">All Recruiters ({recruitersList.length})</option>
-                  {recruitersList.map((r, idx) => {
-                    const recVal = r.emp_name || r.name || r.email;
-                    const displayName = r.emp_name
-                      ? (r.emp_id && !r.emp_name.includes(r.emp_id) ? `${r.emp_name} (${r.emp_id})` : r.emp_name)
-                      : (r.name || r.email);
-                    return (
-                      <option key={r.id || r.user_id || `cand-rec-${idx}`} value={recVal}>
-                        👤 {displayName}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              {isAnyCandidateFilterActive && (
-                <button
-                  type="button"
-                  onClick={handleClearCandidateFilters}
-                  className="crm-saas-btn-secondary px-3 py-1.5 text-xs font-semibold"
-                  title="Reset all active filters"
-                >
-                  <RotateCcw size={13} /> Reset
-                </button>
-              )}
-
-              <div className="text-[13px] text-muted font-semibold w-full sm:w-auto sm:ml-auto whitespace-nowrap tabular-nums">
-                Showing <strong className="text-ink">{filteredCandidates.length}</strong> of {stageCandidatesPool.length} applicants
-              </div>
-            </div>
-
-            {/* Bottom Row: Stage-Wise Status Count Pills (Click-to-Filter) */}
-            <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-0.5 items-center">
-              <span className="shrink-0 text-[11px] font-bold text-muted uppercase tracking-wider whitespace-nowrap">
-                {selectedStage === 'all_stages' ? 'Filter By Stage:' : 'Stage Statuses:'}
-              </span>
-
+            {/* Row 1: Compact Single-Row Stage Pills (Click-to-Filter) */}
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 md:gap-0.5 bg-raised p-[3px] rounded-xl border border-solid border-line">
               {selectedStage === 'all_stages' ? (
                 <>
                   {/* All Stages Pill */}
                   <button
                     type="button"
+                    aria-pressed={selectedAllStagesPillFilter === 'All'}
                     onClick={() => setSelectedAllStagesPillFilter('All')}
-                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                    className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-1.5 py-1 rounded-lg border-0 cursor-pointer inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap transition tabular-nums ${
                       selectedAllStagesPillFilter === 'All'
-                        ? 'border-accent bg-accent text-white'
-                        : 'border-line bg-canvas text-ink hover:border-line-strong'
+                        ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
                     }`}
                   >
-                    <span>All Stages</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    <span>All</span>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] md:text-[10px] font-bold leading-none ${
                       selectedAllStagesPillFilter === 'All'
                         ? 'bg-white/25 text-white'
-                        : 'bg-surface text-muted'
+                        : 'bg-surface text-ink'
                     }`}>
                       {stageCandidatesPool.length}
                     </span>
                   </button>
 
-                  {/* Each Stage Pill (S02 - S12) */}
+                  {/* Each Stage Pill (S02 - S12) — short crisp code with full title tooltip */}
                   {CANDIDATE_STAGES.map(st => {
                     const count = candidates.filter(c => c.current_stage === st.id).length;
                     const isActive = selectedAllStagesPillFilter === st.id;
-                    const shortName = st.label ? st.label.replace(/^S\d+\s*[—–-]\s*/, '') : (st.name || st.id);
+                    const fullName = st.label ? st.label.replace(/^S\d+\s*[—–-]\s*/, '') : (st.name || st.id);
 
                     return (
                       <button
                         key={st.id}
                         type="button"
+                        title={`${st.id} — ${fullName}`}
+                        aria-pressed={isActive}
                         onClick={() => setSelectedAllStagesPillFilter(curr => curr === st.id ? 'All' : st.id)}
-                        className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                        className={`shrink-0 md:flex-1 justify-center px-2 md:px-1 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 border border-solid text-xs whitespace-nowrap transition tabular-nums ${
                           isActive
-                            ? 'border-accent bg-accent text-white'
-                            : 'border-line bg-canvas text-ink hover:border-line-strong'
+                            ? 'border-accent bg-accent/15 text-ink font-bold shadow-xs'
+                            : 'border-transparent bg-transparent text-muted hover:text-ink hover:bg-surface font-medium'
                         }`}
                       >
-                        <span className="opacity-85">{st.id}:</span>
-                        <span>{shortName}</span>
-                        <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
-                          isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                        <span className="text-[11px] md:text-[10.5px] font-bold">{st.id}</span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[11px] md:text-[10px] font-bold leading-none ${
+                          isActive ? 'bg-accent text-white' : 'bg-surface text-ink'
                         }`}>
                           {count}
                         </span>
@@ -5133,15 +5001,15 @@ export default function RecruiterDashboard({
                   <button
                     type="button"
                     onClick={() => setSelectedStatusFilter('All')}
-                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                    className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 border-0 whitespace-nowrap transition tabular-nums ${
                       selectedStatusFilter === 'All'
-                        ? 'border-accent bg-accent text-white'
-                        : 'border-line bg-canvas text-ink hover:border-line-strong'
+                        ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
                     }`}
                   >
                     <span>All</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
-                      selectedStatusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold leading-none ${
+                      selectedStatusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface text-ink'
                     }`}>
                       {stageCandidatesPool.length}
                     </span>
@@ -5157,7 +5025,6 @@ export default function RecruiterDashboard({
                       const count = stageCandidatesPool.filter(c => c.candidate_status === statusLabel).length;
                       const isActive = selectedStatusFilter === statusLabel;
 
-                      // Status dot color
                       let dotClass = 'bg-slate-500';
                       const lower = statusLabel.toLowerCase();
                       if (lower.includes('reject') || lower.includes('drop') || lower.includes('failed') || lower.includes('decline') || lower.includes('no show')) {
@@ -5173,16 +5040,16 @@ export default function RecruiterDashboard({
                           key={statusLabel}
                           type="button"
                           onClick={() => setSelectedStatusFilter(curr => curr === statusLabel ? 'All' : statusLabel)}
-                          className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid whitespace-nowrap transition-all tabular-nums ${
+                          className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1 border border-solid whitespace-nowrap transition tabular-nums ${
                             isActive
-                              ? 'border-accent bg-accent text-white'
-                              : 'border-line bg-canvas text-ink hover:border-line-strong'
+                              ? 'border-accent bg-accent/15 text-ink shadow-xs'
+                              : 'border-transparent bg-transparent text-muted hover:text-ink hover:bg-surface'
                           }`}
                         >
-                          <span className={`w-[7px] h-[7px] rounded-full inline-block shrink-0 ${isActive ? 'bg-white' : dotClass}`} />
+                          <span className={`w-[7px] h-[7px] rounded-full inline-block shrink-0 ${isActive ? 'bg-accent' : dotClass}`} />
                           <span>{statusLabel}</span>
-                          <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
-                            isActive ? 'bg-white/25 text-white' : 'bg-surface text-muted'
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold leading-none ${
+                            isActive ? 'bg-accent text-white' : 'bg-surface text-ink'
                           }`}>
                             {count}
                           </span>
@@ -5194,13 +5061,68 @@ export default function RecruiterDashboard({
               )}
             </div>
 
+            {/* Row 2: Global Universal Search & Filter Bar (Candidates) */}
+            <UniversalFilterBar
+              variant="embedded"
+              className="pt-1 border-0 border-t border-solid border-line"
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder="Search candidate by name, phone, email, code..."
+              searchAriaLabel="Search candidates"
+              filterSheetTitle="Candidate Filters"
+              activeFilterCount={(selectedPositionFilter !== 'All' ? 1 : 0) + (selectedRecruiterFilter !== 'All' ? 1 : 0) + (selectedStatusFilter !== 'All' ? 1 : 0)}
+              onReset={handleClearCandidateFilters}
+              showResetAlways={true}
+              resetLabel="Reset"
+              filters={
+                <>
+                  <select
+                    aria-label="Job position filter"
+                    value={selectedPositionFilter}
+                    onChange={e => setSelectedPositionFilter(e.target.value)}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[230px]`}
+                  >
+                    <option value="All">All Job Positions</option>
+                    {positions.map(p => {
+                      const posCode = formatPositionCode(p);
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {posCode ? `[${posCode}] ` : ''}{p.title} ({p.department})
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <select
+                    aria-label="Recruiter filter"
+                    value={selectedRecruiterFilter}
+                    onChange={e => setSelectedRecruiterFilter(e.target.value)}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[220px]`}
+                  >
+                    <option value="All">All Recruiters ({recruitersList.length})</option>
+                    {recruitersList.map((r, idx) => {
+                      const recVal = r.emp_name || r.name || r.email;
+                      const displayName = r.emp_name
+                        ? (r.emp_id && !r.emp_name.includes(r.emp_id) ? `${r.emp_name} (${r.emp_id})` : r.emp_name)
+                        : (r.name || r.email);
+                      return (
+                        <option key={r.id || r.user_id || `cand-rec-${idx}`} value={recVal}>
+                          👤 {displayName}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </>
+              }
+            />
+
           </div>
 
           {/* Candidates Table */}
           {filteredCandidates.length === 0 ? (
-            <div className="crm-saas-card p-12 text-center text-muted">
-              <h3 className="text-base font-bold text-ink m-0 mb-1.5">No Candidates in this Stage</h3>
-              <p className="text-sm m-0">Either add a new candidate or update existing candidates' stages to shift them here.</p>
+            <div className="crm-saas-card py-8 px-4 text-center text-muted">
+              <h3 className="text-sm font-bold text-ink m-0 mb-1">No Candidates in this Stage</h3>
+              <p className="text-xs m-0">Either add a new candidate or update existing candidates' stages to shift them here.</p>
             </div>
           ) : (
             <div className="min-w-0 w-full overflow-auto max-h-[clamp(15rem,60dvh,46rem)] bg-surface rounded-xl border border-solid border-line relative shadow-xs">

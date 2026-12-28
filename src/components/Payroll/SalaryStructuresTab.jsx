@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import MobileTableView from '@/components/common/MobileTableView';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import { Users, RefreshCw, Plus, Edit3, Save, X, CheckCircle2, History } from 'lucide-react';
 import {
   INDIAN_PT_STATES,
@@ -253,33 +254,28 @@ export default function SalaryStructuresTab({
 
       {/* Employee CTC Table */}
       <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-3 md:p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <Users size={17} className="shrink-0 text-teal-700 dark:text-teal-400" />
-            <h3 className="m-0 text-[15px] font-bold text-ink">
-              Employee CTC, Bank & Statutory Profiles ({combinedRows.length})
-            </h3>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, code, dept..."
-              className={`${INPUT_BASE_CLS} w-full sm:w-[220px] min-w-0`}
-            />
-            {canWrite && (
-              <button
-                type="button"
-                disabled={syncing}
-                onClick={handleBulkSync}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-teal-700 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-teal-800 disabled:cursor-wait disabled:opacity-75 dark:bg-teal-600 dark:hover:bg-teal-500"
-              >
-                <RefreshCw size={13} /> {syncing ? 'Syncing...' : 'Sync Active Employees'}
-              </button>
-            )}
-          </div>
+        <div className="mb-2 flex min-w-0 items-center gap-2">
+          <Users size={17} className="shrink-0 text-teal-700 dark:text-teal-400" />
+          <h3 className="m-0 text-[15px] font-bold text-ink">
+            Employee CTC, Bank & Statutory Profiles ({combinedRows.length})
+          </h3>
         </div>
+        <UniversalFilterBar
+          variant="embedded"
+          className="mb-3"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search name, code, dept..."
+          searchAriaLabel="Search employee salary structures"
+          primaryAction={canWrite ? {
+            label: syncing ? 'Syncing...' : 'Sync Active Employees',
+            mobileLabel: syncing ? 'Sync…' : 'Sync',
+            icon: RefreshCw,
+            disabled: syncing,
+            onClick: handleBulkSync,
+            className: 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500'
+          } : null}
+        />
 
         <div className="overflow-x-auto">
           <MobileTableView id="Payroll/SalaryStructures-1" hideToggle={false}>

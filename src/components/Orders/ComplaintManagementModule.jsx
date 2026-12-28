@@ -10,6 +10,7 @@ import {
 import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import MobileCopyId from '@/components/common/MobileCopyId';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { COMPLAINT_DATE_PRESETS, COMPLAINT_STATUSES, filterComplaintTickets, getComplaintDateRange, getComplaintISTDay, getComplaintStatus, isComplaintSlaBreached } from '@/utils/complaintFilters';
 import {
   getComplaintsTickets,
@@ -91,7 +92,9 @@ export default function ComplaintManagementModule({
   userId = '',
   userRole = '',
   initialStageFilter = 'ALL',
-  onStageFilterChange = null
+  onStageFilterChange = null,
+  prefillEndCustomer = null,
+  onPrefillConsumed = null
 }) {
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'pipeline' | 'customers'
   const [tickets, setTickets] = useState([]);
@@ -221,6 +224,22 @@ export default function ComplaintManagementModule({
   useEffect(() => {
     loadTickets();
   }, [loadTickets]);
+
+  useEffect(() => {
+    if (!prefillEndCustomer?.id) return;
+    setViewMode('table');
+    setEndCustomers(prev => prev.some(c => String(c.id) === String(prefillEndCustomer.id)) ? prev : [prefillEndCustomer, ...prev]);
+    setCreateForm(prev => ({
+      ...prev,
+      complaint_type: 'END_CUSTOMER',
+      customer_id: prefillEndCustomer.id,
+      customer_name: prefillEndCustomer.full_name || '',
+      customer_phone: prefillEndCustomer.mobile_1 || '',
+      party_id: prefillEndCustomer.linked_party_id || ''
+    }));
+    setShowCreateModal(true);
+    if (onPrefillConsumed) onPrefillConsumed();
+  }, [prefillEndCustomer, onPrefillConsumed]);
 
   useEffect(() => {
     return subscribeModuleDeepLink('complaints', (payload) => {
@@ -611,31 +630,26 @@ export default function ComplaintManagementModule({
             </button>
           </div>
 
-          {/* Row 2: Search FIRST → Date, Status, Category, Reset */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
-            <div className="relative flex items-center flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[340px]">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={e => updateFilter(setSearchTerm, e.target.value)}
-                placeholder="Search Ticket #, Customer, Dealer, Tech..."
-                className="crm-saas-input w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => updateFilter(setSearchTerm, '')}
-                  title="Clear search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer p-0.5 flex items-center text-muted hover:text-ink transition"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-2 sm:gap-1.5 w-full sm:w-auto sm:shrink-0">
-              <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto sm:contents">
+          {/* Row 2: Global Universal Search & Filter Bar */}
+          <UniversalFilterBar
+            variant="embedded"
+            className="pt-1 border-0 border-t border-solid border-line"
+            searchValue={searchTerm}
+            onSearchChange={val => updateFilter(setSearchTerm, val)}
+            searchPlaceholder="Search Ticket #, Customer, Dealer, Tech..."
+            searchAriaLabel="Search complaints"
+            filterSheetTitle="Complaint Filters"
+            activeFilterCount={
+              (statusFilter !== 'ALL' ? 1 : 0) +
+              (categoryFilter !== 'ALL' ? 1 : 0) +
+              (stageFilter !== 'ALL' ? 1 : 0) +
+              (datePreset !== 'all' ? 1 : 0)
+            }
+            onReset={clearFilters}
+            showResetAlways={true}
+            resetLabel="Reset"
+            filters={
+              <>
                 <DateRangePicker
                   preset={datePreset}
                   startDate={dateRange.startDate}
@@ -646,46 +660,39 @@ export default function ComplaintManagementModule({
                   presetOptions={COMPLAINT_PICKER_OPTIONS}
                   rangeResolver={resolveComplaintPickerRange}
                   style={{
-                    padding: '0.22rem 0.55rem',
-                    fontSize: '0.74rem',
+                    height: '36px',
+                    padding: '0 0.65rem',
+                    fontSize: '0.8125rem',
                     fontWeight: 600,
-                    borderRadius: '6px'
+                    borderRadius: '8px'
                   }}
                 />
 
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="sm:order-4 px-2.5 py-1 rounded-lg bg-surface border border-solid border-line text-muted hover:text-ink hover:bg-raised text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer"
+                <select
+                  id="complaint-status-filter"
+                  aria-label="Complaint status"
+                  value={statusFilter}
+                  onChange={e => updateFilter(setStatusFilter, e.target.value)}
+                  className={UFB_SELECT_CLASS}
                 >
-                  Reset
-                </button>
-              </div>
+                  <option value="ALL">All Statuses</option>
+                  {Object.entries(COMPLAINT_STATUSES).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}
+                </select>
 
-              <select
-                id="complaint-status-filter"
-                aria-label="Complaint status"
-                value={statusFilter}
-                onChange={e => updateFilter(setStatusFilter, e.target.value)}
-                className="w-full sm:w-auto sm:order-2 px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas text-ink border border-solid border-line rounded-lg text-[13px] sm:text-xs outline-none focus:border-accent transition"
-              >
-                <option value="ALL">All Statuses</option>
-                {Object.entries(COMPLAINT_STATUSES).map(([id, status]) => <option key={id} value={id}>{status.label}</option>)}
-              </select>
-
-              <select
-                aria-label="Complaint category"
-                value={categoryFilter}
-                onChange={e => updateFilter(setCategoryFilter, e.target.value)}
-                className="w-full sm:w-auto sm:order-3 px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
-              >
-                <option value="ALL">All 8 Categories</option>
-                {DEFAULT_CATEGORIES.map(c => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+                <select
+                  aria-label="Complaint category"
+                  value={categoryFilter}
+                  onChange={e => updateFilter(setCategoryFilter, e.target.value)}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All 8 Categories</option>
+                  {DEFAULT_CATEGORIES.map(c => (
+                    <option key={c.id} value={c.id}>{c.label}</option>
+                  ))}
+                </select>
+              </>
+            }
+          />
 
           {dateRange.error && <div role="alert" className="w-full text-xs font-medium text-red-600 dark:text-red-400">{dateRange.error}</div>}
         </div>
@@ -1214,6 +1221,7 @@ export default function ComplaintManagementModule({
         onClose={() => setShowRegisterCustomerModal(false)}
         parties={parties}
         tenantId={tenantId}
+        submitLabel="Save & Select for Ticket"
         onSuccess={newCustomer => {
           setEndCustomers(prev => [newCustomer, ...prev]);
           setCreateForm(prev => ({

@@ -381,7 +381,7 @@ test('startup chooses the saved stage before the first view and explicit All ove
   const initialize = initialSearchParams => vm.runInNewContext(
     `(${crmSource.slice(stageInitializer.start, stageInitializer.end)})()`,
     { initialSearchParams, window: {}, localStorage: saved });
-  assert.equal(initialize(null), '02 - Contact Stage');
+  assert.equal(initialize(null), null, 'first render matches server before layout hydration');
   assert.equal(initialize({ stage: 'all' }), null);
   assert.equal(initialize({ stage: '04 - Follow Up Stage' }), '04 - Follow Up Stage');
   assert.equal(vm.runInNewContext(`(${crmSource.slice(stageInitializer.start, stageInitializer.end)})()`,
@@ -394,7 +394,9 @@ test('cached startup opens the hydration gate during layout without waiting for 
   const preview = [{ id: 1, status: '2; Contact' }];
   const state = { mounted: false, loading: true };
   const context = {
-    userId: 'layout-user', userCompany: 'A', userRole: 'agent', initialLeadStage: '02 - Contact Stage',
+    userId: 'layout-user', userCompany: 'A', userRole: 'agent', initialLeadStage: null,
+    localStorage: { getItem: key => key === 'crmActiveStage' ? '02 - Contact Stage' : null },
+    setLeadsFilterStage: stage => { state.stage = stage; },
     window: { location: { pathname: '/leads' } }, rawLeadsRef: { current: [] },
     setIsMounted: value => { state.mounted = value; }, setLeadCacheScope() {},
     getFastLeadsSnapshot: () => preview,
@@ -405,6 +407,7 @@ test('cached startup opens the hydration gate during layout without waiting for 
   const callback = bootstrapHook.expression.arguments[0];
   const bootstrap = vm.runInNewContext(`(${crmSource.slice(callback.start, callback.end)})`, context);
   const cleanup = bootstrap();
+  assert.equal(state.stage, '02 - Contact Stage');
   assert.equal(state.mounted, true);
   assert.equal(state.loading, false);
   assert.equal(state.leads, preview);
@@ -437,7 +440,7 @@ function refreshHarness({ cached, meta, server = cached, readCache = async () =>
     matchesLeadCacheContext, isCompleteLeadCache, mergeLeadCacheForDisplay,
     markLeadStartupTiming() {}, refreshStagePreview() {},
     setRawLeads: rows => { publications.push(rows); context.rawLeadsRef.current = rows; },
-    setLeadCacheScope() {}, setIsSyncing() {}, setSyncLoadedCount() {}, setSyncTotalCount() {}, setLoadingLeads() {},
+    setLeadCacheScope() {}, setLeadSyncPhase(value) { context.syncPhase = value; }, setIsSyncing() {}, setSyncLoadedCount() {}, setSyncTotalCount() {}, setLoadingLeads() {},
     getLocalLeads: readCache, saveFastLeadsSnapshot() {}, saveLocalLeadsPreview: async () => true,
     saveLeadsLocally: async () => true, upsertLeadsLocally: async () => true,
     sortLeadsByDateDesc: (a, b) => b.id - a.id, console, queueMicrotask,
@@ -451,7 +454,7 @@ function refreshHarness({ cached, meta, server = cached, readCache = async () =>
         gt() { changedOnly = true; return query; },
         range(start, end) { from = start; to = end; return query; },
         then(resolve, reject) {
-          requests.push({ table, countOnly, changedOnly });
+          requests.push({ table, countOnly, changedOnly, from, to });
           onRequest?.({ table, countOnly, changedOnly, context });
           const data = table === 'lead_notes' || changedOnly ? [] : server.slice(from, to + 1);
           return Promise.resolve({ data, count: countOnly ? server.length : null, error: null }).then(resolve, reject);
@@ -460,6 +463,14 @@ function refreshHarness({ cached, meta, server = cached, readCache = async () =>
       return query;
     } })
   };
+  Object.assign(context, {
+    supabase: context.createClient(), hasLoadedCloudCountRef: { current: false },
+    setHasLoadedCloudCount() {}, setCloudSyncCheckError() {}
+  });
+  const start = crmSource.indexOf('const _effectScope =');
+  const end = crmSource.indexOf('checkLeadCloudCountRef.current = () =>', start);
+  assert.ok(start >= 0 && end > start);
+  vm.runInNewContext(crmSource.slice(start, end), context);
   const refresh = vm.runInNewContext(`(${refreshSource})`, context);
   return { refresh, context, publications, requests, timers };
 }
@@ -478,7 +489,8 @@ function refreshFixture({ aged = false, count = 2000 } = {}) {
 test('refresh waits for a slow complete cache instead of downloading after 3.5 seconds', async () => {
   const fixture = refreshFixture();
   let release;
-  const readCache = () => new Promise(resolve => { release = resolve; });
+  const delayedCache = new Promise(resolve => { release = resolve; });
+  const readCache = () => delayedCache;
   const harness = refreshHarness({ ...fixture, readCache });
   const pending = harness.refresh();
   for (const timer of harness.timers) if (timer.delay <= 4000 && !timer.cancelled) timer.callback();
@@ -487,7 +499,10 @@ test('refresh waits for a slow complete cache instead of downloading after 3.5 s
   release(fixture.cached);
   await pending;
   assert.equal(harness.publications[0].length, fixture.cached.length);
-  assert.equal(harness.requests.some(request => request.countOnly), false, 'fresh complete cache uses delta');
+  assert.ok(harness.requests.some(request => request.countOnly), 'delta checks cloud count');
+  assert.ok(harness.requests.some(request => request.changedOnly));
+  const probes = harness.requests.filter(request => request.table === 'leads' && !request.countOnly && !request.changedOnly);
+  assert.deepEqual(probes.map(({ from, to }) => [from, to]), [[0, 999]], 'delta checks just page zero');
   assert.equal(harness.context.leadSyncInFlightRef.current, false);
 });
 
@@ -526,7 +541,10 @@ test('repeated refreshes use the saved complete cache; cold and partial caches r
   const warm = refreshHarness(fixture);
   await warm.refresh();
   await warm.refresh();
-  assert.equal(warm.requests.some(request => request.countOnly), false);
+  assert.equal(warm.requests.filter(request => request.countOnly).length, 2);
+  const probes = warm.requests.filter(request => request.table === 'leads' && !request.countOnly && !request.changedOnly);
+  assert.deepEqual(probes.map(({ from, to }) => [from, to]), [[0, 999], [0, 999]]);
+  assert.equal(warm.requests.filter(request => request.table === 'leads' && request.changedOnly).length, 2);
   const partial = refreshHarness({ ...fixture, cached: fixture.cached.slice(0, 100), server: fixture.cached });
   await partial.refresh();
   assert.ok(partial.requests.some(request => request.countOnly));
@@ -543,7 +561,8 @@ test('a user-context change never hydrates another role cache and cancelled read
   assert.ok(mismatched.requests.some(request => request.countOnly));
   assert.equal(mismatched.publications[0].length, 1000);
   let release;
-  const cancelled = refreshHarness({ ...fixture, readCache: () => new Promise(resolve => { release = resolve; }) });
+  const delayedCache = new Promise(resolve => { release = resolve; });
+  const cancelled = refreshHarness({ ...fixture, readCache: () => delayedCache });
   const pending = cancelled.refresh();
   cancelled.context.effectActive = false;
   release(fixture.cached);
@@ -584,6 +603,7 @@ function tableHarness(rows, profile = { mobile: false, firstBatch: 400, batchSiz
     initialData: rows, teamMembers: members, initialPreparation: initial, leadProfile: profile,
     prevInitialDataRef: { current: rows.length === initial.prepared.length ? rows : null },
     prevTeamMembersRef: { current: members }, localUpdatedLeadIdsRef: { current: new Set() },
+    hydratedNotesMapRef: { current: new Map() },
     latestTableDataRef: { current: data },
     isLeadContentChanged: compareRows, processLeads: processRows,
     performance, markLeadStartupTiming() {},

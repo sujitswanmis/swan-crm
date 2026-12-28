@@ -17,6 +17,8 @@ function load(path, imports, globals) {
   assert.equal(diagnostics.length, 0);
   const exports = {};
   vm.runInNewContext(outputText, {
+    document: { addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' },
+    setInterval: () => ({ unref() {} }), clearInterval() {},
     exports, Buffer, AbortSignal, URL, ...globals,
     require(name) {
       if (!Object.hasOwn(imports, name)) throw Error('Unexpected import ' + name);
@@ -242,6 +244,7 @@ async function renderWhatsAppTab(tab, options = {}) {
     },
     '@/components/common/UniversalBranchSelect': { default: 'branch-picker' }, '@/utils/branchAccess': { formatBranchStandard: b => b.branch_code },
     '@/components/common/MobileTableView': { useTableViewPreference: () => ['table'] },
+    '@/components/common/UniversalFilterBar': { default: 'universal-filter-bar', UFB_SELECT_CLASS: 'ufb-select', UFB_BTN_CLASS: 'ufb-btn' },
     '@/components/common/StandardTablePagination': {}, '@/utils/tableColumnResize': { useTableColumnResize: () => ({}) },
     '@/components/ErrorBoundary': {}, '@/components/WhatsappCampaignStudio': {}, '@/components/WhatsappOfficialMessageLogs': {},
     '@/utils/supabase/client': { createClient: () => ({}) },
@@ -286,7 +289,11 @@ async function renderWhatsAppTab(tab, options = {}) {
       if (!node?.children) return;
       if (node.props) nodes.push(node);
       if (node.type?.name === 'WorkspaceFields') walk(node.type(node.props));
+      if (node.props?.scopeControls) walk(node.props.scopeControls);
       if (node.props?.actions) walk(node.props.actions);
+      if (node.props?.filters) walk(node.props.filters);
+      if (node.props?.moreFilters) walk(node.props.moreFilters);
+      if (node.props?.chips) walk(node.props.chips);
       walk(node.children);
     }
     walk(tree);
@@ -335,8 +342,8 @@ for (const tab of ['templates', 'automations']) {
   test(tab + ' master selectors narrow to the chosen tenant and reset the branch on switch', async () => {
     const { render } = await renderWhatsAppTab(tab);
     const pickers = () => render().filter(n => n.type === 'branch-picker');
-    const tenant = () => pickers().find(n => n.props.label === 'Tenant');
-    const branch = () => pickers().find(n => n.props.label === 'Branch / Office');
+    const tenant = () => pickers().find(n => n.props.title === 'TENANT');
+    const branch = () => pickers().find(n => n.props.title === 'BRANCH / OFFICE');
     assert.equal(tenant().props.branches.length, 2);
     tenant().props.onChange(target);
     assert.equal(branch().props.branches.length, 1);
@@ -348,7 +355,7 @@ for (const tab of ['templates', 'automations']) {
     assert.equal(branch().props.branches[0].branch_code, 'TNT00456-B0001');
     const create = render().find(n => n.type === 'button' && n.children.some(c => /Create New Template|Add New Rule/.test(String(c))));
     create.props.onClick();
-    const form = pickers().filter(n => n.props.label === 'Tenant' && !n.props.allowAll);
+    const form = pickers().filter(n => n.props.title === 'TENANT' && !n.props.allowAll);
     assert.ok(form.some(n => n.props.value === 'TNT00456'));
   });
 }
@@ -535,7 +542,7 @@ test('Campaign Costs gates wallet by role and rechecks the selection on branch c
     const {render}=await renderWhatsAppTab('campaign_costs',{role});
     const wallet=()=>render().find(n=>Object.hasOwn(n.props,'allowWallet')).props.allowWallet;
     assert.equal(!!wallet(),!role || role==='Admin');
-    render().find(n=>n.type==='branch-picker' && n.props.label==='Branch / Office').props.onChange(target+'-B0001');
+    render().find(n=>n.type==='branch-picker' && n.props.title==='BRANCH / OFFICE').props.onChange(target+'-B0001');
     assert.equal(!!wallet(),false);
   }
 });

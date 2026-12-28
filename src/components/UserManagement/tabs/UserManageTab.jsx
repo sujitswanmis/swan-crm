@@ -3,6 +3,7 @@ import SubscriptionEntry from '@/components/SaaS/SubscriptionEntry';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useMemo } from 'react';
 import { 
   Search, Plus, Download, Upload, Filter, User, Shield, Key, Pencil, 
@@ -1317,101 +1318,97 @@ export default function UserManageTab({
       {/* Unified Compact 2-Tier Command Deck (Responsive Single-Line Controls) */}
       <div className="crm-saas-card overflow-visible">
         {/* Row 1: Search + Branch / Dept / Sub-Dept + Icon Filter & Columns + Import / Export / Add User */}
-        <div className="px-2.5 py-2 md:px-3 flex flex-wrap items-center gap-2 border-b border-solid border-line">
-          <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[180px] sm:max-w-[250px]">
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search name, code, email, mobile..."
-              className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                data-flat="true"
-                onClick={() => {
-                  setSearchQuery('');
+        <UniversalFilterBar
+          variant="embedded"
+          searchValue={searchQuery}
+          onSearchChange={(val) => {
+            setSearchQuery(val);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Search name, code, email, mobile..."
+          searchAriaLabel="Search users"
+          filters={
+            <>
+              <div className="w-full sm:w-[165px] min-w-0">
+                <UniversalBranchSelect
+                  mode="filter"
+                  valueField="name"
+                  compact
+                  value={selectedBranch}
+                  onChange={val => {
+                    setSelectedBranch(val);
+                    setCurrentPage(1);
+                  }}
+                  branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
+                  allValue="All"
+                  allLabel="All Branches"
+                  title="FILTER BY BRANCH"
+                  portalZIndex={110050}
+                />
+              </div>
+
+              <select
+                value={selectedDepartment}
+                onChange={e => handleDepartmentChange(e.target.value)}
+                aria-label="Filter by Department"
+                title="Filter by Department"
+                className={`${UFB_SELECT_CLASS} w-full sm:w-auto sm:max-w-[165px] min-w-0 font-semibold ${
+                  selectedDepartment !== 'All'
+                    ? 'border-accent bg-accent/10 text-accent'
+                    : ''
+                }`}
+              >
+                <option value="All">All Departments</option>
+                {departments.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+
+              <select
+                value={selectedSubDepartment}
+                onChange={e => {
+                  setSelectedSubDepartment(e.target.value);
                   setCurrentPage(1);
                 }}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 flex items-center"
+                aria-label="Filter by Sub-Department"
+                title="Filter by Sub-Department"
+                className={`${UFB_SELECT_CLASS} w-full sm:w-auto sm:max-w-[165px] min-w-0 font-semibold ${
+                  selectedSubDepartment !== 'All'
+                    ? 'border-accent bg-accent/10 text-accent'
+                    : ''
+                }`}
               >
-                <X size={13} />
-              </button>
-            )}
-          </div>
-
-          <div className="w-full sm:w-[165px] min-w-0">
-            <UniversalBranchSelect
-              mode="filter"
-              valueField="name"
-              compact
-              value={selectedBranch}
-              onChange={val => {
-                setSelectedBranch(val);
-                setCurrentPage(1);
-              }}
-              branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
-              allValue="All"
-              allLabel="All Branches"
-              title="FILTER BY BRANCH"
-              portalZIndex={110050}
-            />
-          </div>
-
-          <select
-            value={selectedDepartment}
-            onChange={e => handleDepartmentChange(e.target.value)}
-            aria-label="Filter by Department"
-            title="Filter by Department"
-            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] min-w-0 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition ${
-              selectedDepartment !== 'All'
-                ? 'border-accent bg-accent/10 text-accent'
-                : 'border-line bg-canvas text-ink'
-            }`}
-          >
-            <option value="All">All Departments</option>
-            {departments.map(d => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-
-          <select
-            value={selectedSubDepartment}
-            onChange={e => {
-              setSelectedSubDepartment(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Filter by Sub-Department"
-            title="Filter by Sub-Department"
-            className={`h-8 py-0 px-2.5 w-full sm:w-auto sm:max-w-[155px] min-w-0 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition ${
-              selectedSubDepartment !== 'All'
-                ? 'border-accent bg-accent/10 text-accent'
-                : 'border-line bg-canvas text-ink'
-            }`}
-          >
-            <option value="All">All Sub-Depts</option>
-            {availableSubDepartments.map(sd => (
-              <option key={sd} value={sd}>{sd}</option>
-            ))}
-          </select>
-
-          {/* Right Actions Toolbar: Icon Filter + Icon Columns + Import + Export + Add User */}
-          <div className="flex items-center gap-1.5 flex-wrap sm:ml-auto shrink-0">
-            {/* 1. Icon-only Advance Multi-Column Filter */}
-            <div className="relative shrink-0">
+                <option value="All">All Sub-Depts</option>
+                {availableSubDepartments.map(sd => (
+                  <option key={sd} value={sd}>{sd}</option>
+                ))}
+              </select>
+            </>
+          }
+          activeFilterCount={
+            (selectedBranch !== 'All' ? 1 : 0) +
+            (selectedDepartment !== 'All' ? 1 : 0) +
+            (selectedSubDepartment !== 'All' ? 1 : 0) +
+            activeRuleCount
+          }
+          onReset={() => {
+            setSearchQuery('');
+            setSelectedBranch('All');
+            handleDepartmentChange('All');
+            setSelectedSubDepartment('All');
+            setFilterRules({});
+            setCurrentPage(1);
+          }}
+          actions={
+            <>
+              {/* 1. Icon-only Advance Multi-Column Filter */}
               <button
                 type="button"
                 data-flat="true"
                 onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
                 aria-label="Advanced Multi-Column Filter"
                 title="Advanced Multi-Column Filter (AND / OR)"
-                className={`h-8 w-8 rounded-lg border border-solid cursor-pointer inline-flex items-center justify-center relative transition ${
+                className={`h-9 w-9 rounded-lg border border-solid cursor-pointer inline-flex items-center justify-center relative shrink-0 transition ${
                   showFilterModal
                     ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                     : activeRuleCount > 0
@@ -1427,36 +1424,14 @@ export default function UserManageTab({
                 )}
               </button>
 
-              <ErrorBoundary fallback={null}>
-                <MultiColumnFilterModal
-                  isOpen={showFilterModal}
-                  onClose={() => setShowFilterModal(false)}
-                  columns={USER_FILTER_COLUMNS}
-                  filterRules={filterRules}
-                  conditionType={filterConditionType}
-                  onApply={(newRules, newCond) => {
-                    setFilterRules(newRules);
-                    setFilterConditionType(newCond);
-                    setCurrentPage(1);
-                  }}
-                  onResetAll={() => {
-                    setFilterRules({});
-                    setCurrentPage(1);
-                  }}
-                  getUniqueValues={getFilterUniqueValues}
-                />
-              </ErrorBoundary>
-            </div>
-
-            {/* 2. Icon-only Column Visibility & Order */}
-            <div className="relative shrink-0">
+              {/* 2. Icon-only Column Visibility & Order */}
               <button
                 type="button"
                 data-flat="true"
                 onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
                 aria-label="Column Visibility and Order"
-                title="Column Visibility &amp; Order"
-                className={`h-8 w-8 rounded-lg border border-solid cursor-pointer inline-flex items-center justify-center transition ${
+                title="Column Visibility & Order"
+                className={`h-9 w-9 rounded-lg border border-solid cursor-pointer inline-flex items-center justify-center shrink-0 transition ${
                   showColumnModal
                     ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                     : 'border-line bg-canvas/70 text-ink hover:border-line-strong hover:bg-canvas'
@@ -1465,53 +1440,100 @@ export default function UserManageTab({
                 <Columns3 size={15} />
               </button>
 
-              <ErrorBoundary fallback={null}>
-                <ColumnSelectorModal
-                  isOpen={showColumnModal}
-                  onClose={() => setShowColumnModal(false)}
-                  columns={ALL_USER_MANAGE_COLUMNS}
-                  visibleColumns={visibleColumns}
-                  onApply={handleApplyColumnSettings}
-                  onReset={handleResetColumnSettings}
-                />
-              </ErrorBoundary>
-            </div>
+              {/* 3. Import CSV */}
+              <button
+                type="button"
+                data-flat="true"
+                onClick={onOpenBulkImport}
+                className={UFB_BTN_CLASS}
+              >
+                <Upload size={13} />
+                <span>Import</span>
+              </button>
 
-            {/* 3. Import CSV */}
-            <button
-              type="button"
-              data-flat="true"
-              onClick={onOpenBulkImport}
-              className="crm-saas-btn-secondary h-8 px-2.5 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <Upload size={13} />
-              <span>Import</span>
-            </button>
+              {/* 4. Export CSV */}
+              <button
+                type="button"
+                data-flat="true"
+                onClick={onExportCSV}
+                className={UFB_BTN_CLASS}
+              >
+                <Download size={13} />
+                <span>Export</span>
+              </button>
 
-            {/* 4. Export CSV */}
-            <button
-              type="button"
-              data-flat="true"
-              onClick={onExportCSV}
-              className="crm-saas-btn-secondary h-8 px-2.5 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <Download size={13} />
-              <span>Export</span>
-            </button>
-
-            <SubscriptionEntry role={billingRole} access={billingAccess} section="users">Manage licences</SubscriptionEntry>
-            {/* 5. Add User */}
-            <button
-              type="button"
-              data-flat="true"
-              onClick={onAddUser}
-              className="crm-saas-btn-primary h-8 px-3 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[12px] cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <Plus size={14} />
-              <span>Add User</span>
-            </button>
-          </div>
-        </div>
+              <SubscriptionEntry role={billingRole} access={billingAccess} section="users">Manage licences</SubscriptionEntry>
+            </>
+          }
+          mobileMoreItems={[
+            {
+              key: 'advanced_filters',
+              label: 'Advanced Filters',
+              icon: Filter,
+              badge: activeRuleCount > 0 ? activeRuleCount : null,
+              onClick: () => { setShowFilterModal(true); setShowColumnModal(false); },
+            },
+            {
+              key: 'columns',
+              label: 'Columns',
+              icon: Columns3,
+              onClick: () => { setShowColumnModal(true); setShowFilterModal(false); },
+            },
+            { key: 'import_csv', label: 'Import CSV', icon: Upload, onClick: onOpenBulkImport },
+            { key: 'export_csv', label: 'Export CSV', icon: Download, onClick: onExportCSV },
+          ]}
+          primaryAction={{
+            label: 'Add User',
+            mobileLabel: 'Add',
+            icon: Plus,
+            onClick: onAddUser,
+          }}
+          modals={
+            <>
+              {showFilterModal && (
+                <div className="flex justify-end px-3">
+                  <div className="relative">
+                    <ErrorBoundary fallback={null}>
+                      <MultiColumnFilterModal
+                        isOpen={showFilterModal}
+                        onClose={() => setShowFilterModal(false)}
+                        columns={USER_FILTER_COLUMNS}
+                        filterRules={filterRules}
+                        conditionType={filterConditionType}
+                        onApply={(newRules, newCond) => {
+                          setFilterRules(newRules);
+                          setFilterConditionType(newCond);
+                          setCurrentPage(1);
+                        }}
+                        onResetAll={() => {
+                          setFilterRules({});
+                          setCurrentPage(1);
+                        }}
+                        getUniqueValues={getFilterUniqueValues}
+                      />
+                    </ErrorBoundary>
+                  </div>
+                </div>
+              )}
+              {showColumnModal && (
+                <div className="flex justify-end px-3">
+                  <div className="relative">
+                    <ErrorBoundary fallback={null}>
+                      <ColumnSelectorModal
+                        isOpen={showColumnModal}
+                        onClose={() => setShowColumnModal(false)}
+                        columns={ALL_USER_MANAGE_COLUMNS}
+                        visibleColumns={visibleColumns}
+                        onApply={handleApplyColumnSettings}
+                        onReset={handleResetColumnSettings}
+                      />
+                    </ErrorBoundary>
+                  </div>
+                </div>
+              )}
+            </>
+          }
+        />
 
         {/* Row 2: Compact Status Filter Strip */}
         <div className="px-2.5 py-1.5 md:px-3 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-2xl">
@@ -1573,18 +1595,23 @@ export default function UserManageTab({
             )}
           </div>
 
-          {hasActiveFilters && (
-            <button
-              type="button"
-              data-flat="true"
-              onClick={handleClearAllFilters}
-              className="inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/50 bg-red-500/12 px-2.5 py-1 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition shrink-0"
-              title="Reset Search, Department, Sub-Department, and Multi-Column Filters"
-            >
-              <RotateCcw size={12} />
-              <span>Reset Filters</span>
-            </button>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="md:hidden">
+              <SubscriptionEntry role={billingRole} access={billingAccess} section="users">Manage licences</SubscriptionEntry>
+            </div>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                data-flat="true"
+                onClick={handleClearAllFilters}
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/50 bg-red-500/12 px-2.5 py-1 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition shrink-0"
+                title="Reset Search, Department, Sub-Department, and Multi-Column Filters"
+              >
+                <RotateCcw size={12} />
+                <span>Reset Filters</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

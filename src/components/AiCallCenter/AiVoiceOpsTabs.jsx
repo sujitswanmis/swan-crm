@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import {
   PhoneCall,
   Play,
@@ -151,33 +152,33 @@ function CostSplitInline({ breakdown }) {
 }
 
 const CALL_HISTORY_DEFAULT_WIDTHS = {
-  time: 155,
-  uuid: 165,
-  direction: 95,
-  customer: 145,
-  outcome: 135,
-  duration: 85,
-  status: 95,
-  cost: 165,
-  rag: 65,
-  summary: 250,
-  recording: 245,
-  actions: 90,
+  time: 140,
+  uuid: 148,
+  direction: 90,
+  customer: 136,
+  outcome: 118,
+  duration: 86,
+  status: 90,
+  cost: 142,
+  rag: 64,
+  summary: 205,
+  recording: 220,
+  actions: 102,
 };
 
 const CALL_HISTORY_MIN_WIDTHS = {
   time: 115,
-  uuid: 115,
-  direction: 75,
-  customer: 110,
-  outcome: 95,
-  duration: 70,
-  status: 75,
-  cost: 120,
-  rag: 55,
-  summary: 130,
-  recording: 180,
-  actions: 75,
+  uuid: 120,
+  direction: 82,
+  customer: 118,
+  outcome: 98,
+  duration: 82,
+  status: 78,
+  cost: 118,
+  rag: 60,
+  summary: 135,
+  recording: 185,
+  actions: 96,
 };
 
 const USAGE_COST_DEFAULT_WIDTHS = {
@@ -202,7 +203,7 @@ const USAGE_COST_MIN_WIDTHS = {
 
 const HISTORY_FIXED_COLUMNS = ['time', 'direction', 'duration', 'status', 'rag', 'actions'];
 const USAGE_FIXED_COLUMNS = ['time', 'total'];
-const TABLE_VIEWPORT_CLASS = 'min-w-0 max-w-full max-h-[66vh] overflow-auto rounded-xl border border-solid border-view-border bg-view-canvas [scrollbar-gutter:stable]';
+const TABLE_VIEWPORT_CLASS = 'min-w-0 max-w-full max-h-[76vh] overflow-auto rounded-xl border border-solid border-view-border bg-view-canvas [scrollbar-gutter:stable]';
 const STICKY_HEADER_CLASS = 'sticky top-0 z-10 bg-view-surface shadow-[inset_0_-1px_0_var(--spc-view-border)]';
 
 function readSavedColumnWidths(storageKey, defaults, minimums) {
@@ -309,13 +310,13 @@ function AiResizableTh({ colKey, label, layout, stickyLeft = false, alignRight =
     <th
       scope="col"
       data-column-key={colKey}
-      className={`sticky top-0 bg-view-surface py-2.5 px-3 font-semibold select-none text-view-muted ${
+      className={`sticky top-0 bg-view-surface py-2.5 px-2.5 font-semibold select-none text-view-muted ${
         stickyLeft
           ? 'left-0 z-30 shadow-[inset_0_-1px_0_var(--spc-view-border),2px_0_5px_-2px_rgba(0,0,0,0.1)]'
           : 'z-10 shadow-[inset_0_-1px_0_var(--spc-view-border)]'
       } ${alignRight ? 'text-right' : 'text-left'}`}
     >
-      <div className="pr-2 leading-tight">{label}</div>
+      <div className="pr-2 leading-tight whitespace-nowrap truncate" title={label}>{label}</div>
       <span
         role="separator"
         tabIndex={0}
@@ -1300,11 +1301,11 @@ export function CallHistoryTab({ tenantId }) {
   const paginatedCalls = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
-    <div className="crm-saas-card min-w-0 max-w-full p-3 md:p-5">
-      <div className="space-y-2.5 md:space-y-3 mb-3 md:mb-4">
-        <div>
-          <h3 className="text-[15px] md:text-base font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
-            <History size={17} className="text-view-accent" /> Call History
+    <div className="crm-saas-card min-w-0 max-w-full p-2.5 md:p-3">
+      <div className="space-y-2 mb-2.5">
+        <div className="flex items-center justify-between gap-2 md:hidden">
+          <h3 className="text-[15px] font-bold text-view-text m-0 flex items-center gap-2 tracking-tight">
+            <History size={16} className="text-view-accent" /> Call History
             <span className="bg-view-raised text-view-muted border border-solid border-view-border text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
               {filtered.length}
             </span>
@@ -1314,72 +1315,87 @@ export function CallHistoryTab({ tenantId }) {
               </span>
             )}
           </h3>
-          <p className="hidden md:block text-xs text-view-muted m-0 mt-0.5">
-            Review recordings, transcripts, and knowledge citations.
-          </p>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <input
-            aria-label="Search call history"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
-            placeholder="Search number / outcome / text..."
-            className="crm-saas-input border border-solid border-view-border w-full sm:w-auto min-w-0 max-w-full px-3 py-1.5 text-xs"
-          />
-          <select
-            aria-label="Call direction"
-            value={directionFilter}
-            onChange={(e) => { setDirectionFilter(e.target.value); setCurrentPage(1); }}
-            className="crm-saas-input border border-solid border-view-border w-full sm:w-auto min-w-0 px-2.5 py-1.5 text-xs font-medium"
-          >
-            <option value="all">All Directions</option>
-            <option value="outgoing">Outbound</option>
-            <option value="incoming">Inbound</option>
-          </select>
-          <select
-            aria-label="Call outcome"
-            value={outcomeFilter}
-            onChange={(e) => { setOutcomeFilter(e.target.value); setCurrentPage(1); }}
-            className="crm-saas-input border border-solid border-view-border w-full sm:w-auto min-w-0 px-2.5 py-1.5 text-xs font-medium"
-          >
-            <option value="all">All Outcomes</option>
-            <option value="Interested">Interested</option>
-            <option value="Callback">Callback</option>
-            <option value="Not Interested">Not Interested</option>
-            <option value="Completed">Completed</option>
-            <option value="No Answer">No Answer</option>
-            <option value="escalated">Escalated</option>
-          </select>
-          <button
-            type="button"
-            disabled={exporting || filtered.length === 0}
-            onClick={exportToExcel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold border-0 cursor-pointer transition disabled:opacity-50"
-          >
-            {exporting ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
-            <span className="tabular-nums">{exporting ? 'Exporting...' : `Export Excel (${filtered.length})`}</span>
-          </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => { setLoading(true); loadHistory(false); }}
-            className="crm-saas-btn-secondary border border-solid border-view-border inline-flex items-center gap-1 px-3 py-1.5 text-xs cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw size={13} /> Refresh
-          </button>
-          {viewMode === 'table' && (
-            <AiTableToolbarControls
-              wrapText={wrapText}
-              onToggleWrap={() => setWrapText((v) => !v)}
-              freezeFirstCol={freezeFirstCol}
-              onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
-              onResetWidths={historyLayout.resetAll}
-            />
-          )}
-          <div className="ml-auto">
-            <TableViewToggle view={viewMode} onChange={(view) => { setViewMode(view); setCurrentPage(1); }} />
-          </div>
-        </div>
+        <UniversalFilterBar
+          variant="embedded"
+          className="w-full"
+          searchValue={search}
+          onSearchChange={(val) => { setSearch(val); setCurrentPage(1); }}
+          searchPlaceholder={`Search ${filtered.length} calls (number / outcome / text)...`}
+          searchAriaLabel="Search call history"
+          filterSheetTitle="AI Call History Filters"
+          moreMenuTitle="History Actions"
+          activeFilterCount={(directionFilter !== 'all' ? 1 : 0) + (outcomeFilter !== 'all' ? 1 : 0)}
+          onReset={() => { setSearch(''); setDirectionFilter('all'); setOutcomeFilter('all'); setCurrentPage(1); }}
+          filters={
+            <>
+              <select
+                aria-label="Call direction"
+                value={directionFilter}
+                onChange={(e) => { setDirectionFilter(e.target.value); setCurrentPage(1); }}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="all">All Directions</option>
+                <option value="outgoing">Outbound</option>
+                <option value="incoming">Inbound</option>
+              </select>
+              <select
+                aria-label="Call outcome"
+                value={outcomeFilter}
+                onChange={(e) => { setOutcomeFilter(e.target.value); setCurrentPage(1); }}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="all">All Outcomes</option>
+                <option value="Interested">Interested</option>
+                <option value="Callback">Callback</option>
+                <option value="Not Interested">Not Interested</option>
+                <option value="Completed">Completed</option>
+                <option value="No Answer">No Answer</option>
+                <option value="escalated">Escalated</option>
+              </select>
+            </>
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                disabled={exporting || filtered.length === 0}
+                onClick={exportToExcel}
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold border-0 cursor-pointer transition disabled:opacity-50 whitespace-nowrap"
+              >
+                {exporting ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
+                <span className="tabular-nums">{exporting ? 'Exporting...' : `Export Excel (${filtered.length})`}</span>
+              </button>
+              {hasActiveCalls && (
+                <span className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold animate-pulse whitespace-nowrap">
+                  LIVE
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => { setLoading(true); loadHistory(false); }}
+                className={`${UFB_BTN_CLASS} disabled:opacity-60`}
+              >
+                <RefreshCw size={13} /> Refresh
+              </button>
+              {viewMode === 'table' && (
+                <AiTableToolbarControls
+                  wrapText={wrapText}
+                  onToggleWrap={() => setWrapText((v) => !v)}
+                  freezeFirstCol={freezeFirstCol}
+                  onToggleFreeze={() => setFreezeFirstCol((v) => !v)}
+                  onResetWidths={historyLayout.resetAll}
+                />
+              )}
+            </>
+          }
+          mobileMoreItems={[
+            { key: 'export_excel', label: exporting ? 'Exporting...' : `Export Excel (${filtered.length})`, icon: FileSpreadsheet, disabled: exporting || filtered.length === 0, onClick: exportToExcel },
+            { key: 'refresh', label: 'Refresh', icon: RefreshCw, disabled: loading, onClick: () => { setLoading(true); loadHistory(false); } }
+          ]}
+          viewToggle={<TableViewToggle view={viewMode} onChange={(view) => { setViewMode(view); setCurrentPage(1); }} />}
+        />
       </div>
 
       {loadError && <p role="alert" className="m-0 mb-3 text-xs font-medium text-red-600 dark:text-red-400">{loadError}</p>}
@@ -1482,11 +1498,11 @@ export function CallHistoryTab({ tenantId }) {
                           onRecordingResolved={handleRecordingResolved}
                         />
                       </td>
-                      <td className={`py-2.5 px-3 align-top ${getColCellClass({ wrapText, align: 'right' })}`}>
+                      <td className={`py-2 px-2.5 align-top ${getColCellClass({ wrapText, align: 'right' })}`}>
                         <button
                           type="button"
                           onClick={() => setExpandedId(isOpen ? null : c.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-solid border-accent/25 bg-accent/12 text-view-accent hover:bg-accent/18 cursor-pointer transition whitespace-nowrap shrink-0"
                         >
                           {isOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
                           {isOpen ? 'Hide' : 'Audit'}

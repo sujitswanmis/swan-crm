@@ -127,6 +127,12 @@ function containerHarness({ gate, fail = false, broadcastFails = false } = {}) {
   const dependencies = {
     react,
     'lucide-react': icons,
+    '@/components/common/MobileTableView': Object.assign(({ children }) => children, {
+      TableViewToggle: () => null, useTableViewPreference: () => ['table', () => {}]
+    }),
+    '@/app/actions/saasSubscription': { getOwnTenantBillingSummary: async () => ({ success: false }) },
+    '@/app/actions/complianceAssets': { getEmployeePendingRecoveryAssets: async () => ({ success: true, data: [] }) },
+    '@/components/SaaS/SubscriptionEntry': () => null,
     '@/app/actions/team': {
       getTeamMembers: async () => [structuredClone(backend)],
       updateEmpStatus: (...args) => write('updateEmpStatus', ...args),
@@ -286,11 +292,12 @@ test('confirmation portal targets document.body and centers the dialog independe
   const { Modal, portals } = modalHarness({ body });
   const tree = Modal({ isOpen: true, title: 'Change Employee Status?' });
   assert.equal(portals[0].target, body);
-  assert.equal(tree.props.style.position, 'fixed');
-  assert.equal(tree.props.style.top, 0);
-  assert.equal(tree.props.style.bottom, 0);
-  assert.equal(tree.props.style.alignItems, 'center');
-  assert.equal(tree.props.style.justifyContent, 'center');
+  assert.match(tree.props.className, /\bcrm-saas-modal-backdrop\b/);
+  const css = fs.readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8');
+  const backdrop = [...css.matchAll(/\.crm-saas-modal-backdrop\s*\{([^}]+)\}/g)].map(match => match[1]).join('\n');
+  for (const rule of ['position: fixed', 'inset: 0', 'display: flex', 'align-items: center', 'justify-content: center']) {
+    assert.ok(backdrop.includes(rule), rule);
+  }
   const dialog = nodes(tree).find(node => node.props?.role === 'dialog');
   assert.equal(dialog.props['aria-modal'], 'true');
   const title = nodes(dialog).find(node => node.type === 'h3');

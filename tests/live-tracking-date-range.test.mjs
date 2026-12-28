@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
+import { decryptLocalRecord, encryptLocalRecord } from '../src/utils/localDbCrypto.js';
 
 const require = createRequire(import.meta.url);
 const swc = require('next/dist/build/swc');
@@ -13,7 +14,13 @@ const code = (await swc.transform(fs.readFileSync(new URL('../src/components/Fie
 
 function helpers(extra = {}) {
   const loaded = { exports: {} };
-  vm.runInNewContext(code, { module: loaded, exports: loaded.exports, setTimeout, clearTimeout, ...extra });
+  vm.runInNewContext(code, {
+    module: loaded, exports: loaded.exports, setTimeout, clearTimeout, ...extra,
+    require(name) {
+      if (name !== '../../utils/localDbCrypto.js') throw new Error(`Unexpected dependency: ${name}`);
+      return { decryptLocalRecord, encryptLocalRecord };
+    },
+  });
   return loaded.exports;
 }
 const ranges = helpers();

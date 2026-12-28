@@ -67,7 +67,29 @@ function component(filename, mocks = {}, globals = {}, { runEffects = false } = 
     },
     useRef(initial) { const index = cursor++; return cells[index] ||= { current: initial }; }
   };
-  const exports = compile(filename, { react: hooks, 'lucide-react': new Proxy({}, { get: () => noop }),
+  const Table = compile('../src/components/common/WorkspaceDataTable.jsx', {
+    react: hooks, './WorkspaceDataTable.module.css': {},
+    '@/utils/tableColumnResize': { useTableColumnResize: (_key, colWidths) => ({ colWidths }), ColumnResizer: noop }, ...mocks
+  }).default;
+  const Pagination = compile('../src/components/common/StandardTablePagination.jsx', {
+    react: { ...hooks, useEffect() {} }
+  }).default;
+  const filterBar = compile('../src/components/common/UniversalFilterBar.jsx', {
+    react: hooks, 'lucide-react': new Proxy({}, { get: () => noop }),
+    './MobileFilterSheet': noop, './MobileMoreMenu': noop
+  });
+  hooks.createElement = (type, props, ...children) => {
+    if (type === Table || type === Pagination || type === filterBar.default) return type({ ...props, children });
+    return React.createElement(type, props, ...children);
+  };
+  const exports = compile(filename, { react: hooks,
+    '@/components/common/UniversalFilterBar': filterBar,
+    '@/components/common/WorkspaceDataTable': Table, '../common/StandardTablePagination': Pagination, 'lucide-react': new Proxy({}, { get: () => noop }),
+    '@/components/common/MobileTableView': Object.assign(({ children }) => children, {
+      TableViewToggle: () => null, useTableViewPreference: () => ['table', () => {}]
+    }),
+    '../Party/partyContactUtils': require('../src/components/Party/partyContactUtils.js'),
+    '@/utils/notificationDeepLink': { subscribeModuleDeepLink: () => () => {} },
     '@/utils/complaintFilters': complaintFilters,
     '@/utils/tableColumnResize': { useTableColumnResize: (_key, widths) => ({ columnWidths: widths }), ColumnResizer: noop }, ...mocks }, globals);
   return { type: exports.default,
@@ -95,7 +117,7 @@ test('complaint partner search shows the selected name/code, supports Change/cle
   }, { alert: message => alerts.push(message) });
   const props = { tenantId: 'TNT00002', parties };
   let tree = app.render(props);
-  find(tree, node => node.type === 'button' && content(node).includes('+ Log Complaint Ticket')).props.onClick();
+  find(tree, node => node.type === 'button' && content(node).includes('Log Complaint')).props.onClick();
   const renderPicker = () => { tree = app.render(props); return picker.render(find(tree, node => node.type === picker.type).props); };
   let search = renderPicker();
   assert.equal(nodes(search).filter(node => node.type === 'label').length, 1);
@@ -210,7 +232,7 @@ test('C03 searches engineers by name/code and retains the correct user ID, name 
   const ui = engineerUI(team);
   let search = ui.search();
   const open = () => {
-    find(search, node => node.type === 'div' && node.props.onClick && node.props.style?.minHeight === '40px').props.onClick();
+    find(search, node => node.type === 'div' && node.props.onClick && node.props.className?.includes('min-h-[40px]')).props.onClick();
     search = ui.search();
   };
   open();
@@ -360,11 +382,11 @@ async function complaintListUI() {
     '@/app/actions/endCustomers': { getEndCustomers: async () => [] }, '@/app/actions/team': { getTeamMembers: async () => [] },
     '@/utils/tableColumnResize': { ColumnResizer: Resizer, useTableColumnResize: (storageKey, widths, minimums) => {
       assert.equal(storageKey, 'complaints_table_v2'); assert.equal(minimums.actions, 250);
-      return { columnWidths: { ...widths, actions: 95 }, handleResizeStart: (_event, key) => resized.push(key), resetColWidth: key => reset.push(key), resizingCol: 'actions' };
+      return { colWidths: { ...widths, actions: 95 }, handleResizeStart: (_event, key) => resized.push(key), resetColWidth: key => reset.push(key), resizingCol: 'actions' };
     } }
   }, { Date: FixedDate }, { runEffects: true });
   let tree = await app.flush({ tenantId: 'TNT00002' });
-  find(tree, node => node.type === 'button' && content(node).trim() === 'Table').props.onClick();
+  find(tree, node => node.type === 'button' && content(node).trim() === 'List').props.onClick();
   tree = app.render();
   return { app, Resizer, resized, reset, tree, render: () => app.render() };
 }
@@ -372,10 +394,10 @@ async function complaintListUI() {
 test('complaint list filters both views, resets pages, and shows correct record ranges and terminal actions', async () => {
   const ui = await complaintListUI();
   let tree = ui.tree;
-  const pagination = () => find(tree, node => node.props['aria-label'] === 'Complaint pagination');
+  const pagination = () => find(tree, node => node.type === 'div' && content(node).startsWith('Showing '));
   const change = (id, value) => { find(tree, node => node.props.id === id).props.onChange({ target: { value } }); tree = ui.render(); };
   assert.match(content(pagination()), /Showing 1 to 25 of 38 records/);
-  find(tree, node => node.props['aria-label'] === 'Last complaint page').props.onClick(); tree = ui.render();
+  find(tree, node => node.type === 'button' && content(node) === 'Next').props.onClick(); tree = ui.render();
   assert.match(content(pagination()), /Showing 26 to 38 of 38 records/);
   const closed = find(tree, node => node.type === 'tr' && node.key === 'closed-today');
   assert.match(content(closed), /Completed/);
@@ -387,45 +409,52 @@ test('complaint list filters both views, resets pages, and shows correct record 
   assert.ok(find(tree, node => node.props.isOpen && node.props.ticket?.id === 'closed-today'));
   change('complaint-status-filter', 'COMPLETED');
   assert.match(content(pagination()), /Showing 1 to 2 of 2 records/);
-  assert.equal(find(tree, node => node.props['aria-label'] === 'First complaint page').props.disabled, true);
+  assert.equal(find(tree, node => node.type === 'button' && content(node) === 'Previous').props.disabled, true);
   find(tree, node => node.props.title === 'Filter Complaints by Date (IST)').props.onChange({ preset: 'today', startDate: '2026-10-30', endDate: '2026-10-30' }); tree = ui.render();
   assert.match(content(pagination()), /Showing 1 to 1 of 1 records/);
   find(tree, node => node.props.title === 'Filter Complaints by Date (IST)').props.onChange({ preset: 'custom', startDate: '2026-10-29', endDate: '2026-10-30' }); tree = ui.render();
   assert.match(content(pagination()), /Showing 1 to 2 of 2 records/);
-  find(tree, node => node.type === 'button' && content(node) === 'Reset Filters').props.onClick(); tree = ui.render();
+  const resetFilters = find(tree, node => node.type === 'button' && node.props.title === 'Reset all active filters');
+  assert.match(content(resetFilters), /Reset\(2\)/);
+  resetFilters.props.onClick(); tree = ui.render();
   assert.match(content(pagination()), /Showing 1 to 25 of 38 records/);
   change('complaint-status-filter', 'PENDING');
   assert.match(content(pagination()), /of 35 records/);
   const pending = find(tree, node => node.type === 'tr' && node.key === 'pending-0');
   const advance = find(pending, node => node.props['aria-label'] === 'Advance CMP-PENDING-0 to C02');
-  assert.equal(advance.props.style.whiteSpace, 'nowrap');
+  assert.match(advance.props.className, /\bwhitespace-nowrap\b/);
   advance.props.onClick(); tree = ui.render();
   assert.ok(find(tree, node => node.props.isOpen && node.props.targetStage?.id === 'C02' && node.props.ticket?.id === 'pending-0'));
-  find(tree, node => node.type === 'button' && content(node).trim() === 'Pipeline').props.onClick(); tree = ui.render();
+  find(tree, node => node.type === 'button' && content(node).trim() === 'Board').props.onClick(); tree = ui.render();
   assert.equal(nodes(tree).some(node => node.type === 'button' && node.props['aria-label'] === 'View history for CMP-CLOSED-TODAY'), false);
   assert.ok(find(tree, node => node.type === 'button' && node.props['aria-label'] === 'Advance CMP-PENDING-0 to C02'));
 });
 
-test('complaint pagination and six resizers keep their controls, safe widths, reset and action wiring', async () => {
+test('complaint pagination and five resizers and the flexible actions column keep their controls, safe widths, reset and action wiring', async () => {
   const ui = await complaintListUI();
   let tree = ui.tree;
-  const select = find(tree, node => node.props['aria-label'] === 'Complaint rows per page');
-  assert.deepEqual(Array.from(select.props.children, node => node.props.value), [10, 25, 50, 100]);
+  const select = find(tree, node => node.type === 'select' && node.props.value === 25);
+  const sizes = nodes(select).filter(node => node.type === 'option').map(node => node.props.value);
+  for (const size of [10, 25, 50, 100]) assert.ok(sizes.includes(size));
   select.props.onChange({ target: { value: '10' } }); tree = ui.render();
-  find(tree, node => node.props['aria-label'] === 'Last complaint page').props.onClick(); tree = ui.render();
+  for (let page = 2; page <= 4; page++) {
+    find(tree, node => node.type === 'button' && content(node) === 'Next').props.onClick();
+    tree = ui.render();
+  }
   assert.match(content(tree), /Showing 31 to 38 of 38 records/);
-  assert.equal(find(tree, node => node.props['aria-label'] === 'Next complaint page').props.disabled, true);
+  assert.equal(find(tree, node => node.type === 'button' && content(node) === 'Next').props.disabled, true);
   find(tree, node => node.type === 'input' && node.props.placeholder?.startsWith('Search Ticket')).props.onChange({ target: { value: 'no matching ticket' } }); tree = ui.render();
   assert.match(content(tree), /Showing 0 to 0 of 0 records/);
-  assert.match(content(tree), /Page 1 of 1/);
+  for (const label of ['Next', 'Previous']) assert.ok(find(tree, node => node.type === 'button' && content(node) === label).props.disabled);
   const handles = nodes(tree).filter(node => node.type === ui.Resizer);
-  assert.equal(handles.length, 6);
-  for (const handle of handles) { handle.props.onResizeStart({}, handle.props.columnKey); handle.props.onReset(handle.props.columnKey); }
-  assert.equal(ui.resized.length, 6); assert.equal(ui.reset.length, 6);
-  assert.equal(handles.find(node => node.props.columnKey === 'actions').props.isResizing, true);
-  const actionsColumn = find(tree, node => node.type === 'col' && node.key === 'actions');
-  assert.equal(actionsColumn.props.style.width, 250);
-  assert.equal(find(tree, node => node.type === 'thead').props.style.position, 'sticky');
+  assert.deepEqual(handles.map(node => node.props.colKey), ['ticket_id', 'source_target', 'category_dept', 'stage_sla', 'technician']);
+  for (const handle of handles) { handle.props.onResizeStart({}, handle.props.colKey); handle.props.onReset(handle.props.colKey); }
+  assert.deepEqual(ui.resized, handles.map(handle => handle.props.colKey));
+  assert.deepEqual(ui.reset, ui.resized);
+  const actionsColumn = find(tree, node => node.type === 'th' && node.key === 'actions');
+  assert.equal(actionsColumn.props.style.minWidth, 250);
+  assert.equal(actionsColumn.props.style.width, undefined);
+  assert.match(read('../src/components/common/WorkspaceDataTable.module.css'), /position:\s*sticky/);
 });
 
 function datePickerUI() {
@@ -444,9 +473,9 @@ test('shared date picker retains its default preset choices, styling, callback f
   let tree = await picker.flush(props);
   const trigger = () => find(tree, node => node.props.title === 'Click to choose a date range');
   assert.equal(content(trigger()), 'All Time');
-  assert.equal(trigger().props.style.backgroundColor, 'var(--bg-surface, #ffffff)');
+  assert.match(trigger().props.className, /\bbg-surface\b/);
   trigger().props.onClick(); tree = await picker.flush(props);
-  assert.equal(find(tree, node => node.props.style?.width === '260px').props.style.maxHeight, undefined);
+  assert.equal(find(tree, node => node.props.className?.includes('md:w-[260px]')).props.className.includes('max-h-[70dvh]'), true);
   assert.deepEqual(nodes(tree).filter(node => node.type === 'button' && node.key !== null).map(node => node.key), ['all', 'today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month']);
   assert.doesNotMatch(content(tree), /Last 7 Days|Last 30 Days/);
   find(tree, node => node.type === 'button' && node.key === 'today').props.onClick(); tree = await picker.flush(props);
@@ -454,7 +483,7 @@ test('shared date picker retains its default preset choices, styling, callback f
   assert.equal(changes[0].endDate, '2026-10-30'); assert.equal(changes[0].label, 'Today');
   props = { ...props, ...changes[0], variant: 'glass' };
   tree = await picker.flush(props);
-  assert.equal(trigger().props.style.backgroundColor, 'rgba(255, 255, 255, 0.18)');
+  assert.ok(trigger().props.className.includes('bg-white/18'));
   trigger().props.onClick(); tree = await picker.flush(props);
   find(tree, node => node.type === 'button' && content(node).includes('Custom Date Range...')).props.onClick(); tree = await picker.flush(props);
   assert.equal(nodes(tree).filter(node => node.type === 'input' && node.props.type === 'date').length, 2);
@@ -472,7 +501,7 @@ test('shared date picker retains its default preset choices, styling, callback f
   assert.equal(changes[1].preset, 'custom'); assert.equal(changes[1].startDate, '2026-10-29'); assert.equal(changes[1].endDate, '2026-10-30');
 });
 
-test('complaint uses the common picker menu and purple custom popup while retaining all presets and filter state on cancel', async () => {
+test('complaint uses the common picker menu and theme-aware custom popup while retaining all presets and filter state on cancel', async () => {
   const ui = await complaintListUI();
   const { picker } = datePickerUI();
   const pickerProps = () => find(ui.render(), node => node.props.title === 'Filter Complaints by Date (IST)').props;
@@ -483,7 +512,7 @@ test('complaint uses the common picker menu and purple custom popup while retain
   for (const [preset, label] of [['last_7_days', 'Last 7 Days'], ['last_30_days', 'Last 30 Days']]) {
     find(tree, node => node.props.title === 'Click to choose a date range').props.onClick(); tree = await picker.flush(props);
     assert.match(content(tree), /Quick Date Presets/);
-    assert.equal(find(tree, node => node.props.style?.width === '260px').props.style.overflowY, 'auto');
+    assert.equal(find(tree, node => node.props.className?.includes('md:w-[260px]')).props.className.includes('overflow-y-auto'), true);
     const button = find(tree, node => node.type === 'button' && node.key === preset);
     assert.match(content(button), new RegExp(label));
     button.props.onClick(); props = pickerProps(); tree = await picker.flush(props);
@@ -493,7 +522,7 @@ test('complaint uses the common picker menu and purple custom popup while retain
   }
   find(tree, node => node.props.title === 'Click to choose a date range').props.onClick(); tree = await picker.flush(props);
   find(tree, node => node.type === 'button' && content(node).includes('Custom Date Range...')).props.onClick(); tree = await picker.flush(props);
-  assert.ok(find(tree, node => node.props.style?.background === 'linear-gradient(135deg, #4338ca 0%, #312e81 100%)'));
+  assert.ok(find(tree, node => node.props.className?.includes('from-accent to-accent-hover')));
   const dates = nodes(tree).filter(node => node.type === 'input' && node.props.type === 'date');
   dates[0].props.onChange({ target: { value: '2026-10-29' } }); tree = await picker.flush(props);
   find(tree, node => node.type === 'button' && content(node) === 'Cancel').props.onClick(); tree = await picker.flush(props);

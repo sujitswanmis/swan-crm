@@ -84,6 +84,7 @@ actionSource = actionSource
   .replace("import { createClient as createSupabaseClient } from '@supabase/supabase-js';", 'const createSupabaseClient = () => globalThis.__photoTest.db;')
   .replace("import { createClient as createServerAuthClient } from '@/utils/supabase/server';", 'const createServerAuthClient = async () => globalThis.__photoTest.session;')
   .replace("import { readFile } from 'node:fs/promises';", "const readFile = async () => '{}';")
+  .replace("import { logAuditAction } from '@/app/actions/audit';", "const logAuditAction = async () => {};")
   .replace("'@/utils/profilePhotoPolicy'", JSON.stringify(pathToFileURL(path.resolve('src/utils/profilePhotoPolicy.js')).href));
 const actions = await import('data:text/javascript;base64,' + Buffer.from(actionSource).toString('base64'));
 const actorId = '11111111-1111-1111-1111-111111111111';

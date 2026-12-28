@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { decryptLocalRecord, encryptLocalRecord } from '../src/utils/localDbCrypto.js';
 
 const require = createRequire(import.meta.url);
 const swc = require('next/dist/build/swc');
@@ -38,7 +39,8 @@ const uiCode = await compile('src/components/FieldForce/FieldTrackingDashboardUI
 const datePickerCode = await compile('src/components/common/DateRangePicker.jsx');
 const datePicker = load(datePickerCode, { react: React, 'lucide-react': icons });
 const rangeCode = await compile('src/components/FieldForce/trackingDateRanges.js');
-const rangeHelpers = load(rangeCode, {});
+const rangeDependencies = { '../../utils/localDbCrypto.js': { decryptLocalRecord, encryptLocalRecord } };
+const rangeHelpers = load(rangeCode, rangeDependencies);
 const deviceStatusHelpers = load(await compile('src/components/FieldForce/trackingDeviceStatus.js'), {});
 const ui = load(uiCode, { react: React, 'lucide-react': icons, './LiveTrackingDashboard.module.css': css, '@/components/common/DateRangePicker': datePicker, './trackingDateRanges': rangeHelpers });
 const matcher = load(await compile('src/utils/routeGeometryMatcher.js'), {});
@@ -64,6 +66,7 @@ module.exports.getVoucherMetrics = getVoucherMetrics;`, {
   '@/utils/routeGeometryMatcher': matcher,
   '@/utils/branchAccess': load(await compile('src/utils/branchAccess.js'), {}),
   '@/components/FieldForce/LiveFleetTrackingTab': { __esModule: true, default: () => null, resolveDisplayBranchName: row => row.branch_name },
+  '@/components/FieldForce/FieldComplianceReportTab': { __esModule: true, default: () => null },
   '@/components/FieldForce/FieldTrackingDashboardUI': ui,
   '@/components/FieldForce/LiveTrackingDashboard.module.css': css,
   '@/components/FieldForce/trackingDateRanges': rangeHelpers,
@@ -189,14 +192,21 @@ test('playback shows seven ordered metrics and keeps connection details out of t
   const props = { data: freshData, status, employee: { name: 'Executive' } };
   const summary = html(ui.TrackingSummary, props);
   const labels = Array.from(summary.matchAll(/class="metricLabel">([^<]+)<\/div>/g), match => match[1]);
-  assert.deepEqual(labels, ['Tracked distance', 'Client visits', 'Stoppages', 'GPS', 'Mobile data', 'Battery', 'Last GPS ping']);
+  assert.deepEqual(labels, ['Tracked distance', 'Client visits', 'Stoppages', 'GPS', 'Network', 'Battery', 'Last GPS ping']);
+  for (const [network_type, expectedLabel] of [['mobile', 'Mobile data'], ['wifi', 'Wi-Fi']]) {
+    const data = { ...freshData, lastPing: { ...freshData.lastPing, network_type } };
+    const connected = deviceStatusHelpers.deriveTrackingDeviceStatus(freshStatus, data, null, now);
+    const output = html(ui.TrackingSummary, { ...props, data, status: { ...connected, asOfMs: now } });
+    const ordered = Array.from(output.matchAll(/class="metricLabel">([^<]+)<\/div>/g), match => match[1]);
+    assert.deepEqual(ordered, labels.with(4, expectedLabel));
+  }
   assert.match(summary, />GPS active</);
   assert.match(summary, />Online</);
   assert.match(summary, /Last report 25s ago/);
   const panel = html(ui.TrackingActivityPanel, props);
   assert.match(panel, />Executive</);
   assert.match(panel, /Activity timeline/);
-  assert.doesNotMatch(panel, />Mobile data<|>GPS<|>GPS active<|Last report 25s ago/);
+  assert.doesNotMatch(panel, />(?:Network|Mobile data|Wi-Fi|GPS|GPS active)<|Last report 25s ago/);
 });
 
 test('summary preserves zero values and displays unavailable values without fabricated metrics', () => {
@@ -365,7 +375,7 @@ test('preset labels follow IST midnight and month/year boundaries through the sh
       constructor(...args) { super(...(args.length ? args : [instant])); }
       static now() { return new NativeDate(instant).getTime(); }
     }
-    const fixedRanges = load(rangeCode, {}, { Date: FixedDate });
+    const fixedRanges = load(rangeCode, rangeDependencies, { Date: FixedDate });
     const fixedUI = load(uiCode, { react: React, 'lucide-react': icons, './LiveTrackingDashboard.module.css': css, '@/components/common/DateRangePicker': datePicker, './trackingDateRanges': fixedRanges });
     assert.equal(fixedUI.getTrackingDatePreset(today), 'today', instant);
     assert.equal(fixedUI.getTrackingDatePreset(yesterday), 'yesterday', instant);

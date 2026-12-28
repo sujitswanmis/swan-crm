@@ -54,24 +54,28 @@ test('one Settings page owns seven tabs and preserves all preset permission IDs'
 });
 test('actual registry retains current Settings pages with seven integration tab permissions',async()=>{
   const settings=(await loadJsx()).MODULES_CONFIG.find(module=>module.id==='settings');
-  assert.equal(settings.subItems.length,18);assert.equal(new Set(settings.subItems.map(item=>item.id)).size,18);
+  assert.equal(settings.subItems.length,23);assert.equal(new Set(settings.subItems.map(item=>item.id)).size,23);
   assert.deepEqual(settings.subItems.filter(item=>item.id.startsWith('integrations')),INTEGRATION_PAGES);
-  assert.deepEqual(settings.subItemGroups,[INTEGRATION_PAGE]);
-  assert.equal(settings.subItems.filter(item=>!item.pageId).length+settings.subItemGroups.length,12);
+  assert.deepEqual(settings.subItemGroups.filter(group=>group.id===INTEGRATION_PAGE.id),[INTEGRATION_PAGE]);
+  assert.equal(settings.subItemGroups.length,7);
+  assert.ok(settings.subItemGroups.find(group=>group.id==='settings_company_group').subItems.some(tab=>tab.id==='subscription_billing'));
+  assert.equal(settings.subItems.filter(item=>!item.pageId).length+settings.subItemGroups.length,8);
   assert.deepEqual(settings.subItems.filter(item=>item.pageId===INTEGRATION_PAGE.id).map(item=>item.id),INTEGRATION_TABS.map(tab=>tab.id));
 });
-test('both actual navigation arrays expose only one integration entry',async()=>{
-  for(const [file,name] of [['src/components/CRMContainer.jsx','SETTINGS_MODULE_ITEMS'],['src/components/Settings/SettingsContainer.jsx','SETTINGS_TABS']]) {
+test('sidebar groups seven integration links and Settings exposes one integration page',async()=>{
+  for(const [file,name] of [['src/components/CRMContainer.jsx','SETTINGS_NAV_GROUPS'],['src/components/Settings/SettingsContainer.jsx','SETTINGS_TABS']]) {
     const source=await readFile(new URL('../'+file,import.meta.url),'utf8');
     const declaration=source.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\n\\];`))?.[0];
     assert.ok(declaration,file);
     const icons=Object.fromEntries([...declaration.matchAll(/(?:icon: |<)([A-Z]\w+)/g)].map(match=>[match[1],()=>null]));
     const {transformSync}=createRequire(import.meta.url)('next/dist/build/swc');
     const {code}=transformSync(declaration+`;globalThis.items=${name};`,{jsc:{parser:{syntax:'ecmascript',jsx:true},transform:{react:{runtime:'classic'}}}});
-    const context={React,INTEGRATION_PAGE,...icons};runInNewContext(code,context);
-    assert.equal(context.items.length,12,file);
+    const context={React,INTEGRATION_PAGE,THEME_CONFIG_ID:'theme-config',...icons};runInNewContext(code,context);
+    if(name==='SETTINGS_TABS') assert.equal(context.items.length,17,file);
+    else assert.match(source,/SETTINGS_MODULE_ITEMS = SETTINGS_NAV_GROUPS\.flatMap\(group => group\.items\)/);
     const integrations=context.items.filter(item=>item.id.startsWith('integrations'));
     assert.equal(integrations.length,1,file);assert.equal(integrations[0].id,'integrations');
+    if(name==='SETTINGS_NAV_GROUPS') assert.deepEqual(Array.from(integrations[0].items,item=>item.id),INTEGRATION_TABS.map(tab=>tab.id));
   }
 });
 test('legacy granular Settings access inherits visibility without credential write access',()=>{
@@ -195,7 +199,7 @@ test('returning to the integration tab refreshes activation once and separates a
 test('new and replacement key responses survive same-tab sync and focus refresh but clear on scope or tab change',async t=>{
   t.mock.timers.enable({apis:['setTimeout','Date'],now:1793500000000});
   const previousWindow=globalThis.window,previousDocument=globalThis.document,events=new Map();
-  globalThis.window={location:{origin:'http://localhost:3000',pathname:'/settings/integrations',search:'?integration_tab=integrations_api'},history:{replaceState:()=>{},pushState:()=>{}},addEventListener:(name,callback)=>events.set(name,callback),removeEventListener:name=>events.delete(name)};
+  globalThis.window={location:{origin:'http://localhost:3000',pathname:'/settings/integrations',search:'?integration_tab=integrations_api'},history:{replaceState:()=>{},pushState:()=>{}},addEventListener:(name,callback)=>events.set(name,callback),removeEventListener:name=>events.delete(name),dispatchEvent:event=>events.get(event.type)?.(event)};
   globalThis.document={visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}};
   const harness=componentHarness();
   try {
@@ -395,7 +399,7 @@ test('all eight Config Master pages are registered and unavailable to tenant rol
   const context={CONFIG_MASTER_PAGES,...icons};runInNewContext(declaration+';globalThis.items=CONFIG_TABS;',context);
   assert.deepEqual(Array.from(context.items,item=>({id:item.id,label:item.label})),CONFIG_MASTER_PAGES);
   const matrix=await readFile(new URL('../src/components/UserManagement/modals/PermissionMatrixModal.jsx',import.meta.url),'utf8');
-  assert.match(matrix,/m.id === 'config_master'/);assert.match(matrix,/disabled=\{locked\|\|!mPerms.view\}/);
+  assert.match(matrix,/m.id === 'config_master'/);assert.match(matrix,/disabled=\{locked \|\| isTargetMasterAdmin \|\| \(!isTargetAdmin && !mPerms\.view\)\}/);
   const sidebar=await readFile(new URL('../src/components/CRMContainer.jsx',import.meta.url),'utf8');
   assert.match(sidebar,/handleConfigMasterSubTabChange\('tenant_integrations'\)/);
 });

@@ -1,5 +1,6 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
@@ -174,7 +175,11 @@ async function authorizeReport(db, user, page, tenantId, viewerId, branchFilter)
   if (!verifiedTenantId || verifiedTenantId !== tenantId) return null;
 
   const [directory] = await tenantDirectory(db, { tenantId: verifiedTenantId });
-  if (!directory || ['SUSPENDED', 'ARCHIVED', 'DRAFT'].includes(String(directory.status).toUpperCase())) return null;
+  if (!directory) return null;
+  const dirStatus = String(directory.status || '').toUpperCase();
+  if (['SUSPENDED', 'ARCHIVED', 'DRAFT'].includes(dirStatus)) {
+    return { suspended: true, status: dirStatus };
+  }
   const access = getUserBranchAccess({ userCompany: role.company, userBranchName: role.branch_name, userRole, moduleAccess }, verifiedTenantId);
   const explicitCodes = access.allowedBranchCodes.filter(code => code !== 'ALL');
   const assigned = explicitCodes.length ? explicitCodes : [...access.allowedBranchNames, ...access.allowedCompanies];
@@ -463,7 +468,7 @@ async function optionalCallData(label, load) {
   }
 }
 
-async function loadOrderDesk(db, scope, filters, range, now) {
+async function loadOrderDesk(db, scope, filters, range, now, watermark = null) {
   const { preset, workScope, employeeIds, detail } = filters;
   const previousRange = detail ? null : previousCallPeriod(preset, range);
   const readActivity = dateRange => readReportRows(db, 'order_followup', scope.tenant.id, dateRange);
@@ -527,6 +532,7 @@ async function loadOrderDesk(db, scope, filters, range, now) {
   const records = filtered.slice().reverse().slice(0, 500).map(record);
   return {
     success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable: !attribution,
+    watermark, syncedAt: now.toISOString(),
     ...result,
     records,
     calling: {
@@ -644,8 +650,88 @@ function assembleReport(page, rows, range, now) {
   return { total, trend: [...trend.values()], kpis, breakdowns };
 }
 
+async function computeReportWatermark(db, page, tenantId, range, scope, now) {
+  try {
+    const hash = createHash('sha256');
+    const prefix = `${page}|${tenantId}|${scope.branchLabel}|${range.startDate || ''}|${range.endDate || ''}|${getComplaintISTDay(now)}`;
+    hash.update(prefix);
+
+    const applyRange = query => (
+      range.startDate
+        ? query.gte('created_at', range.startDate + 'T00:00:00+05:30')
+            .lte('created_at', range.endDate + 'T23:59:59.999+05:30')
+        : query
+    );
+
+    if (page === 'party_master' || page === 'sales_orders' || page === 'order_pipeline') {
+      const table = REPORTS[page].table;
+      const [countRes, updRes, crRes] = await Promise.all([
+        applyRange(db.from(table).select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId)),
+        applyRange(db.from(table).select('updated_at').eq('tenant_id', tenantId))
+          .order('updated_at', { ascending: false, nullsFirst: false }).limit(1),
+        applyRange(db.from(table).select('created_at').eq('tenant_id', tenantId))
+          .order('created_at', { ascending: false, nullsFirst: false }).limit(1),
+      ]);
+      if (countRes.error || updRes.error || crRes.error) return null;
+      const maxUpdated = updRes.data?.[0]?.updated_at || '';
+      const maxCreated = crRes.data?.[0]?.created_at || '';
+      hash.update(`|${countRes.count ?? 0}|${maxUpdated}|${maxCreated}`);
+      return hash.digest('hex');
+    }
+
+    const bucket5m = Math.floor(now.getTime() / 300_000);
+    hash.update(`|b:${bucket5m}`);
+
+    if (page === 'complaints') {
+      for (let start = 0; ; start += PAGE_SIZE) {
+        const res = await applyRange(
+          db.from('party_complaints')
+            .select('id,stage_id,ticket_status,closed_at,resolved_at,assigned_employee_id')
+            .eq('tenant_id', tenantId)
+        ).order('id', { ascending: true }).range(start, start + PAGE_SIZE - 1);
+        if (res.error) return null;
+        const rows = res.data || [];
+        for (const r of rows) {
+          hash.update(`|${r.id}:${r.stage_id || ''}:${r.ticket_status || ''}:${r.closed_at || ''}:${r.resolved_at || ''}:${r.assigned_employee_id || ''}`);
+        }
+        if (rows.length < PAGE_SIZE) break;
+      }
+      return hash.digest('hex');
+    }
+
+    if (page === 'order_followup') {
+      const cbCountPromise = db.from('party_order_followups')
+        .select('id', { count: 'exact', head: true })
+        .eq('tenant_id', tenantId)
+        .not('rescheduled_time', 'is', null);
+      for (let start = 0; ; start += PAGE_SIZE) {
+        const res = await applyRange(
+          db.from('party_order_followups')
+            .select('id,call_status,is_order_placed,rescheduled_time,assigned_caller_id')
+            .eq('tenant_id', tenantId)
+        ).order('id', { ascending: true }).range(start, start + PAGE_SIZE - 1);
+        if (res.error) return null;
+        const rows = res.data || [];
+        for (const r of rows) {
+          hash.update(`|${r.id}:${r.call_status || ''}:${r.is_order_placed ? 1 : 0}:${r.rescheduled_time || ''}:${r.assigned_caller_id || ''}`);
+        }
+        if (rows.length < PAGE_SIZE) break;
+      }
+      const cbCountRes = await cbCountPromise;
+      if (cbCountRes.error) return null;
+      hash.update(`|cb:${cbCountRes.count ?? 0}`);
+      return hash.digest('hex');
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getChannelAnalytics(input) {
-  const { page, tenantId, viewer, branch, preset = 'last_7_days', startDate = '', endDate = '', workScope = 'all', employeeIds = [], detail = null } = input || {};
+  const { page, tenantId, viewer, branch, preset = 'last_7_days', startDate = '', endDate = '', workScope = 'all', employeeIds = [], detail = null, ifNoneMatch = null } = input || {};
+  if (ifNoneMatch !== null && (typeof ifNoneMatch !== 'string' || ifNoneMatch.length > 128)) return denied();
   if (!Object.hasOwn(REPORTS, page) || !UUID.test(tenantId || '') || (viewer && !UUID.test(viewer)) || !PRESETS.has(preset)) return denied();
   if (!['all', 'mine', 'employees'].includes(workScope) ||
       !Array.isArray(employeeIds) || employeeIds.some(id => typeof id !== 'string' || !UUID.test(id)) ||
@@ -662,6 +748,14 @@ export async function getChannelAnalytics(input) {
     const db = getAdminClient();
     const scope = await authorizeReport(db, data.user, page, tenantId, viewer, branch);
     if (!scope) return denied();
+    if (scope.suspended) {
+      return {
+        success: false,
+        error: scope.status === 'DRAFT'
+          ? 'This workspace setup is still in draft. Contact your administrator.'
+          : 'This workspace is currently suspended. Contact your administrator.',
+      };
+    }
 
     const now = new Date();
     if (preset === 'custom' && (typeof startDate !== 'string' || typeof endDate !== 'string')) {
@@ -669,7 +763,14 @@ export async function getChannelAnalytics(input) {
     }
     const range = getComplaintDateRange(preset, startDate, endDate, now);
     if (range.error) return { success: false, error: range.error };
-    if (page === 'order_followup') return await loadOrderDesk(db, scope, { preset, workScope, employeeIds, detail }, range, now);
+    let watermark = null;
+    if (detail === null) {
+      watermark = await computeReportWatermark(db, page, scope.tenant.id, range, scope, now);
+      if (ifNoneMatch && watermark && watermark === ifNoneMatch) {
+        return { success: true, unchanged: true, watermark, syncedAt: now.toISOString() };
+      }
+    }
+    if (page === 'order_followup') return await loadOrderDesk(db, scope, { preset, workScope, employeeIds, detail }, range, now, watermark);
     const activity = await readReportRows(db, page, scope.tenant.id, range, batch => filterToBranch(db, page, batch, scope));
     let attribution;
     let employeeFilterUnavailable = false;
@@ -754,7 +855,7 @@ export async function getChannelAnalytics(input) {
         };
       });
     }
-    return { success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable, records, ...assembleReport(page, filtered, range, now) };
+    return { success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable, records, watermark, syncedAt: now.toISOString(), ...assembleReport(page, filtered, range, now) };
   } catch (error) {
     console.error('Channel analytics read failed:', error?.code || 'report_load_failed');
     return { success: false, error: 'The report could not be loaded. Try refreshing.' };

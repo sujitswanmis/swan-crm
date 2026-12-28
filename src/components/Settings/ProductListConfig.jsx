@@ -23,6 +23,7 @@ import {
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { expandCompanyAliases, formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 
 const isUniversalBranchValue = (branchName, branchId) => {
   const cleanName = String(branchName || '').trim().toLowerCase();
@@ -1546,76 +1547,72 @@ export default function ProductListConfig({ userCompany = '' }) {
         </div>
       </div>
 
-      {/* Filter and Control Bar */}
-      <div className="crm-saas-card mb-3 md:mb-4 flex flex-wrap items-center gap-2 md:gap-3 rounded-xl border border-solid border-view-border bg-view-surface px-3 py-2.5 md:px-5 md:py-3.5 shadow-xs">
-        {/* Search */}
-        <div className="flex w-full sm:w-auto sm:min-w-[220px] flex-1 sm:basis-[240px] items-center gap-2 rounded-xl border border-solid border-view-border bg-view-raised px-3 py-1.5 focus-within:border-accent">
-          <Search size={16} className="shrink-0 text-view-muted" />
-          <input
-            type="text"
-            placeholder="Search by name, SKU, HSN, or details..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full border-0 bg-transparent text-[0.825rem] text-view-text outline-none placeholder:text-view-muted"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="flex cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-view-muted hover:text-view-text"
+      {/* Global Universal Search & Filter Bar */}
+      <UniversalFilterBar
+        className="mb-3 md:mb-4"
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search by name, SKU, HSN, or details..."
+        searchAriaLabel="Search products"
+        filterSheetTitle="Product Filters"
+        activeFilterCount={
+          (selectedBranch !== 'ALL' ? 1 : 0) +
+          (selectedCategory !== 'ALL' ? 1 : 0) +
+          (statusFilter !== 'ALL' ? 1 : 0)
+        }
+        onReset={() => {
+          setSearchQuery('');
+          setSelectedBranch('ALL');
+          setSelectedCategory('ALL');
+          setStatusFilter('ALL');
+        }}
+        filters={
+          <>
+            <div className="min-w-0 w-full sm:w-auto sm:min-w-[195px]">
+              <UniversalBranchSelect
+                mode="filter"
+                valueField="name"
+                compact
+                value={selectedBranch}
+                onChange={(val) => setSelectedBranch(val)}
+                branches={branches}
+                allValue="ALL"
+                allLabel="All Branches (Universal View)"
+                title="BRANCH FILTER"
+                portalZIndex={110050}
+              />
+            </div>
+
+            <select
+              aria-label="Category filter"
+              className={`${UFB_SELECT_CLASS} font-medium`}
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
             >
-              <X size={14} />
-            </button>
-          )}
-        </div>
+              <option value="ALL">📁 All Categories</option>
+              {availableCategories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
 
-        {/* Branch Filter (TENANT'S BRANCH-WISE FILTER) */}
-        <div className="flex items-center gap-1.5 min-w-[200px]">
-          <Building2 size={16} className="shrink-0 text-view-muted" />
-          <UniversalBranchSelect
-            mode="filter"
-            valueField="name"
-            compact
-            value={selectedBranch}
-            onChange={(val) => setSelectedBranch(val)}
-            branches={branches}
-            allValue="ALL"
-            allLabel="All Branches (Universal View)"
-            title="BRANCH FILTER"
-            portalZIndex={110050}
-          />
-        </div>
-
-        {/* Category Filter */}
-        <div className="flex items-center gap-1.5">
-          <Layers size={16} className="shrink-0 text-view-muted" />
-          <select
-            className="crm-saas-input cursor-pointer rounded-xl border border-solid border-view-border bg-view-raised px-3 py-2 text-[0.825rem] font-medium text-view-text"
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-          >
-            <option value="ALL">📁 All Categories</option>
-            {availableCategories.map(cat => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Status Filter */}
-        <select
-          className="crm-saas-input cursor-pointer rounded-xl border border-solid border-view-border bg-view-raised px-3 py-2 text-[0.825rem] font-medium text-view-text"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="ALL">⚡ All Status</option>
-          <option value="ACTIVE">🟢 Active Only</option>
-          <option value="INACTIVE">🔴 Inactive Only</option>
-        </select>
-
-        {/* Column Reset Hint */}
-        <div className="ml-auto text-xs text-view-muted">
-          💡 Double-click column divider to reset width
-        </div>
-      </div>
+            <select
+              aria-label="Status filter"
+              className={`${UFB_SELECT_CLASS} font-medium`}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="ALL">⚡ All Status</option>
+              <option value="ACTIVE">🟢 Active Only</option>
+              <option value="INACTIVE">🔴 Inactive Only</option>
+            </select>
+          </>
+        }
+        actions={
+          <span className="hidden lg:inline text-xs text-view-muted whitespace-nowrap">
+            💡 Double-click column divider to reset width
+          </span>
+        }
+      />
 
       {/* Main Table Card */}
       <div className="crm-saas-card overflow-hidden rounded-2xl border border-solid border-view-border bg-view-surface shadow-xs">

@@ -5,10 +5,13 @@
  * Dedicated isolated DB (`supuja_compliance_assets_localdb_v1`), tenant+scope isolated, 0ms instant hydration.
  */
 
+import { decryptLocalRecord, encryptLocalRecord } from './localDbCrypto.js';
+
 const DB_NAME = 'supuja_compliance_assets_localdb_v1';
 const DB_VERSION = 1;
 const STORE_SNAPSHOTS = 'workspace_snapshots';
 const META_LS_PREFIX = 'spc_compliance_assets_meta_v1_';
+const COMPLIANCE_KEEP_KEYS = ['scopeKey', 'tenantId', 'serverSyncedAt', 'savedAt'];
 
 let cachedDb = null;
 let openPromise = null;
@@ -21,6 +24,17 @@ function openComplianceLocalDb() {
   if (openPromise) return openPromise;
 
   openPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => {
+      openPromise = null;
+      finish(null);
+    }, 800);
     try {
       const req = window.indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = (event) => {
@@ -38,19 +52,19 @@ function openComplianceLocalDb() {
             openPromise = null;
           }
         };
-        resolve(cachedDb);
+        finish(cachedDb);
       };
       req.onerror = () => {
         openPromise = null;
-        resolve(null);
+        finish(null);
       };
       req.onblocked = () => {
         openPromise = null;
-        resolve(null);
+        finish(null);
       };
     } catch {
       openPromise = null;
-      resolve(null);
+      finish(null);
     }
   });
 
@@ -66,12 +80,29 @@ export function buildComplianceScopeKey(tenantId = 'default', userEmail = '') {
 }
 
 export async function readComplianceLocalSnapshot(tenantId = 'default', userEmail = '') {
+  const isDev = typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
   const cleanEmail = String(userEmail || '').trim().toLowerCase();
+  if (!cleanEmail || !tenantId || tenantId === 'default') {
+    if (isDev) console.debug('[ComplianceLocalDB] miss: missing-scope', { tenantId, hasEmail: Boolean(cleanEmail) });
+    return null;
+  }
   const primaryKey = buildComplianceScopeKey(tenantId, cleanEmail);
-  if (!cleanEmail || !tenantId || tenantId === 'default') return null;
-  const candidateKeys = [primaryKey];
+  let pointerKey = '';
+  if (typeof window !== 'undefined') {
+    try {
+      const rawPtr = window.localStorage.getItem(`${SCOPE_PTR_PREFIX}${cleanEmail}`);
+      const ptr = rawPtr ? JSON.parse(rawPtr) : null;
+      if (ptr?.scopeKey && ptr.tenantId === tenantId && String(ptr.email || '').trim().toLowerCase() === cleanEmail) {
+        pointerKey = ptr.scopeKey;
+      }
+    } catch {}
+  }
+  const candidateKeys = Array.from(new Set([primaryKey, pointerKey].filter(Boolean)));
   const db = await openComplianceLocalDb();
-  if (!db) return null;
+  if (!db) {
+    if (isDev) console.debug('[ComplianceLocalDB] miss: db-unavailable-or-timeout');
+    return null;
+  }
 
   const readByKey = (key) =>
     new Promise((resolve) => {
@@ -85,26 +116,44 @@ export async function readComplianceLocalSnapshot(tenantId = 'default', userEmai
       }
     });
 
+  let sawRecord = false;
   for (const key of candidateKeys) {
-    const rec = await readByKey(key);
+    const raw = await readByKey(key);
+    if (!raw) continue;
+    const rec = await decryptLocalRecord(raw, DB_NAME);
     if (!rec?.data) continue;
+    sawRecord = true;
     const savedEmail = String(rec.data?.actor?.email || '').trim().toLowerCase();
-    if (savedEmail !== cleanEmail || rec.data.tenantId !== tenantId) continue;
+    const savedHintEmail = String(rec.hintEmail || '').trim().toLowerCase();
+    const emailMatches = savedEmail === cleanEmail || (savedHintEmail && savedHintEmail === cleanEmail);
+    if (!emailMatches || rec.data.tenantId !== tenantId) {
+      if (isDev) {
+        console.debug('[ComplianceLocalDB] miss: identity-mismatch', {
+          key,
+          tenantMatch: rec.data.tenantId === tenantId,
+          emailMatches,
+        });
+      }
+      continue;
+    }
     return rec;
   }
+  if (isDev && !sawRecord) console.debug('[ComplianceLocalDB] miss: no-record', { candidateKeys });
   return null;
 }
 
 export async function saveComplianceLocalSnapshot(tenantId = 'default', userEmail = '', workspaceData = {}, serverSyncedAt = null) {
   if (typeof window === 'undefined' || !workspaceData) return false;
   const effectiveTenant = workspaceData.tenantId || tenantId || 'default';
-  const effectiveEmail = String(workspaceData.actor?.email || userEmail || 'anon').trim().toLowerCase();
+  const cleanHintEmail = String(userEmail || '').trim().toLowerCase();
+  const effectiveEmail = String(workspaceData.actor?.email || cleanHintEmail || 'anon').trim().toLowerCase();
   const scopeKey = buildComplianceScopeKey(effectiveTenant, effectiveEmail);
   const syncedCursor = serverSyncedAt || workspaceData.serverSyncedAt || new Date().toISOString();
 
   const record = {
     scopeKey,
     tenantId: effectiveTenant,
+    hintEmail: cleanHintEmail || effectiveEmail,
     serverSyncedAt: syncedCursor,
     savedAt: new Date().toISOString(),
     data: {
@@ -112,6 +161,9 @@ export async function saveComplianceLocalSnapshot(tenantId = 'default', userEmai
       serverSyncedAt: syncedCursor,
     },
   };
+
+  const encrypted = await encryptLocalRecord(record, COMPLIANCE_KEEP_KEYS, DB_NAME);
+  if (!encrypted) return false;
 
   try {
     localStorage.setItem(
@@ -124,6 +176,12 @@ export async function saveComplianceLocalSnapshot(tenantId = 'default', userEmai
         JSON.stringify({ scopeKey, tenantId: effectiveTenant, email: effectiveEmail, savedAt: record.savedAt })
       );
     }
+    if (cleanHintEmail && cleanHintEmail !== 'anon' && cleanHintEmail !== effectiveEmail) {
+      localStorage.setItem(
+        `${SCOPE_PTR_PREFIX}${cleanHintEmail}`,
+        JSON.stringify({ scopeKey, tenantId: effectiveTenant, email: cleanHintEmail, savedAt: record.savedAt })
+      );
+    }
   } catch {}
 
   const db = await openComplianceLocalDb();
@@ -132,7 +190,7 @@ export async function saveComplianceLocalSnapshot(tenantId = 'default', userEmai
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SNAPSHOTS, 'readwrite');
-      tx.objectStore(STORE_SNAPSHOTS).put(record);
+      tx.objectStore(STORE_SNAPSHOTS).put(encrypted);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
     } catch {

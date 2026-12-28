@@ -1,6 +1,7 @@
 'use client';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import CallCenterPagination, { stickyHeader } from './CallCenterPagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import { viewScope, readViewCache, writeViewCache, clearViewCache, fetchPageData, mergeEndpointLists } from './callCenterViewCache';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
@@ -630,23 +631,21 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
         )}
       </div>
 
-      <div data-call-toolbar="agents" className={styles.toolbar}>
-        <h3 className={`${styles.title} m-0`}>
-          <Phone size={16} aria-hidden="true" /> Call Agents
-          <span className={`${styles.count} tabular-nums`}>{filteredAgents.length}{agentSearch.trim() ? ` / ${employeeAgents.length}` : ''}</span>
-        </h3>
-        <div className={`${styles.field} ${styles.search}`}>
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            className="border-0"
-            aria-label="Search call agents"
-            placeholder="Search agents, ID, email, SIP or caller ID"
-            value={agentSearch}
-            onChange={event => { setAgentSearch(event.target.value); setPage(0); }}
-          />
-        </div>
-        <TableViewToggle view={agentView} onChange={setAgentView} style={{ marginLeft:0, height:36, boxSizing:'border-box' }} />
+      <div data-call-toolbar="agents">
+        <UniversalFilterBar
+          variant="embedded"
+          searchValue={agentSearch}
+          onSearchChange={val => { setAgentSearch(val); setPage(0); }}
+          searchPlaceholder="Search agents, ID, email, SIP or caller ID"
+          searchAriaLabel="Search call agents"
+          actions={
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-view-muted whitespace-nowrap">
+              <Phone size={14} aria-hidden="true" /> Call Agents
+              <span className={`${styles.count} tabular-nums`}>{filteredAgents.length}{agentSearch.trim() ? ` / ${employeeAgents.length}` : ''}</span>
+            </span>
+          }
+          viewToggle={<TableViewToggle view={agentView} onChange={setAgentView} style={{ marginLeft: 0, height: 36, boxSizing: 'border-box' }} />}
+        />
       </div>
       <div id="calladmin-agents-scroll" role="region" aria-label="Call agents table" tabIndex={0} className={styles.viewport}>
         <MobileTableView id="CallCenter/CallAdminModule-1" view={agentView} hideToggle={true}>
@@ -1038,21 +1037,34 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
             {lastRefresh && <span className="whitespace-nowrap text-[0.68rem] text-view-muted tabular-nums">Updated {lastRefresh.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>}
             </div>
           </div>
-          <div data-endpoint-search className="box-border flex h-[38px] min-w-0 flex-[1_1_190px] items-center gap-2 rounded-lg border border-solid border-view-border px-3 focus-within:border-[var(--spc-view-info)]">
-            <Search size={17} color="#64748b" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search SIP endpoints"
-              placeholder="Search alias, Endpoint ID or SIP URI…"
-              value={endpointSearch}
-              onChange={event => { setEndpointSearch(event.target.value); setPage(0); }}
-              className="m-0 min-h-0 w-full min-w-0 border-0 bg-transparent p-0 text-[0.82rem] leading-[1.3] text-view-text shadow-none outline-none"
-            />
-          </div>
-          <div data-endpoint-actions className="max-md:flex-nowrap! max-md:overflow-x-auto max-md:whitespace-nowrap no-scrollbar">
-            <button
-              disabled={!verified || loading || savingPassword}
-              onClick={() => {
+          <UniversalFilterBar
+            variant="embedded"
+            className="w-full"
+            searchValue={endpointSearch}
+            onSearchChange={val => { setEndpointSearch(val); setPage(0); }}
+            searchPlaceholder="Search alias, Endpoint ID or SIP URI…"
+            searchAriaLabel="Search SIP endpoints"
+            moreMenuTitle="Endpoint Actions"
+            actions={
+              <button
+                type="button"
+                disabled={loading}
+                onClick={fetchEndpoints}
+                className={`${UFB_BTN_CLASS} disabled:cursor-not-allowed disabled:opacity-60`}
+              >
+                <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
+              </button>
+            }
+            mobileMoreItems={[
+              { key: 'refresh_endpoints', label: 'Refresh Endpoints', icon: RefreshCw, disabled: loading, onClick: fetchEndpoints }
+            ]}
+            viewToggle={<TableViewToggle view={endpointView} onChange={setEndpointView} style={{ marginLeft: 0, height: 36, boxSizing: 'border-box', flexShrink: 0 }} />}
+            primaryAction={{
+              label: 'Create SIP Endpoint',
+              mobileLabel: 'New',
+              disabled: !verified || loading || savingPassword,
+              title: isQuotaReached ? `Seat limit reached (${endpoints.length}/${effectiveLimit})` : 'Create SIP Endpoint',
+              onClick: () => {
                 if (isQuotaReached) {
                   alert(`Calling seat quota reached (${endpoints.length}/${effectiveLimit}). You cannot create more than ${effectiveLimit} SIP endpoints. Please upgrade your calling plan or contact Master Admin to increase seats.`);
                   return;
@@ -1060,25 +1072,10 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
                 generateRandomCredentials();
                 setCreateError('');
                 setShowCreateModal(true);
-              }}
-              className={`flex shrink-0 h-[38px] items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 px-3 text-[0.85rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(37,99,235,0.2)] transition-colors ${
-                isQuotaReached
-                  ? 'cursor-not-allowed bg-[#94a3b8]'
-                  : 'cursor-pointer bg-[var(--spc-view-action,var(--accent-color))] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]'
-              }`}
-              title={isQuotaReached ? `Seat limit reached (${endpoints.length}/${effectiveLimit})` : 'Create SIP Endpoint'}
-            >
-              <Plus size={15} /> Create SIP Endpoint
-            </button>
-            <button
-              disabled={loading}
-              onClick={fetchEndpoints}
-              className="flex shrink-0 h-[38px] cursor-pointer items-center gap-[0.4rem] whitespace-nowrap rounded-lg border-0 bg-view-raised px-3 text-[0.85rem] font-medium text-view-text hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
-            </button>
-            <TableViewToggle view={endpointView} onChange={setEndpointView} style={{ marginLeft:'auto', height:38, boxSizing:'border-box', flexShrink: 0 }} />
-          </div>
+              },
+              className: isQuotaReached ? 'bg-[#94a3b8] hover:bg-[#94a3b8] cursor-not-allowed' : ''
+            }}
+          />
         </div>
         {endpointError && <div role="alert" className="px-4 py-3 text-[var(--spc-view-danger)]">{endpointError}</div>}
         {passwordFeedback && <div role="status" className="px-4 py-3">{passwordFeedback}</div>}
@@ -1765,71 +1762,81 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
   return (
     <div data-admin-stack="table">
-      {/* Controls */}
       <div data-admin-bar data-call-toolbar="logs">
-        {/* Source Switcher */}
-        <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar rounded-lg bg-view-raised p-1">
-          {[{v:'db',l:'DB Records'},{v:'plivo',l:'Plivo CDR'}].map(opt => (
-            <button key={opt.v} aria-pressed={source === opt.v} onClick={() => {
-              if (source === opt.v) return;
-              setSource(opt.v); setPage(0); setCalls([]); setCdr(null); setSyncError(''); setLogsError(''); setTotal(0); setLoading(true);
-            }}
-              className={`shrink-0 whitespace-nowrap cursor-pointer rounded-md border-0 px-[10px] py-[7px] text-[0.82rem] font-semibold transition-all ${source === opt.v ? 'bg-view-surface text-view-text shadow-[0_1px_3px_rgba(0,0,0,0.1)]' : 'bg-transparent text-view-muted hover:text-view-text'}`}>
-              {opt.l}
+        {/* Global Universal Search & Filter Bar (Call Logs) */}
+        <UniversalFilterBar
+          className="mb-2"
+        searchValue={search}
+        onSearchChange={val => { setSearch(val); setPage(0); }}
+        searchPlaceholder="Search calls…"
+        searchAriaLabel="Search calls"
+        filterSheetTitle="Call Log Filters"
+        moreMenuTitle="Call Log Actions"
+        activeFilterCount={datePreset !== 'all' ? 1 : 0}
+        onReset={() => { setSearch(''); setDatePreset('all'); setCustomStartDate(''); setCustomEndDate(''); setPage(0); }}
+        filters={
+          <>
+            <div className="flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar rounded-lg bg-view-raised p-0.5 border border-solid border-line">
+              {[{v:'db',l:'DB Records'},{v:'plivo',l:'Plivo CDR'}].map(opt => (
+                <button
+                  key={opt.v}
+                  type="button"
+                  aria-pressed={source === opt.v}
+                  onClick={() => {
+                    if (source === opt.v) return;
+                    setSource(opt.v); setPage(0); setCalls([]); setCdr(null); setSyncError(''); setLogsError(''); setTotal(0); setLoading(true);
+                  }}
+                  className={`shrink-0 whitespace-nowrap cursor-pointer rounded-md border-0 px-2.5 py-1.5 text-xs font-semibold transition-all ${source === opt.v ? 'bg-view-surface text-view-text shadow-[0_1px_3px_rgba(0,0,0,0.1)]' : 'bg-transparent text-view-muted hover:text-view-text'}`}
+                >
+                  {opt.l}
+                </button>
+              ))}
+            </div>
+
+            <DateRangePicker
+              preset={datePreset}
+              startDate={customStartDate}
+              endDate={customEndDate}
+              allowAllTime={true}
+              title="Filter Call Logs by Date (IST)"
+              onChange={({ preset, startDate, endDate }) => {
+                setDatePreset(preset);
+                setCustomStartDate(startDate);
+                setCustomEndDate(endDate);
+                setPage(0);
+              }}
+            />
+          </>
+        }
+        actions={
+          <>
+            <span className="rounded-md bg-view-raised px-2.5 py-1.5 text-xs text-view-muted tabular-nums whitespace-nowrap">
+              Total: <strong className="text-view-text">{source === 'plivo' && !cdr ? '—' : total}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search)}
+              className={UFB_BTN_CLASS}
+            >
+              <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
             </button>
-          ))}
-        </div>
-
-        {/* Search Input */}
-        <div className="relative min-w-0 w-full sm:w-auto flex-[1_1_160px]">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-view-muted" />
-          <input
-            type="search" aria-label="Search calls" placeholder="Search calls…"
-            value={search}
-            onChange={e => { setSearch(e.target.value); setPage(0); }}
-            className="box-border w-full rounded-lg border border-solid border-view-border bg-view-surface py-[0.55rem] pl-9 pr-4 text-[0.85rem] text-view-text"
-          />
-        </div>
-
-        {/* Unified Standard DateRangePicker (Strict IST) */}
-        <DateRangePicker
-          preset={datePreset}
-          startDate={customStartDate}
-          endDate={customEndDate}
-          allowAllTime={true}
-          title="Filter Call Logs by Date (IST)"
-          onChange={({ preset, startDate, endDate }) => {
-            setDatePreset(preset);
-            setCustomStartDate(startDate);
-            setCustomEndDate(endDate);
-            setPage(0);
-          }}
-        />
-
-        {/* Excel Export Button */}
-        <button
-          onClick={exportToExcel}
-          disabled={exportingExcel || (source === 'plivo' && (!cdr || !total || loading))}
-          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[11px] py-[9px] text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))] disabled:cursor-not-allowed disabled:opacity-60"
-          title={source === 'plivo' ? 'Export all filtered saved calls' : selectedCallsMap.size > 0 ? `Export ${selectedCallsMap.size} selected records to Excel` : "Export current records to Excel"}
-        >
-          <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
-        </button>
-
-
-        {/* Refresh Button */}
-        <button
-          onClick={() => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search)}
-          className="flex cursor-pointer items-center gap-[0.4rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] px-[11px] py-[9px] text-[0.82rem] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-[var(--spc-view-action-hover,var(--accent-hover))]"
-        >
-          <RefreshCw size={14} className={loading?'spin':''} /> Refresh
-        </button>
-
-        {/* Total Records Badge */}
-        <span className="rounded-md bg-view-raised px-3 py-[0.4rem] text-[0.82rem] text-view-muted tabular-nums">
-          Total: <strong className="text-view-text">{source === 'plivo' && !cdr ? '—' : total}</strong>
-        </span>
-      <TableViewToggle view={logsView} onChange={setLogsView} style={{ height: 36, boxSizing: 'border-box' }} />
+            <button
+              type="button"
+              onClick={exportToExcel}
+              disabled={exportingExcel || (source === 'plivo' && (!cdr || !total || loading))}
+              className="h-9 flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
+              title={source === 'plivo' ? 'Export all filtered saved calls' : selectedCallsMap.size > 0 ? `Export ${selectedCallsMap.size} selected records to Excel` : 'Export current records to Excel'}
+            >
+              <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
+            </button>
+          </>
+        }
+        mobileMoreItems={[
+          { key: 'refresh_logs', label: 'Refresh', icon: RefreshCw, onClick: () => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search) },
+          { key: 'export_excel', label: exportingExcel ? 'Exporting...' : 'Export Excel', icon: FileSpreadsheet, disabled: exportingExcel || (source === 'plivo' && (!cdr || !total || loading)), onClick: exportToExcel }
+        ]}
+        viewToggle={<TableViewToggle view={logsView} onChange={setLogsView} style={{ height: 36, boxSizing: 'border-box' }} />}
+      />
       </div>
 
       {sync && <div role="status" className="flex flex-wrap items-center gap-x-[15px] gap-y-[6px] px-[6px] py-[2px] text-[0.82rem] text-view-muted tabular-nums">
@@ -2724,44 +2731,50 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
         ))}
       </div>
 
-      {/* Filter & Search Bar */}
-      <div data-admin-bar>
-        <div className="flex min-w-0 w-full md:w-auto flex-[1_1_240px] items-center gap-3">
-          <div className="relative w-full md:max-w-[360px]">
-            <Search size={16} color="#94a3b8" className="pointer-events-none absolute left-[10px] top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              aria-label="Search tenants" placeholder="Search tenant name, code, auth ID, phone..."
-              value={searchQuery}
-              onChange={e => { setSearchQuery(e.target.value); setPage(0); }}
-              className="box-border w-full rounded-lg border border-solid border-view-border bg-view-canvas py-2 pl-[2.2rem] pr-3 text-[0.85rem] text-view-text"
-            />
-          </div>
-        </div>
-        <div className="flex w-full md:w-auto flex-wrap items-center gap-2 md:gap-3">
-          <select aria-label="Telephony mode"
-            value={filterMode}
-            onChange={e => { setFilterMode(e.target.value); setPage(0); }}
-            className="box-border w-full sm:w-auto min-w-0 rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
-          >
-            <option value="all">All Telephony Modes</option>
-            <option value="managed">Managed Platform</option>
-            <option value="byoc">Client BYOC</option>
-          </select>
-          <select aria-label="Tenant status"
-            value={filterStatus}
-            onChange={e => { setFilterStatus(e.target.value); setPage(0); }}
-            className="box-border w-full sm:w-auto min-w-0 rounded-lg border border-solid border-view-border bg-view-surface px-3 py-2 text-[0.85rem] text-view-text"
-          >
-            <option value="all">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="TRIAL">Trial</option>
-          </select>
-          <button type="button" onClick={fetchAllTenantsTelephony} data-refresh-tenants className="w-full sm:w-auto justify-center border border-solid border-view-border">
+      {/* Global Universal Search & Filter Bar (Tenant Telephony) */}
+      <UniversalFilterBar
+        className="mb-2"
+        searchValue={searchQuery}
+        onSearchChange={val => { setSearchQuery(val); setPage(0); }}
+        searchPlaceholder="Search tenant name, code, auth ID, phone..."
+        searchAriaLabel="Search tenants"
+        filterSheetTitle="Telephony Filters"
+        moreMenuTitle="Actions"
+        activeFilterCount={(filterMode !== 'all' ? 1 : 0) + (filterStatus !== 'all' ? 1 : 0)}
+        onReset={() => { setSearchQuery(''); setFilterMode('all'); setFilterStatus('all'); setPage(0); }}
+        filters={
+          <>
+            <select
+              aria-label="Telephony mode"
+              value={filterMode}
+              onChange={e => { setFilterMode(e.target.value); setPage(0); }}
+              className={UFB_SELECT_CLASS}
+            >
+              <option value="all">All Telephony Modes</option>
+              <option value="managed">Managed Platform</option>
+              <option value="byoc">Client BYOC</option>
+            </select>
+            <select
+              aria-label="Tenant status"
+              value={filterStatus}
+              onChange={e => { setFilterStatus(e.target.value); setPage(0); }}
+              className={UFB_SELECT_CLASS}
+            >
+              <option value="all">All Statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="TRIAL">Trial</option>
+            </select>
+          </>
+        }
+        actions={
+          <button type="button" onClick={fetchAllTenantsTelephony} data-refresh-tenants className={UFB_BTN_CLASS}>
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
           </button>
-        </div>
-      </div>
+        }
+        mobileMoreItems={[
+          { key: 'refresh_tenants', label: 'Refresh', icon: RefreshCw, onClick: fetchAllTenantsTelephony }
+        ]}
+      />
 
       {/* Main Table with Interactive Column Resizing (Lead Data Pattern) */}
       <div data-admin-list>

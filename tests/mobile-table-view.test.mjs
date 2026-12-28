@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -240,8 +241,16 @@ const leadSource = fs.readFileSync(new URL('../src/components/LeadTable.jsx', im
 const leadAst = parser.parse(leadSource, { sourceType: 'module', plugins: ['jsx'] });
 const leadBody = leadAst.program.body.find(node => node.type === 'ExportDefaultDeclaration').declaration.body.body;
 const declaration = name => leadBody.flatMap(node => node.declarations || []).find(node => node.id.name === name);
-const context = { ...normalization, filterNormalizedSetMap: new WeakMap(), teamMembers: [{ user_id: 'agent', emp_name: 'Test Agent' }],
-  teamMemberMap: new Map([['agent', 'Test Agent']]) };
+function leadHelper(name) {
+  const init = leadAst.program.body.flatMap(node => node.declarations || []).find(node => node.id?.name === name).init;
+  return vm.runInNewContext(leadSource.slice(init.start, init.end));
+}
+const context = { ...normalization, LEGACY_S07_STATUS_REGEX: leadHelper('LEGACY_S07_STATUS_REGEX'),
+  isPhoneColumn: leadHelper('isPhoneColumn'), filterNormalizedSetMap: new WeakMap(), teamMembers: [{ user_id: 'agent', emp_name: 'Test Agent' }],
+  workSessionMapRef: { current: new Map() },
+  fieldAssignMapRef: { current: new Map() },
+  teamMembersRef: { current: [{ user_id: 'agent', emp_name: 'Test Agent' }] },
+  teamMemberMapRef: { current: new Map([['agent', 'Test Agent']]) } };
 const setNode = leadAst.program.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'getNormalizedFilterSet');
 context.getNormalizedFilterSet = vm.runInNewContext(`(${leadSource.slice(setNode.start, setNode.end)})`, context);
 for (const name of ['customGlobalFilterFn', 'multiSelectFilter']) {
@@ -290,7 +299,7 @@ test('45,000 mobile leads create only current-page TanStack rows, with accurate 
   let nextPagination;
   const options = vm.runInNewContext(`({${optionText}})`, {
     leadProfile: { mobile: true }, mobilePage: page, stageFilteredData: data, mobileFilteredData: data,
-    pagination: page.pagination, globalFilter: '', columnFilters: [], columnVisibility: {}, columnOrder: [], columnSizing: {},
+    pagination: page.pagination, sorting: [], globalFilter: '', columnFilters: [], columnVisibility: {}, columnOrder: [], columnSizing: {},
     setPagination: updater => { nextPagination = updater(page.pagination); }
   });
   const table = createTable({ ...options, columns: [{ accessorKey: 'id' }],
@@ -327,26 +336,280 @@ test('mobile IndexedDB pages preserve all scoped rows, yield between pages, and 
     { scope: 'user', generation: 'g1', keyRange: {} }), /Unavailable/);
 });
 
+const componentsRoot = fileURLToPath(new URL('../src/components/', import.meta.url));
+
+// Validate the forwarding chain before counting a table inside a reusable component.
+// A scroll container, a resize handle or a component's name alone is insufficient.
+const forwardingTables = {
+  MasterDataTable: ['MasterAdmin/MasterDataTable.jsx', /tiles\s*\?\s*<MobileTableView id=\{id\}[^>]*>\{grid\}/],
+  SaasDataTable: ['SaaS/SuperAdminSaasPanel.jsx', /<MasterDataTable id=\{'SaaS\/' \+ id\}[^>]*\{\.\.\.options\}>\s*\{children\}/],
+  PartyTable: ['Party/PartyMasterDashboard.jsx', /<MobileTableView id=\{id\}[^>]*>\s*\{children\(grid\)\}/],
+  PartyDashboardTable: ['Party/PartyMasterDashboard.jsx', /<PartyTable id=\{id\}[^>]*>\s*\{grid => children\(grid, mapRows\)\}/],
+  LeadWorkspaceTable: ['LeadDashboard.jsx', /<MobileTableView id=\{id\}[^>]*>\s*\{children\(grid, mapRows\)\}/],
+  PublicUsersGrid: ['PublicUserManagement.jsx', /<MasterDataTable id="PublicUserManagement-1"[^>]*>\s*\{children\}/]
+};
+
+function mobileBoundary(element, wrappers, viewProps = new Set()) {
+  const name = element.name.name;
+  const attrs = element.attributes;
+  const hasId = attrs.some(attr => ['id', 'tableId'].includes(attr.name?.name) && attr.value);
+  if (name === 'MobileTableView') {
+    return hasId || attrs.some(attr => attr.type === 'JSXSpreadAttribute' &&
+      attr.argument.property?.name === 'props' && viewProps.has(attr.argument.object?.name));
+  }
+  if (!wrappers.has(name)) return false;
+  if (name === 'PublicUsersGrid') return true;
+  if (!hasId || attrs.some(attr => attr.type === 'JSXSpreadAttribute')) return false;
+  const enabled = key => {
+    const prop = attrs.find(attr => attr.name?.name === key);
+    return !prop || !prop.value || prop.value.expression?.value === true;
+  };
+  if (name === 'SaasDataTable' && !enabled('paginate')) return false;
+  return enabled('tiles');
+}
+
+test('table-only and printable paths do not inherit mobile coverage from the wrapper', () => {
+  const check = jsx => mobileBoundary(parser.parseExpression(jsx, { plugins: ['jsx'] }).openingElement,
+    new Set(['MasterDataTable', 'SaasDataTable']), new Set(['layout']));
+  assert.ok(check('<SaasDataTable id="orders" />'));
+  assert.ok(!check('<SaasDataTable id="invoice" paginate={false} />'));
+  assert.ok(!check('<MasterDataTable id="orders" tiles={false} />'));
+  assert.ok(!check('<MasterDataTable id="orders" tiles={allowTiles} />'));
+  assert.ok(!check('<MobileTableView />'));
+  assert.ok(check('<MobileTableView {...layout.props} />'));
+  assert.ok(!check('<MobileTableView {...other.props} />'));
+});
+
+// Only these wide reports and editors use a dedicated scroll surface instead of
+// tiles. Identify the content AND check the immediate viewport at each use.
+const wideTables = {
+  'AiAdmin/AiAdminModule.jsx': /Input Tokens/,
+  'AiCallCenter/AiCallCenterModule.jsx': /width: (?:csvTableWidth|tableWidth)\b/,
+  'ClientRegistration.jsx': /Duplication Status/,
+  'FieldForce/AdminFormStudio.jsx': /aria-label=\{label\}/,
+  'FieldForce/FieldComplianceReportTab.jsx': /toggleSort\('dutyMins'\)\}>Duty/,
+  'FieldForce/FieldDeviceHealthAudit.jsx': /aria-label="Device health audit"/,
+  'FieldForce/FieldTaskManager.jsx': /aria-label="Field tasks"/,
+  'FinanceGst/FinanceGstModule.jsx': /Doc No &amp; Date|Receipt \/ Pay No|GSTIN &amp; State|Item \/ Service \*/,
+  'Settings/BusinessProfile.jsx': /Object\.keys\(DEFAULT_BRANCH_COL_WIDTHS\)/,
+  'Settings/CRMConfig.jsx': /Field Name &amp; K/,
+  'Settings/HolidaysConfig.jsx': /Holiday Date/,
+  'Settings/Integrations/IntegrationTable.jsx': /\{column.label\}/,
+  'Settings/ProductListConfig.jsx': /Product Name/,
+  'Settings/RecruiterPipelineConfig.jsx': /Active Positions/,
+  'UserManagement/modals/PermissionMatrixModal.jsx': /\{column.label\}/,
+  'UserManagement/modals/RoleTemplateModal.jsx': /\{column.label\}/,
+  'WhatsappOfficial.jsx': /(?:allocation|template)Resize\.colWidths/,
+  'WhatsappUnofficial/GatewaySettings.jsx': /Tenant \/ Company/,
+};
+
+const readComponent = file => fs.readFileSync(path.join(componentsRoot, file), 'utf8');
+function scrollRule(css, selector) {
+  return css.replace(/\/\*[^]*?\*\//g, '').split('}').some(rule => {
+    const [head, body] = rule.split('{');
+    return head.trim() === selector && /(?:\boverflow(?:-x)?:\s*auto\b|@apply [^;]*location:overflow-auto\b)/.test(body);
+  });
+}
+const hasScroll = (file, selector) => scrollRule(readComponent(file), selector);
+const attr = (element, key) => element.attributes.find(a => a.name?.name === key);
+const literal = (element, key) => attr(element, key)?.value?.value;
+
+function directScroll(element) {
+  if (element.name.name !== 'div') return false;
+  const style = attr(element, 'style')?.value?.expression;
+  if (style) return style.type === 'ObjectExpression' && style.properties.some(p =>
+    ['overflow', 'overflowX'].includes(p.key?.name) && p.value?.value === 'auto');
+  return /(?:^|\s)overflow-(?:x-)?auto(?:\s|$)/.test(literal(element, 'className') || '');
+}
+
+const cssViewports = {
+  'Analytics/ChannelAnalyticsDashboard.jsx': ['styles.recordsScroll', 'Analytics/ChannelAnalyticsDashboard.module.css'],
+  'Attendance/LiveFieldTrackingMap.jsx': ['trackingStyles.tableScroll', 'FieldForce/LiveTrackingDashboard.module.css'],
+  'Sales/SalesDataTable.jsx': ['styles.viewport', 'Sales/SalesWorkspace.module.css'],
+  'SaaS/SaasPlanMatrix.jsx': ['s.tableScroll', 'SaaS/SaasPlanMatrix.module.css'],
+};
+
+// The three Orders reports have sticky headers and independently scrollable wide grids.
+const orderReports = {
+  'Orders/EndCustomerMasterModule.jsx': 'Ref &amp; SLA',
+  'Orders/PartyDailyTrackerPanel.jsx': 'Breakdown &amp; Quality',
+  'Orders/PartySaleLinksPanel.jsx': '4-Digit History PIN',
+};
+
+function orderReportViewport(relative, host, node, text) {
+  const heading = orderReports[relative];
+  if (!heading || !directScroll(host)) return false;
+  const header = node.children.find(child => child.openingElement?.name.name === 'thead');
+  if (!header || !text.slice(header.start, header.end).includes(heading)) return false;
+  const classes = literal(header.openingElement, 'className')?.split(/\s+/) || [];
+  return classes.includes('sticky') && classes.includes('top-0') &&
+    /\bmax-h-\[/.test(literal(host, 'className')) &&
+    /\bmin-w-\[\d+px\]/.test(literal(node.openingElement, 'className'));
+}
+
+// Inspect the closest JSX owner, never an unrelated scroll pane higher up the page.
+function specializedTable(relative, text, node, ancestors, wrappers) {
+  const host = ancestors.at(-1);
+  if (!host) return false;
+  const name = host.name.name;
+  const tag = text.slice(host.start, host.end);
+  const id = literal(host, 'id');
+  const table = text.slice(node.start, node.end);
+  if (orderReports[relative]) return orderReportViewport(relative, host, node, text);
+  if (wideTables[relative]?.test(table) && directScroll(host)) return true;
+  if (name === 'div' && cssViewports[relative]) {
+    const [binding, file] = cssViewports[relative];
+    const [alias, key] = binding.split('.');
+    return tag.includes('className={' + binding + '}') &&
+      text.includes('import ' + alias + ' from ') && text.includes(path.basename(file)) &&
+      hasScroll(file, '.' + key);
+  }
+  if (name === 'div' && relative === 'AiAssistant/GlobalQuickAiCommand.jsx')
+    return literal(host, 'className') === 'qai-table-scroll' && /\.qai-table-scroll\s*\{[^}]*overflow:\s*auto/.test(text);
+  if (name === 'div' && relative === 'AiCallCenter/AiVoiceOpsTabs.jsx')
+    return tag.includes('className={TABLE_VIEWPORT_CLASS}') && /const TABLE_VIEWPORT_CLASS = '[^']* overflow-auto /.test(text);
+  if (name === 'div' && relative === 'Location/LocationManagementModule.jsx')
+    return literal(host, 'className')?.split(' ').includes('location-master__table-scroll') &&
+      text.includes("import './LocationManagementLayout.css'") &&
+      hasScroll('Location/LocationManagementLayout.css', '.location-master__table-scroll');
+  if (name === 'div' && relative === 'CallCenter/CallAdminModule.jsx')
+    return !!attr(host, 'data-admin-scroll') && text.includes('adminClass={styles.admin}') &&
+      hasScroll('CallCenter/CallAdminAgents.module.css', '.admin [data-admin-scroll]');
+
+  if (name === 'AttendanceGrid' && id === 'timesheet' && relative === 'Attendance/AttendanceModule.jsx')
+    return text.includes('<AttendancePage {...pageProps}>{mapRows => children(grid, mapRows)}') &&
+      text.includes('className={attendanceStyles.viewport}>{children(mapRows)}') &&
+      hasScroll('Attendance/AttendanceWorkspace.module.css', '.viewport');
+  if (name === 'SessionSummaryTable' && id && relative === 'LeadWorkSessionBar.jsx')
+    return /const plain = [^]*?<div className="overflow-x-auto [^>]*>\s*\{children\(/.test(text) &&
+      text.includes('default: module.LeadWorkspaceTable') && text.includes('rows={rows}>{children}</SessionGrid>');
+  if (name === 'SettingsGrid' && ['complaint_categories', 'complaint_stages', 'order_stages', 'product_preview', 'invoice_items'].includes(id)) {
+    const grid = readComponent('Settings/Integrations/IntegrationTable.jsx');
+    return text.includes("import { SettingsGrid } from './Integrations/IntegrationTable'") &&
+      grid.includes('<SettingsPage {...pageProps}>{mapRows => children(grid, mapRows)}') &&
+      grid.includes('<div data-settings-viewport="">{children(mapRows)}</div>') &&
+      readComponent('Settings/SettingsContainer.jsx').includes('settingsStyles.workspace') &&
+      hasScroll('Settings/SettingsWorkspace.module.css', '.workspace [data-settings-viewport]') &&
+      (id !== 'invoice_items' || (attr(host, 'printable')?.value === null && grid.includes('printable ? rows.map(render)')));
+  }
+  if (name === 'MasterDataTable' && wrappers.has(name) && attr(host, 'tiles')?.value?.expression?.value === false &&
+      /^ConfigMaster\/(delivery|audience|history|payload)$/.test(id)) {
+    const master = readComponent(forwardingTables.MasterDataTable[0]);
+    return /<div className=\{styles.viewport\}[^>]*>\s*\{tiles \? <MobileTableView[^]*? : grid\}/.test(master) &&
+      hasScroll('MasterAdmin/MasterSystem.module.css', '.viewport');
+  }
+  if (name === 'SaasDataTable' && wrappers.has(name) && id === 'invoice-v2')
+    return attr(host, 'paginate')?.value?.expression?.value === false &&
+      text.includes('if (!paginate) return <div data-saas-table={id} className="overflow-x-auto">{children}</div>');
+
+  // Print sheets keep their original rows and a scrollable preview.
+  if (['ComplianceAssets/AssetHandoverModal.jsx', 'Payroll/PayslipPrintModal.jsx', 'FinanceGst/TaxInvoicePrintModal.jsx'].includes(relative)) {
+    const sheet = ancestors.findLastIndex(el =>
+      (attr(el, 'ref')?.value?.expression?.name === 'printRef' && text.includes('printRef.current?.innerHTML')) ||
+      (literal(el, 'id') === 'spc-gst-invoice-print-sheet' && text.includes("getElementById('spc-gst-invoice-print-sheet')")));
+    return sheet >= 0 && ancestors.slice(0, sheet + 1).some(el =>
+      el.name.name === 'div' && /\boverflow-[xy]-auto\b/.test(text.slice(el.start, el.end)));
+  }
+  return false;
+}
+
+test('a generic overflow ancestor, unrelated grid or unbound CSS class cannot satisfy a table contract', () => {
+  const check = (jsx, file = 'AiAdmin/AiAdminModule.jsx') => {
+    const root = parser.parseExpression(jsx, { plugins: ['jsx'] });
+    return specializedTable(file, jsx, root.children[0], [root.openingElement], new Set());
+  };
+  assert.ok(check('<div className="overflow-x-auto"><table><thead><tr><th>Input Tokens</th></tr></thead></table></div>'));
+  assert.ok(!check('<div className="overflow-y-auto"><table>Input Tokens</table></div>'));
+  assert.ok(!check('<div className="overflow-x-auto"><table>New records</table></div>'));
+  const report = '<div className="overflow-auto max-h-[60vh]"><table className="min-w-[960px]"><thead className="sticky top-0"><tr><th>4-Digit History PIN</th></tr></thead></table></div>';
+  const links = 'Orders/PartySaleLinksPanel.jsx';
+  assert.ok(check(report, links));
+  for (const token of ['overflow-auto', 'max-h-[60vh]', 'min-w-[960px]', 'sticky', 'top-0', '4-Digit History PIN'])
+    assert.ok(!check(report.replace(token, ''), links), token);
+  assert.ok(!check('<SettingsGrid id="order_stages"><table /></SettingsGrid>'));
+  assert.ok(!check('<div className={s.tableScroll}><table /></div>', 'SaaS/SaasPlanMatrix.jsx'));
+  assert.ok(!scrollRule('.viewport { overflow: hidden; } .other { overflow: auto; }', '.viewport'));
+  assert.ok(!check('<MasterDataTable tiles={false} id="ConfigMaster/delivery"><table /></MasterDataTable>'));
+  assert.ok(!check('<div ref={printRef}><table /></div>', 'Payroll/PayslipPrintModal.jsx'));
+});
+
 test('every standard CRM table has a stable explicit mobile view boundary', () => {
   let count = 0;
+  const unwrapped = [];
   const visitFile = file => {
     const text = fs.readFileSync(file, 'utf8');
     const ast = parser.parse(text, { sourceType: 'module', plugins: ['jsx'] });
-    function visit(node, wrapped = false) {
-      if (!node || typeof node !== 'object') return;
-      if (node.type === 'JSXElement') {
-        if (node.openingElement.name.name === 'MobileTableView') wrapped = true;
-        if (node.openingElement.name.name === 'table') {
-          count++;
-          assert.ok(wrapped, `Unwrapped standard table: ${file}`);
+    const relative = path.relative(componentsRoot, file).split(path.sep).join('/');
+    const wrappers = new Set();
+    const viewProps = new Set();
+    const complianceHook = relative === 'ComplianceAssets/ComplianceRecordTiles.jsx';
+    if (complianceHook) {
+      assert.match(text, /function useComplianceView\(name\)[^]*?props:\s*\{ id, view, hideToggle: true \}/);
+    }
+    const hasComplianceView = complianceHook || ast.program.body.some(node =>
+      node.type === 'ImportDeclaration' && node.source.value === './ComplianceRecordTiles' &&
+      node.specifiers.some(spec => spec.local.name === 'useComplianceView'));
+    for (const [name, [owner, contract]] of Object.entries(forwardingTables)) {
+      if (relative === owner) {
+        const fn = ast.program.body.map(node => node.declaration || node)
+          .find(node => node.type === 'FunctionDeclaration' && node.id?.name === name);
+        assert.ok(fn, `Check mobile forwarding in ${owner} for ${name}`);
+        const body = text.slice(fn.start, fn.end);
+        assert.match(body, contract, name);
+        if (name === 'MasterDataTable') {
+          assert.match(body, /tiles\s*=\s*true/);
+          assert.match(body, /grid = React\.cloneElement\(table,/);
         }
-      }
-      for (const value of Object.values(node)) {
-        if (Array.isArray(value)) value.forEach(child => visit(child, wrapped));
-        else if (value && typeof value === 'object') visit(value, wrapped);
+        if (name === 'SaasDataTable') assert.match(body, /paginate\s*=\s*true/);
+        wrappers.add(name);
+      } else if (ast.program.body.some(node => node.type === 'ImportDeclaration' &&
+        path.resolve(path.dirname(file), node.source.value + '.jsx') === path.resolve(componentsRoot, owner) &&
+        node.specifiers.some(spec => spec.local.name === name))) {
+        wrappers.add(name);
       }
     }
+    // Some tables are assigned to JSX variables and rendered in multiple branches.
+    // Count those only when every reference has a mobile boundary.
+    const variables = new Map();
+    const references = new Map();
+    const ancestors = [];
+    function visit(node, wrapped = false, parent) {
+      if (!node?.type) return;
+      if (hasComplianceView && node.type === 'VariableDeclarator' &&
+          node.init?.callee?.name === 'useComplianceView' && node.init.arguments.length) {
+        viewProps.add(node.id.name);
+      }
+      if (node.type === 'JSXElement') {
+        wrapped ||= mobileBoundary(node.openingElement, wrappers, viewProps);
+        if (relative === 'common/WorkspaceDataTable.jsx' && node.openingElement.name.name === 'div' &&
+            text.slice(node.start, node.openingElement.end).includes('className={styles.viewport}') &&
+            hasScroll('common/WorkspaceDataTable.module.css', '.viewport')) {
+          assert.match(text.slice(node.start, node.end), /\{view \? <MobileTableView id=\{viewId\}[^>]*>\{table\}<\/MobileTableView> : table\}/);
+          wrapped = true;
+        }
+        if (node.openingElement.name.name === 'table') {
+          const covered = wrapped || specializedTable(relative, text, node, ancestors, wrappers);
+          count++;
+          const location = `${relative}:${node.loc.start.line}`;
+          if (!covered && parent?.type === 'VariableDeclarator' && parent.id.type === 'Identifier') {
+            variables.set(parent.id.name, location);
+          } else if (!covered) unwrapped.push(location);
+        }
+      }
+      // A property like styles.table is not a reference to the local JSX variable table.
+      if (node.type === 'Identifier' && parent?.id !== node &&
+          !(parent?.type === 'MemberExpression' && parent.property === node && !parent.computed)) {
+        references.set(node.name, wrapped && references.get(node.name) !== false);
+      }
+      if (node.type === 'JSXElement') ancestors.push(node.openingElement);
+      for (const value of Object.values(node)) {
+        if (Array.isArray(value)) value.forEach(child => visit(child, wrapped, node));
+        else if (value?.type) visit(value, wrapped, node);
+      }
+      if (node.type === 'JSXElement') ancestors.pop();
+    }
     visit(ast.program);
+    for (const [name, location] of variables) if (!references.get(name)) unwrapped.push(location);
   };
   function scan(directory) {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -355,6 +618,7 @@ test('every standard CRM table has a stable explicit mobile view boundary', () =
       else if (/\.jsx?$/.test(entry.name) && entry.name !== 'LeadTable.jsx') visitFile(file);
     }
   }
-  scan(fileURLToPath(new URL('../src/components', import.meta.url)));
+  scan(componentsRoot);
+  assert.equal(unwrapped.length, 0, `Unwrapped standard tables (${unwrapped.length}):\n${unwrapped.join('\n')}`);
   assert.ok(count >= 71);
 });

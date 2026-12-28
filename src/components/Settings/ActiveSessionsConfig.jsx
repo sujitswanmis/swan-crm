@@ -8,6 +8,7 @@ import { forceLogoutSession, forceLogoutAllOtherSessions } from '@/app/actions/a
 import { getSessionSecuritySettings, saveSessionSecuritySettings, getEmployeeDailyActivitySummary } from '@/app/actions/sessionSettings';
 import { createClient } from '@/utils/supabase/client';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 
 function parseDeviceInfo(deviceStr = '') {
   if (!deviceStr) return { os: 'Unknown OS', browser: 'Web Browser', icon: '🌐', label: 'Web Browser' };
@@ -976,71 +977,67 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
           </div>
 
           {/* Search & Status Filter Toolbar */}
-          <div data-panel-toolbar="" className="crm-saas-card flex justify-between items-center flex-wrap gap-4 px-5 py-3.5 bg-surface">
-            {/* Status Filter Pills */}
-            <div className="flex gap-2 flex-wrap items-center">
-              <button
-                type="button"
-                onClick={() => setReportFilterStatus('all')}
-                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
-                  reportFilterStatus === 'all'
-                    ? 'bg-accent text-white border-accent'
-                    : 'bg-canvas text-ink border-line hover:bg-raised'
-                }`}
-              >
-                All ({totalRosterCount})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterStatus('present')}
-                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
-                  reportFilterStatus === 'present'
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-emerald-500/10 text-[var(--spc-view-success)] border-[var(--spc-view-success-border)] hover:bg-emerald-500/20'
-                }`}
-              >
-                Present Today ({presentCount})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterStatus('completed')}
-                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
-                  reportFilterStatus === 'completed'
-                    ? 'bg-indigo-700 text-white border-indigo-700'
-                    : 'bg-indigo-500/10 text-accent border-indigo-500/30 hover:bg-indigo-500/20'
-                }`}
-              >
-                9h Met ({targetCompletedCount})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setReportFilterStatus('absent')}
-                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
-                  reportFilterStatus === 'absent'
-                    ? 'bg-rose-600 text-white border-rose-600'
-                    : 'bg-rose-500/10 text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)] hover:bg-rose-500/20'
-                }`}
-              >
-                Not Logged In ({absentCount})
-              </button>
-            </div>
-
-            {/* Quick Search */}
-            <div className="relative w-full sm:w-80">
-              <Search size={15} className="text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search name, department, ID..."
-                value={reportSearchQuery}
-                onChange={(e) => setReportSearchQuery(e.target.value)}
-                className="crm-saas-input w-full box-border border border-solid border-line bg-canvas text-ink pl-9 pr-3 py-2 text-[0.85rem] outline-none"
-              />
-            </div>
-            <div className="ml-auto"><TableViewToggle view={dailyView} onChange={setDailyView} /></div>
-          </div>
+          <UniversalFilterBar
+            searchValue={reportSearchQuery}
+            onSearchChange={setReportSearchQuery}
+            searchPlaceholder="Search name, department, ID..."
+            searchAriaLabel="Search daily shift report"
+            className="mb-0"
+            filters={
+              <div className="flex gap-1.5 flex-wrap items-center">
+                <button
+                  type="button"
+                  onClick={() => setReportFilterStatus('all')}
+                  className={`h-8 px-3 rounded-full border border-solid font-semibold text-[12px] cursor-pointer transition-all tabular-nums ${
+                    reportFilterStatus === 'all'
+                      ? 'bg-accent text-white border-accent'
+                      : 'bg-canvas text-ink border-line hover:bg-raised'
+                  }`}
+                >
+                  All ({totalRosterCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportFilterStatus('present')}
+                  className={`h-8 px-3 rounded-full border border-solid font-semibold text-[12px] cursor-pointer transition-all tabular-nums ${
+                    reportFilterStatus === 'present'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-emerald-500/10 text-[var(--spc-view-success)] border-[var(--spc-view-success-border)] hover:bg-emerald-500/20'
+                  }`}
+                >
+                  Present Today ({presentCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportFilterStatus('completed')}
+                  className={`h-8 px-3 rounded-full border border-solid font-semibold text-[12px] cursor-pointer transition-all tabular-nums ${
+                    reportFilterStatus === 'completed'
+                      ? 'bg-indigo-700 text-white border-indigo-700'
+                      : 'bg-indigo-500/10 text-accent border-indigo-500/30 hover:bg-indigo-500/20'
+                  }`}
+                >
+                  9h Met ({targetCompletedCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportFilterStatus('absent')}
+                  className={`h-8 px-3 rounded-full border border-solid font-semibold text-[12px] cursor-pointer transition-all tabular-nums ${
+                    reportFilterStatus === 'absent'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-rose-500/10 text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)] hover:bg-rose-500/20'
+                  }`}
+                >
+                  Not Logged In ({absentCount})
+                </button>
+              </div>
+            }
+            activeFilterCount={reportFilterStatus !== 'all' ? 1 : 0}
+            onReset={() => {
+              setReportSearchQuery('');
+              setReportFilterStatus('all');
+            }}
+            viewToggle={<TableViewToggle view={dailyView} onChange={setDailyView} />}
+          />
 
           {/* Detailed Employee 9-Hour Shift Table */}
           <div className="crm-saas-card bg-view-surface p-5">
@@ -1314,59 +1311,56 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
           </div>
 
           {/* Search and Filters Toolbar */}
-          <div data-panel-toolbar="" className="crm-saas-card flex justify-between items-center flex-wrap gap-4 px-5 py-3.5 bg-surface">
-            {/* Filter Chips */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setBreakdownFilter('all')}
-                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
-                  breakdownFilter === 'all'
-                    ? 'bg-orange-600 text-white border-orange-600'
-                    : 'bg-canvas text-ink border-line hover:bg-raised'
-                }`}
-              >
-                All Employees ({totalRosterCount})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setBreakdownFilter('took_breaks')}
-                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
-                  breakdownFilter === 'took_breaks'
-                    ? 'bg-orange-600 text-white border-orange-600'
-                    : 'bg-orange-500/10 text-orange-700 border-orange-500/30 hover:bg-orange-500/20'
-                }`}
-              >
-                Took Breaks ({employeesWithBreaksCount})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setBreakdownFilter('violations')}
-                className={`px-3.5 py-1.5 rounded-full border border-solid font-semibold text-[0.82rem] cursor-pointer transition-all tabular-nums ${
-                  breakdownFilter === 'violations'
-                    ? 'bg-rose-600 text-white border-rose-600'
-                    : 'bg-rose-500/10 text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)] hover:bg-rose-500/20'
-                }`}
-              >
-                ⚠️ Over Quota ({totalCompanyViolationsCount})
-              </button>
-            </div>
-
-            {/* Quick Search */}
-            <div className="relative w-full sm:w-80">
-              <Search size={15} className="text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search name, email, department..."
-                value={breakdownSearchQuery}
-                onChange={(e) => setBreakdownSearchQuery(e.target.value)}
-                className="crm-saas-input w-full box-border border border-solid border-line bg-canvas text-ink pl-9 pr-3 py-2 text-[0.85rem] outline-none"
-              />
-            </div>
-            <div className="ml-auto"><TableViewToggle view={breakdownView} onChange={setBreakdownView} /></div>
-          </div>
+          <UniversalFilterBar
+            searchValue={breakdownSearchQuery}
+            onSearchChange={setBreakdownSearchQuery}
+            searchPlaceholder="Search name, email, department..."
+            searchAriaLabel="Search break usage breakdown"
+            className="mb-0"
+            filters={
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setBreakdownFilter('all')}
+                  className={`h-8 px-3 rounded-full border border-solid font-semibold text-[12px] cursor-pointer transition-all tabular-nums ${
+                    breakdownFilter === 'all'
+                      ? 'bg-orange-600 text-white border-orange-600'
+                      : 'bg-canvas text-ink border-line hover:bg-raised'
+                  }`}
+                >
+                  All Employees ({totalRosterCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBreakdownFilter('took_breaks')}
+                  className={`h-8 px-3 rounded-full border border-solid font-semibold text-[12px] cursor-pointer transition-all tabular-nums ${
+                    breakdownFilter === 'took_breaks'
+                      ? 'bg-orange-600 text-white border-orange-600'
+                      : 'bg-orange-500/10 text-orange-700 border-orange-500/30 hover:bg-orange-500/20'
+                  }`}
+                >
+                  Took Breaks ({employeesWithBreaksCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBreakdownFilter('violations')}
+                  className={`h-8 px-3 rounded-full border border-solid font-semibold text-[12px] cursor-pointer transition-all tabular-nums ${
+                    breakdownFilter === 'violations'
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-rose-500/10 text-[var(--spc-view-danger)] border-[var(--spc-view-danger-border)] hover:bg-rose-500/20'
+                  }`}
+                >
+                  ⚠️ Over Quota ({totalCompanyViolationsCount})
+                </button>
+              </div>
+            }
+            activeFilterCount={breakdownFilter !== 'all' ? 1 : 0}
+            onReset={() => {
+              setBreakdownSearchQuery('');
+              setBreakdownFilter('all');
+            }}
+            viewToggle={<TableViewToggle view={breakdownView} onChange={setBreakdownView} />}
+          />
 
           {/* Breakdown Table */}
           <div className="crm-saas-card bg-surface overflow-hidden">

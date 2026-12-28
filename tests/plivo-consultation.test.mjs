@@ -118,6 +118,13 @@ async function setup(options = {}) {
     async get(uuid) { log.push(['cdr', uuid]); return options.cdr || {}; },
   } };
   const dependencies = {
+    '@/lib/serverAuthGuard': {
+      requireAuthenticatedUser: async () => ({ user: { id: USER } }),
+      assertCanControlPlivoRoom: async (actor, room) => {
+        const session = db.tables.call_sessions.find(row => row.room_name === room);
+        assert.ok(db.tables.call_agents.some(row => row.id === session?.agent_id && row.user_id === actor.user.id));
+      }
+    },
     plivo: { Client: function Client() { return client; } },
     '@supabase/supabase-js': { createClient: () => db },
     '@/utils/telephonyConfig': { getWorkspaceTelephonyConfig: async () => ({ authId: 'id', authToken: 'secret', fromNumber: '+918035340622' }) },

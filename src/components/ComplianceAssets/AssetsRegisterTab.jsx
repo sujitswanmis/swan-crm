@@ -1,10 +1,10 @@
 'use client';
 
 import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel } from './ComplianceRecordTiles';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 
 import React, { useState, useMemo } from 'react';
 import { Laptop, Plus, QrCode, Edit3, Upload, ExternalLink, X, Save, Download, History, FileText, Trash2 } from 'lucide-react';
-import { exportCompanyAssetsExcel } from './ComplianceAssetsExcelExport';
 import {
   readComplianceDrafts,
   saveComplianceDraft,
@@ -192,6 +192,7 @@ export default function AssetsRegisterTab({
   onOpenQr,
   onOpenHistory = null,
   onToast,
+  syncControls = null,
 }) {
   const registerView = useComplianceView('register');
   const [search, setSearch] = useState('');
@@ -460,84 +461,142 @@ export default function AssetsRegisterTab({
             </div>
           </div>
         )}
-        <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 inline-flex items-center justify-center shrink-0">
-              <Laptop size={18} />
+        {/* Bar 1: Title + Count + Sync + Actions + View Toggle + Primary CTA */}
+        <div className="pb-2 mb-2 border-0 border-b border-solid border-line flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 inline-flex items-center justify-center shrink-0">
+              <Laptop size={13} />
             </span>
-            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-              Company Assets & Equipment Register ({filtered.length})
-            </h3>
+            <span className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">
+              Company Assets
+            </span>
+            <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+              {filtered.length}
+            </span>
           </div>
-          <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tag, serial, assignee..." className={`${inputClass} w-full sm:w-[205px] min-w-0`} />
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[165px] min-w-0`}>
-              <option value="ALL">All Categories</option>
-              {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px] min-w-0`}>
-              <option value="ALL">All Statuses</option>
-              {exitAlertByAssetId.size > 0 && (
-                <option value="EXIT_CLEARANCE">Exit Recovery Due ({exitAlertByAssetId.size})</option>
+          <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+            {syncControls}
+            <div className="hidden md:inline-flex items-center gap-1.5">
+              {canExport && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const { exportCompanyAssetsExcel } = await import('./ComplianceAssetsExcelExport');
+                    await exportCompanyAssetsExcel({ assets: filtered });
+                    onToast(`Exported ${filtered.length} Asset row(s) to Excel.`, 'success');
+                  }}
+                  className={`${UFB_BTN_CLASS} h-8`}
+                >
+                  <Download size={13} /> Export Excel
+                </button>
               )}
-              {ASSET_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
-              <option value="tag_desc">Asset Tag ↓</option>
-              <option value="updated_desc">Recently Updated ↓</option>
-            </select>
-            {canExport && (
-              <button
-                type="button"
-                onClick={async () => {
-                  await exportCompanyAssetsExcel({ assets: filtered });
-                  onToast(`Exported ${filtered.length} Asset row(s) to Excel.`, 'success');
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <Download size={14} /> Export Excel
-              </button>
-            )}
-            {canWrite && onOpenImport && (
-              <button
-                type="button"
-                onClick={onOpenImport}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <Upload size={14} /> Import Excel
-              </button>
-            )}
+              {canWrite && onOpenImport && (
+                <button
+                  type="button"
+                  onClick={onOpenImport}
+                  className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <Upload size={13} /> Import Excel
+                </button>
+              )}
+              {canWrite && (
+                <button
+                  type="button"
+                  onClick={() => setDraftsOpen(true)}
+                  className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                    drafts.length > 0
+                      ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                      : 'border-line bg-surface hover:bg-raised text-ink'
+                  }`}
+                >
+                  <FileText size={13} /> Drafts ({drafts.length})
+                </button>
+              )}
+              {registerView.toggle}
+            </div>
             {canWrite && (
               <button
                 type="button"
-                onClick={() => setDraftsOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid text-xs font-semibold cursor-pointer transition-colors ${
-                  drafts.length > 0
-                    ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
-                    : 'border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)]'
-                }`}
+                onClick={openNew}
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors whitespace-nowrap"
               >
-                <FileText size={14} /> Saved Drafts ({drafts.length})
+                <Plus size={13} />
+                <span className="hidden md:inline">Register Asset</span>
+                <span className="md:hidden">Add</span>
               </button>
             )}
-            {canWrite && (
-              <button type="button" onClick={openNew} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
-                <Plus size={14} /> Register Asset
-              </button>
-            )}
-            {registerView.toggle}
           </div>
         </div>
+        <UniversalFilterBar
+          variant="embedded"
+          className="mb-2"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search tag, serial, assignee..."
+          searchAriaLabel="Search company assets"
+          filterSheetTitle="Asset Filters"
+          moreMenuTitle="Asset Actions"
+          activeFilterCount={
+            (categoryFilter !== 'ALL' ? 1 : 0) +
+            (statusFilter !== 'ALL' ? 1 : 0) +
+            (sortBy !== 'tag_desc' ? 1 : 0)
+          }
+          onReset={() => { setSearch(''); setCategoryFilter('ALL'); setStatusFilter('ALL'); setSortBy('tag_desc'); }}
+          filters={
+            <>
+              <select aria-label="Asset category" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Categories</option>
+                {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select aria-label="Asset status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Statuses</option>
+                {exitAlertByAssetId.size > 0 && (
+                  <option value="EXIT_CLEARANCE">Exit Recovery Due ({exitAlertByAssetId.size})</option>
+                )}
+                {ASSET_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+              <select aria-label="Sort assets" value={sortBy} onChange={(e) => setSortBy(e.target.value)} title="Sort Assets" className={UFB_SELECT_CLASS}>
+                <option value="tag_desc">Asset Tag ↓</option>
+                <option value="updated_desc">Recently Updated ↓</option>
+              </select>
+            </>
+          }
+          mobileMoreItems={[
+            ...(canExport ? [{
+              key: 'export_excel',
+              label: 'Export Excel',
+              icon: Download,
+              onClick: async () => {
+                const { exportCompanyAssetsExcel } = await import('./ComplianceAssetsExcelExport');
+                await exportCompanyAssetsExcel({ assets: filtered });
+                onToast(`Exported ${filtered.length} Asset row(s) to Excel.`, 'success');
+              }
+            }] : []),
+            ...(canWrite && onOpenImport ? [{
+              key: 'import_excel',
+              label: 'Import Excel',
+              icon: Upload,
+              onClick: onOpenImport
+            }] : []),
+            ...(canWrite ? [{
+              key: 'drafts',
+              label: 'Saved Drafts',
+              icon: FileText,
+              badge: drafts.length,
+              onClick: () => setDraftsOpen(true)
+            }] : [])
+          ]}
+        />
 
         {filtered.length === 0 ? (
-          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
+          <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-xs">
             No company assets registered yet.
           </div>
         ) : (
           <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-            <div className={registerView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
+            <div className={registerView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-235px)] min-h-[180px]'}>
               <MobileTableView {...registerView.props}>
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>

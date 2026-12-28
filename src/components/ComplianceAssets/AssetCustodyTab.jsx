@@ -1,10 +1,10 @@
 'use client';
 
 import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 
 import React, { useState, useMemo } from 'react';
 import { UserCheck, ArrowRightLeft, RotateCcw, CheckCircle2, QrCode, X, Users, Printer, ChevronDown, ChevronRight, AlertTriangle, Download, Upload, Plus, History, Camera, PenTool } from 'lucide-react';
-import { exportAssetCustodyExcel } from './ComplianceAssetsExcelExport';
 import { ASSET_STATUS_OPTIONS, formatEmployeeDisplay, formatINR, formatISTDate, formatISTDateTime, getAssetStatusMeta, getISTTodayISO, getPrioritizedAccessories } from '@/lib/complianceAssets';
 import {
   acknowledgeAssetReceipt,
@@ -107,6 +107,7 @@ export default function AssetCustodyTab({
   onOpenHistory = null,
   onOpenHolderReceipt,
   onToast,
+  syncControls = null,
 }) {
   const holdingsView = useComplianceView('holdings');
   const deskView = useComplianceView('desk');
@@ -540,54 +541,56 @@ export default function AssetCustodyTab({
   const pendingMyCount = myAssets.filter((a) => !a.acknowledged_at).length;
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* View Switcher */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-2.5 md:p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center gap-2.5 flex-wrap">
-        <div className="flex md:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full md:w-auto max-w-full">
+    <div className="flex flex-col gap-2">
+      {/* Compact Bar 1: View Switcher */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center gap-2 flex-wrap">
+        <div className="flex md:inline-flex items-center gap-0.5 p-[3px] rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full md:w-auto max-w-full">
           {!isSelfOnly && (
             <>
               <button
                 type="button"
                 onClick={() => setViewMode('by_user')}
-                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid text-[11.5px] cursor-pointer transition-all duration-150 ${
                   viewMode === 'by_user'
                     ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
                     : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
                 }`}
               >
-                <Users size={14} /> By Employee ({holderGroups.length} Holders)
+                <Users size={13} /> By Employee ({holderGroups.length})
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('manage')}
-                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid text-[11.5px] cursor-pointer transition-all duration-150 ${
                   viewMode === 'manage'
                     ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
                     : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
                 }`}
               >
-                <ArrowRightLeft size={14} /> Asset-Wise Desk ({assets.filter((a) => a.status !== 'RETIRED' && a.status !== 'DEREGISTERED').length})
+                <ArrowRightLeft size={13} /> Asset-Wise Desk ({assets.filter((a) => a.status !== 'RETIRED' && a.status !== 'DEREGISTERED').length})
               </button>
             </>
           )}
           <button
             type="button"
             onClick={() => setViewMode('mine')}
-            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer transition-all duration-150 ${
+            className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid text-[11.5px] cursor-pointer transition-all duration-150 ${
               viewMode === 'mine'
                 ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#fff)] text-teal-700 font-bold shadow-sm'
                 : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] font-medium'
             }`}
           >
-            <UserCheck size={14} /> My Issued Assets ({myAssets.length})
+            <UserCheck size={13} /> My Issued ({myAssets.length})
           </button>
         </div>
 
-        <div className="flex gap-2 flex-wrap ml-auto items-center">
+        <div className="flex gap-1.5 flex-wrap ml-auto items-center">
+          {syncControls}
           {canExport && (
             <button
               type="button"
               onClick={async () => {
+                const { exportAssetCustodyExcel } = await import('./ComplianceAssetsExcelExport');
                 await exportAssetCustodyExcel({
                   holderGroups,
                   assets,
@@ -597,62 +600,54 @@ export default function AssetCustodyTab({
                 });
                 onToast('Exported Custody Report to Excel.', 'success');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
+              className={`${UFB_BTN_CLASS} h-8`}
             >
-              <Download size={14} /> Export Excel
-            </button>
-          )}
-          {canWrite && !isSelfOnly && (
-            <button
-              type="button"
-              onClick={openBulkIssueModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
-            >
-              <Plus size={14} /> Issue Multiple Assets
+              <Download size={13} /> Export Excel
             </button>
           )}
           {canWrite && !isSelfOnly && onOpenImport && (
             <button
               type="button"
               onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
+              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
             >
-              <Upload size={14} /> Bulk Issue / Return (Excel)
+              <Upload size={13} /> Bulk Excel
+            </button>
+          )}
+          {canWrite && !isSelfOnly && (
+            <button
+              type="button"
+              onClick={openBulkIssueModal}
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors whitespace-nowrap"
+            >
+              <Plus size={13} /> Issue Multiple Assets
             </button>
           )}
         </div>
       </div>
 
       {viewMode === 'mine' ? (
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-            <div>
-              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Company Assets Currently Issued To You ({myAssets.length})</h3>
-              {myAssets.length > 0 && (
-                <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">
-                  Total Value: <strong>{formatINR(myAssets.reduce((s, a) => s + Number(a.current_value ?? a.purchase_cost ?? 0), 0))}</strong> · Pending Ack: <strong>{pendingMyCount}</strong>
-                </div>
-              )}
-            </div>
-            <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-              <input
-                value={mySearch}
-                onChange={(e) => setMySearch(e.target.value)}
-                placeholder="Search my assets..."
-                className={`${inputClass} w-full sm:w-[205px] min-w-0`}
-              />
-              {pendingMyCount > 1 && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleAcknowledgeAll}
-                  className="px-3.5 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
-                >
-                  {saving ? 'Acknowledging...' : `Acknowledge All Pending (${pendingMyCount})`}
-                </button>
-              )}
-            </div>
-          </div>
+        <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+          <UniversalFilterBar
+            variant="embedded"
+            searchValue={mySearch}
+            onSearchChange={setMySearch}
+            searchPlaceholder="Search my assets..."
+            searchAriaLabel="Search my issued assets"
+            filters={
+              <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+                My Assets: {myAssets.length} · {formatINR(myAssets.reduce((s, a) => s + Number(a.current_value ?? a.purchase_cost ?? 0), 0))} · Pending Ack: {pendingMyCount}
+              </span>
+            }
+            primaryAction={pendingMyCount > 1 ? {
+              label: saving ? 'Acknowledging...' : `Acknowledge All Pending (${pendingMyCount})`,
+              mobileLabel: saving ? 'Saving…' : `Ack (${pendingMyCount})`,
+              icon: CheckCircle2,
+              disabled: saving,
+              onClick: handleAcknowledgeAll,
+              className: 'bg-teal-700 hover:bg-teal-800'
+            } : null}
+          />
           {filteredMyAssets.length === 0 ? (
             <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">No company assets currently assigned to your Emp ID.</div>
           ) : (
@@ -703,63 +698,68 @@ export default function AssetCustodyTab({
             </>
           )}
         </div>
-      ) : viewMode === 'by_user' ? (
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-            <div>
-              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-                Employee-Wise Asset Holdings ({holderGroups.length} Employees)
-              </h3>
-              <div className="hidden md:block text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
-                Grouped by Emp ID — ek employee ko issue kiye gaye saare items (2–15+) ek hi jagah dekhein, print karein, ya return karein.
-              </div>
-            </div>
-            <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-              {(exitRecoveryHoldersCount > 0 || exitOnlyFilter) && (
-                <button
-                  type="button"
-                  onClick={() => setExitOnlyFilter((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-solid text-xs font-semibold cursor-pointer transition-colors ${
-                    exitOnlyFilter
-                      ? 'border border-red-600 bg-red-600 text-white shadow-sm'
-                      : 'border border-red-200 bg-red-50 hover:bg-red-100 text-red-700'
-                  }`}
-                >
-                  <AlertTriangle size={12} /> Exit Recovery Due ({exitRecoveryHoldersCount})
-                </button>
-              )}
-              <input
-                value={userSearch}
-                onChange={(e) => setUserSearch(e.target.value)}
-                placeholder="Search Emp ID, name, dept, or asset tag..."
-                className={`${inputClass} w-full sm:w-[240px] min-w-0`}
-              />
-              {holderPag.visibleRows.length > 0 && (() => {
-                const defaultExp = holderPag.visibleRows.length <= 5;
-                const allExpanded = holderPag.visibleRows.every((g) =>
-                  Object.prototype.hasOwnProperty.call(expandOverrides, g.key) ? expandOverrides[g.key] : defaultExp
-                );
-                return (
+      ) : viewMode === 'by_user' ? (() => {
+        const defaultExp = holderPag.visibleRows.length <= 5;
+        const allExpanded = holderPag.visibleRows.length > 0 && holderPag.visibleRows.every((g) =>
+          Object.prototype.hasOwnProperty.call(expandOverrides, g.key) ? expandOverrides[g.key] : defaultExp
+        );
+        const toggleExpandAll = () => {
+          const next = !allExpanded;
+          setExpandOverrides((prev) => {
+            const patch = { ...prev };
+            for (const g of holderPag.visibleRows) patch[g.key] = next;
+            return patch;
+          });
+        };
+        return (
+        <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+          <UniversalFilterBar
+            variant="embedded"
+            searchValue={userSearch}
+            onSearchChange={setUserSearch}
+            searchPlaceholder="Search Emp ID, name, dept, or asset tag..."
+            searchAriaLabel="Search employee asset holdings"
+            filterSheetTitle="Holdings Filters"
+            activeFilterCount={exitOnlyFilter ? 1 : 0}
+            onReset={() => { setUserSearch(''); setExitOnlyFilter(false); }}
+            filters={
+              <>
+                <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+                  {holderGroups.length} Employees
+                </span>
+                {(exitRecoveryHoldersCount > 0 || exitOnlyFilter) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      const next = !allExpanded;
-                      setExpandOverrides((prev) => {
-                        const patch = { ...prev };
-                        for (const g of holderPag.visibleRows) patch[g.key] = next;
-                        return patch;
-                      });
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#334155)] text-xs font-semibold cursor-pointer transition-colors"
+                    onClick={() => setExitOnlyFilter((v) => !v)}
+                    className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border-solid text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                      exitOnlyFilter
+                        ? 'border border-red-600 bg-red-600 text-white shadow-sm'
+                        : 'border border-red-200 bg-red-50 hover:bg-red-100 text-red-700'
+                    }`}
                   >
-                    {allExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                    {allExpanded ? 'Collapse All' : 'Expand All'}
+                    <AlertTriangle size={12} /> Exit Recovery Due ({exitRecoveryHoldersCount})
                   </button>
-                );
-              })()}
-              {holdingsView.toggle}
-            </div>
-          </div>
+                )}
+              </>
+            }
+            actions={holderPag.visibleRows.length > 0 ? (
+              <button
+                type="button"
+                onClick={toggleExpandAll}
+                className={UFB_BTN_CLASS}
+              >
+                {allExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                {allExpanded ? 'Collapse All' : 'Expand All'}
+              </button>
+            ) : null}
+            mobileMoreItems={holderPag.visibleRows.length > 0 ? [{
+              key: 'toggle_expand',
+              label: allExpanded ? 'Collapse All' : 'Expand All',
+              icon: allExpanded ? ChevronDown : ChevronRight,
+              onClick: toggleExpandAll,
+            }] : undefined}
+            viewToggle={holdingsView.toggle}
+          />
 
           {holderGroups.length === 0 ? (
             <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
@@ -966,30 +966,37 @@ export default function AssetCustodyTab({
             </div>
           )}
         </div>
-      ) : (
+        );
+      })() : (
         <>
           {/* Issue / Return Operations Table */}
-          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
-              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Active Asset Allocation & Return Control ({filteredAllocationAssets.length})</h3>
-              <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search asset tag, name, employee..."
-                  className={`${inputClass} w-full sm:w-[220px] min-w-0`}
-                />
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[155px] min-w-0`}>
-                  <option value="ALL">All Statuses</option>
-                  {ASSET_STATUS_OPTIONS.filter((opt) => !['RETIRED', 'DEREGISTERED'].includes(opt.value)).map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-                {deskView.toggle}
-              </div>
-            </div>
+          <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+            <UniversalFilterBar
+              variant="embedded"
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search asset tag, name, employee..."
+              searchAriaLabel="Search active asset allocations"
+              filterSheetTitle="Allocation Filters"
+              activeFilterCount={statusFilter !== 'ALL' ? 1 : 0}
+              onReset={() => { setSearch(''); setStatusFilter('ALL'); }}
+              filters={
+                <>
+                  <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+                    Allocations: {filteredAllocationAssets.length}
+                  </span>
+                  <select aria-label="Allocation status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                    <option value="ALL">All Statuses</option>
+                    {ASSET_STATUS_OPTIONS.filter((opt) => !['RETIRED', 'DEREGISTERED'].includes(opt.value)).map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              viewToggle={deskView.toggle}
+            />
             <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-              <div className={deskView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
+              <div className={deskView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-235px)] min-h-[180px]'}>
                 <MobileTableView {...deskView.props}>
                 <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: manageTotalMinWidth }}>
                   <thead>
@@ -1090,32 +1097,38 @@ export default function AssetCustodyTab({
           </div>
 
           {/* Custody Timeline */}
-          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Handover &amp; Return Trail ({filteredTrailLogs.length})</h3>
-              <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-                <input
-                  value={trailSearch}
-                  onChange={(e) => setTrailSearch(e.target.value)}
-                  placeholder="Search asset, Emp ID, remarks..."
-                  className={`${inputClass} w-full sm:w-[215px] min-w-0`}
-                />
-                <select value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
-                  <option value="ALL">All Actions</option>
-                  <option value="ISSUE">ISSUE</option>
-                  <option value="TRANSFER">TRANSFER</option>
-                  <option value="RETURN">RETURN</option>
-                  <option value="ACKNOWLEDGE">ACKNOWLEDGE</option>
-                  <option value="RETIRE">RETIRE</option>
-                </select>
-                {trailView.toggle}
-              </div>
-            </div>
+          <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+            <UniversalFilterBar
+              variant="embedded"
+              searchValue={trailSearch}
+              onSearchChange={setTrailSearch}
+              searchPlaceholder="Search asset, Emp ID, remarks..."
+              searchAriaLabel="Search custody trail"
+              filterSheetTitle="Custody Trail Filters"
+              activeFilterCount={trailActionFilter !== 'ALL' ? 1 : 0}
+              onReset={() => { setTrailSearch(''); setTrailActionFilter('ALL'); }}
+              filters={
+                <>
+                  <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+                    Handover Trail: {filteredTrailLogs.length}
+                  </span>
+                  <select aria-label="Trail action" value={trailActionFilter} onChange={(e) => setTrailActionFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                    <option value="ALL">All Actions</option>
+                    <option value="ISSUE">ISSUE</option>
+                    <option value="TRANSFER">TRANSFER</option>
+                    <option value="RETURN">RETURN</option>
+                    <option value="ACKNOWLEDGE">ACKNOWLEDGE</option>
+                    <option value="RETIRE">RETIRE</option>
+                  </select>
+                </>
+              }
+              viewToggle={trailView.toggle}
+            />
             {filteredTrailLogs.length === 0 ? (
-              <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">No handover history recorded yet.</div>
+              <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">No handover history recorded yet.</div>
             ) : (
               <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-                <div className={trailView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[340px] min-h-[160px]'}>
+                <div className={trailView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[420px] min-h-[160px]'}>
                   <MobileTableView {...trailView.props}>
                   <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: trailTotalMinWidth }}>
                     <thead>

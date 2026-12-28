@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import {
   ShieldCheck,
   Smartphone,
@@ -704,120 +705,135 @@ export default function FieldDeviceHealthAudit({
         </button>
       </div>
 
-      {/* Filters Toolbar (Tenant Code + Branch Code Dual Scope + Search + Status Pills) */}
-      <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-2.5 mb-2 flex flex-col gap-2.5">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {isMasterScope ? (
-            <select
-              value={selectedTenantCode || 'ALL'}
-              onChange={(e) => {
-                setSelectedTenantCode(e.target.value);
-                setSelectedBranch('ALL');
-                setCurrentPage(1);
-                setLoading(true);
-              }}
-              className="crm-saas-input w-full sm:w-auto px-2.5 py-[7px] rounded-lg border border-solid border-line text-xs font-semibold bg-canvas text-ink min-w-0 sm:flex-[1_1_200px]"
-              title="Select Tenant / Company (MasterAdmin)"
-            >
-              <option value="ALL">All Tenants (Master Overview)</option>
-              {availableTenants.map((t) => (
-                <option key={t.tenantCode} value={t.tenantCode}>
-                  {t.tenantCode} — {t.companyName}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div
-              className="inline-flex items-center gap-1.5 px-3 py-[7px] rounded-lg border border-solid border-line bg-canvas text-xs font-bold text-ink min-w-0 w-full sm:w-auto sm:min-w-[210px]"
-              title="Locked to your Tenant Workspace"
-            >
-              <Building2 size={14} className="text-blue-500 shrink-0" />
-              <span>
-                {availableTenants[0]
-                  ? `${availableTenants[0].tenantCode} — ${availableTenants[0].companyName}`
-                  : (selectedTenantCode || 'Workspace Tenant')}
-              </span>
+      {/* Global Universal Search & Filter Bar (Tenant Code + Branch Code Dual Scope + Search + Status Pills) */}
+      <UniversalFilterBar
+        className="mb-2"
+        searchValue={searchQuery}
+        onSearchChange={(val) => { setSearchQuery(val); setCurrentPage(1); }}
+        searchPlaceholder="Search employee name, phone, device model, branch code..."
+        searchAriaLabel="Search device health audit"
+        filterSheetTitle="Device Health Filters"
+        activeFilterCount={
+          (isMasterScope && selectedTenantCode && selectedTenantCode !== 'ALL' ? 1 : 0) +
+          (selectedBranch && selectedBranch !== 'ALL' ? 1 : 0) +
+          (statusFilter !== 'all' ? 1 : 0)
+        }
+        onReset={() => {
+          setSearchQuery('');
+          const scopeChanging =
+            (isMasterScope && selectedTenantCode !== 'ALL') ||
+            selectedBranch !== 'ALL';
+          if (isMasterScope) setSelectedTenantCode('ALL');
+          setSelectedBranch('ALL');
+          setStatusFilter('all');
+          setCurrentPage(1);
+          if (scopeChanging) setLoading(true);
+        }}
+        filters={
+          <>
+            {isMasterScope ? (
+              <select
+                aria-label="Select tenant"
+                value={selectedTenantCode || 'ALL'}
+                onChange={(e) => {
+                  setSelectedTenantCode(e.target.value);
+                  setSelectedBranch('ALL');
+                  setCurrentPage(1);
+                  setLoading(true);
+                }}
+                className={`${UFB_SELECT_CLASS} font-semibold`}
+                title="Select Tenant / Company (MasterAdmin)"
+              >
+                <option value="ALL">All Tenants (Master Overview)</option>
+                {availableTenants.map((t) => (
+                  <option key={t.tenantCode} value={t.tenantCode}>
+                    {t.tenantCode} — {t.companyName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-solid border-line bg-canvas text-xs font-bold text-ink min-w-0 max-w-full"
+                title="Locked to your Tenant Workspace"
+              >
+                <Building2 size={14} className="text-blue-500 shrink-0" />
+                <span className="truncate">
+                  {availableTenants[0]
+                    ? `${availableTenants[0].tenantCode} — ${availableTenants[0].companyName}`
+                    : (selectedTenantCode || 'Workspace Tenant')}
+                </span>
+              </div>
+            )}
+
+            <div className="min-w-0 w-full sm:w-auto sm:min-w-[200px]">
+              <UniversalBranchSelect
+                mode="filter"
+                valueField="branch_code"
+                compact
+                value={(!isMasterScope && branchAccess && !branchAccess.isAllBranches && branches.length === 1 && selectedBranch === 'ALL') ? (branches[0]?.branch_code || branches[0]?.id || 'ALL') : selectedBranch}
+                onChange={(val) => { setSelectedBranch(val); setCurrentPage(1); setLoading(true); }}
+                disabled={(isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL')) || branches.length === 0}
+                branches={branches}
+                allValue="ALL"
+                allLabel={
+                  !isMasterScope && branchAccess && !branchAccess.isAllBranches
+                    ? `All Assigned Branches (${branches.length})`
+                    : `All Branches (${isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL') ? 'Select Tenant First' : branches.length})`
+                }
+                hideAllOption={!(isMasterScope || !branchAccess || branchAccess.isAllBranches || branches.length > 1)}
+                title="BRANCH / PLANT"
+                portalZIndex={110050}
+              />
             </div>
-          )}
-
-          <div className="min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:flex-[1_1_220px]">
-            <UniversalBranchSelect
-              mode="filter"
-              valueField="branch_code"
-              compact
-              value={(!isMasterScope && branchAccess && !branchAccess.isAllBranches && branches.length === 1 && selectedBranch === 'ALL') ? (branches[0]?.branch_code || branches[0]?.id || 'ALL') : selectedBranch}
-              onChange={(val) => { setSelectedBranch(val); setCurrentPage(1); setLoading(true); }}
-              disabled={(isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL')) || branches.length === 0}
-              branches={branches}
-              allValue="ALL"
-              allLabel={
-                !isMasterScope && branchAccess && !branchAccess.isAllBranches
-                  ? `All Assigned Branches (${branches.length})`
-                  : `All Branches (${isMasterScope && (!selectedTenantCode || selectedTenantCode === 'ALL') ? 'Select Tenant First' : branches.length})`
-              }
-              hideAllOption={!(isMasterScope || !branchAccess || branchAccess.isAllBranches || branches.length > 1)}
-              title="BRANCH / PLANT"
-              portalZIndex={110050}
-            />
-          </div>
-
-          <div className="relative w-full sm:w-auto sm:flex-[1_1_220px] min-w-0">
-            <Search size={14} className="text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search employee name, phone, device model, branch code..."
-              value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-              className="crm-saas-input w-full py-[7px] pr-2.5 pl-8 rounded-lg border border-solid border-line text-xs bg-surface text-ink"
-            />
-          </div>
-        </div>
-
-        {isMasterScope && availableTenants.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-0.5">
-            <span className="text-[11.5px] font-bold text-muted mr-1 shrink-0">Company:</span>
-            <button
-              type="button"
-              onClick={() => { setSelectedTenantCode('ALL'); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
-              className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer shrink-0 whitespace-nowrap transition-colors tabular-nums ${
-                (selectedTenantCode === 'ALL' || !selectedTenantCode)
-                  ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
-                  : 'bg-raised text-muted hover:text-ink'
-              }`}
-            >
-              All Tenants ({summaryCounts.total || rows.length})
-            </button>
-            {availableTenants.map((t) => {
-              const active = selectedTenantCode === t.tenantCode;
-              const count = rows.filter(r => r.tenantCode === t.tenantCode).length;
-              return (
+          </>
+        }
+        chips={
+          <div className="flex flex-col gap-2 px-3 py-2 border-0 border-t border-solid border-line">
+            {isMasterScope && availableTenants.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap pb-0.5">
+                <span className="text-[11.5px] font-bold text-muted mr-1 shrink-0">Company:</span>
                 <button
-                  key={t.tenantCode}
                   type="button"
-                  onClick={() => { setSelectedTenantCode(t.tenantCode); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
+                  onClick={() => { setSelectedTenantCode('ALL'); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
                   className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer shrink-0 whitespace-nowrap transition-colors tabular-nums ${
-                    active
-                      ? 'bg-accent text-white'
+                    (selectedTenantCode === 'ALL' || !selectedTenantCode)
+                      ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
                       : 'bg-raised text-muted hover:text-ink'
                   }`}
                 >
-                  {t.tenantCode} — {t.companyName} ({count})
+                  All Tenants ({summaryCounts.total || rows.length})
                 </button>
-              );
-            })}
-          </div>
-        )}
+                {availableTenants.map((t) => {
+                  const active = selectedTenantCode === t.tenantCode;
+                  const count = rows.filter(r => r.tenantCode === t.tenantCode).length;
+                  return (
+                    <button
+                      key={t.tenantCode}
+                      type="button"
+                      onClick={() => { setSelectedTenantCode(t.tenantCode); setSelectedBranch('ALL'); setCurrentPage(1); setLoading(true); }}
+                      className={`px-2.5 py-[3px] rounded-full text-[11px] font-bold border-0 cursor-pointer shrink-0 whitespace-nowrap transition-colors tabular-nums ${
+                        active
+                          ? 'bg-accent text-white'
+                          : 'bg-raised text-muted hover:text-ink'
+                      }`}
+                    >
+                      {t.tenantCode} — {t.companyName} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-        <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
-          {STATUS_FILTER_TABS.map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => { setStatusFilter(tab.id); setCurrentPage(1); }}
-                className={`px-[11px] py-[5px] rounded-full text-[11.5px] border border-solid cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
-                  active
+            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap">
+              {STATUS_FILTER_TABS.map((tab) => {
+                const active = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => { setStatusFilter(tab.id); setCurrentPage(1); }}
+                    className={`px-[11px] py-[5px] rounded-full text-[11.5px] border border-solid cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                      active
                     ? 'font-bold border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
                     : 'font-semibold border-line bg-surface text-muted hover:text-ink hover:bg-raised'
                 }`}
@@ -827,7 +843,9 @@ export default function FieldDeviceHealthAudit({
             );
           })}
         </div>
-      </div>
+        </div>
+        }
+      />
 
       {errorMsg && (
         <div className="mb-3 px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-solid border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold">

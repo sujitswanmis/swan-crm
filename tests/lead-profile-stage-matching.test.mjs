@@ -21,6 +21,7 @@ vm.runInNewContext(code, { exports: panel, require(id) {
   if (id === 'lucide-react') return require(id);
   if (id.endsWith('/phone-number')) return require('../src/app/api/plivo/phone-number.js');
   if (id === './LeadWorkSessionBar') return { __esModule: true, default: () => null, isAdminOrSuperAdminRole: () => false };
+  if (id.endsWith('/tenantProductsLocalDb')) return require('../src/utils/tenantProductsLocalDb.js');
   if (id.endsWith('/client')) return { createClient: () => ({}) };
   return {};
 } });

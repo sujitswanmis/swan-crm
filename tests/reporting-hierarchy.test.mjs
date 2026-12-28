@@ -26,6 +26,8 @@ async function loadModule(file, mocks) {
   vm.runInNewContext(result.code, {
     module: loadedModule, exports: loadedModule.exports,
     require: name => {
+      if (name === '@/utils/branchAccess') return require('../src/utils/branchAccess.js');
+      if (name === '@/components/common/UniversalBranchSelect') return () => null;
       if (name === '@/utils/reportingHierarchy') return hierarchy;
       if (Object.hasOwn(mocks, name)) return mocks[name];
       throw new Error(`Unexpected dependency in test: ${name}`);
@@ -33,6 +35,13 @@ async function loadModule(file, mocks) {
   }, { filename: file });
   return loadedModule.exports;
 }
+
+const guard = await loadModule('src/lib/serverAuthGuard.js', {
+  'server-only': {}, 'node:async_hooks': require('node:async_hooks'), 'node:dns/promises': require('node:dns/promises'),
+  'node:net': require('node:net'), 'next/headers': {}, 'next/server': require('next/server'),
+  '@supabase/supabase-js': {}, '@/utils/supabase/server': {}
+});
+const testAdmin = { isMaster: true, isAdmin: true, user: { id: 'fixture-admin', email: 'admin@example.test' } };
 
 for (const field of ['primary_reporting_person', 'secondary_reporting_person', 'hod_person']) {
   test(`${field} resolves JSON fallback, email, legacy name and selector object`, () => {
@@ -117,10 +126,11 @@ test('Org Hierarchy starts with collapsed HOD teams and manager chains', async (
   const html = renderToStaticMarkup(React.createElement(OrgHierarchyTab, {
     users: [manager, { ...agent, primary_reporting_person: manager.emp_name, hod_person: manager.email }]
   }));
-  assert.match(html, /HOD Teams \(1\)/);
+  const labels = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(labels, /HOD Teams 1\b/);
   assert.match(html, /aria-expanded="false"/);
   assert.match(html, /1 Reports/);
-  assert.match(html, /Reporting Chains by Manager \(1\)/);
+  assert.match(labels, /Reporting Chains by Manager 1\b/);
   assert.doesNotMatch(html, /Agent|Edit Mapping/);
 });
 
@@ -136,12 +146,18 @@ test('HOD daily and monthly reports return only authenticated mapped employees',
       eq() { return this; },
       gte() { return this; },
       lte() { return this; },
+      order() { return this; }, in() { return this; },
+      range(start, end) { return Promise.resolve({ data: table === 'user_roles' ? users.slice(start, end + 1) : [], error: null }); },
       maybeSingle() { return Promise.resolve({ data: hod, error: null }); },
       then(resolve, reject) { return Promise.resolve({ data: table === 'user_roles' ? users : [], error: null }).then(resolve, reject); }
     };
     return query;
   } };
   const actions = await loadModule('src/app/actions/attendance.js', {
+    '@/utils/geoAttendance': { calculateDistanceMeters: () => 0 },
+    './checklist': { getCompanyHolidays: async () => ({ data: [] }) },
+    'next/headers': { headers: async () => new Headers() },
+    '@/utils/permissionUtils': require('../src/utils/permissionUtils.js'),
     '@supabase/supabase-js': { createClient: () => db },
     '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: hod.user_id, email: hod.email } : null }, error: null }) } }) },
     '@/utils/reportingHierarchy': hierarchy,
@@ -223,6 +239,8 @@ function hookRuntime() {
     begin() { cursor = 0; },
     flush() { pendingEffects.splice(0).forEach(effect => effect()); },
     react: { ...React,
+      useRef(initial) { return { current: initial }; },
+      useMemo(factory) { return factory(); },
       useState(initial) {
         const index = cursor++;
         if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial;
@@ -247,6 +265,12 @@ test('real User Management modal stores strings for all three selections, clears
   function EmployeeSelector() { return null; }
   const Modal = (await loadModule('src/components/UserManagement/modals/AddEditUserModal.jsx', {
     react: hooks.react, 'lucide-react': icons,
+    '../utils/rolePresets': { ROLE_PRESETS: [] },
+    '@/app/actions/tenantBranches': { getTenantBranches: async () => [], resolveKnownTenant: async () => ({ tenantId: guard.DEFAULT_SWAN_TENANT_ID }) },
+    '@/app/actions/attendance': { getTenantAttendancePolicy: async () => ({ success: false }) },
+    '@/app/actions/saasSubscription': { getAllTenantsWithSubscriptions: async () => [] },
+    '@/app/actions/team': { getTeamMembers: async () => [agent, manager] },
+    '@/app/actions/centralLocationMaster': {}, '@/app/actions/salesTargetLocations': {},
     '@/components/common/SearchableEmployeeSelect': { default: EmployeeSelector, __esModule: true },
     '../utils/userManagementUtils': { DEFAULT_DEPARTMENTS: ['Sales'], DESIGNATIONS: [], WORK_LOCATION_TYPES: [], EMP_STATUS_OPTIONS: ['Active'] }
   })).default;
@@ -285,7 +309,11 @@ test('real employee loader exposes reporting stored only in module_access', asyn
     const result = { data: table === 'user_roles' ? [manager, member] : [], error: null };
     return { select() { return this; }, eq() { return this; }, order() { return Promise.resolve(result); } };
   } };
-  const actions = await loadModule('src/app/actions/employee.js', { '@supabase/supabase-js': { createClient: () => client } });
+  const actions = await loadModule('src/app/actions/employee.js', {
+    './partyMaster': { resolveDbTenantUuid: async () => guard.DEFAULT_SWAN_TENANT_ID },
+    '@/lib/serverAuthGuard': { ...guard, requireAuthenticatedUser: async () => testAdmin },
+    '@/app/actions/audit': { logAuditAction: async () => {} },
+    '@supabase/supabase-js': { createClient: () => client } });
   const employees = await actions.getEmployeesMaster();
   const loaded = employees.find(employee => employee.email === agent.email);
   assert.equal(loaded.primary_reporting_person, manager.email);
@@ -306,10 +334,16 @@ test('real server save stores email strings through missing-column fallback and 
         updates.push(payload);
         return Promise.resolve({ error: updates.length === 1 ? { message: 'Reporting columns do not exist' } : null });
       },
+      maybeSingle() { return this.single(); },
       single() { return Promise.resolve({ data: { module_access: existingAccess }, error: null }); }
     };
   } };
   const actions = await loadModule('src/app/actions/team.js', {
+    'node:crypto': require('node:crypto'), '@/lib/adminEmailOtpInternal': {},
+    '@/lib/saasSeatLimits': { assertTenantWorkspaceSeatAvailable: async () => {}, assertTenantModuleSeatsAvailable: async () => {} },
+    '@/lib/serverAuthGuard': { ...guard, requireAdminUser: async () => testAdmin },
+    '@/utils/permissionUtils': require('../src/utils/permissionUtils.js'),
+    '@/app/api/plivo/phone-number': require('../src/app/api/plivo/phone-number.js'),
     '@supabase/supabase-js': { createClient: () => client },
     '@/utils/supabase/server': { createClient: () => client },
     './adminMessageConfig': { sendAdminAccountEmailOtp() {} }, './audit': { logAuditAction() {} },
@@ -333,22 +367,24 @@ const crmSource = fs.readFileSync(new URL('../src/components/CRMContainer.jsx', 
 const crmAst = require('@babel/parser').parse(crmSource, { sourceType: 'module', plugins: ['jsx'] });
 const crmBody = crmAst.program.body.find(node => node.type === 'ExportDefaultDeclaration').declaration.body.body;
 const visibilityEffect = crmBody.find(node => node.type === 'ExpressionStatement' &&
-  crmSource.slice(node.start, node.end).includes('let preFilteredLeads = rawLeads')).expression.arguments[0];
+  crmSource.slice(node.start, node.end).includes('let preFilteredLeads =')).expression.arguments[0];
 
 test('real CRM visibility filter keeps own/open/team leads and enforces stage, company and manager scope', () => {
   const rows = [
-    { id: 'own', assigned_to: manager.user_id, our_company: 'Company A', status: 'allowed' },
-    { id: 'open', assigned_to: null, our_company: 'Company A', status: 'allowed' },
-    { id: 'team', assigned_to: agent.user_id, our_company: 'Company A', status: 'allowed' },
-    { id: 'team-other-company', assigned_to: agent.user_id, our_company: 'Company B', status: 'allowed' },
-    { id: 'team-denied-stage', assigned_to: agent.user_id, our_company: 'Company A', status: 'denied' },
-    { id: 'unrelated', assigned_to: 'unrelated-id', our_company: 'Company A', status: 'allowed' },
-    { id: 'other-company', assigned_to: null, our_company: 'Company B', status: 'allowed' }
+    { id: 'own', assigned_to: manager.user_id, our_company: 'NSMLR', status: 'allowed' },
+    { id: 'open', assigned_to: null, our_company: 'NSMLR', status: 'allowed' },
+    { id: 'team', assigned_to: agent.user_id, our_company: 'NSMLR', status: 'allowed' },
+    { id: 'team-other-company', assigned_to: agent.user_id, our_company: 'NSTLP', status: 'allowed' },
+    { id: 'team-denied-stage', assigned_to: agent.user_id, our_company: 'NSMLR', status: 'denied' },
+    { id: 'unrelated', assigned_to: 'unrelated-id', our_company: 'NSMLR', status: 'allowed' },
+    { id: 'other-company', assigned_to: null, our_company: 'NSTLP', status: 'allowed' }
   ];
   let visible;
   const context = {
+    isSwanWorkspace: true, userBranchAccess: null, getSubItemPermissions,
+    evaluateLeadCompanyScope: require('../src/utils/branchAccess.js').evaluateLeadCompanyScope,
     rawLeads: rows, loadingLeads: false, isLocalLeadsUpdateRef: { current: false },
-    userRole: 'agent', userCompany: 'Company A', userId: manager.user_id, userName: manager.emp_name,
+    userRole: 'agent', userCompany: 'NSMLR', userId: manager.user_id, userName: manager.emp_name,
     moduleAccess: { leads: { view: true, assigned_steps: ['allowed'] } }, globalRolePermissions: {},
     adminCompanyFilter: 'All', leadAssigneeScope: new Set(hierarchy.getLeadAssignees([agent], viewer)),
     getStageFromStatus: status => status, isLeadInAssignmentScope: hierarchy.isLeadInAssignmentScope,
@@ -369,7 +405,7 @@ test('real CRM visibility filter keeps own/open/team leads and enforces stage, c
   assert.equal(visible.length, rows.length);
 });
 
-test('real CRM download query includes team assignments and retrieves explicit cross-company assignments', async () => {
+test('real CRM download query includes team assignments and retrieves explicit cross-branch assignments within the same workspace', async () => {
   let loadNode;
   const visit = node => {
     if (!node || typeof node !== 'object') return;
@@ -381,16 +417,16 @@ test('real CRM download query includes team assignments and retrieves explicit c
   };
   visit(crmAst);
   const rows = [
-    { id: 1, assigned_to: manager.user_id, our_company: 'Company A' },
-    { id: 2, assigned_to: agent.user_id, our_company: 'Company A' },
-    { id: 3, assigned_to: agent.user_id, our_company: 'Company B' },
-    { id: 4, assigned_to: 'unrelated-id', our_company: 'Company A' }
+    { id: 1, assigned_to: manager.user_id, our_company: 'NSMLR' },
+    { id: 2, assigned_to: agent.user_id, our_company: 'NSMLR' },
+    { id: 3, assigned_to: agent.user_id, our_company: 'NSTLP' },
+    { id: 4, assigned_to: 'unrelated-id', our_company: 'NSMLR' }
   ].map(row => ({ ...row, created_at: '2026-10-12T10:00:00+05:30' }));
   const queries = [];
   const errors = [];
   const cache = new Map();
   const context = {
-    effectActive: true, userId: manager.user_id, userName: manager.emp_name, userCompany: 'Company A', userRole: 'agent',
+    effectActive: true, userId: manager.user_id, userName: manager.emp_name, userCompany: 'NSMLR', userRole: 'agent',
     moduleAccess: { leads: { view: true } }, globalRolePermissions: {},
     leadAssigneeScopeKey: JSON.stringify(hierarchy.getLeadAssignees([agent], viewer)),
     removedDuringSync: new Set(), changedDuringSync: new Set(), rawLeadsRef: { current: [] },
@@ -400,7 +436,7 @@ test('real CRM download query includes team assignments and retrieves explicit c
     getLocalLeads: async () => [], matchesLeadCacheContext: () => false, isCompleteLeadCache: () => false,
     mergeLeadCacheForDisplay: (rows, current) => [...new Map([...rows, ...current].map(row => [row.id, row])).values()],
     setRawLeads: rows => { context.rawLeadsRef.current = rows; },
-    setLeadCacheScope() {}, setIsSyncing() {}, setSyncLoadedCount() {}, setSyncTotalCount() {}, setLoadingLeads() {},
+    setLeadCacheScope() {}, setLeadSyncPhase() {}, setIsSyncing() {}, setSyncLoadedCount() {}, setSyncTotalCount() {}, setLoadingLeads() {},
     markLeadStartupTiming() {}, refreshStagePreview() {}, saveFastLeadsSnapshot() {},
     saveLocalLeadsPreview: async () => true, saveLeadsLocally: async () => true, upsertLeadsLocally: async () => true,
     sortLeadsByDateDesc: (a, b) => b.id - a.id, console: { warn: (...args) => errors.push(args) },
@@ -426,6 +462,14 @@ test('real CRM download query includes team assignments and retrieves explicit c
       return query;
     } })
   };
+  Object.assign(context, {
+    supabase: context.createClient(), hasLoadedCloudCountRef: { current: false },
+    setHasLoadedCloudCount() {}, setCloudSyncCheckError() {}
+  });
+  const start = crmSource.indexOf('const _effectScope =');
+  const end = crmSource.indexOf('checkLeadCloudCountRef.current = () =>', start);
+  assert.ok(start >= 0 && end > start);
+  vm.runInNewContext(crmSource.slice(start, end), context);
   const load = vm.runInNewContext(`(${crmSource.slice(loadNode.start, loadNode.end)})`, context);
   await load();
   assert.deepEqual(errors, []);
@@ -625,6 +669,7 @@ for (const [label, statusNode] of [['desktop', desktopStatus], ['mobile', mobile
         processLeads: rows => rows, updateLeadInState, canPerformOfflineAction: () => ({ allowed: true }),
         enqueueOfflineAction: async (_action, _table, payload) => { queue.push(payload); },
         showSyncToast() {}, logAuditAction: async () => {},
+        triggerEmailAutomationForStage: async () => ({ success: true }),
         triggerWhatsappAutomationForStage: async () => ({ success: true }), console
       };
       const change = vm.runInNewContext(`(${tableSource.slice(statusNode.start, statusNode.end)})`, context);
@@ -632,10 +677,11 @@ for (const [label, statusNode] of [['desktop', desktopStatus], ['mobile', mobile
       else await change(lead, '4; Follow Up');
       const payload = online ? mutations[0] : queue[0];
       assert.ok(payload);
+      if (online) assert.equal(queue.length, 0, 'successful update must not queue a fallback');
       assert.equal(Object.hasOwn(payload, 'assigned_to'), false);
       assert.equal(published.assigned_to, worker.user_id);
       assert.equal(published.status, '4; Follow Up');
-      assert.match(published.latest_remark, /Handed off to Primary Reporting Person/);
+      assert.match(published.lead_notes[0].note_text, /Handed off to Primary Reporting Person/);
       assert.equal(hierarchy.getPrimaryLeadHandoff(published, published.status, employees), primary);
       // Unmapped employees still use the original open-pool handoff.
       worker.module_access.primary_reporting_person = '';
@@ -653,6 +699,8 @@ test('real local CRM update removes S04 from S01-S03 agent immediately while ret
   const handler = declaration(crmBody, 'handleLeadsChange').init.arguments[0];
   const state = { raw: [old], visible: [old] };
   const context = {
+    isSwanWorkspace: false, userBranchAccess: null, getSubItemPermissions,
+    evaluateLeadCompanyScope: require('../src/utils/branchAccess.js').evaluateLeadCompanyScope,
     recentLocalUpdatesRef: { current: new Map() }, isLocalLeadsUpdateRef: { current: false }, prevLeadsSigRef: { current: '' },
     setRawLeads: updater => { state.raw = updater(state.raw); }, setLeads: updater => { state.visible = updater(state.visible); },
     upsertLeadsLocally() {}, userRole: 'agent', userCompany: 'Company A', adminCompanyFilter: 'All',
@@ -671,6 +719,8 @@ test('real primary CRM visibility shows handed-off S04 lead with S04-S08 permiss
   const { primary, worker, lead } = stageScenario();
   let visible;
   const context = {
+    isSwanWorkspace: false, userBranchAccess: null, getSubItemPermissions,
+    evaluateLeadCompanyScope: require('../src/utils/branchAccess.js').evaluateLeadCompanyScope,
     rawLeads: [{ ...lead, status: '4; Follow Up', our_company: 'Company A' }], loadingLeads: false,
     isLocalLeadsUpdateRef: { current: false }, userRole: primary.role, userCompany: 'Company A',
     userId: primary.user_id, userName: primary.emp_name, moduleAccess: primary.module_access,

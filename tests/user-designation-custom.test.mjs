@@ -99,6 +99,8 @@ function createModalHarness({ user = null, onSave = () => {} } = {}) {
   const Modal = loadDefault(modalCode, {
     react,
     'lucide-react': icons,
+    '@/app/actions/centralLocationMaster': { searchLocationMasterGlobal: async () => [] },
+    '@/app/actions/salesTargetLocations': { getSalesTargetLocations: async () => [] },
     '@/components/common/SearchableEmployeeSelect': () => null,
     '@/components/common/UniversalBranchSelect': () => null,
     '@/utils/reportingHierarchy': { getReportingEmail: () => '', getReportingFields: () => ({}) },

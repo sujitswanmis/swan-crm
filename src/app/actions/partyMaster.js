@@ -1406,6 +1406,16 @@ export async function activatePartner(
     }
   });
 
+  // If party leaves S08 Active status, automatically disable its Party Sale Portal link
+  if (finalStatus !== 'Active') {
+    try {
+      const { autoDisablePartySaleLink } = await import('@/app/actions/partySalePortal');
+      await autoDisablePartySaleLink(partyId, tenantId || party.tenant_id || DEFAULT_TENANT_ID, finalStatus, empName);
+    } catch (linkErr) {
+      console.warn('Could not auto-disable Party Sale link on S08 status change:', linkErr?.message);
+    }
+  }
+
   // If originated from lead, also update lead_party_handoffs to ACTIVATED
   if (isCompleted) {
     try {

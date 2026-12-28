@@ -19,6 +19,7 @@ import WhatsappGatewayTesting from '@/components/WhatsappGatewayTesting';
 import { useWhatsappDialog } from '@/components/WhatsappOfficialDialog';
 import WhatsappCampaignStudio from '@/components/WhatsappCampaignStudio';
 import React, { useState, useEffect, useRef } from 'react';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { 
   Save, Plus, Trash2, Image as ImageIcon, Upload, PlayCircle, PauseCircle, Settings, MessageSquare, Repeat,
   CheckCircle2, AlertCircle, Eye, EyeOff, Send, ShieldCheck, Users, HelpCircle, RefreshCw, Zap,
@@ -420,6 +421,10 @@ export const WA_AUTOMATION_MODULE_STAGES = {
     'AMC Renewal Reminder',
     'Warranty Expiring Soon',
     'Festival / Seasonal Greeting',
+    'Party Sale Submitted (Pending Approval)',
+    'Party Sale Rejected (Fix & Resubmit)',
+    'Party Sale Portal Link / PIN Sent',
+    'Party Sale PIN Reset',
   ],
   orders: [
     'S01 - Order Confirmation',
@@ -2300,54 +2305,34 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           {isMasterAdmin && activeTab === 'catalog' && (
             <div>
               {/* TOP ACTIONS & SEARCH */}
-              <CRMToolbar className="wao-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                <div className="flex items-center gap-2 w-full sm:w-auto min-w-0 sm:flex-[1_1_300px]">
-                  <div style={{ position: 'relative', width: '100%' }}>
-                    <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-                    <input className={crmStyles.field}
-                      type="text"
-                      value={catalogSearch}
-                      onChange={(e) => setCatalogSearch(e.target.value)}
-                      placeholder="Search by BSP name, category, or vendor (e.g. Twilio, Gupshup, Meta, Infobip)..."
-                      style={{
-                        width: '100%',
-                        padding: '0.55rem 0.75rem 0.55rem 2.25rem',
-                        borderRadius: '6px',
-                        border: '1px solid var(--border-light)',
-                        backgroundColor: 'var(--bg-surface)',
-                        fontSize: '0.85rem'
-                      }}
-                    />
+              <UniversalFilterBar
+                searchValue={catalogSearch}
+                onSearchChange={setCatalogSearch}
+                searchPlaceholder="Search by BSP name, category, or vendor (e.g. Twilio, Gupshup, Meta, Infobip)..."
+                searchAriaLabel="Search BSP catalog"
+                searchClassName="sm:flex-[0_1_360px] lg:flex-[0_1_420px]"
+                className="mb-5"
+                chips={
+                  <div className="px-3 py-1.5 md:hidden text-[12px] text-muted font-semibold tabular-nums">
+                    {enabledProviders.length} of {combinedCatalog.length} Active
                   </div>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end flex-wrap gap-2.5 w-full sm:w-auto">
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                }
+                actions={
+                  <span className="hidden md:inline text-[12.5px] text-muted font-semibold whitespace-nowrap tabular-nums">
                     {enabledProviders.length} of {combinedCatalog.length} Active
                   </span>
-                  {settingsPerms.edit && (
-                    <button className={crmStyles.button}
-                      type="button"
-                      onClick={handleOpenAddCustomBsp}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        padding: '0.5rem 0.9rem',
-                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
-                        color: 'var(--accent-color, #2563eb)',
-                        border: '1px solid rgba(37, 99, 235, 0.3)',
-                        borderRadius: '6px',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <Plus size={16} /> Add Custom BSP Gateway
-                    </button>
-                  )}
-                </div>
-              </CRMToolbar>
+                }
+                primaryAction={
+                  settingsPerms.edit
+                    ? {
+                        label: 'Add Custom BSP Gateway',
+                        mobileLabel: 'Add BSP',
+                        icon: Plus,
+                        onClick: handleOpenAddCustomBsp,
+                      }
+                    : null
+                }
+              />
 
               {/* GLOBAL BSP GRID */}
               <div className={crmStyles.formGrid} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '1rem', marginBottom: '2rem' }}>
@@ -3583,81 +3568,75 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
           )} />
 
           {/* SEARCH, FILTERS, PER PAGE & VIEW MODE TOOLBAR */}
-          <CRMToolbar className="wao-toolbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', padding: '12px 14px' }}>
-            <div className="relative w-full min-w-0 sm:w-auto sm:flex-[1_1_190px] sm:min-w-[160px] sm:max-w-[280px]">
-              <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', pointerEvents: 'none' }} />
-              <input className={crmStyles.field}
-                type="text"
-                value={templateSearch}
-                onChange={(e) => {
-                  setTemplateSearch(e.target.value);
-                  setTemplatePage(1);
-                }}
-                placeholder="Search templates, campaigns..."
-                style={{
-                  width: '100%',
-                  height: '38px',
-                  padding: '0 2rem 0 2.1rem',
-                  fontSize: '0.82rem',
-                  color: 'var(--text-primary)'
-                }}
-              />
-              {templateSearch && (
-                <button
-                  type="button"
-                  aria-label="Clear template search"
-                  onClick={() => { setTemplateSearch(''); setTemplatePage(1); }}
-                  style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: '2px', display: 'inline-flex', alignItems: 'center' }}
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            {/* Filter by BSP */}
-            <select aria-label="Filter templates by gateway" className={`${crmStyles.field} w-full sm:w-auto min-w-0 shrink-0`}
-              value={filterBsp}
-              onChange={(e) => {
-                setFilterBsp(e.target.value);
-                setTemplatePage(1);
-              }}
-              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}
-            >
-              <option value="All">All BSP Gateways</option>
-              {[...new Set(workspaces.flatMap(o => o.providers))].map(pId => (
-                <option key={pId} value={pId}>{getBspDisplayName(pId)}</option>
-              ))}
-            </select>
-
-            <WorkspaceFields filter loading={loading} offices={workspaces} value={filterBranch} onChange={code => {
-              setFilterBranch(code || 'All');
+          <UniversalFilterBar
+            searchValue={templateSearch}
+            onSearchChange={(val) => {
+              setTemplateSearch(val);
               setTemplatePage(1);
+            }}
+            searchPlaceholder="Search templates, campaigns..."
+            searchAriaLabel="Search WhatsApp templates"
+            filters={
+              <>
+                <select
+                  aria-label="Filter templates by gateway"
+                  className={`${UFB_SELECT_CLASS} w-full sm:w-auto min-w-0 font-semibold`}
+                  value={filterBsp}
+                  onChange={(e) => {
+                    setFilterBsp(e.target.value);
+                    setTemplatePage(1);
+                  }}
+                >
+                  <option value="All">All BSP Gateways</option>
+                  {[...new Set(workspaces.flatMap(o => o.providers))].map(pId => (
+                    <option key={pId} value={pId}>{getBspDisplayName(pId)}</option>
+                  ))}
+                </select>
+
+                <WorkspaceFields filter loading={loading} offices={workspaces} value={filterBranch} onChange={code => {
+                  setFilterBranch(code || 'All');
+                  setTemplatePage(1);
+                  setFilterBsp('All');
+                  setSelectedTemplateIds([]);
+                }} />
+
+                <select
+                  aria-label="Filter templates by module category"
+                  className={`${UFB_SELECT_CLASS} w-full sm:w-auto min-w-0 font-semibold`}
+                  value={filterCategory}
+                  onChange={(e) => {
+                    setFilterCategory(e.target.value);
+                    setTemplatePage(1);
+                  }}
+                >
+                  <option value="All">All Modules / Purposes</option>
+                  {WA_TEMPLATE_CATEGORIES.map(cat => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.icon} {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            }
+            activeFilterCount={
+              (filterBsp !== 'All' ? 1 : 0) +
+              (filterBranch !== 'All' ? 1 : 0) +
+              (filterCategory !== 'All' ? 1 : 0)
+            }
+            onReset={() => {
+              setTemplateSearch('');
               setFilterBsp('All');
+              setFilterBranch('All');
+              setFilterCategory('All');
               setSelectedTemplateIds([]);
-            }} />
-
-            {/* Filter by Category / Module */}
-            <select aria-label="Filter templates by module category" className={`${crmStyles.field} w-full sm:w-auto min-w-0 shrink-0`}
-              value={filterCategory}
-              onChange={(e) => {
-                setFilterCategory(e.target.value);
-                setTemplatePage(1);
-              }}
-              style={{ height: '38px', padding: '0 0.65rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}
-            >
-              <option value="All">All Modules / Purposes</option>
-              {WA_TEMPLATE_CATEGORIES.map(cat => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.icon} {cat.label}
-                </option>
-              ))}
-            </select>
-
-            {/* RIGHT: PER PAGE & VIEW MODE TOGGLE */}
-            <div className="inline-flex items-center justify-between sm:justify-end w-full sm:w-auto gap-2 shrink-0 sm:ml-auto">
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>Show:</span>
-                <select aria-label="Templates per page" className={crmStyles.field}
+              setTemplatePage(1);
+            }}
+            actions={
+              <div className="inline-flex items-center gap-1.5 shrink-0">
+                <span className="text-[12px] text-muted font-semibold whitespace-nowrap">Show:</span>
+                <select
+                  aria-label="Templates per page"
+                  className={`${UFB_SELECT_CLASS} font-bold`}
                   value={templatePerPage}
                   onChange={(e) => {
                     const newLimit = parseInt(e.target.value, 10);
@@ -3665,15 +3644,15 @@ export default function WhatsappOfficial({ moduleAccess = {}, userRole = '', use
                     setTemplatePage(1);
                     try { localStorage.setItem('crm_wa_templates_per_page', String(newLimit)); } catch (_) {}
                   }}
-                  style={{ height: '38px', padding: '0 0.6rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', cursor: 'pointer' }}
                 >
                   {templatePageSizes.map(size => <option key={size} value={size}>{size === 100000 ? 'All' : `${size} / page`}</option>)}
                 </select>
               </div>
-
+            }
+            viewToggle={
               <CRMViewToggle label="Template layout" value={templateViewMode} onChange={setTemplateViewMode} items={[{ id: 'grid', label: 'Grid', icon: LayoutGrid }, { id: 'table', label: 'Table', icon: List, title: 'Table Selection List View' }]} />
-            </div>
-          </CRMToolbar>
+            }
+          />
 
           {/* SELECTION ACTIONS BAR */}
           {selectedTemplateIds.length > 0 && (

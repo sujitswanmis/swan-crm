@@ -1,6 +1,7 @@
 'use client';
 
 import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel } from './ComplianceRecordTiles';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 
 import React, { useState, useMemo } from 'react';
 import {
@@ -45,20 +46,19 @@ import {
 } from '@/app/actions/complianceAssets';
 import EmployeeSearchPicker from './EmployeeSearchPicker';
 import CategorySearchPicker from './CategorySearchPicker';
-import { exportComplianceVaultExcel } from './ComplianceAssetsExcelExport';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
 const VAULT_DEFAULT_WIDTHS = {
-  title: 230,
-  ref: 165,
-  branch: 175,
-  expiry: 135,
-  value: 120,
-  updated: 165,
-  health: 115,
-  actions: 140,
+  title: 225,
+  ref: 210,
+  branch: 165,
+  expiry: 120,
+  value: 115,
+  updated: 160,
+  health: 112,
+  actions: 128,
 };
 const VAULT_MIN_WIDTHS = {
   title: 150,
@@ -91,6 +91,7 @@ export default function ComplianceVaultTab({
   onOpenImport = null,
   onReload,
   onToast,
+  syncControls = null,
 }) {
   const vaultView = useComplianceView(mode);
   const isContracts = mode === 'contracts';
@@ -387,107 +388,157 @@ export default function ComplianceVaultTab({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className={`w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 ${isContracts ? 'bg-indigo-50 text-indigo-600' : 'bg-teal-50 text-teal-700'}`}>
-              <FileText size={18} />
-            </span>
-            <div>
-              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-                {isContracts ? 'Contracts, Rent, Insurance & Subscriptions' : 'Business Licenses & Statutory Compliance Vault'}
-                <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
-                  {filteredItems.length}
-                </span>
-              </h3>
-            </div>
-          </div>
-          <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search title, ref, branch..."
-              className={`${inputClass} w-full sm:w-[210px] min-w-0`}
-            />
-            {isContracts && (
-              <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
-                <option value="ALL">All Types</option>
-                <option value="CONTRACT">Contract</option>
-                <option value="RENT_LEASE">Rent / Lease</option>
-                <option value="INSURANCE">Insurance</option>
-                <option value="AMC">AMC</option>
-                <option value="SUBSCRIPTION">Subscription</option>
-              </select>
-            )}
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} w-full sm:w-[170px] min-w-0`}>
-              <option value="ALL">All Categories</option>
-              {filterCategories.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={`${inputClass} w-full sm:w-[150px] min-w-0`}>
-              <option value="ALL">All Statuses</option>
-              <option value="EXPIRED">Expired</option>
-              <option value="CRITICAL">Critical (≤ 15d)</option>
-              <option value="UPCOMING">Upcoming (≤ 60d)</option>
-              <option value="HEALTHY">Healthy</option>
-            </select>
+    <div className="flex flex-col gap-2">
+      {/* Bar 1: Title + Count + Sync + Actions + View Toggle + Primary CTA */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`w-6 h-6 rounded-md inline-flex items-center justify-center shrink-0 ${
+            isContracts ? 'bg-indigo-50 text-indigo-600' : 'bg-teal-50 text-teal-700'
+          }`}>
+            <FileText size={13} />
+          </span>
+          <span className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">
+            {isContracts ? 'Contracts & Renewals' : 'Licenses & Compliance'}
+          </span>
+          <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+            {filteredItems.length}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+          {syncControls}
+          <div className="hidden md:inline-flex items-center gap-1.5">
             {canExport && (
               <button
                 type="button"
                 onClick={async () => {
+                  const { exportComplianceVaultExcel } = await import('./ComplianceAssetsExcelExport');
                   await exportComplianceVaultExcel({ items: filteredItems, mode });
                   onToast(`Exported ${filteredItems.length} ${isContracts ? 'Contract' : 'License'} row(s) to Excel.`, 'success');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
+                className={`${UFB_BTN_CLASS} h-8`}
               >
-                <Download size={14} /> Export Excel
+                <Download size={13} /> Export Excel
               </button>
             )}
             {canWrite && onOpenImport && (
               <button
                 type="button"
                 onClick={onOpenImport}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
               >
-                <Upload size={14} /> Import Excel
+                <Upload size={13} /> Import Excel
               </button>
             )}
             {canWrite && (
               <button
                 type="button"
                 onClick={() => setDraftsOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid text-xs font-semibold cursor-pointer transition-colors ${
+                className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                   drafts.length > 0
                     ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
-                    : 'border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)]'
+                    : 'border-line bg-surface hover:bg-raised text-ink'
                 }`}
               >
-                <FileText size={14} /> Saved Drafts ({drafts.length})
-              </button>
-            )}
-            {canWrite && (
-              <button
-                type="button"
-                onClick={openNew}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
-                  isContracts ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-teal-700 hover:bg-teal-800'
-                }`}
-              >
-                <Plus size={14} /> {isContracts ? 'Add Contract / Policy' : 'Add License / Compliance'}
+                <FileText size={13} /> Drafts ({drafts.length})
               </button>
             )}
             {vaultView.toggle}
           </div>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={openNew}
+              className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors whitespace-nowrap ${
+                isContracts ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-teal-700 hover:bg-teal-800'
+              }`}
+            >
+              <Plus size={13} />
+              <span className="hidden md:inline">{isContracts ? 'Add Contract / Policy' : 'Add License / Compliance'}</span>
+              <span className="md:hidden">Add</span>
+            </button>
+          )}
         </div>
+      </div>
 
+      {/* Bar 2: Single-line Embedded Filters + Table */}
+      <div className="crm-saas-card p-2 flex flex-col gap-2">
+        <UniversalFilterBar
+          variant="embedded"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search title, ref, branch..."
+          searchAriaLabel="Search compliance vault"
+          filterSheetTitle={isContracts ? 'Contract Filters' : 'Compliance Filters'}
+          moreMenuTitle="Vault Actions"
+          activeFilterCount={
+            (isContracts && kindFilter !== 'ALL' ? 1 : 0) +
+            (categoryFilter !== 'ALL' ? 1 : 0) +
+            (tierFilter !== 'ALL' ? 1 : 0)
+          }
+          onReset={() => {
+            setSearch('');
+            if (isContracts) setKindFilter('ALL');
+            setCategoryFilter('ALL');
+            setTierFilter('ALL');
+          }}
+          filters={
+            <>
+              {isContracts && (
+                <select aria-label="Contract type" value={kindFilter} onChange={(e) => setKindFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                  <option value="ALL">All Types</option>
+                  <option value="CONTRACT">Contract</option>
+                  <option value="RENT_LEASE">Rent / Lease</option>
+                  <option value="INSURANCE">Insurance</option>
+                  <option value="AMC">AMC</option>
+                  <option value="SUBSCRIPTION">Subscription</option>
+                </select>
+              )}
+              <select aria-label="Category filter" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Categories</option>
+                {filterCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select aria-label="Status filter" value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Statuses</option>
+                <option value="EXPIRED">Expired</option>
+                <option value="CRITICAL">Critical (≤ 15d)</option>
+                <option value="UPCOMING">Upcoming (≤ 60d)</option>
+                <option value="HEALTHY">Healthy</option>
+              </select>
+            </>
+          }
+          mobileMoreItems={[
+            ...(canExport ? [{
+              key: 'export_excel',
+              label: 'Export Excel',
+              icon: Download,
+              onClick: async () => {
+                const { exportComplianceVaultExcel } = await import('./ComplianceAssetsExcelExport');
+                await exportComplianceVaultExcel({ items: filteredItems, mode });
+                onToast(`Exported ${filteredItems.length} ${isContracts ? 'Contract' : 'License'} row(s) to Excel.`, 'success');
+              }
+            }] : []),
+            ...(canWrite && onOpenImport ? [{
+              key: 'import_excel',
+              label: 'Import Excel',
+              icon: Upload,
+              onClick: onOpenImport
+            }] : []),
+            ...(canWrite ? [{
+              key: 'drafts',
+              label: 'Saved Drafts',
+              icon: FileText,
+              badge: drafts.length,
+              onClick: () => setDraftsOpen(true)
+            }] : [])
+          ]}
+        />
         {filteredItems.length === 0 ? (
-          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
+          <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-xs">
             No {isContracts ? 'contracts or policies' : 'licenses or compliance records'} found.
           </div>
         ) : (
           <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-            <div className={vaultView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
+            <div className={vaultView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-235px)] min-h-[180px]'}>
               <MobileTableView {...vaultView.props}>
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>

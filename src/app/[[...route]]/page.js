@@ -35,8 +35,9 @@ export default async function Home({ params, searchParams }) {
   let cookieThemePreferences = null;
   let initialSidebarCollapsed = false;
   let initialExpandedCategories = null;
+  let cookieStore;
   try {
-    const cookieStore = await cookies();
+    cookieStore = await cookies();
     initialTheme = cookieStore.get('crm-theme')?.value || 'default';
     cookieThemePreferences = parseThemePrefsCookie(cookieStore.get(THEME_PREFS_COOKIE_KEY)?.value);
     initialSidebarCollapsed = cookieStore.get('crm-sidebar-collapsed')?.value === 'true';
@@ -247,6 +248,11 @@ export default async function Home({ params, searchParams }) {
   const effectiveUserId = effectiveRoleData?.user_id || user.id;
   const effectiveUserEmail = effectiveRoleData?.email || effectiveRoleData?.emp_official_mail_id || user.email;
 
+  // Resolve the layout only after the effective tenant and user are known.
+  const navigationCookie = `crm-nav-${encodeURIComponent(userTenantId || 'default')}.${encodeURIComponent(effectiveUserId)}`;
+  const savedPosition = cookieStore?.get(navigationCookie)?.value;
+  const initialNavigationPosition = ['left', 'right', 'top', 'bottom'].includes(savedPosition) ? savedPosition : 'left';
+
   // 2.5. Check Approval Status (also blocks DRAFT / PENDING_APPROVAL tenant admins until Master Admin approves)
   const isTenantPendingApproval = !isMasterAdminUser && ['DRAFT', 'PENDING_APPROVAL'].includes(String(tenantSubscription?.status || '').toUpperCase());
   if (isTenantPendingApproval || (!isApproved && userRole !== 'admin' && userRole !== 'Admin')) {
@@ -302,6 +308,7 @@ export default async function Home({ params, searchParams }) {
           initialTheme={isImpersonating ? initialTheme : resolvedInitialTheme}
           initialThemePreferences={isImpersonating ? null : initialThemePreferences}
           initialSidebarCollapsed={initialSidebarCollapsed}
+          initialNavigationPosition={initialNavigationPosition}
           initialExpandedCategories={initialExpandedCategories}
           tenantId={userTenantId}
           tenantEntitlements={tenantEntitlements}

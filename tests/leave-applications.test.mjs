@@ -5,7 +5,9 @@ import vm from 'node:vm';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import * as branchAccess from '../src/utils/branchAccess.js';
 import * as attendanceUtils from '../src/utils/attendanceUtils.js';
+import * as gpsDisciplinePolicy from '../src/utils/gpsDisciplinePolicy.js';
 import * as hierarchy from '../src/utils/reportingHierarchy.js';
 import * as permissions from '../src/utils/permissionUtils.js';
 
@@ -13,7 +15,7 @@ const require = createRequire(import.meta.url);
 const swc = require('next/dist/build/swc');
 await swc.loadBindings();
 const compiled = {};
-for (const file of ['src/app/actions/attendance.js', 'src/components/Attendance/AttendanceModule.jsx']) {
+for (const file of ['src/components/common/UniversalFilterBar.jsx', 'src/components/common/StandardTablePagination.jsx', 'src/lib/attendanceGpsDiscipline.js', 'src/app/actions/attendance.js', 'src/components/Attendance/AttendanceModule.jsx']) {
   compiled[file] = (await swc.transform(fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), {
     filename: file, jsc: { parser: { syntax: 'ecmascript', jsx: file.endsWith('.jsx') }, transform: { react: { runtime: 'classic' } } }, module: { type: 'commonjs' }
   })).code;
@@ -111,12 +113,23 @@ function server(options = {}) {
     };
     return query;
   } };
+  const gpsDiscipline = load('src/lib/attendanceGpsDiscipline.js', {
+    'server-only': {},
+    '@/utils/attendanceUtils': attendanceUtils,
+    '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy,
+    '@/utils/fcmPushSender': {}
+  });
   const actions = load('src/app/actions/attendance.js', {
+    '@/lib/attendanceGpsDiscipline': gpsDiscipline,
+    '@/utils/branchAccess': branchAccess,
+    'next/headers': { headers: async () => new Headers() },
+    '@/utils/permissionUtils': permissions,
     '@supabase/supabase-js': { createClient: () => db },
     '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: state.signedOut ? null : { id: state.actorId, email: state.profiles.find(profile => profile.user_id === state.actorId)?.email } } }) } }) },
     '@/utils/reportingHierarchy': hierarchy, './audit': { logAuditAction: async () => {} },
     '@/utils/attendanceUtils': { ...attendanceUtils, getTodayDateString: () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(state.now)), getIstDateParts: value => attendanceUtils.getIstDateParts(value || state.now) },
     '@/utils/geoAttendance': { calculateDistanceMeters: () => 0 }, path, crypto,
+    '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy,
     'fs/promises': { readFile: async file => JSON.stringify(file.endsWith('employee_leaves.json') ? state.local : file.endsWith('attendance_data.json') ? { records: [], requests: [] } : {}),
       mkdir: async () => {}, writeFile: async () => { state.diskWrites++; } }
   }, { Date: TestDate });
@@ -309,7 +322,10 @@ function ui(options = {}) {
   const slots = [], effects = [], listeners = new Map();
   const same = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
   const react = {
-    createElement: (type, elementProps, ...children) => ({ type, props: elementProps || {}, children }),
+    createElement(type, elementProps, ...children) {
+      if (type === Pagination || type === filterBar.default) return type(elementProps);
+      return { type, props: elementProps || {}, children };
+    },
     useState(initial) {
       const i = cursor++;
       if (!slots[i]) slots[i] = { value: typeof initial === 'function' ? initial() : initial };
@@ -321,6 +337,7 @@ function ui(options = {}) {
     useRef(initial) { const i = cursor++; if (!slots[i]) slots[i] = { value: { current: initial } }; return slots[i].value; },
     useMemo(fn, deps) { const i = cursor++; if (!slots[i] || !same(slots[i].deps, deps)) slots[i] = { value: fn(), deps }; return slots[i].value; },
     useCallback(fn, deps) { return react.useMemo(() => fn, deps); },
+    useLayoutEffect(fn, deps) { react.useEffect(fn, deps); },
     useEffect(fn, deps) {
       const i = cursor++;
       if (!effects[i] || !same(effects[i].deps, deps)) pending.push(() => { effects[i]?.cleanup?.(); effects[i] = { deps, cleanup: fn() }; });
@@ -337,12 +354,33 @@ function ui(options = {}) {
       return { success: true, data: copy(saved), message: 'Leave application saved' };
     }
   }, { get: (target, key) => target[key] || (async () => ({ success: false })) });
+  const filterBar = load('src/components/common/UniversalFilterBar.jsx', {
+    react, 'lucide-react': new Proxy({}, { get: (_, key) => key }),
+    './MobileFilterSheet': 'MobileFilterSheet', './MobileMoreMenu': 'MobileMoreMenu'
+  });
+  const Pagination = load('src/components/common/StandardTablePagination.jsx', { react }, {
+    window: { innerWidth: 1280, addEventListener() {}, removeEventListener() {} }
+  }).default;
   const exports = load('src/components/Attendance/AttendanceModule.jsx', {
     react, 'lucide-react': new Proxy({}, { get: (_, key) => key }),
-    '@/components/common/MobileTableView': 'MobileTableView', '@/components/common/DateRangePicker': 'DateRangePicker',
+    '@/components/common/MobileTableView': Object.assign(({ children }) => children, {
+      TableViewToggle: () => null, useTableViewPreference: () => ['table', () => {}]
+    }),
+    '@/components/common/UniversalFilterBar': filterBar,
+    '@/components/common/StandardTablePagination': Pagination,
+    './AttendanceWorkspace.module.css': {},
+    '@/components/common/UniversalBranchSelect': 'UniversalBranchSelect',
+    '@/components/common/PunchGpsDiagnosticModal': 'PunchGpsDiagnosticModal',
+    '@/utils/branchAccess': branchAccess,
+    '@/utils/supabase/client': {},
+    '@/utils/attendanceLocalCache': require('../src/utils/attendanceLocalCache.js'),
+    '@/utils/notificationDeepLink': { subscribeModuleDeepLink: () => () => {} },
+    './LiveFieldTrackingMap': 'LiveFieldTrackingMap',
+    '@/components/common/DateRangePicker': 'DateRangePicker',
     '@/app/actions/attendance': actions, '@/utils/attendanceUtils': { ...attendanceUtils, getTodayDateString: () => '2026-10-26' },
     '@/app/actions/tenantBranches': { getTenantBranches: async () => [] },
     '@/utils/geoAttendance': { getCurrentGPSLocation: async () => ({ success: false }) },
+    '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy,
     '@/utils/offlineSync': { canPerformOfflineAction: () => ({ allowed: true }), enqueueOfflineAction: async () => 'queued' },
     '@/utils/permissionUtils': permissions,
     '@/utils/tableColumnResize': { ColumnResizer: Resizer, useTableColumnResize: (key, widths, minimums) => {
@@ -351,11 +389,12 @@ function ui(options = {}) {
     } }
   }, {
     window: { addEventListener: (name, fn) => { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); }, removeEventListener: (name, fn) => listeners.get(name)?.delete(fn) },
+    document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     navigator: { onLine: true }, localStorage: { getItem: key => state.storage.get(key) || null, setItem: (key, value) => state.storage.set(key, value) },
     queueMicrotask, setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {}, fetch: async () => ({ ok: false })
   });
   const Component = options.parent ? exports.default : exports.LeaveApplicationsTable;
-  if (options.parent) props = { userRole: 'agent', userEmail: EMAIL, userName: 'Employee', tenantId: TENANT, moduleAccess: { attendance: true }, ...props };
+  if (options.parent) props = { initialSubTab: 'my_leaves', userRole: 'agent', userEmail: EMAIL, userName: 'Employee', tenantId: TENANT, moduleAccess: { attendance: true }, ...props };
   const nodes = value => !value || typeof value !== 'object' ? [] : Array.isArray(value) ? value.flatMap(nodes) : [value, ...(value.children || []).flatMap(nodes)];
   const textOf = value => value == null || typeof value === 'boolean' ? '' : typeof value !== 'object' ? String(value) : Array.isArray(value) ? value.map(textOf).join('') : (value.children || []).map(textOf).join('');
   const harness = {
@@ -391,37 +430,44 @@ test('employee table has standard pagination, sticky headers, resizing and exact
   assert.ok(h.text.includes('My Leave Applications'));
   assert.ok(h.text.includes('Showing 1 to 25 of 60 records'));
   assert.equal(h.nodes.filter(node => node.type === 'tr').length, 26);
-  assert.equal(h.find('button', 'First Page').props.disabled, true);
+  assert.equal(h.find('button', 'Previous').props.disabled, true);
   assert.ok(h.nodes.filter(node => node.type === 'th').every(node => node.props.style.position === 'sticky' && node.props.style.top === 0 && node.props.style.zIndex === 10));
-  assert.equal(h.nodes.filter(node => node.type === h.Resizer).length, h.nodes.filter(node => node.type === 'th').length);
+  const headers = h.nodes.filter(node => node.type === 'th');
+  assert.equal(headers.length, 7);
+  for (const [index, header] of headers.entries()) {
+    assert.equal(header.children.some(node => node?.type === h.Resizer), index < headers.length - 1);
+  }
   assert.ok(Object.values(h.resizeCalls[0].minimums).every(value => value >= 60));
-  await h.click('Last Page');
+  await h.click('Next');
+  await h.click('Next');
   assert.ok(h.text.includes('Showing 51 to 60 of 60 records'));
-  assert.equal(h.find('button', 'Next Page').props.disabled, true);
+  assert.equal(h.find('button', 'Next').props.disabled, true);
   await h.change('input', 'Search my leave applications', 'Reason 59');
   assert.ok(h.text.includes('Showing 1 to 1 of 1 records'));
-  assert.ok(h.text.includes('Page 1 of 1'));
+  assert.equal(h.find('button', 'Previous').props.disabled, true);
+  assert.equal(h.find('button', 'Next').props.disabled, true);
 });
 
 test('status, page size, workspace and HOD filters reset pagination to page one', async () => {
   const records = Array.from({ length: 60 }, (_, i) => request({ id: `leave-${i}`, status: i % 2 ? 'APPROVED' : 'PENDING', approver_name: 'Team HOD', approver_remarks: 'Reviewed' }));
   const h = ui({ props: { records, scope: EMAIL } });
   await h.flush();
-  await h.click('Next Page');
-  await h.change('select', 'Rows per page', '10');
-  assert.ok(h.text.includes('Page 1 of 6'));
-  await h.click('Next Page');
+  await h.click('Next');
+  h.nodes.find(node => node.type === 'select' && node.props.value === 25).props.onChange({ target: { value: '10' } });
+  await h.flush();
+  assert.ok(h.text.includes('Showing 1 to 10 of 60 records'));
+  await h.click('Next');
   await h.change('select', 'Leave application status', 'APPROVED');
   assert.ok(h.text.includes('Showing 1 to 10 of 30 records'));
   assert.ok(h.text.includes('Reviewed'));
-  await h.click('Next Page');
+  await h.click('Next');
   await h.update({ scope: OTHER });
-  assert.ok(h.text.includes('Page 1 of 3'));
+  assert.ok(h.text.includes('Showing 1 to 10 of 30 records'));
   const team = ui({ props: { records, teamView: true, filterKey: 'ALL', onDecision() {} } });
   await team.flush();
-  await team.click('Next Page');
+  await team.click('Next');
   await team.update({ filterKey: 'PENDING' });
-  assert.ok(team.text.includes('Page 1 of 3'));
+  assert.ok(team.text.includes('Showing 1 to 25 of 60 records'));
   assert.ok(team.text.includes('Employee'));
 });
 

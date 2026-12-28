@@ -115,6 +115,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
   const [generatingRenewalPi, setGeneratingRenewalPi] = useState(false);
   const [cfVerifyBanner, setCfVerifyBanner] = useState(null);
   const [tableView, setTableView] = useTableViewPreference('settings_tenant_billing_view');
+  const [assignedView, setAssignedView] = useTableViewPreference('settings_tenant_assigned_users');
 
   const [pageSize, setPageSize] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -1149,6 +1150,7 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
                     </button>
                   ))}
                 </div>
+                <TableViewToggle view={assignedView} onChange={setAssignedView} style={{ display: 'inline-flex' }} />
               </div>
 
               <SettingsGrid id="assigned_users" widths={{ seq: 55, employee: 180, email: 220, role: 130, access: 145 }}
@@ -1159,38 +1161,40 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
                     No active users match your filter for this module.
                   </div>
                 ) : (
-                  <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
-                    <thead>
-                      <tr className="border-0 border-b border-solid border-line text-muted text-left">
-                        <th className="py-2 px-1.5 font-bold" style={grid.column('seq')}>#{grid.handle('seq')}</th>
-                        <th className="py-2 px-1.5 font-bold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
-                        <th className="py-2 px-1.5 font-bold" style={grid.column('email')}>Email / ID{grid.handle('email')}</th>
-                        <th className="py-2 px-1.5 font-bold" style={grid.column('role')}>Role{grid.handle('role')}</th>
-                        <th className="py-2 px-1.5 font-bold text-right" style={grid.column('access')}>Access Type</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {mapRows((u, idx) => (
-                        <tr key={u.user_id || `${u.email}-${idx}`} className="border-0 border-b border-solid border-line hover:bg-raised/60">
-                          <td className="py-2 px-1.5 text-muted text-[0.74rem] tabular-nums">{idx + 1}</td>
-                          <td className="py-2 px-1.5 font-bold text-ink">{u.emp_name}</td>
-                          <td className="py-2 px-1.5 text-muted text-xs">
-                            {u.email || '—'}{u.emp_id ? ` (${u.emp_id})` : ''}
-                          </td>
-                          <td className="py-2 px-1.5 capitalize text-ink text-[0.76rem]">{u.role || 'staff'}</td>
-                          <td className="py-2 px-1.5 text-right">
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-[0.68rem] font-bold ${
-                              u.is_admin
-                                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
-                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            }`}>
-                              {u.is_admin ? 'Admin (Auto)' : 'Assigned Staff'}
-                            </span>
-                          </td>
+                  <MobileTableView id="settings_tenant_assigned_users" view={assignedView} hideToggle>
+                    <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth, tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
+                      <thead>
+                        <tr className="border-0 border-b border-solid border-line text-muted text-left">
+                          <th className="py-2 px-1.5 font-bold" style={grid.column('seq')}>#{grid.handle('seq')}</th>
+                          <th className="py-2 px-1.5 font-bold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
+                          <th className="py-2 px-1.5 font-bold" style={grid.column('email')}>Email / ID{grid.handle('email')}</th>
+                          <th className="py-2 px-1.5 font-bold" style={grid.column('role')}>Role{grid.handle('role')}</th>
+                          <th className="py-2 px-1.5 font-bold text-right" style={grid.column('access')}>Access Type</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {mapRows((u, idx) => (
+                          <tr key={u.user_id || `${u.email}-${idx}`} className="border-0 border-b border-solid border-line hover:bg-raised/60">
+                            <td className="py-2 px-1.5 text-muted text-[0.74rem] tabular-nums">{idx + 1}</td>
+                            <td className="py-2 px-1.5 font-bold text-ink">{u.emp_name}</td>
+                            <td className="py-2 px-1.5 text-muted text-xs">
+                              {u.email || '—'}{u.emp_id ? ` (${u.emp_id})` : ''}
+                            </td>
+                            <td className="py-2 px-1.5 capitalize text-ink text-[0.76rem]">{u.role || 'staff'}</td>
+                            <td className="py-2 px-1.5 text-right">
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[0.68rem] font-bold ${
+                                u.is_admin
+                                  ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              }`}>
+                                {u.is_admin ? 'Admin (Auto)' : 'Assigned Staff'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </MobileTableView>
                 )}
               </>  )}
               </SettingsGrid>

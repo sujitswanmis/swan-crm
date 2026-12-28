@@ -1,11 +1,18 @@
 'use client';
 
 import { enqueueOfflineAction } from '@/utils/offlineSync';
+import {
+  decryptLocalRecord,
+  encryptLocalRecord,
+  readSessionFastCache,
+  writeSessionFastCache,
+} from './localDbCrypto.js';
 
 const DB_NAME = 'supuja_sales_target_locations_db';
 const DB_VERSION = 1;
 const STORE_SNAPSHOT = 'snapshots';
 const SNAPSHOT_PREFIX = 'crm_sales_target_loc_snap_v1_';
+const SNAPSHOT_KEEP_KEYS = ['scopeKey', 'savedAt', 'syncedAt', 'updatedAt'];
 
 export const SALES_TARGET_LOCATIONS_UPDATED_EVENT = 'crm_sales_target_locations_updated';
 
@@ -35,7 +42,7 @@ export function buildSalesTargetScopeKey(tenantId = 'default', branchCode = 'All
 export function getSalesTargetSnapshot(scopeKey = 'default:All') {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(`${SNAPSHOT_PREFIX}${scopeKey}`);
+    const raw = readSessionFastCache(`${SNAPSHOT_PREFIX}${scopeKey}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : null;
@@ -58,16 +65,19 @@ export function saveSalesTargetSnapshot(scopeKey = 'default:All', payload = {}) 
   };
 
   try {
-    localStorage.setItem(`${SNAPSHOT_PREFIX}${scopeKey}`, JSON.stringify(record));
+    writeSessionFastCache(`${SNAPSHOT_PREFIX}${scopeKey}`, JSON.stringify(record));
   } catch (_) {}
 
-  openLocalDb().then((db) => {
-    if (!db) return;
+  void (async () => {
     try {
+      const encrypted = await encryptLocalRecord(record, SNAPSHOT_KEEP_KEYS, DB_NAME);
+      if (!encrypted) return;
+      const db = await openLocalDb();
+      if (!db) return;
       const tx = db.transaction(STORE_SNAPSHOT, 'readwrite');
-      tx.objectStore(STORE_SNAPSHOT).put(record);
+      tx.objectStore(STORE_SNAPSHOT).put(encrypted);
     } catch (_) {}
-  });
+  })();
 }
 
 export async function readSalesTargetLocalDB(scopeKey = 'default:All') {
@@ -77,7 +87,7 @@ export async function readSalesTargetLocalDB(scopeKey = 'default:All') {
   const db = await openLocalDb();
   if (!db) return null;
 
-  return new Promise((resolve) => {
+  const raw = await new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SNAPSHOT, 'readonly');
       const req = tx.objectStore(STORE_SNAPSHOT).get(scopeKey);
@@ -87,6 +97,8 @@ export async function readSalesTargetLocalDB(scopeKey = 'default:All') {
       resolve(null);
     }
   });
+  if (!raw) return null;
+  return (await decryptLocalRecord(raw, DB_NAME)) || null;
 }
 
 export function mergeDeltaRows(existing = [], incoming = []) {

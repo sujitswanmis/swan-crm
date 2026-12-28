@@ -330,12 +330,20 @@ test('cache partitions accounts, retains newest chat state, screens expose only 
   assert.equal(cache.fastSnapshot(cache.cacheScope('other','office','provider','chat')),null);
   const row={key:'i1',changed:'2026-01-01T10:00:00+05:30',text:'new'};
   assert.equal(cache.mergeChat([row],[{...row,changed:'2026-01-01T09:00:00+05:30',text:'old'}])[0].text,'new');
-  const render=(component,props={})=>{
-    const View=load('src/components/'+component+'.jsx',{...imports,'@/utils/whatsappOfficialCache':cache,
+  const render=(component,props={},rows=null)=>{
+    const react = rows ? { ...imports.react, useState(initial) {
+      return React.useState(Array.isArray(initial?.rows) ? { ...initial, rows } : initial);
+    } } : imports.react;
+    const View=load('src/components/'+component+'.jsx',{...imports,react,'@/utils/whatsappOfficialCache':cache,
+      '@/components/common/CRMDesignSystem':{CRMToolbar:({children})=>children,crmStyles:{}},
+      '@/utils/supabase/client':{},
+      'lucide-react':new Proxy({}, {get:()=>()=>null}),
       '@/app/actions/whatsappOfficialOperations':{}}).default;
     return renderToStaticMarkup(React.createElement(View,{scope,target,permissions:{view:true},templates:[],...props}));
   };
-  assert.match(render('WhatsappOfficialInbox'),/Find number/);
+  assert.match(render('WhatsappOfficialInbox'),/No matching messages/);
+  const chat = { ...row, phone:'919876543210', direction:'in', at:row.changed };
+  assert.match(render('WhatsappOfficialInbox',{},[chat]),/aria-label="Find number"/);
   assert.doesNotMatch(render('WhatsappTemplateSync'),/Import approved JSON/);
   assert.match(render('WhatsappTemplateSync',{permissions:{edit:true}}),/Import approved JSON/);
   assert.doesNotMatch(render('WhatsappCampaignCosts'),/Check wallet/);

@@ -524,6 +524,22 @@ function resolveSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, 
       if ((moduleId === 'channel_ops' || moduleId === 'party') && subItemId === 'end_customers') {
         return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
       }
+      // Granular End Customer sub-pages inherit from end_customers (if set) or parent permissions when unset
+      if (moduleId === 'channel_ops' && ['end_customer_approvals', 'end_customer_party_links', 'end_customer_daily_tracker'].includes(subItemId)) {
+        const basePerm = subItems['end_customers'];
+        if (basePerm !== undefined) {
+          const isView = typeof basePerm === 'object' ? basePerm.view !== false : !!basePerm;
+          const isAdd = typeof basePerm === 'object' ? basePerm.add === true : !!basePerm;
+          const isEdit = typeof basePerm === 'object' ? basePerm.edit === true : !!basePerm;
+          return {
+            view: isView,
+            add: isView && (typeof basePerm === 'object' && 'add' in basePerm ? isAdd : parentPerms.add),
+            edit: isView && (typeof basePerm === 'object' && 'edit' in basePerm ? isEdit : parentPerms.edit),
+            delete: false
+          };
+        }
+        return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+      }
       // If this is complaint stages (c01..c06) in channel_ops, inherit from complaints if not explicitly disabled
       if (moduleId === 'channel_ops' && /^c\d{2}$/i.test(subItemId)) {
         const compPerm = subItems['complaints'];

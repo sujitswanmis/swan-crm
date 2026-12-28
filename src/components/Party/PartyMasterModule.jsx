@@ -2,6 +2,7 @@
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import MobileCopyId from '@/components/common/MobileCopyId';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
@@ -44,7 +45,6 @@ import { getUserBranchAccess, matchesEntityBranchScope, getScopedBranchFilterOpt
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
-import EndCustomerMasterModule from '../Orders/EndCustomerMasterModule';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
 import { buildPartyContactEntries, extractAllPartyPhones, getPartyContactGroupPhones } from './partyContactUtils';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
@@ -60,8 +60,8 @@ const DEFAULT_PARTY_COL_WIDTHS = {
   company_state: 180,
   current_stage: 160,
   pipeline: 340,
-  status: 110,
-  actions: 110
+  status: 120,
+  actions: 124
 };
 
 const ALL_CLIENT_TEAM_ROLES = [
@@ -2555,195 +2555,231 @@ export default function PartyMasterModule({
       {/* SUBMENU TAB ALL_PARTY_STAGE: ALL PARTY STAGE PIPELINE */}
       {/* ========================================================= */}
       {activeTab === 'all_party_stage' && (
-        <div>
-          {/* Header Banner */}
-          <div className="bg-surface px-3 py-2.5 rounded-xl mb-2 border border-line flex justify-between items-center flex-wrap gap-2 shadow-xs">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="hidden md:inline-flex text-[11px] font-extrabold px-2.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 tracking-wide">
-                  STAGE PIPELINE MATRIX
-                </span>
-                <h2 className="text-[16px] sm:text-xl font-extrabold m-0 text-ink inline-flex items-center gap-2">
-                  <Layers size={20} className="text-violet-500 shrink-0" />
-                  <span>All Party Stage Pipeline</span>
-                </h2>
+        <div className="flex flex-col gap-2">
+          {/* Bar 1: Ultra-compact single-line KPI + Action Bar (matched to Complaint Management) */}
+          <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center flex-wrap gap-2 min-w-0">
+              <div className="hidden md:flex items-center gap-1.5 shrink-0">
+                <div className="w-6 h-6 rounded-md bg-blue-500/12 border border-solid border-blue-500/25 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <Layers size={13} />
+                </div>
+                <span className="text-[13px] font-bold text-ink whitespace-nowrap">Party Master</span>
               </div>
-              <p className="hidden md:block text-muted text-[13px] mt-1.5 mb-0">
-                End-to-end stage tracker across all onboarding phases (S00 to S08). Monitor progress, identify bottlenecks, and resume pending stages directly.
-              </p>
+
+              <div className="md:pl-2 md:border-0 md:border-l md:border-solid md:border-line flex items-center flex-nowrap overflow-x-auto no-scrollbar max-w-full md:flex-wrap gap-1.5 text-[12px] md:text-[11.5px] tabular-nums w-full md:w-auto">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold whitespace-nowrap shrink-0">
+                  Total: <strong className="tabular-nums">{stageCounts.all}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0">
+                  Active: <strong className="tabular-nums">{stageCounts.s08}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap shrink-0">
+                  In Pipeline: <strong className="tabular-nums">{Math.max(0, stageCounts.all - stageCounts.s08)}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-500/10 border border-solid border-red-500/25 text-red-600 dark:text-red-400 font-semibold whitespace-nowrap shrink-0">
+                  S00: <strong className="tabular-nums">{stageCounts.s00}</strong>
+                </span>
+              </div>
             </div>
-            <div className="flex gap-2 sm:gap-2.5 items-center flex-wrap w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={startNewPartyWizard}
-                className="crm-saas-btn-primary px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 text-white border-0 rounded-lg font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition"
-              >
-                <Plus size={16} /> <span>New Channel Partner</span>
-              </button>
+
+            <div className="flex items-center flex-wrap gap-1.5 w-full md:w-auto md:ml-auto shrink-0">
               <button
                 type="button"
                 onClick={() => switchTab('report')}
-                className="crm-saas-btn-secondary px-3.5 py-2 sm:px-4 sm:py-2.5 bg-surface border border-solid border-line hover:border-accent/50 rounded-lg text-ink font-bold cursor-pointer text-[13px] inline-flex items-center gap-1.5 transition"
+                className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
               >
-                <span>Party Master Report</span> <ArrowRight size={14} className="shrink-0" />
+                <span>Report</span>
+                <ArrowRight size={12} className="shrink-0" />
               </button>
-            </div>
-          </div>
 
-          {/* Stage Filter Navigation Pills */}
-          <div className="flex flex-nowrap gap-2 overflow-x-auto whitespace-nowrap no-scrollbar pb-1 mb-2">
-            {[
-              { id: 'ALL', label: 'All Parties', count: stageCounts.all, color: '#38bdf8' },
-              { id: 'S00', label: 'S00 Transferred', count: stageCounts.s00, color: '#ef4444' },
-              { id: 'S01', label: 'S01 Profile', count: stageCounts.s01, color: '#3b82f6' },
-              { id: 'S02', label: 'S02 Dist Hub', count: stageCounts.s02, color: '#60a5fa' },
-              { id: 'S03', label: 'S03 Dealer Link', count: stageCounts.s03, color: '#34d399' },
-              { id: 'S04', label: 'S04 Sub-Dealer Link', count: stageCounts.s04, color: '#f59e0b' },
-              { id: 'S05', label: 'S05 Commercial', count: stageCounts.s05, color: '#eab308' },
-              { id: 'S06', label: 'S06 Territory & Prod', count: stageCounts.s06, color: '#a855f7' },
-              { id: 'S07', label: 'S07 Team Map', count: stageCounts.s07, color: '#ec4899' },
-              { id: 'S08', label: 'S08 Activated', count: stageCounts.s08, color: '#10b981' }
-            ].map(stage => {
-              const isSelected = allStageFilter === stage.id;
-              return (
-                <button
-                  key={stage.id}
-                  type="button"
-                  onClick={() => {
-                    if (stage.id === 'S00') {
-                      switchTab('s00');
-                    } else {
-                      setAllStageFilter(stage.id);
-                      setAllStageCurrentPage(1);
-                    }
-                  }}
-                  style={{
-                    border: isSelected ? `2px solid ${stage.color}` : '1px solid var(--border-light)',
-                    background: isSelected ? `${stage.color}22` : 'var(--bg-surface)',
-                    color: isSelected ? stage.color : 'var(--text-secondary)'
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg border-solid text-[13px] cursor-pointer whitespace-nowrap transition shrink-0 ${
-                    isSelected ? 'font-extrabold' : 'font-semibold'
-                  }`}
-                >
-                  <span>{stage.label}</span>
-                  <span
-                    style={{
-                      background: isSelected ? stage.color : 'var(--bg-primary)',
-                      color: isSelected ? '#ffffff' : 'var(--text-primary)'
-                    }}
-                    className="px-1.5 py-0.5 rounded-full text-[12px] md:text-[11px] font-extrabold tabular-nums"
-                  >
-                    {stage.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+              <TableViewToggle view={allStageTableView} onChange={setAllStageTableView} style={{ marginLeft: 0 }} />
 
-          {/* Filters & Search Controls Bar (Single Compact Responsive Row) */}
-          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:items-center justify-between">
-            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 sm:items-center sm:flex-[1_1_680px] w-full sm:w-auto">
-              <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[min(100%,210px)] sm:flex-[1_1_230px] sm:max-w-[320px]">
-                <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  value={allStageSearch}
-                  onChange={e => { setAllStageSearch(e.target.value); setAllStageCurrentPage(1); }}
-                  placeholder="Search Firm, Code, Person, Mobile, District, State..."
-                  className="crm-saas-input w-full py-[7px] pr-2.5 pl-[34px] text-[13px] border border-solid border-line bg-canvas text-ink"
-                />
-              </div>
-
-              <div className="w-full sm:w-auto min-w-0 sm:min-w-[min(100%,200px)] sm:max-w-[260px]">
-                <UniversalBranchSelect
-                  mode="filter"
-                  value={allStageCompanyFilter}
-                  onChange={val => { setAllStageCompanyFilter(val || 'ALL'); setAllStageCurrentPage(1); }}
-                  branches={dynamicBranches}
-                  allValue="ALL"
-                  allLabel="All Branches"
-                  title="FILTER BY BRANCH"
-                  triggerStyle={{
-                    minHeight: '34px',
-                    padding: '0.25rem 0.6rem',
-                    borderRadius: '8px'
-                  }}
-                />
-              </div>
-
-              <select
-                value={allStageTierFilter}
-                onChange={e => { setAllStageTierFilter(e.target.value); setAllStageCurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs cursor-pointer"
-              >
-                <option value="ALL">All Channel Tiers</option>
-                {availableStageTiers.map(tier => (
-                  <option key={tier} value={tier}>
-                    {tier === 'Distributor' ? 'Level 1: Distributor' : tier === 'Dealer' ? 'Level 2: Dealer' : tier === 'Sub-Dealer' ? 'Level 3: Sub-Dealer' : tier}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={allStageStateFilter}
-                onChange={e => handleSharedStageStateChange(e.target.value)}
-                className="crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs cursor-pointer"
-              >
-                <option value="ALL">All States ({availableReportStates.length})</option>
-                {availableReportStates.map(st => (
-                  <option key={st} value={st}>{st}</option>
-                ))}
-              </select>
-
-              <select
-                value={allStageStateFilter === 'ALL' ? 'ALL' : allStageDistrictFilter}
-                onChange={e => { setAllStageDistrictFilter(e.target.value); setAllStageCurrentPage(1); }}
-                disabled={allStageStateFilter === 'ALL'}
-                className={`crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-[13px] sm:text-xs ${
-                  allStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
-                }`}
-                title={allStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${allStageStateFilter}`}
-              >
-                <option value="ALL">
-                  {allStageStateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableStageDistricts.length})`}
-                </option>
-                {availableStageDistricts.map(dist => (
-                  <option key={dist} value={dist}>{dist}</option>
-                ))}
-              </select>
-
-              <select
-                value={allStageStatusFilter}
-                onChange={e => { setAllStageStatusFilter(e.target.value); setAllStageCurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 sm:py-[7px] px-2.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs cursor-pointer"
-              >
-                <option value="ALL">All Statuses (Active &amp; Draft)</option>
-                <option value="Active">Active Verified Only</option>
-                <option value="Draft">In-Progress Drafts Only</option>
-              </select>
-            </div>
-
-            <div className="flex gap-2 items-center justify-between sm:justify-start flex-wrap w-full sm:w-auto">
               <button
                 type="button"
-                onClick={handleResetAllStageFilters}
-                title="Clear all active filters"
-                className={`inline-flex items-center gap-1.5 py-[6px] sm:py-[7px] px-2.5 sm:px-3 rounded-lg border border-solid cursor-pointer font-bold text-xs whitespace-nowrap shrink-0 transition-colors ${
-                  allStageActiveFilterCount > 0
-                    ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40 hover:bg-red-500/25'
-                    : 'bg-transparent text-muted border-line hover:bg-raised hover:text-ink'
-                }`}
+                onClick={startNewPartyWizard}
+                className="border-0 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1 cursor-pointer text-xs font-semibold shadow-xs transition whitespace-nowrap"
               >
-                <RotateCcw size={13} /> Clear Filters {allStageActiveFilterCount > 0 ? <span className="tabular-nums">({allStageActiveFilterCount})</span> : ''}
+                <Plus size={13} />
+                <span>New Channel Partner</span>
               </button>
-
-              {/* Table / Tiles View Toggle */}
-              <TableViewToggle view={allStageTableView} onChange={setAllStageTableView} />
             </div>
           </div>
 
-          {/* Table */}
+          {/* Bar 2: Row 1 = Full-width slim Stage Pills, Row 2 = Embedded UniversalFilterBar */}
+          <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap items-center gap-1 md:gap-0.5 bg-raised p-[3px] rounded-xl border border-solid border-line">
+              <button
+                type="button"
+                aria-pressed={allStageFilter === 'ALL'}
+                onClick={() => { setAllStageFilter('ALL'); setAllStageCurrentPage(1); }}
+                className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-2 py-1 rounded-lg border-0 cursor-pointer text-xs font-semibold whitespace-nowrap flex items-center gap-1 transition ${
+                  allStageFilter === 'ALL'
+                    ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                    : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
+                }`}
+              >
+                <span>All</span>
+                <span
+                  className={`text-[12px] md:text-[10.5px] px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${
+                    allStageFilter === 'ALL' ? 'bg-white/25 text-white' : 'bg-surface text-ink'
+                  }`}
+                >
+                  {stageCounts.all}
+                </span>
+              </button>
+
+              {[
+                { id: 'S00', short: 'S00', name: 'Transferred', full: 'S00 Transferred to Party', count: stageCounts.s00, color: '#ef4444' },
+                { id: 'S01', short: 'S01', name: 'Profile', full: 'S01 Profile Creation', count: stageCounts.s01, color: '#3b82f6' },
+                { id: 'S02', short: 'S02', name: 'Hub', full: 'S02 Distributor Hub', count: stageCounts.s02, color: '#60a5fa' },
+                { id: 'S03', short: 'S03', name: 'Dealer', full: 'S03 Dealer Link', count: stageCounts.s03, color: '#10b981' },
+                { id: 'S04', short: 'S04', name: 'Sub', full: 'S04 Sub-Dealer Link', count: stageCounts.s04, color: '#f59e0b' },
+                { id: 'S05', short: 'S05', name: 'Comm', full: 'S05 Commercial Details', count: stageCounts.s05, color: '#eab308' },
+                { id: 'S06', short: 'S06', name: 'Terr', full: 'S06 Territory & Products', count: stageCounts.s06, color: '#a855f7' },
+                { id: 'S07', short: 'S07', name: 'Team', full: 'S07 Sales Team Mapping', count: stageCounts.s07, color: '#ec4899' },
+                { id: 'S08', short: 'S08', name: 'Active', full: 'S08 Partner Activation', count: stageCounts.s08, color: '#10b981' }
+              ].map(stage => {
+                const isSelected = allStageFilter === stage.id;
+                return (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    title={stage.full}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      if (stage.id === 'S00') {
+                        switchTab('s00');
+                      } else {
+                        setAllStageFilter(isSelected ? 'ALL' : stage.id);
+                        setAllStageCurrentPage(1);
+                      }
+                    }}
+                    style={isSelected ? {
+                      background: `color-mix(in srgb, ${stage.color} 14%, var(--spc-view-surface))`,
+                      borderColor: stage.color
+                    } : undefined}
+                    className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-1.5 py-1 rounded-lg cursor-pointer whitespace-nowrap flex items-center gap-1 transition text-xs ${
+                      isSelected ? 'border border-solid font-bold text-ink shadow-xs' : 'border border-solid border-transparent bg-transparent hover:bg-surface font-medium text-muted hover:text-ink'
+                    }`}
+                  >
+                    <span
+                      style={{
+                        color: `color-mix(in srgb, ${stage.color} 35%, var(--spc-view-text))`,
+                        background: `color-mix(in srgb, ${stage.color} 14%, var(--spc-view-surface))`
+                      }}
+                      className="text-[11px] md:text-[10px] font-bold px-1 py-0.5 rounded tabular-nums leading-none whitespace-nowrap shrink-0"
+                    >
+                      {stage.short}
+                    </span>
+                    <span className="hidden xl:inline">{stage.name}</span>
+                    <span
+                      style={isSelected ? {
+                        background: `color-mix(in srgb, ${stage.color} 18%, var(--spc-view-surface))`,
+                        color: `color-mix(in srgb, ${stage.color} 35%, var(--spc-view-text))`
+                      } : undefined}
+                      className={`text-[11.5px] md:text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums leading-none whitespace-nowrap shrink-0 ${isSelected ? '' : 'bg-surface text-ink'}`}
+                    >
+                      {stage.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Global Universal Search & Filter Bar (Embedded) */}
+            <UniversalFilterBar
+              variant="embedded"
+              className="pt-1 border-0 border-t border-solid border-line"
+              searchValue={allStageSearch}
+              onSearchChange={val => { setAllStageSearch(val); setAllStageCurrentPage(1); }}
+              searchPlaceholder="Search Firm, Code, Person, Mobile, District, State..."
+              searchAriaLabel="Search channel partners"
+              filterSheetTitle="All Parties Filters"
+              activeFilterCount={allStageActiveFilterCount}
+              onReset={handleResetAllStageFilters}
+              showResetAlways={true}
+              resetLabel="Reset"
+              filters={
+                <>
+                  <div className="w-full sm:w-auto min-w-0 sm:min-w-[185px] sm:max-w-[240px]">
+                    <UniversalBranchSelect
+                      mode="filter"
+                      value={allStageCompanyFilter}
+                      onChange={val => { setAllStageCompanyFilter(val || 'ALL'); setAllStageCurrentPage(1); }}
+                      branches={dynamicBranches}
+                      allValue="ALL"
+                      allLabel="All Branches"
+                      title="FILTER BY BRANCH"
+                      triggerStyle={{
+                        minHeight: '36px',
+                        height: '36px',
+                        padding: '0.2rem 0.6rem',
+                        borderRadius: '8px'
+                      }}
+                    />
+                  </div>
+
+                  <select
+                    aria-label="Channel tier filter"
+                    value={allStageTierFilter}
+                    onChange={e => { setAllStageTierFilter(e.target.value); setAllStageCurrentPage(1); }}
+                    className={UFB_SELECT_CLASS}
+                  >
+                    <option value="ALL">All Channel Tiers</option>
+                    {availableStageTiers.map(tier => (
+                      <option key={tier} value={tier}>
+                        {tier === 'Distributor' ? 'Level 1: Distributor' : tier === 'Dealer' ? 'Level 2: Dealer' : tier === 'Sub-Dealer' ? 'Level 3: Sub-Dealer' : tier}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="State filter"
+                    value={allStageStateFilter}
+                    onChange={e => handleSharedStageStateChange(e.target.value)}
+                    className={UFB_SELECT_CLASS}
+                  >
+                    <option value="ALL">All States ({availableReportStates.length})</option>
+                    {availableReportStates.map(st => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </>
+              }
+              moreFilters={
+                <>
+                  <select
+                    aria-label="District filter"
+                    value={allStageStateFilter === 'ALL' ? 'ALL' : allStageDistrictFilter}
+                    onChange={e => { setAllStageDistrictFilter(e.target.value); setAllStageCurrentPage(1); }}
+                    disabled={allStageStateFilter === 'ALL'}
+                    className={`${UFB_SELECT_CLASS} w-full ${
+                      allStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : ''
+                    }`}
+                    title={allStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${allStageStateFilter}`}
+                  >
+                    <option value="ALL">
+                      {allStageStateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableStageDistricts.length})`}
+                    </option>
+                    {availableStageDistricts.map(dist => (
+                      <option key={dist} value={dist}>{dist}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Party status filter"
+                    value={allStageStatusFilter}
+                    onChange={e => { setAllStageStatusFilter(e.target.value); setAllStageCurrentPage(1); }}
+                    className={`${UFB_SELECT_CLASS} w-full`}
+                  >
+                    <option value="ALL">All Statuses (Active &amp; Draft)</option>
+                    <option value="Active">Active Verified Only</option>
+                    <option value="Draft">In-Progress Drafts Only</option>
+                  </select>
+                </>
+              }
+            />
+          </div>
           <div className={styles.tableCard}>
             <div className={styles.viewport}>
               <MobileTableView id="Party/PartyMasterModule-1" view={allStageTableView} hideToggle={true}><table data-column-resize-managed="true" style={{ width: '100%', minWidth: getPartyTotalWidth() - partyColWidths.actions + DEFAULT_PARTY_COL_WIDTHS.actions, tableLayout: 'fixed' }} className="border-collapse text-left text-[13.5px]">
@@ -2767,7 +2803,7 @@ export default function PartyMasterModule({
                     <div className="flex items-center w-full whitespace-normal break-words leading-tight">Party Code &amp; Tier</div>
                     <ColumnResizer columnKey="party_code" isResizing={isPartyResizing('party_code')} onMouseDown={(e) => handlePartyResizeStart('party_code', e)} onTouchStart={(e) => handlePartyTouchStart('party_code', e)} onDoubleClick={() => handlePartyReset('party_code')} />
                   </th>
-                  <th style={{ width: `${partyColWidths.firm_name}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4">
+                  <th style={{ minWidth: `${partyColWidths.firm_name}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-4">
                     <div className="flex items-center w-full whitespace-normal break-words leading-tight">Firm Name &amp; Contact</div>
                     <ColumnResizer columnKey="firm_name" isResizing={isPartyResizing('firm_name')} onMouseDown={(e) => handlePartyResizeStart('firm_name', e)} onTouchStart={(e) => handlePartyTouchStart('firm_name', e)} onDoubleClick={() => handlePartyReset('firm_name')} />
                   </th>
@@ -2787,7 +2823,7 @@ export default function PartyMasterModule({
                     <div className="flex items-center justify-center w-full whitespace-normal break-words leading-tight">Status</div>
                     <ColumnResizer columnKey="status" isResizing={isPartyResizing('status')} onMouseDown={(e) => handlePartyResizeStart('status', e)} onTouchStart={(e) => handlePartyTouchStart('status', e)} onDoubleClick={() => handlePartyReset('status')} />
                   </th>
-                  <th style={{ minWidth: DEFAULT_PARTY_COL_WIDTHS.actions }} className="sticky top-0 z-20 bg-raised py-3.5 px-2.5 text-center">
+                  <th style={{ width: `${DEFAULT_PARTY_COL_WIDTHS.actions}px` }} className="sticky top-0 z-20 bg-raised py-3.5 px-2.5 text-center">
                     <div className="flex items-center justify-center w-full whitespace-normal break-words leading-tight">Actions</div>
                   </th>
                 </tr>
@@ -3105,143 +3141,133 @@ export default function PartyMasterModule({
 
       {activeTab === 's00' && (
         <div>
-          <div className="crm-saas-card px-3 py-2.5 mb-2 flex justify-between items-center flex-wrap gap-2">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="hidden md:inline-flex text-[12px] font-extrabold px-2.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400 border border-solid border-red-500/30 tracking-wide">STAGE S00</span>
-                <h2 className="text-[16px] sm:text-xl font-extrabold m-0 text-ink">Transferred to Party Master (Leads from Stage 08)</h2>
-              </div>
-              <p className="hidden md:block text-muted text-[13.5px] mt-1.5 mb-0">
-                Converted leads transferred from <strong>Lead Data &gt; 08 - Transfer to Party</strong>. Review, confirm and advance directly to <strong>S01 Party Master Creation</strong>.
-              </p>
-            </div>
-            <div className="flex gap-2.5 items-center flex-wrap">
+          {/* S00 Search & Status Filter Controls Bar */}
+          {/* Global Universal Search & Filter Bar (S00 Transferred Leads) */}
+          <UniversalFilterBar
+            searchValue={s00SearchTerm}
+            onSearchChange={val => { setS00SearchTerm(val); setS00CurrentPage(1); }}
+            searchPlaceholder="Search Lead ID, Firm, Contact, Mobile, City, State..."
+            searchAriaLabel="Search transferred leads"
+            filterSheetTitle="S00 Transferred Leads Filters"
+            activeFilterCount={
+              (s00StatusFilter !== 'ALL' ? 1 : 0) +
+              (sharedStageCompanyFilter !== 'ALL' ? 1 : 0) +
+              (sharedStageTierFilter !== 'ALL' ? 1 : 0) +
+              (sharedStageStateFilter !== 'ALL' ? 1 : 0) +
+              (sharedStageStateFilter !== 'ALL' && sharedStageDistrictFilter !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setS00SearchTerm('');
+              setS00StatusFilter('ALL');
+              setSharedStageCompanyFilter('ALL');
+              setSharedStageTierFilter('ALL');
+              setSharedStageStateFilter('ALL');
+              setSharedStageDistrictFilter('ALL');
+              setS00CurrentPage(1);
+            }}
+            filters={
+              <>
+                <div className="w-full sm:w-auto min-w-0 sm:min-w-[185px] sm:max-w-[240px]">
+                  <UniversalBranchSelect
+                    mode="filter"
+                    value={sharedStageCompanyFilter}
+                    onChange={val => { setSharedStageCompanyFilter(val || 'ALL'); setS00CurrentPage(1); }}
+                    branches={dynamicBranches}
+                    allValue="ALL"
+                    allLabel="All Branches"
+                    title="FILTER BY BRANCH"
+                    triggerStyle={{
+                      minHeight: '36px',
+                      height: '36px',
+                      padding: '0.2rem 0.6rem',
+                      borderRadius: '8px'
+                    }}
+                  />
+                </div>
+
+                <select
+                  aria-label="S00 status filter"
+                  value={s00StatusFilter}
+                  onChange={e => { setS00StatusFilter(e.target.value); setS00CurrentPage(1); }}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All Status ({transferredLeads.length})</option>
+                  <option value="PENDING">⏳ Pending Confirmation ({transferredLeads.filter(l => l.transfer_status !== 'CONFIRMED').length})</option>
+                  <option value="CONFIRMED">✓ Confirmed in S01 ({transferredLeads.filter(l => l.transfer_status === 'CONFIRMED').length})</option>
+                </select>
+              </>
+            }
+            moreFilters={
+              <>
+                <select
+                  aria-label="Channel tier filter"
+                  value={sharedStageTierFilter}
+                  onChange={e => { setSharedStageTierFilter(e.target.value); setS00CurrentPage(1); }}
+                  className={`${UFB_SELECT_CLASS} w-full`}
+                >
+                  <option value="ALL">All Channel Tiers</option>
+                  {availableStageTiers.map(tier => (
+                    <option key={tier} value={tier}>{tier}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="State filter"
+                  value={sharedStageStateFilter}
+                  onChange={e => handleSharedStageStateChange(e.target.value)}
+                  className={`${UFB_SELECT_CLASS} w-full`}
+                >
+                  <option value="ALL">All States ({availableReportStates.length})</option>
+                  {availableReportStates.map(st => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="District filter"
+                  value={sharedStageStateFilter === 'ALL' ? 'ALL' : sharedStageDistrictFilter}
+                  onChange={e => { setSharedStageDistrictFilter(e.target.value); setS00CurrentPage(1); }}
+                  disabled={sharedStageStateFilter === 'ALL'}
+                  className={`${UFB_SELECT_CLASS} w-full ${
+                    sharedStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : ''
+                  }`}
+                  title={sharedStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${sharedStageStateFilter}`}
+                >
+                  <option value="ALL">
+                    {sharedStageStateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableStageDistricts.length})`}
+                  </option>
+                  {availableStageDistricts.map(dist => (
+                    <option key={dist} value={dist}>{dist}</option>
+                  ))}
+                </select>
+              </>
+            }
+            actions={
               <button
                 type="button"
                 onClick={refreshTransferredLeads}
                 title="Refresh transferred leads from Lead Data"
-                className="crm-saas-btn-secondary py-2 px-4 bg-surface border border-solid border-line-strong rounded-lg text-ink font-bold cursor-pointer text-[13.5px] inline-flex items-center gap-1.5 transition-colors"
+                className={UFB_BTN_CLASS}
               >
-                <RefreshCw size={15} /> Refresh S00
+                <RefreshCw size={14} /> Refresh
               </button>
-              <button
-                type="button"
-                onClick={startNewPartyWizard}
-                className="py-2 px-5 bg-emerald-600 hover:bg-emerald-700 border-0 rounded-lg text-white font-bold cursor-pointer text-[13.5px] inline-flex items-center gap-1.5 shadow-sm transition-colors"
-              >
-                <Plus size={16} /> + Onboard Direct Partner (Without Lead Handoff)
-              </button>
-
-              {/* Table / Tiles View Toggle beside Onboard Direct Partner */}
-              <TableViewToggle view={s00TableView} onChange={setS00TableView} />
-            </div>
-          </div>
-
-          {/* S00 Search & Status Filter Controls Bar */}
-          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-col sm:flex-row sm:justify-between sm:items-center sm:flex-wrap gap-2">
-            <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-[1_1_300px] sm:max-w-[500px]">
-              <div className="relative w-full">
-                <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  value={s00SearchTerm}
-                  onChange={e => { setS00SearchTerm(e.target.value); setS00CurrentPage(1); }}
-                  placeholder="Search Lead ID, Firm, Contact, Mobile, City, State..."
-                  className="crm-saas-input w-full py-2 pr-2.5 pl-[35px] bg-canvas border border-solid border-line rounded-lg text-ink text-[13px]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 sm:gap-2.5 sm:flex-wrap w-full sm:w-auto">
-              <div className="w-full sm:w-auto min-w-0 sm:min-w-[min(100%,200px)] sm:max-w-[260px]">
-                <UniversalBranchSelect
-                  mode="filter"
-                  value={sharedStageCompanyFilter}
-                  onChange={val => { setSharedStageCompanyFilter(val || 'ALL'); setS00CurrentPage(1); }}
-                  branches={dynamicBranches}
-                  allValue="ALL"
-                  allLabel="All Branches"
-                  title="FILTER BY BRANCH"
-                  triggerStyle={{
-                    minHeight: '34px',
-                    padding: '0.25rem 0.6rem',
-                    borderRadius: '8px'
-                  }}
-                />
-              </div>
-
-              <select
-                value={s00StatusFilter}
-                onChange={e => { setS00StatusFilter(e.target.value); setS00CurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All Status ({transferredLeads.length})</option>
-                <option value="PENDING">⏳ Pending Confirmation ({transferredLeads.filter(l => l.transfer_status !== 'CONFIRMED').length})</option>
-                <option value="CONFIRMED">✓ Confirmed in S01 ({transferredLeads.filter(l => l.transfer_status === 'CONFIRMED').length})</option>
-              </select>
-
-              <select
-                value={sharedStageTierFilter}
-                onChange={e => { setSharedStageTierFilter(e.target.value); setS00CurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All Channel Tiers</option>
-                {availableStageTiers.map(tier => (
-                  <option key={tier} value={tier}>{tier}</option>
-                ))}
-              </select>
-
-              <select
-                value={sharedStageStateFilter}
-                onChange={e => handleSharedStageStateChange(e.target.value)}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All States ({availableReportStates.length})</option>
-                {availableReportStates.map(st => (
-                  <option key={st} value={st}>{st}</option>
-                ))}
-              </select>
-
-              <select
-                value={sharedStageStateFilter === 'ALL' ? 'ALL' : sharedStageDistrictFilter}
-                onChange={e => { setSharedStageDistrictFilter(e.target.value); setS00CurrentPage(1); }}
-                disabled={sharedStageStateFilter === 'ALL'}
-                className={`crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-[13px] ${
-                  sharedStageStateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'
-                }`}
-                title={sharedStageStateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${sharedStageStateFilter}`}
-              >
-                <option value="ALL">
-                  {sharedStageStateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableStageDistricts.length})`}
-                </option>
-                {availableStageDistricts.map(dist => (
-                  <option key={dist} value={dist}>{dist}</option>
-                ))}
-              </select>
-
-              {(s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setS00SearchTerm('');
-                    setS00StatusFilter('ALL');
-                    setSharedStageCompanyFilter('ALL');
-                    setSharedStageTierFilter('ALL');
-                    setSharedStageStateFilter('ALL');
-                    setSharedStageDistrictFilter('ALL');
-                    setS00CurrentPage(1);
-                  }}
-                  className="w-fit sm:w-auto py-[6px] sm:py-[7px] px-3 bg-transparent hover:bg-raised border border-solid border-line rounded-[7px] text-muted hover:text-ink text-xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <RotateCcw size={13} /> Reset
-                </button>
-              )}
-            </div>
-          </div>
+            }
+            mobileMoreItems={[
+              { key: 'refresh_s00', label: 'Refresh S00', icon: RefreshCw, onClick: refreshTransferredLeads },
+            ]}
+            viewToggle={<TableViewToggle view={s00TableView} onChange={setS00TableView} />}
+            primaryAction={{
+              label: 'Onboard Direct Partner',
+              mobileLabel: 'Onboard',
+              icon: Plus,
+              onClick: startNewPartyWizard,
+              className: 'bg-emerald-600 hover:bg-emerald-700',
+            }}
+          />
 
           <div className={styles.tableCard}>
-            <PartyTable id="Party/PartyMasterModule-2" widths={{ code: 140, company: 145, firm: 205, person: 160, location: 155, transferred: 145, status: 125, action: 122 }} view={s00TableView}>
-              {grid => <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth }} className="border-collapse text-left text-[13.5px]">
+            <PartyTable id="Party/PartyMasterModule-2" widths={{ code: 176, company: 112, firm: 220, person: 185, location: 165, transferred: 145, status: 155, action: 144 }} view={s00TableView}>
+              {grid => <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth, tableLayout: 'fixed' }} className="border-collapse text-left text-[13.5px]">
                 {grid.columns}
               <thead className="sticky top-0 z-20 bg-raised">
                 <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
@@ -3306,7 +3332,7 @@ export default function PartyMasterModule({
                     const isConfirmed = lead.transfer_status === 'CONFIRMED';
                     return (
                       <tr key={lead.handoff_id} className="border-0 border-b border-solid border-line hover:bg-raised/60 transition-colors">
-                        <td className="py-3.5 px-4 font-bold text-sky-600 dark:text-sky-400 tabular-nums">
+                        <td className="py-3.5 px-4 font-bold text-sky-600 dark:text-sky-400 tabular-nums whitespace-nowrap">
                           {lead.lead_universal_id || 'LEAD'}
                         </td>
                         <td className="py-3.5 px-4">
@@ -3425,7 +3451,7 @@ export default function PartyMasterModule({
                                 resumeWizard(targetP, 's01');
                                 setIsStageModalOpen(true);
                               }}
-                              className="py-[7px] px-3.5 bg-blue-500/15 hover:bg-blue-500/25 border border-solid border-blue-500 rounded-md text-blue-600 dark:text-blue-400 font-bold text-[12.5px] cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                              className="py-[7px] px-3 bg-blue-500/15 hover:bg-blue-500/25 border border-solid border-blue-500 rounded-md text-blue-600 dark:text-blue-400 font-bold text-[12.5px] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
                             >
                               Open in S01 ➔
                             </button>
@@ -3650,239 +3676,243 @@ export default function PartyMasterModule({
           </div>
 
           {/* ========================================================= */}
-          {/* CONTROLS BAR: SEARCH, EXPORT, COLUMN SELECTOR, FILTERS */}
+          {/* CONTROLS BAR: GLOBAL UNIVERSAL SEARCH, EXPORT, COLUMNS, FILTERS */}
           {/* ========================================================= */}
-          <div className="crm-saas-card px-3 py-2.5 mb-2 flex flex-col gap-2">
-            {/* Top Row: Search and Action Buttons */}
-            <div className="flex flex-wrap gap-2 items-center justify-between">
-              <div className="relative w-full sm:w-auto sm:flex-[1_1_320px] sm:max-w-[480px]">
-                <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={e => { setSearchTerm(e.target.value); setReportCurrentPage(1); }}
-                  placeholder="Search Firm, Legal Name, Code, Mobile, GSTIN, PAN, State, District..."
-                  className="crm-saas-input w-full py-2 pr-2.5 pl-[35px] bg-canvas border border-solid border-line rounded-lg text-ink text-[13.5px]"
-                />
-              </div>
-
-              <div className="flex gap-2 items-center flex-wrap">
-                {/* 22-Column Visibility Selector Dropdown */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowColumnSelector(prev => !prev)}
-                    title="Customize visible report columns"
-                    className={`inline-flex items-center gap-1.5 py-2 px-3.5 border border-solid rounded-lg cursor-pointer font-semibold text-[13px] transition-colors ${
-                      showColumnSelector
-                        ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500'
-                        : 'bg-canvas text-ink border-line hover:bg-raised'
-                    }`}
-                  >
-                    <Filter size={14} /> Columns <span className="tabular-nums">({Object.values(visibleColumns).filter(Boolean).length}/22)</span> <ChevronDown size={14} />
-                  </button>
-
-                  {showColumnSelector && (
-                    <div className="absolute right-0 top-[calc(100%+6px)] bg-surface border-[1.5px] border-solid border-line-strong rounded-xl shadow-2xl px-3 py-2.5 min-w-0 sm:min-w-[min(100%,320px)] w-[min(calc(100vw-24px),380px)] sm:w-auto max-w-[calc(100vw-24px)] sm:max-w-[380px] z-100 flex flex-col gap-2.5">
-                      <div className="flex items-center justify-between border-0 border-b border-solid border-line pb-2">
-                        <span className="text-[12px] font-extrabold text-muted uppercase tracking-wide">
-                          Select Visible Columns
-                        </span>
-                        <div className="flex gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVisibleColumns({
-                                serialNo: true, partyCode: true, firmName: true, legalName: true,
-                                tier: true, company: true, parentFirm: true, constitution: true,
-                                contactPerson: true, mobile: true, email: true, state: true,
-                                district: true, tehsilCity: true, gstin: true, pan: true,
-                                billingRoute: true, securityDeposit: true, productCategory: true,
-                                onboardingStage: true, accountStatus: true, createdDate: true, actions: true
-                              });
-                            }}
-                            className="text-[11px] py-0.5 px-2 rounded bg-blue-500/15 hover:bg-blue-500/25 text-blue-600 dark:text-blue-400 border border-solid border-blue-500/40 cursor-pointer font-bold transition-colors"
-                          >
-                            Show All
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setVisibleColumns({
-                                serialNo: true, partyCode: true, firmName: true, legalName: false,
-                                tier: true, company: true, parentFirm: true, constitution: false,
-                                contactPerson: true, mobile: true, email: false, state: true,
-                                district: true, tehsilCity: false, gstin: true, pan: false,
-                                billingRoute: true, securityDeposit: true, productCategory: true,
-                                onboardingStage: true, accountStatus: true, createdDate: false, actions: true
-                              });
-                            }}
-                            className="text-[11px] py-0.5 px-2 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/40 cursor-pointer font-bold transition-colors"
-                          >
-                            Defaults
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="max-h-[340px] overflow-y-auto flex flex-col gap-1 pr-1">
-                        {[
-                          { key: 'serialNo', label: '# S.No' },
-                          { key: 'partyCode', label: 'Party Universal Code' },
-                          { key: 'firmName', label: 'Firm Name' },
-                          { key: 'legalName', label: 'Legal / Trade Name' },
-                          { key: 'tier', label: 'Party Tier' },
-                          { key: 'company', label: 'Operating Company' },
-                          { key: 'parentFirm', label: 'Parent Distributor / Dealer' },
-                          { key: 'constitution', label: 'Constitution Type' },
-                          { key: 'contactPerson', label: 'Contact Person' },
-                          { key: 'mobile', label: 'Primary Mobile' },
-                          { key: 'email', label: 'Official Business Email' },
-                          { key: 'state', label: 'State' },
-                          { key: 'district', label: 'District' },
-                          { key: 'tehsilCity', label: 'Location Name' },
-                          { key: 'gstin', label: 'GSTIN' },
-                          { key: 'pan', label: 'PAN' },
-                          { key: 'billingRoute', label: 'Billing Route Type' },
-                          { key: 'securityDeposit', label: 'Security Deposit (₹ & Mode)' },
-                          { key: 'productCategory', label: 'Product Category' },
-                          { key: 'onboardingStage', label: 'Onboarding Stage' },
-                          { key: 'accountStatus', label: 'Account Status' },
-                          { key: 'actions', label: 'Action Column' }
-                        ].map(col => (
-                          <label
-                            key={col.key}
-                            className={`flex items-center gap-2 text-[13px] text-ink cursor-pointer py-1 px-1.5 rounded transition-colors hover:bg-raised ${
-                              visibleColumns[col.key] !== false ? 'bg-raised/70' : 'bg-transparent'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={visibleColumns[col.key] !== false}
-                              onChange={e => setVisibleColumns(prev => ({ ...prev, [col.key]: e.target.checked }))}
-                              className="cursor-pointer border border-solid border-line-strong rounded accent-blue-500"
-                            />
-                            <span>{col.label}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+          <UniversalFilterBar
+            searchValue={searchTerm}
+            onSearchChange={val => { setSearchTerm(val); setReportCurrentPage(1); }}
+            searchPlaceholder="Search Firm, Legal Name, Code, Mobile, GSTIN, PAN, State, District..."
+            searchAriaLabel="Search party report"
+            filterSheetTitle="Party Report Filters"
+            moreMenuTitle="Report Actions"
+            activeFilterCount={activeReportFilterCount}
+            onReset={handleResetFilters}
+            showResetAlways={true}
+            resetLabel="Clear Filters"
+            filters={
+              <>
+                <div className="min-w-0 w-full sm:w-auto sm:min-w-[180px]">
+                  <UniversalBranchSelect
+                    mode="filter"
+                    compact
+                    value={companyFilter}
+                    onChange={val => { setCompanyFilter(val); setReportCurrentPage(1); }}
+                    branches={scopedCompanyOptions}
+                    allValue="ALL"
+                    allLabel={effectiveBranchAccess.isAllBranches ? 'All Companies' : 'All Assigned Branches'}
+                    hideAllOption={!(effectiveBranchAccess.isAllBranches || scopedCompanyOptions.length > 1)}
+                    title="BRANCH / COMPANY FILTER"
+                    portalZIndex={110050}
+                  />
                 </div>
+
+                <select
+                  aria-label="Party tier filter"
+                  value={typeFilter}
+                  onChange={e => { setTypeFilter(e.target.value); setReportCurrentPage(1); }}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All Party Tiers</option>
+                  <option value="Distributor">Level 1: Distributor</option>
+                  <option value="Dealer">Level 2: Dealer</option>
+                  <option value="Sub-Dealer">Level 3: Sub-Dealer</option>
+                </select>
+
+                <select
+                  aria-label="State filter"
+                  value={stateFilter}
+                  onChange={e => { setStateFilter(e.target.value); setReportCurrentPage(1); }}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All States ({availableReportStates.length})</option>
+                  {availableReportStates.map(st => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+              </>
+            }
+            moreFilters={
+              <>
+                <select
+                  aria-label="Billing route filter"
+                  value={billingFilter}
+                  onChange={e => { setBillingFilter(e.target.value); setReportCurrentPage(1); }}
+                  className={`${UFB_SELECT_CLASS} w-full`}
+                >
+                  <option value="ALL">All Billing Routes</option>
+                  <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
+                  <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
+                  <option value="DEALER_BILLED">Dealer Billed</option>
+                </select>
+
+                <select
+                  aria-label="Onboarding stage filter"
+                  value={stageFilter}
+                  onChange={e => { setStageFilter(e.target.value); setReportCurrentPage(1); }}
+                  className={`${UFB_SELECT_CLASS} w-full`}
+                >
+                  <option value="ALL">All Stages (S01 - S08)</option>
+                  <option value="S01">Stage S01: Profile / Creation</option>
+                  <option value="S02">Stage S02: Distributor Hub</option>
+                  <option value="S03">Stage S03: Dealer Parent Link</option>
+                  <option value="S04">Stage S04: Sub-Dealer Parent Link</option>
+                  <option value="S05">Stage S05: Commercial &amp; Billing</option>
+                  <option value="S06">Stage S06: Products &amp; Territory</option>
+                  <option value="S07">Stage S07: Team Mapping</option>
+                  <option value="S08">Stage S08: Final Activation</option>
+                </select>
+
+                <select
+                  aria-label="Account status filter"
+                  value={statusFilter}
+                  onChange={e => { setStatusFilter(e.target.value); setReportCurrentPage(1); }}
+                  className={`${UFB_SELECT_CLASS} w-full`}
+                >
+                  <option value="ALL">All Onboarded Partners (Excludes S00 Leads)</option>
+                  <option value="Active">Active Partners Only</option>
+                  <option value="Draft">Incomplete / In-Progress (S01-S07)</option>
+                  <option value="S00">S00 Transferred Leads Only</option>
+                  <option value="EVERYTHING">All Records (Including S00 Leads)</option>
+                </select>
+              </>
+            }
+            actions={
+              <>
+                {/* 22-Column Visibility Selector Dropdown */}
+                <button
+                  type="button"
+                  onClick={() => setShowColumnSelector(prev => !prev)}
+                  title="Customize visible report columns"
+                  className={`h-9 inline-flex items-center gap-1.5 px-3 border border-solid rounded-lg cursor-pointer font-semibold text-[13px] transition-colors whitespace-nowrap shrink-0 ${
+                    showColumnSelector
+                      ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500'
+                      : 'bg-canvas text-ink border-line hover:bg-raised'
+                  }`}
+                >
+                  <Filter size={14} /> Columns <span className="tabular-nums">({Object.values(visibleColumns).filter(Boolean).length}/22)</span> <ChevronDown size={14} />
+                </button>
 
                 {/* Export CSV */}
                 <button
                   type="button"
                   onClick={() => exportPartyReportCSV(false)}
                   title="Download all filtered records as CSV / Excel"
-                  className="inline-flex items-center gap-1.5 py-2 px-4 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white border-0 rounded-lg cursor-pointer font-bold text-[13px] shadow-[0_2px_8px_rgba(16,185,129,0.25)] transition-colors"
+                  className="h-9 inline-flex items-center gap-1.5 px-3.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white border-0 rounded-lg cursor-pointer font-bold text-[13px] shadow-[0_2px_8px_rgba(16,185,129,0.25)] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Download size={15} /> Export CSV
                 </button>
+              </>
+            }
+            mobileMoreItems={[
+              {
+                key: 'columns',
+                label: 'Visible Columns',
+                icon: Filter,
+                badge: `${Object.values(visibleColumns).filter(Boolean).length}/22`,
+                onClick: () => setShowColumnSelector(prev => !prev)
+              },
+              {
+                key: 'export_csv',
+                label: 'Export CSV',
+                icon: Download,
+                onClick: () => exportPartyReportCSV(false)
+              }
+            ]}
+            viewToggle={<TableViewToggle view={reportTableView} onChange={setReportTableView} />}
+            modals={showColumnSelector && (
+              <div className="crm-saas-card fixed inset-x-3 bottom-3 md:inset-x-auto md:bottom-auto md:absolute md:right-0 md:top-12 bg-surface border-[1.5px] border-solid border-line-strong rounded-xl shadow-2xl px-3 py-2.5 md:w-[380px] max-h-[70dvh] z-[99990] flex flex-col gap-2.5 overflow-hidden">
+                <div className="flex items-center justify-between border-0 border-b border-solid border-line pb-2 shrink-0">
+                  <span className="text-[12px] font-extrabold text-muted uppercase tracking-wide">
+                    Select Visible Columns
+                  </span>
+                  <div className="flex gap-1.5 items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVisibleColumns({
+                          serialNo: true, partyCode: true, firmName: true, legalName: true,
+                          tier: true, company: true, parentFirm: true, constitution: true,
+                          contactPerson: true, mobile: true, email: true, state: true,
+                          district: true, tehsilCity: true, gstin: true, pan: true,
+                          billingRoute: true, securityDeposit: true, productCategory: true,
+                          onboardingStage: true, accountStatus: true, createdDate: true, actions: true
+                        });
+                      }}
+                      className="text-[11px] py-0.5 px-2 rounded bg-blue-500/15 hover:bg-blue-500/25 text-blue-600 dark:text-blue-400 border border-solid border-blue-500/40 cursor-pointer font-bold transition-colors"
+                    >
+                      Show All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVisibleColumns({
+                          serialNo: true, partyCode: true, firmName: true, legalName: false,
+                          tier: true, company: true, parentFirm: true, constitution: false,
+                          contactPerson: true, mobile: true, email: false, state: true,
+                          district: true, tehsilCity: false, gstin: true, pan: false,
+                          billingRoute: true, securityDeposit: true, productCategory: true,
+                          onboardingStage: true, accountStatus: true, createdDate: false, actions: true
+                        });
+                      }}
+                      className="text-[11px] py-0.5 px-2 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-solid border-emerald-500/40 cursor-pointer font-bold transition-colors"
+                    >
+                      Defaults
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowColumnSelector(false)}
+                      aria-label="Close column selector"
+                      className="w-6 h-6 rounded border-0 bg-transparent text-muted hover:text-ink inline-flex items-center justify-center cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
 
-                {/* Table / Tiles View Toggle beside Export CSV */}
-                <TableViewToggle view={reportTableView} onChange={setReportTableView} />
-
-                {/* Clear Filters Button */}
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  title="Clear all active filters"
-                  className={`inline-flex items-center gap-1.5 py-2 px-3.5 border border-solid rounded-lg cursor-pointer font-bold text-[13px] transition-colors ${
-                    activeReportFilterCount > 0
-                      ? 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40 hover:bg-red-500/25'
-                      : 'bg-transparent text-muted border-line hover:bg-raised hover:text-ink'
-                  }`}
-                >
-                  <RotateCcw size={14} /> Clear Filters {activeReportFilterCount > 0 ? <span className="tabular-nums">({activeReportFilterCount})</span> : ''}
-                </button>
+                <div className="max-h-[340px] overflow-y-auto flex flex-col gap-1 pr-1 flex-1 min-h-0">
+                  {[
+                    { key: 'serialNo', label: '# S.No' },
+                    { key: 'partyCode', label: 'Party Universal Code' },
+                    { key: 'firmName', label: 'Firm Name' },
+                    { key: 'legalName', label: 'Legal / Trade Name' },
+                    { key: 'tier', label: 'Party Tier' },
+                    { key: 'company', label: 'Operating Company' },
+                    { key: 'parentFirm', label: 'Parent Distributor / Dealer' },
+                    { key: 'constitution', label: 'Constitution Type' },
+                    { key: 'contactPerson', label: 'Contact Person' },
+                    { key: 'mobile', label: 'Primary Mobile' },
+                    { key: 'email', label: 'Official Business Email' },
+                    { key: 'state', label: 'State' },
+                    { key: 'district', label: 'District' },
+                    { key: 'tehsilCity', label: 'Location Name' },
+                    { key: 'gstin', label: 'GSTIN' },
+                    { key: 'pan', label: 'PAN' },
+                    { key: 'billingRoute', label: 'Billing Route Type' },
+                    { key: 'securityDeposit', label: 'Security Deposit (₹ & Mode)' },
+                    { key: 'productCategory', label: 'Product Category' },
+                    { key: 'onboardingStage', label: 'Onboarding Stage' },
+                    { key: 'accountStatus', label: 'Account Status' },
+                    { key: 'actions', label: 'Action Column' }
+                  ].map(col => (
+                    <label
+                      key={col.key}
+                      className={`flex items-center gap-2 text-[13px] text-ink cursor-pointer py-1 px-1.5 rounded transition-colors hover:bg-raised ${
+                        visibleColumns[col.key] !== false ? 'bg-raised/70' : 'bg-transparent'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={visibleColumns[col.key] !== false}
+                        onChange={e => setVisibleColumns(prev => ({ ...prev, [col.key]: e.target.checked }))}
+                        className="cursor-pointer border border-solid border-line-strong rounded accent-blue-500"
+                      />
+                      <span>{col.label}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            {/* Bottom Row: Filters Grid */}
-            <div className="grid grid-cols-1 sm:flex gap-2 sm:gap-2.5 sm:flex-wrap sm:items-center">
-              {/* Company Filter */}
-              <div className="min-w-0 w-full sm:w-auto sm:min-w-[175px]">
-                <UniversalBranchSelect
-                  mode="filter"
-                  compact
-                  value={companyFilter}
-                  onChange={val => { setCompanyFilter(val); setReportCurrentPage(1); }}
-                  branches={scopedCompanyOptions}
-                  allValue="ALL"
-                  allLabel={effectiveBranchAccess.isAllBranches ? 'All Companies' : 'All Assigned Branches'}
-                  hideAllOption={!(effectiveBranchAccess.isAllBranches || scopedCompanyOptions.length > 1)}
-                  title="BRANCH / COMPANY FILTER"
-                  portalZIndex={110050}
-                />
-              </div>
-
-              {/* Tier Filter */}
-              <select
-                value={typeFilter}
-                onChange={e => { setTypeFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All Party Tiers</option>
-                <option value="Distributor">Level 1: Distributor</option>
-                <option value="Dealer">Level 2: Dealer</option>
-                <option value="Sub-Dealer">Level 3: Sub-Dealer</option>
-              </select>
-
-              {/* State Filter */}
-              <select
-                value={stateFilter}
-                onChange={e => { setStateFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All States ({availableReportStates.length})</option>
-                {availableReportStates.map(st => (
-                  <option key={st} value={st}>{st}</option>
-                ))}
-              </select>
-
-              {/* Billing Filter */}
-              <select
-                value={billingFilter}
-                onChange={e => { setBillingFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All Billing Routes</option>
-                <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
-                <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
-                <option value="DEALER_BILLED">Dealer Billed</option>
-              </select>
-
-              {/* Stage Filter */}
-              <select
-                value={stageFilter}
-                onChange={e => { setStageFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All Stages (S01 - S08)</option>
-                <option value="S01">Stage S01: Profile / Creation</option>
-                <option value="S02">Stage S02: Distributor Hub</option>
-                <option value="S03">Stage S03: Dealer Parent Link</option>
-                <option value="S04">Stage S04: Sub-Dealer Parent Link</option>
-                <option value="S05">Stage S05: Commercial &amp; Billing</option>
-                <option value="S06">Stage S06: Products &amp; Territory</option>
-                <option value="S07">Stage S07: Team Mapping</option>
-                <option value="S08">Stage S08: Final Activation</option>
-              </select>
-
-              {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={e => { setStatusFilter(e.target.value); setReportCurrentPage(1); }}
-                className="crm-saas-input w-full sm:w-auto py-2 px-3 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] cursor-pointer"
-              >
-                <option value="ALL">All Onboarded Partners (Excludes S00 Leads)</option>
-                <option value="Active">Active Partners Only</option>
-                <option value="Draft">Incomplete / In-Progress (S01-S07)</option>
-                <option value="S00">S00 Transferred Leads Only</option>
-                <option value="EVERYTHING">All Records (Including S00 Leads)</option>
-              </select>
-            </div>
-          </div>
+            )}
+          />
 
           {/* ========================================================= */}
           {/* DISCRETE INDIVIDUAL COLUMN ENTERPRISE REPORT TABLE */}
@@ -4478,25 +4508,6 @@ export default function PartyMasterModule({
               })
             )}
           </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* TAB: END CUSTOMER MASTER DIRECTORY */}
-      {/* ========================================================= */}
-      {activeTab === 'end_customers' && (
-        <div className={styles.customers}>
-          <EndCustomerMasterModule
-            tenantId={tenantId}
-            userCompany={userCompany}
-            userRole={userRole}
-            userName={userName}
-            onNavigateToComplaints={(cust) => {
-              if (onNavigateToChannelOps) {
-                onNavigateToChannelOps('complaints');
-              }
-            }}
-          />
         </div>
       )}
 

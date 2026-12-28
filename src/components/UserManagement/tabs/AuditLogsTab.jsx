@@ -3,6 +3,7 @@
 import MobileTableView, { useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import DateRangePicker from '@/components/common/DateRangePicker';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Clock, Search, ShieldCheck, Globe, Monitor, Smartphone, Cpu, AlertCircle, X, CheckCircle2, RotateCcw, Eye, Copy, Check } from 'lucide-react';
 import { getAuditLogs } from '@/app/actions/audit';
@@ -333,150 +334,121 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
           </div>
         </div>
 
-        {/* Bottom Filter Bar (Left -> Right): Search -> Date -> Branch -> Module -> Platform | Reset */}
-        <div className="px-2.5 py-2 md:px-3 bg-canvas/40 flex items-center gap-2 flex-wrap rounded-b-2xl">
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-1.5 m-0 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[320px]">
-            <div className="relative flex-1 min-w-0">
-              <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search user, action, target, IP..."
-                className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-surface pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
+        {/* Global Universal Search & Filter Bar */}
+        <UniversalFilterBar
+          variant="embedded"
+          className="bg-canvas/40 rounded-b-2xl"
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search user, action, target, IP..."
+          searchAriaLabel="Search audit logs"
+          filterSheetTitle="Audit Log Filters"
+          activeFilterCount={
+            (selectedBranch !== 'All' ? 1 : 0) +
+            (userFilter !== 'all' ? 1 : 0) +
+            (moduleFilter !== 'all' ? 1 : 0) +
+            (platformFilter !== 'all' ? 1 : 0)
+          }
+          onReset={handleResetFilters}
+          showResetAlways={hasActiveFilters}
+          filters={
+            <>
+              <button
+                type="button"
+                data-flat="true"
+                onClick={handleSearchSubmit}
+                className="crm-saas-btn-primary h-9 px-3 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-xs cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                Search
+              </button>
+
+              <DateRangePicker
+                preset={datePreset}
+                startDate={dateFrom}
+                endDate={dateTo}
+                allowAllTime={true}
+                title="Filter Audit Logs by Date"
+                onChange={({ preset, startDate, endDate }) => {
+                  setDatePreset(preset);
+                  setDateFrom(startDate);
+                  setDateTo(endDate);
+                  setCurrentPage(1);
+                }}
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  data-flat="true"
-                  onClick={() => {
-                    setSearchQuery('');
-                    if (currentPage === 1) fetchLogs(1, '');
-                    else setCurrentPage(1);
+
+              <div className="w-full sm:w-[170px] min-w-0">
+                <UniversalBranchSelect
+                  mode="filter"
+                  valueField="name"
+                  compact
+                  value={selectedBranch}
+                  onChange={val => {
+                    setSelectedBranch(val);
+                    setCurrentPage(1);
                   }}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 flex items-center"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </div>
+                  branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
+                  allValue="All"
+                  allLabel="All Branches"
+                  title="FILTER BY BRANCH"
+                  portalZIndex={110050}
+                />
+              </div>
+            </>
+          }
+          moreFilters={
+            <>
+              <select
+                value={userFilter}
+                onChange={e => {
+                  setUserFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter Audit Logs by User"
+                title="Filter by User"
+                className={`${UFB_SELECT_CLASS} w-full ${userFilter !== 'all' ? 'border-accent bg-accent/12 text-accent font-semibold' : ''}`}
+              >
+                <option value="all">All Users</option>
+                {userFilterOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
 
-            <button
-              type="submit"
-              data-flat="true"
-              className="crm-saas-btn-primary h-8 px-2.5 border-0 text-[var(--crm-theme-on-accent,#ffffff)] text-[12px] cursor-pointer shrink-0"
-            >
-              Search
-            </button>
-          </form>
+              <select
+                value={moduleFilter}
+                onChange={e => {
+                  setModuleFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter Audit Logs by Module"
+                title="Filter by Module"
+                className={`${UFB_SELECT_CLASS} w-full ${moduleFilter !== 'all' ? 'border-accent bg-accent/12 text-accent font-semibold' : ''}`}
+              >
+                {AUDIT_MODULE_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
 
-          <DateRangePicker
-            preset={datePreset}
-            startDate={dateFrom}
-            endDate={dateTo}
-            allowAllTime={true}
-            title="Filter Audit Logs by Date"
-            onChange={({ preset, startDate, endDate }) => {
-              setDatePreset(preset);
-              setDateFrom(startDate);
-              setDateTo(endDate);
-              setCurrentPage(1);
-            }}
-          />
-
-          <div className="w-full sm:w-[170px] min-w-0">
-            <UniversalBranchSelect
-              mode="filter"
-              valueField="name"
-              compact
-              value={selectedBranch}
-              onChange={val => {
-                setSelectedBranch(val);
-                setCurrentPage(1);
-              }}
-              branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
-              allValue="All"
-              allLabel="All Branches"
-              title="FILTER BY BRANCH"
-              portalZIndex={110050}
-            />
-          </div>
-
-          <select
-            value={userFilter}
-            onChange={e => {
-              setUserFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Filter Audit Logs by User"
-            title="Filter by User"
-            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[195px] min-w-0 ${
-              userFilter !== 'all'
-                ? 'border-accent bg-accent/12 text-accent'
-                : 'border-line bg-surface text-ink'
-            }`}
-          >
-            <option value="all">All Users</option>
-            {userFilterOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-
-          <select
-            value={moduleFilter}
-            onChange={e => {
-              setModuleFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Filter Audit Logs by Module"
-            title="Filter by Module"
-            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[165px] min-w-0 ${
-              moduleFilter !== 'all'
-                ? 'border-accent bg-accent/12 text-accent'
-                : 'border-line bg-surface text-ink'
-            }`}
-          >
-            {AUDIT_MODULE_OPTIONS.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-
-          <select
-            value={platformFilter}
-            onChange={e => {
-              setPlatformFilter(e.target.value);
-              setCurrentPage(1);
-            }}
-            aria-label="Filter Audit Logs by Platform"
-            title="Filter by Platform"
-            className={`h-8 py-0 px-2.5 rounded-lg border border-solid text-[13px] md:text-[12px] font-semibold cursor-pointer outline-none transition w-full sm:w-auto sm:max-w-[145px] min-w-0 ${
-              platformFilter !== 'all'
-                ? 'border-accent bg-accent/12 text-accent'
-                : 'border-line bg-surface text-ink'
-            }`}
-          >
-            <option value="all">All Platforms</option>
-            <option value="Web App">Web App</option>
-            <option value="Windows App">Windows App</option>
-            <option value="Android App">Android App</option>
-            <option value="iOS App">iOS App</option>
-            <option value="System">System</option>
-            <option value="Legacy / N/A">Legacy / N/A</option>
-          </select>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              data-flat="true"
-              onClick={handleResetFilters}
-              className="h-8 sm:ml-auto inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/45 bg-red-500/12 px-2.5 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition shrink-0"
-            >
-              <RotateCcw size={12} />
-              <span>Reset</span>
-            </button>
-          )}
-        </div>
+              <select
+                value={platformFilter}
+                onChange={e => {
+                  setPlatformFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter Audit Logs by Platform"
+                title="Filter by Platform"
+                className={`${UFB_SELECT_CLASS} w-full ${platformFilter !== 'all' ? 'border-accent bg-accent/12 text-accent font-semibold' : ''}`}
+              >
+                <option value="all">All Platforms</option>
+                <option value="Web App">Web App</option>
+                <option value="Windows App">Windows App</option>
+                <option value="Android App">Android App</option>
+                <option value="iOS App">iOS App</option>
+                <option value="System">System</option>
+                <option value="Legacy / N/A">Legacy / N/A</option>
+              </select>
+            </>
+          }
+        />
       </div>
 
       {loadError && (

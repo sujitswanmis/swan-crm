@@ -1,3 +1,5 @@
+import * as integrations from '../src/config/integrationsConfig.js';
+import * as logs from '../src/config/whatsappMessageLogsConfig.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,6 +29,8 @@ async function loadModuleCatalog() {
     exports: loaded.exports,
     require: name => {
       if (name === 'react') return { createElement: () => null };
+      if (name === './integrationsConfig') return integrations;
+      if (name === './whatsappMessageLogsConfig.js') return logs;
       if (name === 'lucide-react') return new Proxy({}, { get: () => Icon });
       throw new Error(`Unexpected catalog dependency: ${name}`);
     }
@@ -95,6 +99,7 @@ async function actionsFor(overrides = {}) {
     exports: loaded.exports,
     require: name => {
       if (name === '@/utils/supabase/server') return { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: actorId, email: state.actor.email } }, error: null }) } }) };
+      if (name === '@/lib/saasSeatLimits') return { assertTenantModuleSeatsAvailable: async () => {} };
       if (name === '@/utils/supabase/adminClient') return { getAdminClient: () => db };
       if (name === '@/config/modulesConfig') return { MODULES_CONFIG: [
         { id: 'leads', subItems: [{ id: 'lead_dashboard' }, { id: '01 - New Stage' }] },
@@ -174,7 +179,7 @@ test('Add Role catalog lists live tabs and marks restricted pages', async () => 
     ['calladmin', ['agents', 'endpoints', 'telephony', 'calllogs', 'monitor', 'settings']],
     ['whatsapp_official', ['templates', 'automations', 'catalog', 'allocations', 'settings']],
     ['email_config', ['smtp', 'templates', 'automations', 'test', 'logs']],
-    ['settings', ['business', 'crm', 'fields', 'notifications', 'departments', 'targets', 'data', 'media']]
+    ['settings', ['business', 'crm', 'products', 'subscription_billing', 'notifications', 'departments', 'targets', 'data', 'media']]
   ]) {
     for (const tabId of expected) assert.equal(ids(byId[moduleId]).has(tabId), true, `${moduleId} is missing ${tabId}`);
   }

@@ -11,6 +11,7 @@ import Papa from 'papaparse';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
 import { formatBranchStandard } from '@/utils/branchAccess';
@@ -216,9 +217,17 @@ export default function SalesTargetLocationsModule({
     return '00000000-0000-0000-0000-000000000001';
   }, [tenantId, userCompany]);
 
+  const [branchOverride, setBranchOverride] = useState({ base: adminCompanyFilter, value: null });
+  const branchFilter =
+    branchOverride.base === adminCompanyFilter && branchOverride.value !== null
+      ? branchOverride.value
+      : (adminCompanyFilter || 'All');
+  const setBranchFilter = (nextVal) =>
+    setBranchOverride({ base: adminCompanyFilter, value: nextVal || 'All' });
+
   const scopeKey = useMemo(
-    () => buildSalesTargetScopeKey(effectiveTenantId, adminCompanyFilter || 'All'),
-    [effectiveTenantId, adminCompanyFilter]
+    () => buildSalesTargetScopeKey(effectiveTenantId, branchFilter || 'All'),
+    [effectiveTenantId, branchFilter]
   );
 
   // 0ms Initial Hydration from LocalDB snapshot
@@ -338,19 +347,19 @@ export default function SalesTargetLocationsModule({
       const [locRes, assignRes, targetRes] = await Promise.all([
         getSalesTargetLocations({
           tenantId: effectiveTenantId,
-          branchCode: adminCompanyFilter || 'All',
+          branchCode: branchFilter || 'All',
           includeInactive: true,
           since: forceFull ? null : localSnap?.lastSyncLocationsAt || null
         }),
         getSalesLocationAssignments({
           tenantId: effectiveTenantId,
-          branchCode: adminCompanyFilter || 'All',
+          branchCode: branchFilter || 'All',
           includeInactive: true,
           since: forceFull ? null : localSnap?.lastSyncAssignmentsAt || null
         }),
         getSalespersonAreaTargets({
           tenantId: effectiveTenantId,
-          branchCode: adminCompanyFilter || 'All',
+          branchCode: branchFilter || 'All',
           since: forceFull ? null : localSnap?.lastSyncTargetsAt || null
         })
       ]);
@@ -389,13 +398,13 @@ export default function SalesTargetLocationsModule({
     } finally {
       setSyncing(false);
     }
-  }, [scopeKey, effectiveTenantId, adminCompanyFilter]);
+  }, [scopeKey, effectiveTenantId, branchFilter]);
 
   const loadDashboardMetrics = useCallback(async () => {
     try {
       const res = await getSalesTargetDashboardMetrics({
         tenantId: effectiveTenantId,
-        branchCode: adminCompanyFilter || 'All',
+        branchCode: branchFilter || 'All',
         periodType,
         periodValue,
         employeeId: employeeFilter,
@@ -411,7 +420,7 @@ export default function SalesTargetLocationsModule({
     } catch (err) {
       console.error('Dashboard metrics error:', err);
     }
-  }, [effectiveTenantId, adminCompanyFilter, periodType, periodValue, employeeFilter, locationFilter]);
+  }, [effectiveTenantId, branchFilter, periodType, periodValue, employeeFilter, locationFilter]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -518,7 +527,7 @@ export default function SalesTargetLocationsModule({
         ownership_type: assignForm.ownership_type,
         effective_from: assignForm.effective_from,
         effective_to: assignForm.effective_to || null,
-        branch_code: adminCompanyFilter === 'All' ? null : adminCompanyFilter,
+        branch_code: branchFilter === 'All' ? null : branchFilter,
         update_existing: assignUpdateExisting
       }, effectiveTenantId);
 
@@ -571,7 +580,7 @@ export default function SalesTargetLocationsModule({
     const payload = {
       ...targetForm,
       employee_name: emp?.emp_name || emp?.email || '',
-      branch_code: adminCompanyFilter === 'All' ? null : adminCompanyFilter
+      branch_code: branchFilter === 'All' ? null : branchFilter
     };
     try {
       const res = await upsertSalespersonAreaTarget(payload, effectiveTenantId, userId);
@@ -594,7 +603,7 @@ export default function SalesTargetLocationsModule({
     setShowBackfillModal(true);
     setBackfillPreview(null);
     try {
-      const res = await previewExistingCityBackfill({ tenantId: effectiveTenantId, branchCode: adminCompanyFilter || 'All' });
+      const res = await previewExistingCityBackfill({ tenantId: effectiveTenantId, branchCode: branchFilter || 'All' });
       setBackfillPreview(res);
     } catch (err) {
       notify(err.message, 'error');
@@ -604,7 +613,7 @@ export default function SalesTargetLocationsModule({
   const handleExecuteBackfill = async () => {
     setBackfillRunning(true);
     try {
-      const res = await executeExistingCityBackfill({ tenantId: effectiveTenantId, branchCode: adminCompanyFilter || 'All', userId });
+      const res = await executeExistingCityBackfill({ tenantId: effectiveTenantId, branchCode: branchFilter || 'All', userId });
       setShowBackfillModal(false);
       await syncAllData(true);
       emitSalesTargetLocationsUpdated();
@@ -629,8 +638,8 @@ export default function SalesTargetLocationsModule({
       if (kind === 'locations') {
         const headers = ['Location Name', 'State', 'District', 'Tehsil', 'Zone', 'PIN Codes', 'Operating Branch'];
         sheet.addRow(headers);
-        sheet.addRow(['Khanna', 'Punjab', 'Ludhiana', 'Khanna', 'North Zone', '141401, 141402', adminCompanyFilter !== 'All' ? adminCompanyFilter : '']);
-        sheet.addRow(['Jagraon', 'Punjab', 'Ludhiana', 'Jagraon', 'North Zone', '142026', adminCompanyFilter !== 'All' ? adminCompanyFilter : '']);
+        sheet.addRow(['Khanna', 'Punjab', 'Ludhiana', 'Khanna', 'North Zone', '141401, 141402', branchFilter !== 'All' ? branchFilter : '']);
+        sheet.addRow(['Jagraon', 'Punjab', 'Ludhiana', 'Jagraon', 'North Zone', '142026', branchFilter !== 'All' ? branchFilter : '']);
 
         INDIAN_STATES.forEach((st, i) => { lookups.getCell(`A${i + 1}`).value = st; });
         wb.definedNames.add(`Lookups!$A$1:$A$${INDIAN_STATES.length}`, 'StatesList');
@@ -965,262 +974,326 @@ export default function SalesTargetLocationsModule({
         </div>
       )}
 
-      {/* Top Header & Sub-Tabs */}
-      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2 bg-surface border border-solid border-line rounded-xl px-2.5 md:px-3 py-2 shadow-xs">
-        <div className="flex gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full w-full md:w-auto md:flex-wrap">
-          {visibleTabs.map(tab => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleSelectTab(tab.id)}
-                className={`shrink-0 whitespace-nowrap px-3 md:px-3.5 py-1.5 md:py-2 rounded-lg border border-solid font-semibold text-[13px] cursor-pointer transition ${
-                  isActive
-                    ? 'border-teal-700 bg-teal-700 text-white shadow-xs'
-                    : 'border-line bg-canvas text-ink hover:border-teal-600/40'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+      {/* Bar 1: Ultra-compact single-line Tabs + Branch/IST Pill + Actions (matched to Complaint Management) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex flex-wrap justify-between items-center gap-2">
+        <div className="flex items-center flex-wrap gap-2 min-w-0 max-w-full">
+          <div className="flex gap-0.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full bg-raised p-[3px] rounded-xl border border-solid border-line">
+            {visibleTabs.map(tab => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg border-0 font-semibold text-xs cursor-pointer transition ${
+                    isActive
+                      ? 'bg-teal-700 text-white shadow-xs'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="min-w-[140px] max-w-[200px] shrink-0">
+            <UniversalBranchSelect
+              mode="filter"
+              allValue="All"
+              allLabel="All Branches"
+              value={branchFilter}
+              onChange={(val) => {
+                setBranchFilter(val || 'All');
+                setCurrentPage(1);
+              }}
+              branches={availableBranches}
+              placeholder="All Branches"
+              triggerStyle={{ padding: '0.25rem 0.55rem', minHeight: '30px', borderRadius: '8px', fontSize: '0.75rem' }}
+            />
+          </div>
+
+          {activeTab === 'dashboard' && periodRange.startDate && (
+            <span
+              className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 text-[11px] font-semibold whitespace-nowrap tabular-nums"
+              title="IST Evaluation Window (Asia/Kolkata)"
+            >
+              {periodRange.startDate} → {periodRange.endDate}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center justify-between md:justify-end gap-2.5 flex-wrap w-full md:w-auto">
-          <span className="text-xs text-muted font-semibold">
-            Branch Scope: {adminCompanyFilter === 'All' ? 'All Branches' : formatBranchStandard(adminCompanyFilter, availableBranches)}
-          </span>
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0 md:ml-auto">
           <button
             type="button"
             onClick={() => { syncAllData(true); if (activeTab === 'dashboard') loadDashboardMetrics(); }}
             disabled={syncing}
-            className="px-3.5 py-2 rounded-lg border border-solid border-line bg-canvas text-ink hover:border-accent/50 cursor-pointer inline-flex items-center gap-1.5 text-[13px] font-semibold transition disabled:opacity-60"
+            className="px-2.5 py-1 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-ink cursor-pointer inline-flex items-center gap-1 text-xs font-semibold transition disabled:opacity-60 whitespace-nowrap"
           >
-            <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+            <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} />
             <span>{syncing ? 'Syncing...' : 'Refresh'}</span>
           </button>
-        </div>
-      </div>
 
-      {/* Dashboard Summary KPI Cards */}
-      {activeTab === 'dashboard' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3">
-          {[
-            { label: 'Leads Target vs Achieved', ach: dashboardSummary.totalAchievedLeads, tgt: dashboardSummary.totalTargetLeads, color: '#2563eb' },
-            { label: 'Conversions (Won / Party)', ach: dashboardSummary.totalAchievedConversions, tgt: dashboardSummary.totalTargetConversions, color: '#7c3aed' },
-            { label: 'New Parties Onboarded', ach: dashboardSummary.totalAchievedParties, tgt: dashboardSummary.totalTargetParties, color: '#0f766e' },
-            { label: 'Orders & Sales Value', ach: dashboardSummary.totalAchievedSales, tgt: dashboardSummary.totalTargetSales, color: '#d97706', isCurrency: true }
-          ].map((card, i) => {
-            const pct = card.tgt > 0 ? Math.round((card.ach / card.tgt) * 100) : 0;
-            const fmt = (n) => card.isCurrency ? `₹${Number(n || 0).toLocaleString('en-IN')}` : Number(n || 0).toLocaleString('en-IN');
-            return (
-              <div
-                key={i}
-                style={{ borderTop: `3px solid ${card.color}` }}
-                className="crm-saas-card bg-surface border border-solid border-line rounded-xl px-2.5 py-2.5 md:px-4 md:py-3.5 shadow-xs"
-              >
-                <div className="text-xs text-muted font-semibold">{card.label}</div>
-                <div className="text-sm md:text-lg font-extrabold mt-1 text-ink tabular-nums">
-                  {fmt(card.ach)} <span className="text-xs font-medium text-muted">/ {fmt(card.tgt)}</span>
-                </div>
-                <div style={{ color: card.color }} className="text-xs font-bold mt-1 tabular-nums">{pct}% Achieved</div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+          <TableViewToggle view={tableView} onChange={setTableView} style={{ marginLeft: 0 }} />
 
-      {/* Filter & Action Toolbar */}
-      <div className="crm-saas-card flex flex-wrap justify-between items-center gap-2.5 bg-surface border border-solid border-line rounded-xl px-3 py-2.5 md:px-4 md:py-3">
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="relative w-full sm:w-auto">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search Location Name, Salesperson, District..."
-              className="py-1.5 pr-3 pl-8 rounded-lg border border-solid border-line text-[13px] w-full sm:w-auto min-w-0 sm:min-w-[230px] bg-canvas text-ink outline-none focus:border-accent transition box-border"
-            />
-          </div>
-
-          {(activeTab === 'dashboard' || activeTab === 'targets') && (
-            <>
-              <select
-                value={periodType}
-                onChange={(e) => {
-                  const pt = e.target.value;
-                  setPeriodType(pt);
-                  setPeriodValue(getDefaultPeriodValue(pt));
-                }}
-                className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
-              >
-                <option value="MONTH">Monthly (IST)</option>
-                <option value="QUARTER">Quarterly (IST)</option>
-                <option value="FINANCIAL_YEAR">Financial Year</option>
-              </select>
-
-              {periodType === 'MONTH' && (
-                <input
-                  type="month"
-                  value={periodValue}
-                  onChange={(e) => setPeriodValue(e.target.value)}
-                  className="w-full sm:w-auto px-[0.6rem] py-[0.4rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border tabular-nums"
-                />
-              )}
-              {periodType === 'QUARTER' && (
-                <select
-                  value={periodValue}
-                  onChange={(e) => setPeriodValue(e.target.value)}
-                  className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
-                >
-                  {fyOptions.flatMap(fy => [1, 2, 3, 4].map(q => `${fy}-Q${q}`)).map(qv => (
-                    <option key={qv} value={qv}>{qv}</option>
-                  ))}
-                </select>
-              )}
-              {periodType === 'FINANCIAL_YEAR' && (
-                <select
-                  value={periodValue}
-                  onChange={(e) => setPeriodValue(e.target.value)}
-                  className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
-                >
-                  {fyOptions.map(fy => <option key={fy} value={fy}>{fy}</option>)}
-                </select>
-              )}
-            </>
-          )}
-
-          {(activeTab === 'dashboard' || activeTab === 'assignments' || activeTab === 'targets') && (
-            <select
-              value={employeeFilter}
-              onChange={(e) => setEmployeeFilter(e.target.value)}
-              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
-            >
-              <option value="ALL">All Salespersons</option>
-              {activeSalesMembers.map(m => (
-                <option key={m.user_id || m.id} value={m.user_id || m.id}>{m.emp_name}</option>
-              ))}
-            </select>
-          )}
-
-          {(activeTab === 'dashboard' || activeTab === 'targets') && (
-            <select
-              value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
-              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
-            >
-              <option value="ALL">All Location Names</option>
-              {locations.filter(l => l.status === 'ACTIVE').map(l => (
-                <option key={l.id} value={l.id}>{l.location_name} {l.district_name ? `(${l.district_name})` : ''}</option>
-              ))}
-            </select>
-          )}
-
-          {activeTab === 'locations' && (
-            <select
-              value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
-              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
-            >
-              <option value="ALL">All States</option>
-              {uniqueStates.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          )}
-
-          {(activeTab === 'locations' || activeTab === 'assignments') && (
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full sm:w-auto px-[0.65rem] py-[0.45rem] rounded-[7px] border border-solid border-line bg-canvas text-ink text-[0.83rem] outline-none focus:border-accent transition box-border"
-            >
-              <option value="ACTIVE">Active Only</option>
-              <option value="INACTIVE">Inactive Only</option>
-              <option value="ALL">All Status</option>
-            </select>
-          )}
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-start sm:justify-end sm:ms-auto gap-2 w-full sm:w-auto">
           {activeTab === 'locations' && tabPerms.add && (
-            <>
-              <button
-                type="button"
-                onClick={handleOpenBackfill}
-                className="px-[0.85rem] py-[0.48rem] rounded-lg border border-solid border-[var(--spc-view-info-border,#0284c7)] bg-[var(--spc-view-info-bg,rgba(2,132,199,0.08))] text-[var(--spc-view-info,#0369a1)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-90 transition"
-              >
-                <Sparkles size={14} /> Sync Existing Cities
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowBulkModal('locations'); setBulkRows([]); setBulkFileName(''); }}
-                className="px-[0.85rem] py-[0.48rem] rounded-lg border border-solid border-line bg-raised text-ink font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:border-accent/50 transition"
-              >
-                <Upload size={14} /> Bulk Upload
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLocForm({
-                    id: null, location_name: '', location_code: '', state_name: '', district_name: '',
-                    tehsil_name: '', zone_name: '', pin_codes: '', branch_code: adminCompanyFilter !== 'All' ? adminCompanyFilter : ''
-                  });
-                  setShowLocModal(true);
-                }}
-                className="px-[0.95rem] py-[0.48rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-95 transition"
-              >
-                <Plus size={15} /> Add Location Name
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => {
+                setLocForm({
+                  id: null, location_name: '', location_code: '', state_name: '', district_name: '',
+                  tehsil_name: '', zone_name: '', pin_codes: '', branch_code: branchFilter !== 'All' ? branchFilter : ''
+                });
+                setShowLocModal(true);
+              }}
+              className="border-0 px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white inline-flex items-center gap-1 cursor-pointer text-xs font-semibold shadow-xs transition whitespace-nowrap"
+            >
+              <Plus size={13} />
+              <span>Add Location Name</span>
+            </button>
           )}
-
           {activeTab === 'assignments' && tabPerms.add && (
             <button
               type="button"
               onClick={handleOpenAssignModal}
-              className="px-[0.95rem] py-[0.48rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-95 transition"
+              className="border-0 px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white inline-flex items-center gap-1 cursor-pointer text-xs font-semibold shadow-xs transition whitespace-nowrap"
             >
-              <Plus size={15} /> Assign Salesperson Area
+              <Plus size={13} />
+              <span>Assign Area</span>
             </button>
           )}
-
           {activeTab === 'targets' && tabPerms.add && (
-            <>
+            <button
+              type="button"
+              onClick={() => {
+                setTargetForm({
+                  employee_id: '', location_id: '', period_type: periodType, period_value: periodValue,
+                  target_leads: 0, target_conversions: 0, target_new_parties: 0, target_orders: 0, target_sales_amount: 0, notes: ''
+                });
+                setShowTargetModal(true);
+              }}
+              className="border-0 px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white inline-flex items-center gap-1 cursor-pointer text-xs font-semibold shadow-xs transition whitespace-nowrap"
+            >
+              <Plus size={13} />
+              <span>Set Area Target</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Bar 2: Row 1 (Dashboard only) = Slim inline KPI pills | Row 2 = Embedded UniversalFilterBar */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
+        {activeTab === 'dashboard' && (
+          <div className="flex items-center flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap gap-1.5 text-[12px] md:text-[11.5px] tabular-nums">
+            {[
+              { label: 'Leads', full: 'Leads Target vs Achieved', ach: dashboardSummary.totalAchievedLeads, tgt: dashboardSummary.totalTargetLeads, color: '#2563eb' },
+              { label: 'Conversions', full: 'Conversions (Won / Party)', ach: dashboardSummary.totalAchievedConversions, tgt: dashboardSummary.totalTargetConversions, color: '#7c3aed' },
+              { label: 'New Parties', full: 'New Parties Onboarded', ach: dashboardSummary.totalAchievedParties, tgt: dashboardSummary.totalTargetParties, color: '#0f766e' },
+              { label: 'Sales', full: 'Orders & Sales Value', ach: dashboardSummary.totalAchievedSales, tgt: dashboardSummary.totalTargetSales, color: '#d97706', isCurrency: true }
+            ].map((card, i) => {
+              const pct = card.tgt > 0 ? Math.round((card.ach / card.tgt) * 100) : 0;
+              const fmt = (n) => card.isCurrency ? `₹${Number(n || 0).toLocaleString('en-IN')}` : Number(n || 0).toLocaleString('en-IN');
+              return (
+                <span
+                  key={i}
+                  title={card.full}
+                  style={{
+                    background: `color-mix(in srgb, ${card.color} 10%, var(--spc-view-surface))`,
+                    borderColor: `color-mix(in srgb, ${card.color} 28%, var(--border-light))`,
+                    color: `color-mix(in srgb, ${card.color} 72%, var(--spc-view-text))`
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid font-semibold whitespace-nowrap shrink-0 md:flex-1 justify-center"
+                >
+                  <span>{card.label}:</span>
+                  <strong className="text-ink tabular-nums">{fmt(card.ach)}</strong>
+                  <span className="text-muted font-medium">/ {fmt(card.tgt)}</span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-surface text-[10.5px] font-bold tabular-nums">{pct}%</span>
+                </span>
+              );
+            })}
+          </div>
+        )}
+
+      {/* Global Universal Search & Filter Bar (Embedded) */}
+      <UniversalFilterBar
+        variant="embedded"
+        className={activeTab === 'dashboard' ? 'pt-1 border-0 border-t border-solid border-line' : 'border-0'}
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search Location Name, Salesperson, District..."
+        searchAriaLabel="Search sales target locations"
+        filterSheetTitle="Sales Target Filters"
+        moreMenuTitle="Target Actions"
+        activeFilterCount={
+          ((activeTab === 'dashboard' || activeTab === 'assignments' || activeTab === 'targets') && employeeFilter !== 'ALL' ? 1 : 0) +
+          ((activeTab === 'dashboard' || activeTab === 'targets') && locationFilter !== 'ALL' ? 1 : 0) +
+          (activeTab === 'locations' && stateFilter !== 'ALL' ? 1 : 0) +
+          ((activeTab === 'locations' || activeTab === 'assignments') && statusFilter !== 'ACTIVE' ? 1 : 0)
+        }
+        onReset={() => {
+          setSearchTerm('');
+          if (activeTab === 'dashboard' || activeTab === 'assignments' || activeTab === 'targets') {
+            setEmployeeFilter('ALL');
+          }
+          if (activeTab === 'dashboard' || activeTab === 'targets') {
+            setLocationFilter('ALL');
+          }
+          if (activeTab === 'locations') setStateFilter('ALL');
+          if (activeTab === 'locations' || activeTab === 'assignments') setStatusFilter('ACTIVE');
+        }}
+        filters={
+          <>
+            {(activeTab === 'dashboard' || activeTab === 'targets') && (
+              <>
+                <select
+                  aria-label="Period type"
+                  value={periodType}
+                  onChange={(e) => {
+                    const pt = e.target.value;
+                    setPeriodType(pt);
+                    setPeriodValue(getDefaultPeriodValue(pt));
+                  }}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="MONTH">Monthly (IST)</option>
+                  <option value="QUARTER">Quarterly (IST)</option>
+                  <option value="FINANCIAL_YEAR">Financial Year</option>
+                </select>
+
+                {periodType === 'MONTH' && (
+                  <input
+                    aria-label="Month"
+                    type="month"
+                    value={periodValue}
+                    onChange={(e) => setPeriodValue(e.target.value)}
+                    className={`${UFB_SELECT_CLASS} tabular-nums`}
+                  />
+                )}
+                {periodType === 'QUARTER' && (
+                  <select
+                    aria-label="Quarter"
+                    value={periodValue}
+                    onChange={(e) => setPeriodValue(e.target.value)}
+                    className={UFB_SELECT_CLASS}
+                  >
+                    {fyOptions.flatMap(fy => [1, 2, 3, 4].map(q => `${fy}-Q${q}`)).map(qv => (
+                      <option key={qv} value={qv}>{qv}</option>
+                    ))}
+                  </select>
+                )}
+                {periodType === 'FINANCIAL_YEAR' && (
+                  <select
+                    aria-label="Financial year"
+                    value={periodValue}
+                    onChange={(e) => setPeriodValue(e.target.value)}
+                    className={UFB_SELECT_CLASS}
+                  >
+                    {fyOptions.map(fy => <option key={fy} value={fy}>{fy}</option>)}
+                  </select>
+                )}
+              </>
+            )}
+
+            {(activeTab === 'dashboard' || activeTab === 'assignments' || activeTab === 'targets') && (
+              <select
+                aria-label="Salesperson filter"
+                value={employeeFilter}
+                onChange={(e) => setEmployeeFilter(e.target.value)}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="ALL">All Salespersons</option>
+                {activeSalesMembers.map(m => (
+                  <option key={m.user_id || m.id} value={m.user_id || m.id}>{m.emp_name}</option>
+                ))}
+              </select>
+            )}
+
+            {activeTab === 'locations' && (
+              <select
+                aria-label="State filter"
+                value={stateFilter}
+                onChange={(e) => setStateFilter(e.target.value)}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="ALL">All States</option>
+                {uniqueStates.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            )}
+
+            {(activeTab === 'locations' || activeTab === 'assignments') && (
+              <select
+                aria-label="Status filter"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="ACTIVE">Active Only</option>
+                <option value="INACTIVE">Inactive Only</option>
+                <option value="ALL">All Status</option>
+              </select>
+            )}
+          </>
+        }
+        moreFilters={(activeTab === 'dashboard' || activeTab === 'targets') ? (
+          <select
+            aria-label="Location filter"
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
+            className={`${UFB_SELECT_CLASS} w-full`}
+          >
+            <option value="ALL">All Location Names</option>
+            {locations.filter(l => l.status === 'ACTIVE').map(l => (
+              <option key={l.id} value={l.id}>{l.location_name} {l.district_name ? `(${l.district_name})` : ''}</option>
+            ))}
+          </select>
+        ) : null}
+        actions={
+          <>
+            {activeTab === 'locations' && tabPerms.add && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenBackfill}
+                  className="h-9 px-3 rounded-lg border border-solid border-[var(--spc-view-info-border,#0284c7)] bg-[var(--spc-view-info-bg,rgba(2,132,199,0.08))] text-[var(--spc-view-info,#0369a1)] font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90 transition whitespace-nowrap"
+                >
+                  <Sparkles size={14} /> Sync Existing Cities
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowBulkModal('locations'); setBulkRows([]); setBulkFileName(''); }}
+                  className={UFB_BTN_CLASS}
+                >
+                  <Upload size={14} /> Bulk Upload
+                </button>
+              </>
+            )}
+
+            {activeTab === 'targets' && tabPerms.add && (
               <button
                 type="button"
                 onClick={() => { setShowBulkModal('targets'); setBulkRows([]); setBulkFileName(''); }}
-                className="px-[0.85rem] py-[0.48rem] rounded-lg border border-solid border-line bg-raised text-ink font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:border-accent/50 transition"
+                className={UFB_BTN_CLASS}
               >
                 <Upload size={14} /> Bulk Upload Targets
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTargetForm({
-                    employee_id: '', location_id: '', period_type: periodType, period_value: periodValue,
-                    target_leads: 0, target_conversions: 0, target_new_parties: 0, target_orders: 0, target_sales_amount: 0, notes: ''
-                  });
-                  setShowTargetModal(true);
-                }}
-                className="px-[0.95rem] py-[0.48rem] rounded-lg border-0 bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-95 transition"
-              >
-                <Plus size={15} /> Set Area Target
-              </button>
-            </>
-          )}
-          <TableViewToggle view={tableView} onChange={setTableView} />
-        </div>
+            )}
+          </>
+        }
+        mobileMoreItems={
+          activeTab === 'locations' && tabPerms.add
+            ? [
+                { key: 'sync_cities', label: 'Sync Existing Cities', icon: Sparkles, onClick: handleOpenBackfill },
+                { key: 'bulk_upload', label: 'Bulk Upload', icon: Upload, onClick: () => { setShowBulkModal('locations'); setBulkRows([]); setBulkFileName(''); } }
+              ]
+            : activeTab === 'targets' && tabPerms.add
+              ? [{ key: 'bulk_targets', label: 'Bulk Upload Targets', icon: Upload, onClick: () => { setShowBulkModal('targets'); setBulkRows([]); setBulkFileName(''); } }]
+              : null
+        }
+      />
       </div>
 
       {/* Unified Frozen-Header Resizable Table */}
       <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl overflow-hidden flex flex-col">
-        {activeTab === 'dashboard' && periodRange.startDate && (
-          <div className="px-4 py-[0.45rem] text-xs text-muted border-0 border-b border-solid border-line bg-raised tabular-nums">
-            IST Evaluation Window: <strong className="text-ink">{periodRange.startDate}</strong> to <strong className="text-ink">{periodRange.endDate}</strong> (Asia/Kolkata)
-          </div>
-        )}
 
         <SalesTableViewport>
           <MobileTableView id={tableViewId} view={tableView} hideToggle>

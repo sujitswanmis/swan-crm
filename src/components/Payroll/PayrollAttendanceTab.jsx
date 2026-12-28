@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import MobileTableView from '@/components/common/MobileTableView';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import {
   CalendarCheck,
   CheckCircle2,
@@ -340,30 +341,33 @@ export default function PayrollAttendanceTab({
       {/* SECTION 1: Monthly Matrix with Direct Correction */}
       {viewSection === 'matrix' && (
         <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
-          <div className="flex justify-between items-center mb-2.5 flex-wrap gap-2">
-            <div className="hidden md:block text-xs text-muted">
-              <strong>Tip:</strong> Click any day cell (<code>P / HD / A</code>) to directly correct attendance right here without leaving Payroll.
-            </div>
-            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0">
+          <div className="hidden md:block text-xs text-muted mb-2">
+            <strong>Tip:</strong> Click any day cell (<code>P / HD / A</code>) to directly correct attendance right here without leaving Payroll.
+          </div>
+          <UniversalFilterBar
+            variant="embedded"
+            className="mb-2.5"
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search employee, code, dept..."
+            searchAriaLabel="Search payroll attendance"
+            filterSheetTitle="Attendance Status Filter"
+            activeFilterCount={attendanceFilterMode !== 'ALL' ? 1 : 0}
+            onReset={() => { setSearch(''); setAttendanceFilterMode('ALL'); }}
+            filters={
               <select
                 aria-label="Attendance status filter"
                 value={attendanceFilterMode}
                 onChange={(e) => setAttendanceFilterMode(e.target.value)}
                 title="Filter by Attendance Status: All, Attendance Marked, or Attendance Not Marked"
-                className={`${INPUT_CLS} font-bold w-full sm:w-auto min-w-0 sm:min-w-[220px] max-w-full`}
+                className={`${UFB_SELECT_CLASS} font-bold`}
               >
                 <option value="ALL">📊 Attendance: All Status ({matrixPunchCounts.total})</option>
                 <option value="ACTIVE_PUNCH_ONLY">🟢 Attendance Marked ({matrixPunchCounts.active})</option>
                 <option value="NO_PUNCH_ONLY">⚪ Attendance Not Marked ({matrixPunchCounts.inactive})</option>
               </select>
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search employee, code, dept..."
-                className={`${INPUT_CLS} w-full sm:w-[210px] min-w-0 max-w-full`}
-              />
-            </div>
-          </div>
+            }
+          />
 
           <div className="overflow-x-auto min-w-0">
             <MobileTableView id="Payroll/Attendance-1" hideToggle={false}>

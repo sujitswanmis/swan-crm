@@ -44,7 +44,14 @@ function load(code, dependencies, extra = {}) {
 }
 
 const uiCode = await compile('src/components/FieldForce/FieldExecutiveConsoleUI.jsx');
-const ui = load(uiCode, { react: React, 'lucide-react': icons, './FieldExecutiveConsole.module.css': css });
+const ui = load(uiCode, { react: React, 'lucide-react': icons,
+  '@/components/common/UniversalBranchSelect': () => null,
+  '@/app/actions/tenantBranches': { getTenantBranches: async () => [] },
+  '@/utils/branchAccess': require('../src/utils/branchAccess.js'),
+  '@/utils/endCustomerTransfer': require('../src/utils/endCustomerTransfer.js'),
+  '@/app/actions/partyMaster': {}, '@/app/actions/tenantProducts': {}, '@/app/actions/centralLocationMaster': {},
+  '@/components/common/SearchablePartySelect': () => null, '@/components/SalesTargets/LocationNameSelect': () => null,
+  '@/components/common/SearchableProductSelect': () => null, './FieldExecutiveConsole.module.css': css });
 const actionsCode = await compile('src/app/actions/fieldTasks.js');
 
 test('formatConsoleIdentity deduplicates identical company/user names and builds IST presets safely', () => {
@@ -189,7 +196,7 @@ test('Check-in UI removes 45k+/double-search clutter, shows GPS error state expl
   assert.equal(ui.formatReadableStage('2;01>Contact Stage>Contacted'), 'Contact Stage · Contacted');
 
   const cssSource = fs.readFileSync(new URL('../src/components/FieldForce/FieldExecutiveConsole.module.css', import.meta.url), 'utf8');
-  assert.match(cssSource, /--fe-accent:\s*#2563eb;/);
+  assert.match(cssSource, /--fe-accent:\s*var\(--spc-view-action,\s*#2563eb\);/);
   assert.doesNotMatch(cssSource, /--fe-accent:\s*var\(--accent-color/);
   assert.match(cssSource, /\.console button\[type='button'\]\.primaryAction/);
   assert.match(cssSource, /\.console \.searchField input\[type='text'\]/);

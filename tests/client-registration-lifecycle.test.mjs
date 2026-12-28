@@ -224,7 +224,7 @@ test('history and draft lists remain mutually exclusive after transitions', () =
   assert.equal(lifecycle.mergeRegistrationRows([], [draft], 'submitted').length, 0);
 });
 
-test('all four route IDs match the permission catalog and role defaults', async () => {
+test('four lifecycle route IDs and the separate report match the permission catalog and role defaults', async () => {
   async function load(relative) {
     const moduleRequire = createRequire(new URL(relative, import.meta.url));
     const code = await swc.transform(fs.readFileSync(new URL(relative, import.meta.url), 'utf8'), { filename: relative, jsc: { parser: { syntax: 'ecmascript', jsx: true }, transform: { react: { runtime: 'classic' } } }, module: { type: 'commonjs' } });
@@ -238,7 +238,7 @@ test('all four route IDs match the permission catalog and role defaults', async 
     return loaded.exports;
   }
   const catalog = await load('../src/config/modulesConfig.jsx');
-  assert.deepEqual(copy(catalog.MODULES_CONFIG.find(module => module.id === 'registration').subItems.map(tab => tab.id)), lifecycle.REGISTRATION_TABS.map(tab => tab.id));
+  assert.deepEqual(copy(catalog.MODULES_CONFIG.find(module => module.id === 'registration').subItems.map(tab => tab.id)), [...lifecycle.REGISTRATION_TABS.map(tab => tab.id), 'report']);
   const { ROLE_PRESETS } = await load('../src/components/UserManagement/utils/rolePresets.js');
   for (const preset of ROLE_PRESETS) {
     const admin = ['admin', 'master_admin'].includes(preset.key);

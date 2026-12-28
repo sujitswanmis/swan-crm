@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import React from 'react';
+import { decryptLocalRecord, encryptLocalRecord } from '../src/utils/localDbCrypto.js';
 
 const require = createRequire(import.meta.url);
 const swc = require('next/dist/build/swc');
@@ -141,7 +142,9 @@ function createFakeLeaflet() {
 
 async function setupTrackingHarness({ initialStorageEntries = {}, attachLeafletOnStart = true, presentation = 'legacy', routeByDate = false, oneWay = false } = {}) {
   const matcherLoaded = loadExports(matcherCode, {});
-  const rangeLoaded = loadExports(rangeCode, {});
+  const rangeLoaded = loadExports(rangeCode, {
+    '../../utils/localDbCrypto.js': { decryptLocalRecord, encryptLocalRecord },
+  });
   const matcherMod = matcherLoaded.exports;
   const { L } = createFakeLeaflet();
   const states = [];
@@ -290,6 +293,7 @@ async function setupTrackingHarness({ initialStorageEntries = {}, attachLeafletO
     },
     '@/components/common/StandardTablePagination': () => null,
     '@/components/FieldForce/LiveFleetTrackingTab': { __esModule: true, default: () => null, resolveDisplayBranchName: row => row.branch_name },
+    '@/components/FieldForce/FieldComplianceReportTab': { __esModule: true, default: () => null },
     '@/components/FieldForce/FieldTrackingDashboardUI': Object.fromEntries(['TrackingHeader', 'TrackingSummary', 'TrackingActivityPanel', 'TrackingPositionInfo', 'TrackingMapToolbar', 'TrackingRouteDock', 'TrackingPlaybackControls', 'TrackingRangeOverview'].map(name => [name, name])),
     '@/components/FieldForce/LiveTrackingDashboard.module.css': {},
     '@/components/FieldForce/trackingDateRanges': rangeLoaded.exports,

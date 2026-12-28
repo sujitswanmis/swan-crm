@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import * as icons from 'lucide-react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {compile,load,source,TENANT,ACTOR,OTHER} from './saas-access.test.mjs';
 import * as config from '../src/config/saasPlanCatalog.js';
@@ -20,7 +21,9 @@ const deps={
   '@/utils/permissionUtils':permission,'@/utils/saasEntitlements':{PROCESS_TO_TABS_MAP:{},isFeatureEntitled:()=>false},
 };
 const component=async name=>load(await compile('src/components/SaaS/'+name+'.jsx'),deps);
+const resize=load(await compile('src/utils/tableColumnResize.js'),{react:React});
 const matrix=await load(await compile('src/components/SaaS/SaasPlanMatrix.jsx'),{
+  '@/utils/tableColumnResize':resize,
   react:React,'./SaasPlanMatrix.module.css':{},'@/config/saasPlanCatalog':config,
 });
 deps['./SaasPlanMatrix']=matrix;
@@ -68,6 +71,9 @@ test('eight sections, all tiers, store, draft-only safety and paid licence contr
   for(const c of config.PLAN_CYCLES) if(c.discount>0) assert.ok(compare.includes(c.discount+'% off'));
   const fullMatrix=render(matrix.default,{catalog:{...data.catalog,cycles:config.PLAN_CYCLES,features:config.PLAN_FEATURES},defaultView:'matrix'});
   for(const plan of data.catalog.plans) assert.ok(fullMatrix.includes('Choose '+plan.name));
+  assert.match(fullMatrix,/role="region" aria-label="Compare plans" tabindex="0"/i);
+  assert.equal((fullMatrix.match(/scope="col"/g)||[]).length,data.catalog.plans.length+3);
+  assert.equal((fullMatrix.match(/class="column-resizer/g)||[]).length,data.catalog.plans.length+2);
   assert.match(fullMatrix,/Branch Limit/);
   assert.match(fullMatrix,/Standalone Value/);
   assert.match(fullMatrix,/Differences Only/);
@@ -112,6 +118,70 @@ test('offline queue uses opaque IDs and repeats only after server validation',as
   assert.equal(call.requestId,payload.requestId);
   assert.equal(center.mergeHistory([{request_id:'A',created_at:'1'}],[{request_id:'A',created_at:'2'}]).length,1);
 });
+test('orders and assignments have separate view controls and keep complete printable invoices',()=>{
+  const admin=source('src/components/SaaS/SuperAdminSaasPanel.jsx');
+  const billing=source('src/components/Settings/TenantBillingConfig.jsx');
+  for(const [file,key,state,setter] of [
+    [admin,'SaaS/cashfree-orders','cashfreeView','setCashfreeView'],
+    [billing,'settings_tenant_assigned_users','assignedView','setAssignedView']
+  ]){
+    assert.ok(file.includes('['+state+', '+setter+'] = useTableViewPreference(\''+key+'\')'));
+    assert.ok(file.includes('<TableViewToggle view={'+state+'} onChange={'+setter+"} style={{ display: 'inline-flex' }}"));
+  }
+  assert.match(admin,/<SaasDataTable id="cashfree-orders"[^>]*view=\{cashfreeView\} hideToggle>\s*<table/);
+  assert.match(admin,/<SaasDataTable id="invoice-v2" paginate=\{false\}[^>]*>\s*<table/);
+  const assigned=billing.split('<SettingsGrid id="assigned_users"')[1].split('</SettingsGrid>')[0];
+  assert.match(assigned,/rows=\{filteredAssigned\} filters=\{\[moduleUserSearch, moduleRoleFilter\]\}/);
+  assert.match(assigned,/<MobileTableView id="settings_tenant_assigned_users" view=\{assignedView\} hideToggle>\s*<table/);
+  const print=billing.split('<SettingsGrid id="invoice_items"')[1].split('</SettingsGrid>')[0];
+  assert.match(print,/printable rows=\{items\}/);
+  assert.doesNotMatch(print,/MobileTableView|TableViewToggle/);
+});
+
+test('seat adjustments keep one labelled input per module and show the prorated amount',async()=>{
+  const table=load(await compile('src/components/common/WorkspaceDataTable.jsx'),{
+    react:React,'./StandardTablePagination':{},'./CRMDesignSystem':{},'./MobileTableView':{},
+    './WorkspaceDataTable.module.css':{},'@/utils/tableColumnResize':resize,
+  });
+  // Seed the two module lists and the first map (seat quantities) without calling the billing API.
+  const list=[{process_code:'ATTENDANCE',display_name:'Attendance',monthly_rate_per_user:99,licensed_seats:5}];
+  let seeded=false;
+  const modal=load(await compile('src/components/SaaS/AddonPurchaseModal.jsx'),{
+    react:{...React,useState(initial){
+      if(Array.isArray(initial)) return React.useState(list);
+      if(!seeded && initial && typeof initial==='object'){
+        seeded=true;
+        return React.useState({ATTENDANCE:2});
+      }
+      return React.useState(initial);
+    }},
+    'lucide-react':icons,'@/components/common/WorkspaceDataTable':table,
+    '@/app/actions/saasSubscription':{},'@/lib/saasBilling':{},'@/components/SaaS/CashfreeCheckoutButton':{},
+  });
+  const html=render(modal.default,{isOpen:true,subscription:{days_remaining:15}});
+  assert.match(html,/role="region" aria-label="Module seat adjustments" tabindex="0"/i);
+  assert.equal((html.match(/aria-label="Add seats for Attendance"/g)||[]).length,1);
+  assert.match(html,/aria-label="Decrease seats for Attendance"/);
+  assert.match(html,/aria-label="Increase seats for Attendance"/);
+  assert.match(html,/data-label="New Total"[^>]*>7u/);
+  assert.match(html,/data-label="Cost \(15d\)"[^>]*>₹99/);
+  const breakpoint=Number(html.match(/@container \(max-width: (\d+)px\)/)?.[1]);
+  const minimum=Number(html.match(/<table[^>]*min-width:(\d+)px/)?.[1]);
+  assert.ok(minimum>0 && breakpoint>=minimum,'Seat controls must reflow before the grid overflows');
+  assert.equal((html.match(/class="column-resizer/g)||[]).length,6);
+});
+
+test('GST lookup uses the keyboard-scrollable workspace grid with sticky headers',async()=>{
+  const file='src/components/FinanceGst/FinanceGstModule.jsx';
+  assert.ok((await compile(file)).length);
+  assert.match(source(file),/<WorkspaceDataTable compact id="finance-gst-tax-codes" label="GST tax codes"[^]*?<tbody>\s*\{taxCodes.map/);
+  const table=source('src/components/common/WorkspaceDataTable.jsx');
+  assert.match(table,/className=\{styles.viewport\}[^>]*role="region" aria-label=\{label\} tabIndex=\{0\}/);
+  const css=source('src/components/common/WorkspaceDataTable.module.css');
+  assert.match(css,/\.viewport\s*\{[^}]*overflow: auto/);
+  assert.match(css,/thead > tr > th\s*\{[^}]*position: sticky/);
+});
+
 test('all modified CRM React components compile with installed Next SWC',async()=>{
   for(const file of ['CRMContainer','Home/WorkspaceHome','Settings/BusinessProfile','Settings/SettingsContainer',
     'Settings/TenantBillingConfig','UserManagement/UserManagementContainer','UserManagement/tabs/UserManageTab','SaaS/SuperAdminSaasPanel'])

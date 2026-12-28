@@ -125,8 +125,11 @@ export default function ImportEndCustomersModal({ salesView = false, format, ten
   };
 
   return (
-    <div className={salesView ? styles.backdrop : 'crm-saas-modal-backdrop z-[10000]'} role="dialog" aria-modal="true" aria-labelledby="end-customer-import-title">
-      <div className={salesView ? `crm-saas-modal ${styles.dialog} ${styles.importPanel}` : 'crm-saas-modal w-[min(1180px,100%)] max-h-[94vh] overflow-auto p-5'}>
+    <div className={salesView ? `crm-saas-modal-backdrop z-[10000] p-3 sm:p-5 ${styles.backdrop}` : 'crm-saas-modal-backdrop z-[10000] p-3 sm:p-5'} role="dialog" aria-modal="true" aria-labelledby="end-customer-import-title">
+      <div
+        className={salesView ? `crm-saas-modal w-[min(1180px,100%)] max-h-[94vh] overflow-auto p-5 ${styles.dialog} ${styles.importPanel}` : 'crm-saas-modal w-[min(1180px,100%)] max-h-[94vh] overflow-auto p-5'}
+        style={{ maxWidth: 'min(1180px, 100%)' }}
+      >
         <div className="flex justify-between items-center gap-4">
           <div>
             <h2 id="end-customer-import-title" className="m-0 text-[1.15rem] font-bold text-ink">Import End Customers — {format === 'xlsx' ? 'Excel' : 'CSV'}</h2>

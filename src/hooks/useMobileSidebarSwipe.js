@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 
-const SIDEBAR_WIDTH_PX = 280;
 const INTERACTIVE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'OPTION']);
 
 function hasHorizontalScrollableAncestor(target) {
@@ -33,11 +32,11 @@ function hasHorizontalScrollableAncestor(target) {
 
 /**
  * Enables native-feeling mobile drawer swipe gestures (`<= 1024px` matching `.sidebar` CSS):
- * - Swipe left-to-right from the left edge zone to open the drawer.
- * - Swipe right-to-left anywhere on the drawer or overlay to close it.
+ * Swipe inward from the chosen edge to open, outward on the drawer or overlay to close.
  */
 export function useMobileSidebarSwipe({
   sidebarRef,
+  side = 'left',
   isOpen,
   onOpen,
   onClose,
@@ -57,13 +56,18 @@ export function useMobileSidebarSwipe({
   });
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
+    if (typeof window === 'undefined' || !['left', 'right'].includes(side)) return undefined;
+    const direction = side === 'right' ? -1 : 1;
 
     const resetInlineDrawerStyle = () => {
-      const aside = sidebarRef?.current;
+      const { aside, overlay } = gestureRef.current;
       if (aside) {
-        aside.style.transition = '';
-        aside.style.left = '';
+        aside.removeAttribute('data-swiping');
+        aside.style.removeProperty('--drawer-offset');
+        overlay?.removeAttribute('data-swiping');
+        overlay?.style.removeProperty('--drawer-opacity');
+        gestureRef.current.aside = null;
+        gestureRef.current.overlay = null;
       }
     };
 
@@ -88,7 +92,7 @@ export function useMobileSidebarSwipe({
       }
 
       if (!isOpen) {
-        if (touch.clientX > edgeStartPx) {
+        if ((side === 'right' ? window.innerWidth - touch.clientX : touch.clientX) > edgeStartPx) {
           clearGesture();
           return;
         }
@@ -128,7 +132,7 @@ export function useMobileSidebarSwipe({
       if (!g.active || e.touches.length !== 1 || window.innerWidth > maxViewportWidth) return;
 
       const touch = e.touches[0];
-      const dx = touch.clientX - g.startX;
+      const dx = (touch.clientX - g.startX) * direction;
       const dy = touch.clientY - g.startY;
       g.lastX = touch.clientX;
       g.lastY = touch.clientY;
@@ -147,20 +151,21 @@ export function useMobileSidebarSwipe({
           clearGesture();
           return;
         }
+        const aside = sidebarRef?.current;
+        if (!aside) return clearGesture();
+        g.aside = aside;
+        g.width = aside.getBoundingClientRect().width;
+        if (!g.width) return clearGesture();
+        const overlay = aside.previousElementSibling;
+        g.overlay = overlay?.classList.contains('sidebar-overlay') ? overlay : null;
+        aside.setAttribute('data-swiping', '');
+        g.overlay?.setAttribute('data-swiping', '');
         g.dragging = true;
       }
 
-      const aside = sidebarRef?.current;
-      if (aside) {
-        aside.style.transition = 'none';
-        if (g.mode === 'open') {
-          const nextLeft = Math.min(0, Math.max(-SIDEBAR_WIDTH_PX, -SIDEBAR_WIDTH_PX + Math.max(0, dx)));
-          aside.style.left = `${nextLeft}px`;
-        } else {
-          const nextLeft = Math.min(0, Math.max(-SIDEBAR_WIDTH_PX, Math.min(0, dx)));
-          aside.style.left = `${nextLeft}px`;
-        }
-      }
+      const offset = Math.min(0, Math.max(-g.width, dx - (g.mode === 'open' ? g.width : 0)));
+      g.aside.style.setProperty('--drawer-offset', `${offset * direction}px`);
+      g.overlay?.style.setProperty('--drawer-opacity', String(1 + offset / g.width));
     };
 
     const onTouchEnd = () => {
@@ -169,7 +174,7 @@ export function useMobileSidebarSwipe({
 
       const wasDragging = g.dragging;
       const mode = g.mode;
-      const dx = g.lastX - g.startX;
+      const dx = (g.lastX - g.startX) * direction;
       const dy = g.lastY - g.startY;
       const elapsed = Math.max(1, Date.now() - g.startTime);
       const velocityX = dx / elapsed;
@@ -193,11 +198,11 @@ export function useMobileSidebarSwipe({
     document.addEventListener('touchcancel', clearGesture, { passive: true });
 
     return () => {
-      resetInlineDrawerStyle();
+      clearGesture();
       document.removeEventListener('touchstart', onTouchStart);
       document.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('touchend', onTouchEnd);
       document.removeEventListener('touchcancel', clearGesture);
     };
-  }, [sidebarRef, isOpen, onOpen, onClose, maxViewportWidth, edgeStartPx, swipeThresholdPx]);
+  }, [sidebarRef, side, isOpen, onOpen, onClose, maxViewportWidth, edgeStartPx, swipeThresholdPx]);
 }

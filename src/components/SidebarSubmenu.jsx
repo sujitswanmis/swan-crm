@@ -38,11 +38,16 @@ function FloatingSubmenu({ trigger, submenu }) {
       if (!button) return false;
       const rect = button.getBoundingClientRect();
       const width = Math.min(260, window.innerWidth - 24);
-      const above = rect.top > window.innerHeight / 2;
-      const offset = Math.max(12, above ? window.innerHeight - rect.bottom : rect.top);
+      const edge = button.closest('[data-navigation-position]')?.dataset.navigationPosition;
+      const horizontal = edge === 'top' || edge === 'bottom';
+      const above = horizontal ? edge === 'bottom' : rect.top > window.innerHeight / 2;
+      const offset = horizontal
+        ? (above ? window.innerHeight - rect.top : rect.bottom) + 6
+        : Math.max(12, above ? window.innerHeight - rect.bottom : rect.top);
+      const left = horizontal ? rect.left : edge === 'right' ? rect.left - width - 8 : rect.right + 8;
       document.dispatchEvent(new CustomEvent('crm-sidebar-submenu-open', { detail: panelId }));
       setPosition({
-        left: Math.max(12, Math.min(rect.right + 8, window.innerWidth - width - 12)),
+        left: Math.max(12, Math.min(left, window.innerWidth - width - 12)),
         width,
         top: above ? undefined : offset,
         bottom: above ? offset : undefined,
@@ -81,7 +86,7 @@ function FloatingSubmenu({ trigger, submenu }) {
       event.stopPropagation();
       close();
       restoreTriggerFocus();
-    } else if (event.key === 'ArrowDown' && event.target.classList.contains('nav-item')) {
+    } else if ((event.key === 'ArrowDown' || (event.key === 'ArrowUp' && event.target.closest('[data-navigation-position="bottom"]'))) && event.target.classList.contains('nav-item')) {
       event.preventDefault();
       if (open()) {
         requestAnimationFrame(() => panelRef.current?.querySelector('button')?.focus());

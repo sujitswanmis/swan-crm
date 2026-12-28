@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { PGlite } from '@electric-sql/pglite';
+import { createRequire } from 'node:module';
 import { getCallContactsPermissions } from '../src/utils/permissionUtils.js';
 import { ROLE_PRESETS } from '../src/components/UserManagement/utils/rolePresets.js';
 
+const { PGlite } = createRequire(import.meta.url)('@electric-sql/pglite');
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const migration = read('migrations/20261130_call_center_contacts.sql');
 const directoryMigration = read('migrations/20261130_call_contact_party_directory.sql');

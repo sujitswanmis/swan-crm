@@ -1,7 +1,8 @@
 'use client';
 
 import styles from '@/components/Sales/SalesWorkspace.module.css';
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { initialPageSize } from '@/components/Sales/SalesDataTable';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -476,6 +477,7 @@ export default function MonthlyHealthCheckModule({
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [isExporting, setIsExporting] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [tableView, setTableView] = useTableViewPreference('Orders/MonthlyHealthCheck-1');
 
   // 6-Dimension Audit Form + Overall (Default: 0 - Unselected so telecaller must choose)
   const [auditForm, setAuditForm] = useState({
@@ -1374,194 +1376,103 @@ export default function MonthlyHealthCheckModule({
   };
 
   const hasSyncStatus = lastSyncedAt || (syncInfo && syncInfo.status !== 'synced') || pendingCount > 0 || reviewCount > 0;
-  const headerActions = (
+  const headerActions = hasSyncStatus ? (
     <div data-spc-module-theme className="flex min-w-0 flex-wrap justify-end items-center gap-x-3 gap-y-2">
-      {hasSyncStatus && (
-        <div role="status" className="min-w-0 text-muted text-xs text-end break-words tabular-nums">
-          <div className="flex flex-wrap justify-end gap-x-2.5 gap-y-1">
-            {lastSyncedAt && (
-              <span>
-                Last synced <time dateTime={lastSyncedAt.toISOString()}>{new Intl.DateTimeFormat('en-IN', {
-                  timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short',
-                }).format(lastSyncedAt)}</time> IST
-              </span>
-            )}
-            {syncInfo?.status === 'offline' && <span>{syncInfo.verifiedAt ? 'Offline · Showing last verified data' : 'Offline · Connect to load this month and branch'}</span>}
-            {syncInfo?.status === 'unavailable' && <span>{syncInfo.message || 'Sync unavailable. Use Refresh to retry.'}</span>}
-            {syncInfo?.status === 'denied' && <span>{syncInfo.message || 'This scope is unavailable. Refresh to verify access.'}</span>}
-            {pendingCount > 0 && <span>{pendingCount} Pending Sync</span>}
-            {reviewCount > 0 && <span>{reviewCount} need review</span>}
-          </div>
-          {pendingError && <div>{pendingError}</div>}
+      <div role="status" className="min-w-0 text-muted text-xs text-end break-words tabular-nums">
+        <div className="flex flex-wrap justify-end gap-x-2.5 gap-y-1">
+          {lastSyncedAt && (
+            <span>
+              Last synced <time dateTime={lastSyncedAt.toISOString()}>{new Intl.DateTimeFormat('en-IN', {
+                timeZone: 'Asia/Kolkata', dateStyle: 'short', timeStyle: 'short',
+              }).format(lastSyncedAt)}</time> IST
+            </span>
+          )}
+          {syncInfo?.status === 'offline' && <span>{syncInfo.verifiedAt ? 'Offline · Showing last verified data' : 'Offline · Connect to load this month and branch'}</span>}
+          {syncInfo?.status === 'unavailable' && <span>{syncInfo.message || 'Sync unavailable. Use Refresh to retry.'}</span>}
+          {syncInfo?.status === 'denied' && <span>{syncInfo.message || 'This scope is unavailable. Refresh to verify access.'}</span>}
+          {pendingCount > 0 && <span>{pendingCount} Pending Sync</span>}
+          {reviewCount > 0 && <span>{reviewCount} need review</span>}
         </div>
-      )}
-      <button
-        type="button"
-        onClick={() => void loadData()}
-        disabled={loading}
-        className="flex items-center gap-1.5 shrink-0 px-4 py-2 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-ink font-semibold text-[0.84rem] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition"
-      >
-        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-        {loading ? 'Refreshing...' : 'Refresh'}
-      </button>
+        {pendingError && <div>{pendingError}</div>}
+      </div>
     </div>
-  );
+  ) : null;
+
+  const activeFilterCount =
+    (riskFilter !== 'ALL' ? 1 : 0) +
+    (tierFilter !== 'ALL' ? 1 : 0) +
+    (stateFilter !== 'ALL' ? 1 : 0) +
+    (stateFilter !== 'ALL' && districtFilter !== 'ALL' ? 1 : 0) +
+    (billingRouteFilter !== 'ALL' ? 1 : 0) +
+    (hubFilter !== 'ALL' ? 1 : 0);
+  const moreFilterCount =
+    (stateFilter !== 'ALL' ? 1 : 0) +
+    (stateFilter !== 'ALL' && districtFilter !== 'ALL' ? 1 : 0) +
+    (billingRouteFilter !== 'ALL' ? 1 : 0) +
+    (hubFilter !== 'ALL' ? 1 : 0);
 
   return (
-    <div data-spc-module-theme className={styles.workspace}>
-      {headerTarget && createPortal(headerActions, headerTarget)}
+    <div data-spc-module-theme className={`${styles.workspace} flex flex-col gap-2`}>
+      {headerTarget && headerActions && createPortal(headerActions, headerTarget)}
       {headerTarget === undefined && headerActions}
 
-      {/* KPI Ribbon */}
-      <div className={`${styles.metrics} ${styles.healthMetrics} grid gap-3 mb-4`}>
-        <div className="crm-saas-card min-w-0 px-4 py-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
-            <Calendar size={20} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Audits Recorded</div>
-            <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.audited} / {kpis.total}</div>
-          </div>
-        </div>
-
-        <div className="crm-saas-card min-w-0 px-4 py-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
-            <TrendingUp size={20} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[11px] text-amber-500 font-semibold uppercase tracking-wide">Follow-ups Logged</div>
-            <div className="text-xl font-extrabold text-amber-500 tabular-nums">{kpis.callbacks}</div>
-          </div>
-        </div>
-
-        <div className="crm-saas-card min-w-0 px-4 py-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-slate-500/15 text-slate-400 flex items-center justify-center shrink-0">
-            <AlertTriangle size={20} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Audit Pending</div>
-            <div className="text-xl font-extrabold text-ink tabular-nums">{kpis.pending}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter and Period Selection Bar */}
-      <div className={`crm-saas-card ${styles.filters}`}>
-        <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] sm:max-w-[460px]">
-          <div className="relative w-full">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <input
-              type="text"
-              aria-label="Search partners and contacts"
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Search Partner Code, Firm, CP1/2/3, Hub, District..."
-              className="w-full py-2 pr-3 pl-9 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 transition"
-            />
-          </div>
-        </div>
-
-        <div className={styles.healthFilters}>
-          {/* Period Selector */}
-          <div className="flex items-center gap-1.5">
-            <label className="text-xs text-muted font-semibold">Period:</label>
-            <input
-              type="month"
-              aria-label="Audit month" value={period}
-              onChange={e => setPeriod(e.target.value)}
-              className="px-2.5 py-1.5 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] font-semibold tabular-nums outline-none focus:border-accent transition"
-            />
+      {/* Bar 1: Ultra-compact single-line KPI + Action Bar (matched to Complaint Management) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center flex-wrap gap-2 min-w-0">
+          <div className="hidden md:flex items-center gap-1.5 shrink-0">
+            <div className="w-6 h-6 rounded-md bg-sky-500/12 border border-solid border-sky-500/25 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <Calendar size={13} />
+            </div>
+            <span className="text-[13px] font-bold text-ink whitespace-nowrap">Health Checks</span>
           </div>
 
-          <select
-            aria-label="Audit status" value={riskFilter}
-            onChange={e => setRiskFilter(e.target.value)}
-            className={FILTER_SELECT_CLASS}
-          >
-            <option value="ALL">All Network Partners</option>
-            <option value="AUDITED_ONLY">✓ Feedbacked / Audited</option>
-            <option value="PENDING_ONLY">⏳ Audit Pending</option>
-            <option value="CALLBACK_LATER">📞 Callback Later</option>
-            <option value="UNREACHABLE">📵 Ringing / Unreachable</option>
-            <option value="NOT_FEEDBACKED">🚫 Not Feedbacked</option>
-            <option value="NOT_CALLED">⏳ Not Called Yet</option>
-          </select>
-
-          <select
-            aria-label="Channel tier" value={tierFilter}
-            onChange={e => setTierFilter(e.target.value)}
-            className={FILTER_SELECT_CLASS}
-            title="Filter by Channel Tier"
-          >
-            <option value="ALL">All Channel Tiers</option>
-            {availableTiers.map(tier => (
-              <option key={tier} value={tier}>{tier}</option>
-            ))}
-          </select>
-
-          <select
-            aria-label="State" value={stateFilter}
-            onChange={e => handleStateFilterChange(e.target.value)}
-            className={FILTER_SELECT_CLASS}
-            title="Filter by State"
-          >
-            <option value="ALL">All States ({availableStates.length})</option>
-            {availableStates.map(st => (
-              <option key={st} value={st}>{st}</option>
-            ))}
-          </select>
-
-          <select
-            aria-label="District"
-            value={stateFilter === 'ALL' ? 'ALL' : districtFilter}
-            onChange={e => setDistrictFilter(e.target.value)}
-            disabled={stateFilter === 'ALL'}
-            className={`${FILTER_SELECT_CLASS} ${stateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : 'text-ink cursor-pointer'}`}
-            title={stateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${stateFilter}`}
-          >
-            <option value="ALL">
-              {stateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableDistricts.length})`}
-            </option>
-            {availableDistricts.map(dist => (
-              <option key={dist} value={dist}>{dist}</option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Billing route" value={billingRouteFilter}
-            onChange={e => handleBillingRouteFilterChange(e.target.value)}
-            className={FILTER_SELECT_CLASS}
-            title="Filter by Billing Route"
-          >
-            <option value="ALL">All Billing Routes</option>
-            <option value="DIRECT_COMPANY_BILLING">Direct Company</option>
-            <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
-            <option value="DEALER_BILLED">Dealer Billed</option>
-          </select>
-
-          <select
-            aria-label="Billing hub" value={hubFilter}
-            onChange={e => setHubFilter(e.target.value)}
-            className={`${FILTER_SELECT_CLASS} w-full sm:w-auto sm:max-w-[210px]`}
-            title="Filter by Billing Hub"
-          >
-            <option value="ALL">All Hubs ({availableHubs.length})</option>
-            {availableHubs.map(hub => (
-              <option key={hub} value={hub}>{hub}</option>
-            ))}
-          </select>
-
-          {hasActiveFilters && (
+          <div className="md:pl-2 md:border-0 md:border-l md:border-solid md:border-line flex items-center flex-nowrap overflow-x-auto no-scrollbar max-w-full md:flex-wrap gap-1.5 text-[12px] md:text-[11.5px] tabular-nums w-full md:w-auto">
             <button
               type="button"
-              onClick={clearAllFilters}
-              className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/15 border border-solid border-red-500/30 rounded-lg text-red-600 dark:text-red-400 flex items-center gap-1.5 cursor-pointer text-[0.8rem] font-semibold transition-colors"
-              title="Clear all active filters"
+              onClick={() => setRiskFilter(riskFilter === 'AUDITED_ONLY' ? 'ALL' : 'AUDITED_ONLY')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-solid cursor-pointer font-semibold whitespace-nowrap shrink-0 transition ${
+                riskFilter === 'AUDITED_ONLY'
+                  ? 'bg-sky-500/20 border-sky-500/50 text-sky-700 dark:text-sky-300'
+                  : 'bg-sky-500/10 border-sky-500/25 text-sky-700 dark:text-sky-300 hover:bg-sky-500/15'
+              }`}
             >
-              <RotateCcw size={12} />
-              Clear
+              Audited: <strong className="tabular-nums">{kpis.audited}/{kpis.total}</strong>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setRiskFilter(riskFilter === 'CALLBACK_LATER' ? 'ALL' : 'CALLBACK_LATER')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-solid cursor-pointer font-semibold whitespace-nowrap shrink-0 transition ${
+                riskFilter === 'CALLBACK_LATER'
+                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-700 dark:text-amber-300'
+                  : 'bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
+              }`}
+            >
+              Follow-ups: <strong className="tabular-nums">{kpis.callbacks}</strong>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRiskFilter(riskFilter === 'PENDING_ONLY' ? 'ALL' : 'PENDING_ONLY')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-solid cursor-pointer font-semibold whitespace-nowrap shrink-0 transition ${
+                riskFilter === 'PENDING_ONLY'
+                  ? 'bg-red-500/15 border-red-500/45 text-red-600 dark:text-red-400'
+                  : 'bg-raised border-line text-muted hover:text-ink'
+              }`}
+            >
+              Pending: <strong className="tabular-nums text-ink">{kpis.pending}</strong>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center flex-wrap gap-1.5 w-full md:w-auto md:ml-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+            <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
 
           {/* Export Dropdown Menu */}
           <div className="relative" onClick={e => e.stopPropagation()}>
@@ -1569,12 +1480,12 @@ export default function MonthlyHealthCheckModule({
               type="button"
               onClick={() => setShowExportMenu(prev => !prev)}
               disabled={isExporting || filteredQueue.length === 0}
-              className="px-3.5 py-2 bg-emerald-500/15 hover:bg-emerald-500/25 border border-solid border-emerald-500/40 rounded-lg text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[0.82rem] font-bold transition-colors"
+              className="px-2.5 py-1 bg-emerald-500/12 hover:bg-emerald-500/20 border border-solid border-emerald-500/35 rounded-lg text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-xs font-semibold transition whitespace-nowrap"
               title="Export partner health checks to Excel or CSV"
             >
-              <Download size={13} />
-              {isExporting ? 'Exporting...' : 'Export'}
-              <ChevronDown size={12} />
+              <Download size={12} />
+              {isExporting ? 'Exporting…' : 'Export'}
+              <ChevronDown size={11} />
             </button>
 
             {showExportMenu && (
@@ -1599,13 +1510,134 @@ export default function MonthlyHealthCheckModule({
               </div>
             )}
           </div>
+
+          <TableViewToggle view={tableView} onChange={setTableView} style={{ marginLeft: 0 }} />
         </div>
       </div>
 
+      {/* Bar 2: Single-row UniversalFilterBar */}
+      <UniversalFilterBar
+        className="mb-0"
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search Partner Code, Firm, CP1/2/3, Hub, District..."
+        searchAriaLabel="Search partners and contacts"
+        filterSheetTitle="Health Check Filters"
+        moreMenuTitle="Health Check Actions"
+        activeFilterCount={activeFilterCount}
+        moreFilterCount={moreFilterCount}
+        onReset={clearAllFilters}
+        showResetAlways={hasActiveFilters}
+        resetLabel="Reset"
+        filters={
+          <>
+            <input
+              type="month"
+              aria-label="Audit month"
+              value={period}
+              onChange={e => setPeriod(e.target.value)}
+              className={`${UFB_SELECT_CLASS} font-semibold tabular-nums`}
+              title="Audit Month (IST)"
+            />
+
+            <select
+              aria-label="Audit status"
+              value={riskFilter}
+              onChange={e => setRiskFilter(e.target.value)}
+              className={UFB_SELECT_CLASS}
+            >
+              <option value="ALL">All Network Partners</option>
+              <option value="AUDITED_ONLY">✓ Feedbacked / Audited</option>
+              <option value="PENDING_ONLY">⏳ Audit Pending</option>
+              <option value="CALLBACK_LATER">📞 Callback Later</option>
+              <option value="UNREACHABLE">📵 Ringing / Unreachable</option>
+              <option value="NOT_FEEDBACKED">🚫 Not Feedbacked</option>
+              <option value="NOT_CALLED">⏳ Not Called Yet</option>
+            </select>
+
+            <select
+              aria-label="Channel tier"
+              value={tierFilter}
+              onChange={e => setTierFilter(e.target.value)}
+              className={UFB_SELECT_CLASS}
+              title="Filter by Channel Tier"
+            >
+              <option value="ALL">All Channel Tiers</option>
+              {availableTiers.map(tier => (
+                <option key={tier} value={tier}>{tier}</option>
+              ))}
+            </select>
+          </>
+        }
+        moreFilters={
+          <>
+            <select
+              aria-label="State"
+              value={stateFilter}
+              onChange={e => handleStateFilterChange(e.target.value)}
+              className={`${UFB_SELECT_CLASS} w-full`}
+              title="Filter by State"
+            >
+              <option value="ALL">All States ({availableStates.length})</option>
+              {availableStates.map(st => (
+                <option key={st} value={st}>{st}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="District"
+              value={stateFilter === 'ALL' ? 'ALL' : districtFilter}
+              onChange={e => setDistrictFilter(e.target.value)}
+              disabled={stateFilter === 'ALL'}
+              className={`${UFB_SELECT_CLASS} w-full ${stateFilter === 'ALL' ? 'text-muted opacity-65 cursor-not-allowed' : ''}`}
+              title={stateFilter === 'ALL' ? 'Select a State first to filter by District' : `Filter by District in ${stateFilter}`}
+            >
+              <option value="ALL">
+                {stateFilter === 'ALL' ? 'Select State for District' : `All Districts (${availableDistricts.length})`}
+              </option>
+              {availableDistricts.map(dist => (
+                <option key={dist} value={dist}>{dist}</option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Billing route"
+              value={billingRouteFilter}
+              onChange={e => handleBillingRouteFilterChange(e.target.value)}
+              className={`${UFB_SELECT_CLASS} w-full`}
+              title="Filter by Billing Route"
+            >
+              <option value="ALL">All Billing Routes</option>
+              <option value="DIRECT_COMPANY_BILLING">Direct Company</option>
+              <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
+              <option value="DEALER_BILLED">Dealer Billed</option>
+            </select>
+
+            <select
+              aria-label="Billing hub"
+              value={hubFilter}
+              onChange={e => setHubFilter(e.target.value)}
+              className={`${UFB_SELECT_CLASS} w-full`}
+              title="Filter by Billing Hub"
+            >
+              <option value="ALL">All Hubs ({availableHubs.length})</option>
+              {availableHubs.map(hub => (
+                <option key={hub} value={hub}>{hub}</option>
+              ))}
+            </select>
+          </>
+        }
+        mobileMoreItems={[
+          { key: 'refresh', label: loading ? 'Refreshing…' : 'Refresh', icon: RefreshCw, disabled: loading, onClick: () => void loadData() },
+          { key: 'export_xlsx', label: 'Export Excel (.xlsx)', icon: FileSpreadsheet, disabled: isExporting || filteredQueue.length === 0, onClick: exportToExcel },
+          { key: 'export_csv', label: 'Export CSV (.csv)', icon: FileText, disabled: isExporting || filteredQueue.length === 0, onClick: exportToCSV },
+        ]}
+      />
+
       {/* Table with Resizable Columns and Sticky Header */}
       <div className="crm-saas-card min-w-0 flex flex-col overflow-hidden">
-        <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-310px))]`}>
-          <MobileTableView id="Orders/MonthlyHealthCheck-1" hideToggle={false}>
+        <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-235px))]`}>
+          <MobileTableView id="Orders/MonthlyHealthCheck-1" view={tableView} hideToggle={true}>
           <table
             data-column-resize-managed="true"
             style={{ minWidth: `${tableMinWidth}px` }}

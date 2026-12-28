@@ -1,10 +1,10 @@
 'use client';
 
 import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 
 import React, { useState, useMemo } from 'react';
 import { Wrench, Plus, X, Save, CheckCircle2, Download, Upload, Edit3 } from 'lucide-react';
-import { exportMaintenanceLogsExcel } from './ComplianceAssetsExcelExport';
 import { formatINR, formatISTDate, getISTTodayISO } from '@/lib/complianceAssets';
 import {
   addAssetMaintenanceLog,
@@ -49,6 +49,7 @@ export default function MaintenanceLogsTab({
   onOpenImport = null,
   onReload,
   onToast,
+  syncControls = null,
 }) {
   const serviceView = useComplianceView('service');
   const [showAdd, setShowAdd] = useState(false);
@@ -193,77 +194,119 @@ export default function MaintenanceLogsTab({
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex justify-between items-center pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] flex-wrap gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 inline-flex items-center justify-center shrink-0">
-              <Wrench size={18} />
-            </span>
-            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-              Asset Service, Repair &amp; AMC Maintenance Logs
-              <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
-                {filteredLogs.length}
-              </span>
-            </h3>
-          </div>
-          <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search asset tag, vendor, inv..."
-              className={`${inputClass} w-full sm:w-[210px] min-w-0`}
-            />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={`${inputClass} w-full sm:w-[160px] min-w-0`}>
-              <option value="ALL">All Service Types</option>
-              <option value="PREVENTIVE">Preventive</option>
-              <option value="REPAIR">Repair</option>
-              <option value="AMC_VISIT">AMC Visit</option>
-              <option value="WARRANTY_CLAIM">Warranty Claim</option>
-              <option value="VEHICLE_SERVICE">Vehicle Service</option>
-              <option value="INSURANCE_RENEWAL">Insurance Renewal</option>
-            </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[145px] min-w-0`}>
-              <option value="ALL">All Statuses</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="SCHEDULED">Scheduled</option>
-            </select>
+    <div className="flex flex-col gap-2">
+      {/* Bar 1: Title + Count + Sync + Actions + View Toggle + Primary CTA */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-6 h-6 rounded-md bg-amber-50 text-amber-700 inline-flex items-center justify-center shrink-0">
+            <Wrench size={13} />
+          </span>
+          <span className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">
+            Maintenance Logs
+          </span>
+          <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+            {filteredLogs.length}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+          {syncControls}
+          <div className="hidden md:inline-flex items-center gap-1.5">
             {canExport && (
               <button
                 type="button"
                 onClick={async () => {
+                  const { exportMaintenanceLogsExcel } = await import('./ComplianceAssetsExcelExport');
                   await exportMaintenanceLogsExcel({ maintenanceLogs: filteredLogs, assets });
                   onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to Excel.`, 'success');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
+                className={`${UFB_BTN_CLASS} h-8`}
               >
-                <Download size={14} /> Export Excel
+                <Download size={13} /> Export Excel
               </button>
             )}
             {canWrite && onOpenImport && (
               <button
                 type="button"
                 onClick={onOpenImport}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
               >
-                <Upload size={14} /> Import Excel
-              </button>
-            )}
-            {canWrite && (
-              <button type="button" disabled={!assets.length} title={assets.length ? 'Log service' : 'Register an asset first'} onClick={openCreateModal} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors disabled:opacity-50">
-                <Plus size={14} /> Log Service / Repair
+                <Upload size={13} /> Import Excel
               </button>
             )}
             {serviceView.toggle}
           </div>
+          {canWrite && (
+            <button
+              type="button"
+              disabled={!assets.length}
+              title={assets.length ? 'Log service' : 'Register an asset first'}
+              onClick={openCreateModal}
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors whitespace-nowrap disabled:opacity-55 disabled:cursor-not-allowed"
+            >
+              <Plus size={13} />
+              <span className="hidden md:inline">Log Service / Repair</span>
+              <span className="md:hidden">Log</span>
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* Bar 2: Single-line Embedded Filters + Table */}
+      <div className="crm-saas-card p-2 flex flex-col gap-2">
+        <UniversalFilterBar
+          variant="embedded"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search asset tag, vendor, inv..."
+          searchAriaLabel="Search maintenance logs"
+          filterSheetTitle="Maintenance Filters"
+          moreMenuTitle="Maintenance Actions"
+          activeFilterCount={(typeFilter !== 'ALL' ? 1 : 0) + (statusFilter !== 'ALL' ? 1 : 0)}
+          onReset={() => { setSearch(''); setTypeFilter('ALL'); setStatusFilter('ALL'); }}
+          filters={
+            <>
+              <select aria-label="Service type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Service Types</option>
+                <option value="PREVENTIVE">Preventive</option>
+                <option value="REPAIR">Repair</option>
+                <option value="AMC_VISIT">AMC Visit</option>
+                <option value="WARRANTY_CLAIM">Warranty Claim</option>
+                <option value="VEHICLE_SERVICE">Vehicle Service</option>
+                <option value="INSURANCE_RENEWAL">Insurance Renewal</option>
+              </select>
+              <select aria-label="Service status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Statuses</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="SCHEDULED">Scheduled</option>
+              </select>
+            </>
+          }
+          mobileMoreItems={[
+            ...(canExport ? [{
+              key: 'export_excel',
+              label: 'Export Excel',
+              icon: Download,
+              onClick: async () => {
+                const { exportMaintenanceLogsExcel } = await import('./ComplianceAssetsExcelExport');
+                await exportMaintenanceLogsExcel({ maintenanceLogs: filteredLogs, assets });
+                onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to Excel.`, 'success');
+              }
+            }] : []),
+            ...(canWrite && onOpenImport ? [{
+              key: 'import_excel',
+              label: 'Import Excel',
+              icon: Upload,
+              onClick: onOpenImport
+            }] : [])
+          ]}
+        />
 
         {filteredLogs.length === 0 ? (
-          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">{assets.length ? 'No matching maintenance logs.' : 'Register a company asset before logging service.'}</div>
+          <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-xs">{assets.length ? 'No matching maintenance logs.' : 'Register a company asset before logging service.'}</div>
         ) : (
           <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-            <div className={serviceView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-330px)] min-h-[200px]'}>
+            <div className={serviceView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-235px)] min-h-[180px]'}>
               <MobileTableView {...serviceView.props}>
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>

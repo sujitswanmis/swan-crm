@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import { 
   Wifi, 
   WifiOff, 
@@ -1105,31 +1106,28 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
 
       {/* SECTION 2: PROCESS-LEVEL PERMISSION MATRIX */}
       <div className="crm-saas-card p-3.5 md:p-7 mb-4 md:mb-8">
-        <div className="flex justify-between items-end flex-wrap gap-3 md:gap-4 mb-3 md:mb-5">
-          <div>
-            <div className="flex items-center gap-2">
-              <Sliders size={20} className="text-blue-600 dark:text-blue-400" />
-              <h2 className="text-base md:text-lg font-extrabold m-0 text-ink">Process-Level Permissions (Group & Module Wise)</h2>
-            </div>
-            <p className="hidden md:block m-0 mt-1 text-sm text-muted">
-              Organized by CRM Sidebar Groups and Modules — choose which workflows work offline.
-            </p>
+        <div className="mb-3 md:mb-4">
+          <div className="flex items-center gap-2">
+            <Sliders size={20} className="text-blue-600 dark:text-blue-400" />
+            <h2 className="text-base md:text-lg font-extrabold m-0 text-ink">Process-Level Permissions (Group & Module Wise)</h2>
           </div>
+          <p className="hidden md:block m-0 mt-1 text-sm text-muted">
+            Organized by CRM Sidebar Groups and Modules — choose which workflows work offline.
+          </p>
+        </div>
 
-          {/* Search + Status Filter Controls */}
-          <div className="flex items-center gap-2 md:gap-2.5 flex-wrap w-full sm:w-auto">
-            <div className="relative w-full sm:w-auto sm:min-w-[220px]">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search module or permission..."
-                className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[0.8rem]"
-              />
-            </div>
-
-            <div className="crm-saas-pill-track">
+        <UniversalFilterBar
+          variant="embedded"
+          className="mb-3 md:mb-4"
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search module or permission..."
+          searchAriaLabel="Search offline permissions"
+          filterSheetTitle="Status Filter"
+          activeFilterCount={statusFilter !== 'all' ? 1 : 0}
+          onReset={() => { setSearchQuery(''); setStatusFilter('all'); }}
+          filters={
+            <div className="crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar">
               {[
                 { id: 'all', label: `All (${featureConfigs.length})` },
                 { id: 'enabled', label: `🟢 Offline (${featureConfigs.filter(f => Boolean(rules.features?.[f.key])).length})` },
@@ -1139,7 +1137,7 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
                   key={st.id}
                   type="button"
                   onClick={() => setStatusFilter(st.id)}
-                  className={`px-3 py-1.5 text-xs rounded-lg border-0 cursor-pointer transition-colors tabular-nums ${
+                  className={`px-3 py-1.5 text-xs rounded-lg border-0 cursor-pointer transition-colors tabular-nums whitespace-nowrap shrink-0 ${
                     statusFilter === st.id
                       ? 'font-bold bg-ink text-surface shadow-sm'
                       : 'font-medium bg-transparent text-muted hover:text-ink'
@@ -1149,8 +1147,8 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
                 </button>
               ))}
             </div>
-          </div>
-        </div>
+          }
+        />
 
         {/* Clean 6 Sidebar Group Filter Tabs */}
         <div className="flex gap-2 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap mb-4 md:mb-6">

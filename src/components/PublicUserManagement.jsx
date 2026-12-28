@@ -2,6 +2,7 @@
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import MasterDataTable from './MasterAdmin/MasterDataTable';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect } from 'react';
 import { getTeamMembers, toggleUserApproval, updateEmployeeDetailsAdmin } from '@/app/actions/team';
 import { Eye, EyeOff } from 'lucide-react';
@@ -212,9 +213,12 @@ export default function PublicUserManagement({ masterView = false }) {
   if (loading) return <PremiumProgressLoader message="Loading Public User Management" active={loading} />;
 
   const search = (
-    <input type="text" aria-label="Search public users" placeholder="Search by name, email, or mobile..."
-      value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-      className="crm-saas-input px-3 py-2 w-full max-w-[350px] text-sm"
+    <UniversalFilterBar
+      variant="embedded"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder="Search by name, email, or mobile..."
+      searchAriaLabel="Search public users"
     />
   );
   const userTable = (

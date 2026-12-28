@@ -35,6 +35,7 @@ function fixture({ available = true } = {}) {
     if (id === 'lucide-react') return require(id);
     if (id.endsWith('/phone-number')) return { normalizeIndianPhoneNumber };
     if (id.endsWith('/MaskedPhoneDisplay')) return display;
+    if (id.endsWith('/tenantProductsLocalDb')) return require('../src/utils/tenantProductsLocalDb.js');
     if (id.endsWith('/client')) return { createClient: () => ({}) };
     if (id.endsWith('/offlineSync')) return { showSyncToast: message => warnings.push(message) };
     if (id === './LeadWorkSessionBar') return { __esModule: true, default: () => null, isAdminOrSuperAdminRole: () => false };

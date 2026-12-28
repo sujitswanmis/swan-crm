@@ -2,6 +2,7 @@
 
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { CRMTabs } from '@/components/common/CRMDesignSystem';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import MasterDataTable from '../MasterAdmin/MasterDataTable';
@@ -180,6 +181,7 @@ export default function SuperAdminSaasPanel({ initialTab = 'pricing', activeSubT
   const [pricingView, setPricingView] = useTableViewPreference('SaaS/pricing');
   const [billingView, setBillingView] = useTableViewPreference('SaaS/billing');
   const [requestView, setRequestView] = useTableViewPreference('SaaS/requests');
+  const [cashfreeView, setCashfreeView] = useTableViewPreference('SaaS/cashfree-orders');
 
   // Tenant 360° Cockpit State
   const [workspaceView, setWorkspaceMode] = useState('cockpit'); // 'cockpit' | 'directory'
@@ -1382,12 +1384,22 @@ Thank you for choosing ${sellerProfile.company_name}!`;
   };
 
   const handleOpenEditValidity = tenant => {
-  setEditValidityTenant(tenant);
-  setValidityError(null);
-  const expiry = tenant.subscription?.valid_until || new Date(Date.now() + 7 * 86400000);
-  setInputValidityDate(saasDateKey(expiry));
-  setInputValidityStatus(tenant.raw_status === 'SUSPENDED' ? 'SUSPENDED' : tenant.subscription?.status === 'EXPIRING_SOON' ? 'ACTIVE' : tenant.status || 'ACTIVE');
-};
+    setEditValidityTenant(tenant);
+    setValidityError(null);
+    const expiry = tenant.subscription?.valid_until || new Date(Date.now() + 7 * 86400000);
+    setInputValidityDate(saasDateKey(expiry));
+    const rawTenantStatus = String(tenant.raw_status || '').toUpperCase();
+    const rawSubStatus = String(tenant.subscription?.status || tenant.status || '').toUpperCase();
+    const allowed = new Set(['ACTIVE', 'TRIAL', 'EXPIRED', 'SUSPENDED', 'DRAFT']);
+    const resolved = rawTenantStatus === 'SUSPENDED'
+      ? 'SUSPENDED'
+      : rawSubStatus === 'EXPIRING_SOON'
+        ? 'ACTIVE'
+        : allowed.has(rawSubStatus)
+          ? rawSubStatus
+          : 'ACTIVE';
+    setInputValidityStatus(resolved);
+  };
 
   const handleSaveValidity = async () => {
     if (!editValidityTenant) return;
@@ -2592,29 +2604,26 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             });
             return (
         <div className="crm-saas-card min-w-0 p-4 sm:p-5">
-          <div className="flex justify-between items-center mb-3.5 flex-wrap gap-3">
-            <div>
-              <h2 className="m-0 text-lg font-bold text-ink">All Client Workspaces Directory</h2>
-              <p className="m-0 mt-0.5 text-muted text-[13px]">
-                Click &quot;Open 360°&quot; on any workspace to inspect its complete Modules, Telephony, Users &amp; Invoices.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[240px]">
-                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  value={directorySearch}
-                  onChange={(e) => setDirectorySearch(e.target.value)}
-                  placeholder="Search workspace, code, email..."
-                  className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-xs border border-solid border-line-strong"
-                />
-              </div>
-              {workspaceSubTab === 'active' && (
+          <div className="mb-3">
+            <h2 className="m-0 text-lg font-bold text-ink">All Client Workspaces Directory</h2>
+            <p className="m-0 mt-0.5 text-muted text-[13px]">
+              Click &quot;Open 360°&quot; on any workspace to inspect its complete Modules, Telephony, Users &amp; Invoices.
+            </p>
+          </div>
+          <UniversalFilterBar
+            variant="embedded"
+            className="mb-3.5"
+            searchValue={directorySearch}
+            onSearchChange={setDirectorySearch}
+            searchPlaceholder="Search workspace, code, email..."
+            searchAriaLabel="Search client workspaces"
+            filters={
+              workspaceSubTab === 'active' ? (
                 <select
+                  aria-label="Filter workspaces by status"
                   value={directoryStatusFilter}
                   onChange={(e) => setDirectoryStatusFilter(e.target.value)}
-                  className="crm-saas-input px-2.5 py-1.5 text-xs font-semibold border border-solid border-line-strong"
+                  className={`${UFB_SELECT_CLASS} font-semibold`}
                 >
                   <option value="ALL">All Status</option>
                   <option value="ACTIVE">Active</option>
@@ -2622,9 +2631,14 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                   <option value="EXPIRING">Expiring</option>
                   <option value="EXPIRED">Expired</option>
                 </select>
-              )}
-            </div>
-          </div>
+              ) : null
+            }
+            activeFilterCount={workspaceSubTab === 'active' && directoryStatusFilter !== 'ALL' ? 1 : 0}
+            onReset={() => {
+              setDirectorySearch('');
+              setDirectoryStatusFilter('ALL');
+            }}
+          />
 
           {/* Sub-tab switcher */}
           <div className="flex gap-2 mb-4 border-0 border-b border-solid border-line pb-3 flex-wrap items-center">
@@ -2959,11 +2973,12 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     >
                       <RefreshCw size={13} className={loadingCf ? 'animate-spin' : ''} /> Refresh
                     </button>
+                    {showCfOrders && <TableViewToggle view={cashfreeView} onChange={setCashfreeView} style={{ display: 'inline-flex' }} />}
                   </div>
                 </div>
 
                 {showCfOrders && (
-                  <SaasDataTable id="cashfree-orders" label="Cashfree orders" tiles={false}>
+                  <SaasDataTable id="cashfree-orders" label="Cashfree orders" view={cashfreeView} hideToggle>
                     <table className="w-full border-collapse text-xs min-w-[860px]">
                       <thead>
                         <tr className="bg-raised border-0 border-b border-solid border-line-strong text-left text-ink">
@@ -3424,40 +3439,43 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                 </div>
 
                 <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
-                  <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
-                    <div className="relative flex-1 min-w-[240px]">
-                      <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                      <input
-                        type="text"
-                        placeholder="Search pending PI #, tenant name, module..."
-                        value={invoiceSearchQuery}
-                        onChange={(e) => setInvoiceSearchQuery(e.target.value)}
-                        className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[13.5px] border border-solid border-line-strong"
-                      />
-                    </div>
-                    <div className="flex gap-1.5 flex-wrap items-center">
-                      {[
-                        { id: 'ALL', label: `All Pending (${allPending.length})` },
-                        { id: 'ADDON_MODULE', label: `Modules (${moduleReqs.length})` },
-                        { id: 'ADDON_SEATS', label: `Extra Seats (${seatReqs.length})` },
-                        { id: 'RENEWAL_PROFORMA', label: `Renewals (${renewalReqs.length})` }
-                      ].map(f => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setPendingReqFilter(f.id)}
-                          className={`px-3 py-1.5 rounded-full border border-solid text-xs cursor-pointer tabular-nums transition-colors ${
-                            pendingReqFilter === f.id
-                              ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold'
-                              : 'border-line-strong bg-surface text-muted font-medium hover:bg-raised'
-                          }`}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                      <TableViewToggle view={requestView} onChange={setRequestView} />
-                    </div>
-                  </div>
+                  <UniversalFilterBar
+                    variant="embedded"
+                    className="mb-4"
+                    searchValue={invoiceSearchQuery}
+                    onSearchChange={setInvoiceSearchQuery}
+                    searchPlaceholder="Search pending PI #, tenant name, module..."
+                    searchAriaLabel="Search pending requests"
+                    filters={
+                      <div className="flex gap-1.5 flex-wrap items-center">
+                        {[
+                          { id: 'ALL', label: `All Pending (${allPending.length})` },
+                          { id: 'ADDON_MODULE', label: `Modules (${moduleReqs.length})` },
+                          { id: 'ADDON_SEATS', label: `Extra Seats (${seatReqs.length})` },
+                          { id: 'RENEWAL_PROFORMA', label: `Renewals (${renewalReqs.length})` }
+                        ].map(f => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setPendingReqFilter(f.id)}
+                            className={`h-8 px-3 rounded-full border border-solid text-xs cursor-pointer tabular-nums transition-colors whitespace-nowrap ${
+                              pendingReqFilter === f.id
+                                ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold'
+                                : 'border-line-strong bg-surface text-muted font-medium hover:bg-raised'
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                    }
+                    activeFilterCount={pendingReqFilter !== 'ALL' ? 1 : 0}
+                    onReset={() => {
+                      setInvoiceSearchQuery('');
+                      setPendingReqFilter('ALL');
+                    }}
+                    viewToggle={<TableViewToggle view={requestView} onChange={setRequestView} />}
+                  />
 
                   <SaasDataTable id="requests" label="Pending requests" key={`req:${pendingReqFilter}:${invoiceSearchQuery}`} view={requestView} hideToggle={true}>
                     <table className="data-table w-full text-[13.5px]">
@@ -3739,21 +3757,17 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
                 {/* Full Platform Trial & Manual Extension Log */}
                 <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
-                  <div className="flex justify-between items-center flex-wrap gap-3 mb-3.5">
-                    <h3 className="m-0 text-base font-bold text-ink tabular-nums">
-                      Trial Grants &amp; Manual Validity Audit Log ({auditEvents.length})
-                    </h3>
-                    <div className="relative w-[260px]">
-                      <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                      <input
-                        type="text"
-                        value={trialAuditSearch}
-                        onChange={(e) => setTrialAuditSearch(e.target.value)}
-                        placeholder="Search workspace, TRL #..."
-                        className="crm-saas-input w-full py-1.5 pr-3 pl-8 text-[13px] border border-solid border-line-strong"
-                      />
-                    </div>
-                  </div>
+                  <h3 className="m-0 mb-3 text-base font-bold text-ink tabular-nums">
+                    Trial Grants &amp; Manual Validity Audit Log ({auditEvents.length})
+                  </h3>
+                  <UniversalFilterBar
+                    variant="embedded"
+                    className="mb-3.5"
+                    searchValue={trialAuditSearch}
+                    onSearchChange={setTrialAuditSearch}
+                    searchPlaceholder="Search workspace, TRL #..."
+                    searchAriaLabel="Search trial audit log"
+                  />
                   <SaasDataTable id="trials-audit" key={`audit:${trialAuditSearch}`} label="Trial history">
                     <table className="data-table w-full text-[13.5px]">
                       <thead>
@@ -5931,7 +5945,18 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               <input
                 type="date"
                 value={inputValidityDate}
-                onChange={(e) => setInputValidityDate(e.target.value)}
+                onChange={(e) => {
+                  const nextDate = e.target.value;
+                  setInputValidityDate(nextDate);
+                  if (
+                    nextDate &&
+                    nextDate > saasDateKey(new Date()) &&
+                    (inputValidityStatus === 'EXPIRED' || inputValidityStatus === 'SUSPENDED')
+                  ) {
+                    const isTrialCycle = String(editValidityTenant?.subscription?.billing_cycle || '').startsWith('TRIAL');
+                    setInputValidityStatus(isTrialCycle ? 'TRIAL' : 'ACTIVE');
+                  }
+                }}
                 className="crm-saas-input w-full py-2.5 px-3.5 text-[15px] font-semibold text-ink border border-solid border-line-strong tabular-nums"
               />
             </div>
@@ -5956,6 +5981,13 @@ Thank you for choosing ${sellerProfile.company_name}!`;
                     const d = new Date();
                     d.setDate(d.getDate() + preset.days);
                     setInputValidityDate(saasDateKey(d));
+                    if (preset.days > 0) {
+                      if (preset.days === 7) {
+                        setInputValidityStatus('TRIAL');
+                      } else if (inputValidityStatus === 'EXPIRED' || inputValidityStatus === 'SUSPENDED') {
+                        setInputValidityStatus('ACTIVE');
+                      }
+                    }
                   }}
                   className="crm-saas-btn-secondary py-1.5 px-2 text-xs font-semibold border border-solid border-line-strong cursor-pointer"
                 >
@@ -5975,10 +6007,16 @@ Thank you for choosing ${sellerProfile.company_name}!`;
               >
                 <option value="ACTIVE">ACTIVE (Paid)</option>
                 <option value="TRIAL">TRIAL (Free Trial)</option>
-                <option value="EXPIRING_SOON">EXPIRING SOON</option>
                 <option value="EXPIRED">EXPIRED</option>
+                <option value="SUSPENDED">SUSPENDED (Locked)</option>
                 <option value="DRAFT">DRAFT</option>
               </select>
+              {inputValidityDate > saasDateKey(new Date()) && (inputValidityStatus === 'EXPIRED' || inputValidityStatus === 'SUSPENDED') && (
+                <div className="text-xs text-amber-700 dark:text-amber-300 mt-1.5 flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span>Saving {inputValidityStatus} will lock the entire workspace even with a future expiry date.</span>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-3">

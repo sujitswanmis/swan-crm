@@ -54,6 +54,7 @@ function harness({ initial = {}, dbError = false } = {}) {
     path, os,
   }, { process: { cwd: () => '/isolated-tests', env: {} } });
   const route = load(routeCode, {
+    '@supabase/supabase-js': { createClient: () => client },
     'next/server': { NextResponse: { json: (body, init = {}) => ({ body, status: init.status || 200 }) } },
     '@/utils/fieldTelemetryToken': tokens,
     '@/app/actions/liveTracking': { reportFieldDeviceHeartbeat: action.reportFieldDeviceHeartbeat,
@@ -154,6 +155,9 @@ test('mobile health timer survives native GPS activation, reports permission cha
     permissions: { query: async () => permission },
     geolocation: { watchPosition: () => 1, clearWatch: () => {}, getCurrentPosition: () => assert.fail('Native tracking must not request fallback GPS') } };
   const tracker = load(trackerCode, {
+    '@/app/actions/fieldTasks': { getTodayUserAttendanceStatus: async () => ({ success: true, isPunchedIn: true }) },
+    '@/utils/attendanceReminderScheduler': { initAttendanceReminderScheduler: () => () => {} },
+    '@/utils/geoAttendance': { saveLastRealGpsFix() {} },
     react: { useRef: initial => ({ current: initial }), useState: initial => [initial, () => {}], useEffect: fn => effects.push(fn) },
     'lucide-react': {},
     '@/app/actions/liveTracking': { issueFieldTelemetryToken: async () => ({ success: true, token }), recordLocationPingBatch: async () => assert.fail('No fix was supplied'),
@@ -166,8 +170,9 @@ test('mobile health timer survives native GPS activation, reports permission cha
       Capacitor: { isNativePlatform: () => true, Plugins: { FieldTracker: { startTracking: async () => ({ started: true }), flushNow: async () => {}, getStatus: async () => device } } } },
     setInterval: fn => { intervals.set(++nextInterval, fn); return nextInterval; }, clearInterval: id => intervals.delete(id),
   });
-  tracker.default({ userId: uid, company });
-  const cleanup = effects[0]();
+  tracker.default({ userId: uid, company, trackingPolicy: 'LIVE_TRACKING' });
+  // The second effect owns on-duty GPS and permission change listeners.
+  const cleanup = effects[1]();
   const settle = () => new Promise(resolve => setImmediate(resolve));
   await settle();
   assert.equal(reports.length, 1);
@@ -203,6 +208,9 @@ function startMobileTracker({ hasGeolocation = true, blockedStart = false, block
   const device = snapshot({ hasForegroundLocation: false, hasBackgroundLocation: false, locationMode: 'denied', running: false });
   const never = () => new Promise(() => {});
   const tracker = load(trackerCode, {
+    '@/app/actions/fieldTasks': { getTodayUserAttendanceStatus: async () => ({ success: true, isPunchedIn: true }) },
+    '@/utils/attendanceReminderScheduler': { initAttendanceReminderScheduler: () => () => {} },
+    '@/utils/geoAttendance': { saveLastRealGpsFix() {} },
     react: { useRef: initial => ({ current: initial }), useState: initial => [initial, () => {}], useEffect: fn => effects.push(fn) },
     'lucide-react': {},
     '@/app/actions/liveTracking': { issueFieldTelemetryToken: async () => ({ success: true, token }),
@@ -221,8 +229,10 @@ function startMobileTracker({ hasGeolocation = true, blockedStart = false, block
     setTimeout: fn => { timers.set(++nextTimer, fn); return nextTimer; }, clearTimeout: key => timers.delete(key),
     setInterval: fn => { intervals.set(++nextTimer, fn); return nextTimer; }, clearInterval: key => intervals.delete(key),
   });
-  tracker.default({ userId: uid, company });
-  const cleanup = effects[0]();
+  tracker.default({ userId: uid, company, trackingPolicy: 'LIVE_TRACKING' });
+  const stopHealth = effects[0]();
+  const stopDuty = effects[1]();
+  const cleanup = () => { stopDuty?.(); stopHealth?.(); };
   return { reports, timers, intervals, events, cleanup, attempts: () => serviceAttempts };
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));

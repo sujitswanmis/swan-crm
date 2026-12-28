@@ -12,6 +12,7 @@ import {
   Repeat, Zap, Filter, Megaphone, Calendar
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import { CRMTabs, useCRMPageSize, useCRMPageSizeOptions } from '@/components/common/CRMDesignSystem';
 import EmailCampaignStudio from '@/components/EmailConfig/EmailCampaignStudio';
 import EmailDailyDigestPanel from '@/components/EmailConfig/EmailDailyDigestPanel';
@@ -1809,49 +1810,13 @@ export default function EmailConfigModule({
         <div className="flex flex-col min-w-0 gap-2.5">
           
           {/* TOOLBAR: Filter Tabs, Real-Time Search, Items Per Page & View Mode Toggle */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.625rem',
-            padding: '0.625rem',
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: '12px',
-            border: '1px solid var(--border-light)'
-          }}>
-            {/* Category Filter Pills & Branch Scope Filter */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                {[
-                  { id: 'all', label: `All (${templates.length})` },
-                  { id: 'sales', label: `📊 Sales (${templates.filter(t => t.target_pipeline === 'sales' || t.category === 'Sales Pipeline').length})` },
-                  { id: 'recruiter', label: `💼 HR & Recruiter (${templates.filter(t => t.target_pipeline === 'recruiter' || t.category === 'HR & Recruitment').length})` }
-                ].map(f => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setTemplateFilter(f.id)}
-                    style={{
-                      padding: '0.45rem 0.85rem',
-                      borderRadius: '8px',
-                      fontSize: '0.82rem',
-                      fontWeight: templateFilter === f.id ? 700 : 500,
-                      border: templateFilter === f.id ? '1px solid var(--accent-color)' : '1px solid var(--border-light)',
-                      background: templateFilter === f.id ? 'var(--nav-active-bg)' : 'var(--bg-primary)',
-                      color: templateFilter === f.id ? 'var(--accent-color)' : 'var(--text-secondary)',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Branch Scope Filter Dropdown */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
-                <MapPin size={14} style={{ color: 'var(--text-secondary)' }} />
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Branch:</span>
+          <UniversalFilterBar
+            searchValue={templateSearch}
+            onSearchChange={setTemplateSearch}
+            searchPlaceholder="Search templates, subjects, stages..."
+            searchAriaLabel="Search email templates"
+            filters={
+              <>
                 <div className="w-full sm:w-auto sm:min-w-[180px]">
                   <UniversalBranchSelect
                     mode="filter"
@@ -1867,24 +1832,11 @@ export default function EmailConfigModule({
                     portalZIndex={110050}
                   />
                 </div>
-              </div>
-
-              {/* 10 CRM Modules Filter Dropdown */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.5rem', borderRadius: '8px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)' }}>
-                <Filter size={14} style={{ color: 'var(--text-secondary)' }} />
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Module:</span>
                 <select
+                  aria-label="Filter templates by module"
                   value={templateModuleFilter}
                   onChange={(e) => setTemplateModuleFilter(e.target.value)}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-primary)',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    outline: 'none'
-                  }}
+                  className={`${UFB_SELECT_CLASS} w-full sm:w-auto font-semibold`}
                 >
                   <option value="ALL">🧩 All Modules (10)</option>
                   {EMAIL_MODULE_CATEGORIES.map(cat => (
@@ -1893,138 +1845,110 @@ export default function EmailConfigModule({
                     </option>
                   ))}
                 </select>
-              </div>
-            </div>
-
-            {/* Search Box, Per-Page Selector & View Mode Switcher */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-              
-              {/* Search Input */}
-              <div className="relative w-full sm:w-[260px]">
-                <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-                <input
-                  type="text"
-                  placeholder="Search templates, subjects, stages..."
-                  value={templateSearch}
-                  onChange={(e) => setTemplateSearch(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.45rem 2rem 0.45rem 2.2rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    fontSize: '0.84rem',
-                    backgroundColor: 'var(--bg-primary)',
-                    color: 'var(--text-primary)'
-                  }}
-                />
-                {templateSearch && (
+              </>
+            }
+            activeFilterCount={
+              (templateFilter !== 'all' ? 1 : 0) +
+              (templateBranchFilter !== 'All Branches' && templateBranchFilter !== 'all' ? 1 : 0) +
+              (templateModuleFilter !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setTemplateSearch('');
+              setTemplateFilter('all');
+              setTemplateBranchFilter('all');
+              setTemplateModuleFilter('ALL');
+            }}
+            chips={
+              <div className="flex items-center gap-1.5 flex-nowrap md:flex-wrap">
+                {[
+                  { id: 'all', label: `All (${templates.length})` },
+                  { id: 'sales', label: `📊 Sales (${templates.filter(t => t.target_pipeline === 'sales' || t.category === 'Sales Pipeline').length})` },
+                  { id: 'recruiter', label: `💼 HR & Recruiter (${templates.filter(t => t.target_pipeline === 'recruiter' || t.category === 'HR & Recruitment').length})` }
+                ].map(f => (
                   <button
+                    key={f.id}
                     type="button"
-                    onClick={() => setTemplateSearch('')}
-                    style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', display: 'flex' }}
-                    title="Clear search"
+                    onClick={() => setTemplateFilter(f.id)}
+                    className={`h-7 px-3 rounded-full text-[12px] border border-solid cursor-pointer whitespace-nowrap shrink-0 transition-colors tabular-nums ${
+                      templateFilter === f.id
+                        ? 'font-bold border-accent bg-accent/12 text-accent'
+                        : 'font-medium border-line bg-canvas text-muted hover:text-ink'
+                    }`}
                   >
-                    <X size={14} />
+                    {f.label}
                   </button>
-                )}
+                ))}
               </div>
-
-              {/* Items Per Page Dropdown */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Per page:</span>
+            }
+            actions={
+              <button
+                type="button"
+                onClick={handleSeedPreBuiltTemplates}
+                disabled={seedingTemplates}
+                className={`${UFB_BTN_CLASS} border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100`}
+                title="Import or restore 20 rich Marketing & HR recruiter templates"
+              >
+                <Sparkles size={14} className="text-blue-600" />
+                <span>{seedingTemplates ? `Importing ${PREBUILT_EMAIL_TEMPLATES.length}...` : `Load Pre-Built (${PREBUILT_EMAIL_TEMPLATES.length})`}</span>
+              </button>
+            }
+            moreFilters={
+              <div className="flex items-center gap-1.5">
+                <span className="text-[12px] text-muted whitespace-nowrap">Per page:</span>
                 <select
+                  aria-label="Templates per page"
                   value={templatePerPage}
                   onChange={(e) => handlePerPageChange(Number(e.target.value))}
-                  style={{
-                    padding: '0.45rem 0.6rem',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-light)',
-                    backgroundColor: 'var(--bg-primary)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.82rem',
-                    cursor: 'pointer'
-                  }}
+                  className={`${UFB_SELECT_CLASS} flex-1 min-w-0`}
                 >
-                {templatePageSizes.map(size => (
-                  <option key={size} value={size}>{size === 100000 ? 'All' : size}</option>
-                ))}
+                  {templatePageSizes.map(size => (
+                    <option key={size} value={size}>{size === 100000 ? 'All' : size}</option>
+                  ))}
                 </select>
               </div>
-
-              {/* View Mode Toggle (Grid vs Table) */}
-              <div style={{ display: 'flex', border: '1px solid var(--border-light)', borderRadius: '8px', overflow: 'hidden' }}>
+            }
+            moreFilterCount={0}
+            mobileMoreItems={[
+              {
+                label: seedingTemplates ? `Importing ${PREBUILT_EMAIL_TEMPLATES.length}...` : `Load Pre-Built (${PREBUILT_EMAIL_TEMPLATES.length})`,
+                icon: Sparkles,
+                disabled: seedingTemplates,
+                onClick: handleSeedPreBuiltTemplates,
+              },
+            ]}
+            viewToggle={
+              <div className="hidden md:inline-flex items-center rounded-lg border border-solid border-line overflow-hidden h-9">
                 <button
                   type="button"
                   onClick={() => handleViewModeChange('grid')}
-                  style={{
-                    padding: '0.45rem 0.65rem',
-                    border: 'none',
-                    background: templateViewMode === 'grid' ? 'var(--nav-active-bg)' : 'var(--bg-primary)',
-                    color: templateViewMode === 'grid' ? 'var(--accent-color)' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center'
-                  }}
+                  className={`h-full px-2.5 border-0 cursor-pointer inline-flex items-center ${
+                    templateViewMode === 'grid' ? 'bg-accent/12 text-accent' : 'bg-canvas text-muted hover:text-ink'
+                  }`}
                   title="Grid Cards View"
+                  aria-label="Grid Cards View"
                 >
                   <LayoutGrid size={15} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleViewModeChange('table')}
-                  style={{
-                    padding: '0.45rem 0.65rem',
-                    border: 'none',
-                    borderLeft: '1px solid var(--border-light)',
-                    background: templateViewMode === 'table' ? 'var(--nav-active-bg)' : 'var(--bg-primary)',
-                    color: templateViewMode === 'table' ? 'var(--accent-color)' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center'
-                  }}
+                  className={`h-full px-2.5 border-0 border-l border-solid border-line cursor-pointer inline-flex items-center ${
+                    templateViewMode === 'table' ? 'bg-accent/12 text-accent' : 'bg-canvas text-muted hover:text-ink'
+                  }`}
                   title="Table / Selection List View"
+                  aria-label="Table Selection List View"
                 >
                   <List size={15} />
                 </button>
               </div>
-
-              {/* Load Pre-Built Templates Button */}
-              <button
-                type="button"
-                onClick={handleSeedPreBuiltTemplates}
-                disabled={seedingTemplates}
-                className="btn-action-secondary"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.48rem 0.9rem',
-                  fontSize: '0.85rem',
-                  borderRadius: '8px',
-                  background: 'linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%)',
-                  border: '1px solid #bfdbfe',
-                  color: '#1d4ed8',
-                  fontWeight: 600,
-                  cursor: seedingTemplates ? 'not-allowed' : 'pointer'
-                }}
-                title="Import or restore 20 rich Marketing & HR recruiter templates"
-              >
-                <Sparkles size={14} style={{ color: '#2563eb' }} />
-                <span>{seedingTemplates ? `Importing ${PREBUILT_EMAIL_TEMPLATES.length} Templates...` : `✨ Load Pre-Built (${PREBUILT_EMAIL_TEMPLATES.length})`}</span>
-              </button>
-
-              {/* Create Template Button */}
-              <button
-                type="button"
-                onClick={() => handleOpenAddTemplate()}
-                className="btn-primary"
-                style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.48rem 1rem', fontSize: '0.85rem', borderRadius: '8px' }}
-              >
-                <Plus size={15} />
-                <span>Create Template</span>
-              </button>
-            </div>
-          </div>
+            }
+            primaryAction={{
+              label: 'Create Template',
+              mobileLabel: 'New',
+              icon: Plus,
+              onClick: () => handleOpenAddTemplate(),
+            }}
+          />
 
           {/* MULTI-SELECTION ACTION BAR */}
           {selectedTemplateIds.length > 0 && (
@@ -2784,57 +2708,78 @@ export default function EmailConfigModule({
           })()}
 
           {/* Toolbar Filters */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'center', marginBottom: '1rem', padding: '0.85rem 1rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            <div style={{ position: 'relative', flex: '1 1 220px' }}>
-              <Search size={14} style={{ position: 'absolute', left: '0.7rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-              <input
-                type="text"
-                placeholder="Search stage, module, template, company..."
-                value={autoSearch}
-                onChange={e => { setAutoSearch(e.target.value); setAutoPage(1); }}
-                style={{ width: '100%', padding: '0.45rem 0.7rem 0.45rem 2.1rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.84rem' }}
-              />
-            </div>
-
-            <select value={autoModuleFilter} onChange={e => { setAutoModuleFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}>
-              <option value="ALL">All Modules (10)</option>
-              {EMAIL_MODULE_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
-            </select>
-
-            <select value={autoCompanyFilter} onChange={e => { setAutoCompanyFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}>
-              <option value="ALL">All Companies</option>
-              <option value="All">Universal (All)</option>
-              <option value="NSMLR">NSMLR</option>
-              <option value="NSTLP">NSTLP</option>
-            </select>
-
-            <select value={autoStatusFilter} onChange={e => { setAutoStatusFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}>
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">🟢 Active Only</option>
-              <option value="PAUSED">⚪ Paused Only</option>
-            </select>
-
-            <select value={autoFrequencyFilter} onChange={e => { setAutoFrequencyFilter(e.target.value); setAutoPage(1); }} style={{ padding: '0.45rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}>
-              <option value="ALL">All Frequencies</option>
-              <option value="Once">Once</option>
-              <option value="Daily">Daily</option>
-              <option value="Weekly">Weekly</option>
-              <option value="Monthly">Monthly</option>
-              <option value="Quarterly">Quarterly</option>
-            </select>
-
-            {(autoSearch || autoModuleFilter !== 'ALL' || autoCompanyFilter !== 'ALL' || autoStatusFilter !== 'ALL' || autoFrequencyFilter !== 'ALL') && (
-              <button
-                type="button"
-                onClick={() => { setAutoSearch(''); setAutoModuleFilter('ALL'); setAutoCompanyFilter('ALL'); setAutoStatusFilter('ALL'); setAutoFrequencyFilter('ALL'); setAutoPage(1); }}
-                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px dashed var(--border-light)', background: 'transparent', fontSize: '0.8rem', cursor: 'pointer' }}
-              >
-                Reset
-              </button>
-            )}
-
-            <TableViewToggle view={autoTableView} onChange={setAutoTableView} />
-          </div>
+          <UniversalFilterBar
+            searchValue={autoSearch}
+            onSearchChange={(val) => { setAutoSearch(val); setAutoPage(1); }}
+            searchPlaceholder="Search stage, module, template, company..."
+            searchAriaLabel="Search email automations"
+            filters={
+              <>
+                <select
+                  aria-label="Filter automations by module"
+                  value={autoModuleFilter}
+                  onChange={e => { setAutoModuleFilter(e.target.value); setAutoPage(1); }}
+                  className={`${UFB_SELECT_CLASS} font-semibold`}
+                >
+                  <option value="ALL">All Modules (10)</option>
+                  {EMAIL_MODULE_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                </select>
+                <select
+                  aria-label="Filter automations by status"
+                  value={autoStatusFilter}
+                  onChange={e => { setAutoStatusFilter(e.target.value); setAutoPage(1); }}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="ACTIVE">🟢 Active Only</option>
+                  <option value="PAUSED">⚪ Paused Only</option>
+                </select>
+              </>
+            }
+            moreFilters={
+              <>
+                <select
+                  aria-label="Filter automations by company"
+                  value={autoCompanyFilter}
+                  onChange={e => { setAutoCompanyFilter(e.target.value); setAutoPage(1); }}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All Companies</option>
+                  <option value="All">Universal (All)</option>
+                  <option value="NSMLR">NSMLR</option>
+                  <option value="NSTLP">NSTLP</option>
+                </select>
+                <select
+                  aria-label="Filter automations by frequency"
+                  value={autoFrequencyFilter}
+                  onChange={e => { setAutoFrequencyFilter(e.target.value); setAutoPage(1); }}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All Frequencies</option>
+                  <option value="Once">Once</option>
+                  <option value="Daily">Daily</option>
+                  <option value="Weekly">Weekly</option>
+                  <option value="Monthly">Monthly</option>
+                  <option value="Quarterly">Quarterly</option>
+                </select>
+              </>
+            }
+            activeFilterCount={
+              (autoModuleFilter !== 'ALL' ? 1 : 0) +
+              (autoCompanyFilter !== 'ALL' ? 1 : 0) +
+              (autoStatusFilter !== 'ALL' ? 1 : 0) +
+              (autoFrequencyFilter !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setAutoSearch('');
+              setAutoModuleFilter('ALL');
+              setAutoCompanyFilter('ALL');
+              setAutoStatusFilter('ALL');
+              setAutoFrequencyFilter('ALL');
+              setAutoPage(1);
+            }}
+            viewToggle={<TableViewToggle view={autoTableView} onChange={setAutoTableView} />}
+          />
 
           {/* Rules Table */}
           <WorkspaceDataTable id="crm_email_automations_col_widths" label="Email automations" viewId="EmailConfig-Automations-1" view={autoTableView}
@@ -3192,95 +3137,93 @@ export default function EmailConfigModule({
             })()}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, margin: 0 }}>
-              Recent Dispatched Emails & Tracking Logs
-            </h3>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                placeholder="Search recipient, subject, campaign..."
-                value={logSearch}
-                onChange={e => { setLogSearch(e.target.value); setLogPage(1); }}
-                className="w-full sm:w-auto sm:min-w-[220px]"
-                style={{ padding: '0.42rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem' }}
-              />
-              <select
-                value={logStatusFilter}
-                onChange={e => { setLogStatusFilter(e.target.value); setLogPage(1); }}
-                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="SENT">🟢 Sent</option>
-                <option value="OPENED">👁️ Opened</option>
-                <option value="CLICKED">🖱️ Clicked</option>
-                <option value="FAILED">🔴 Failed</option>
-              </select>
-              <select
-                value={logModuleFilter}
-                onChange={e => { setLogModuleFilter(e.target.value); setLogPage(1); }}
-                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}
-              >
-                <option value="ALL">🧩 All Sources / Modules</option>
-                <option value="leads">🎯 Lead Management</option>
-                <option value="party">🏢 Party Master</option>
-                <option value="end_customers">🚜 End Customers</option>
-                <option value="orders">🚚 Order Pipeline</option>
-                <option value="complaints">⚠️ Complaints</option>
-                <option value="delegation">📋 Delegation</option>
-                <option value="leaves">🏖️ Leaves & HR</option>
-                <option value="campaigns">📢 Broadcast Campaigns</option>
-                <option value="test">🚀 Live Test</option>
-              </select>
-              <select
-                value={logDatePreset}
-                onChange={e => { setLogDatePreset(e.target.value); setLogPage(1); }}
-                style={{ padding: '0.42rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.82rem', fontWeight: 600 }}
-              >
-                <option value="ALL">📅 All Dates (IST)</option>
-                <option value="TODAY">📅 Today (IST)</option>
-                <option value="YESTERDAY">📅 Yesterday (IST)</option>
-                <option value="LAST_7">📅 Last 7 Days (IST)</option>
-                <option value="THIS_MONTH">📅 This Month (IST)</option>
-                <option value="CUSTOM">📅 Custom IST Range</option>
-              </select>
-              {logDatePreset === 'CUSTOM' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <input
-                    type="date"
-                    value={logCustomFrom}
-                    onChange={e => { setLogCustomFrom(e.target.value); setLogPage(1); }}
-                    style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.8rem' }}
-                  />
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>to</span>
-                  <input
-                    type="date"
-                    value={logCustomTo}
-                    onChange={e => { setLogCustomTo(e.target.value); setLogPage(1); }}
-                    style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-primary)', fontSize: '0.8rem' }}
-                  />
-                </div>
-              )}
-              {(logSearch || logStatusFilter !== 'ALL' || logModuleFilter !== 'ALL' || logDatePreset !== 'ALL') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLogSearch('');
-                    setLogStatusFilter('ALL');
-                    setLogModuleFilter('ALL');
-                    setLogDatePreset('ALL');
-                    setLogCustomFrom('');
-                    setLogCustomTo('');
-                    setLogPage(1);
-                  }}
-                  style={{ padding: '0.4rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border-light)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+          <h3 className="m-0 mb-2.5 text-[1.05rem] font-semibold text-ink">
+            Recent Dispatched Emails &amp; Tracking Logs
+          </h3>
+          <UniversalFilterBar
+            searchValue={logSearch}
+            onSearchChange={(val) => { setLogSearch(val); setLogPage(1); }}
+            searchPlaceholder="Search recipient, subject, campaign..."
+            searchAriaLabel="Search email logs"
+            filters={
+              <>
+                <select
+                  aria-label="Filter logs by status"
+                  value={logStatusFilter}
+                  onChange={e => { setLogStatusFilter(e.target.value); setLogPage(1); }}
+                  className={`${UFB_SELECT_CLASS} font-semibold`}
                 >
-                  Reset
-                </button>
-              )}
-              <TableViewToggle view={logTableView} onChange={setLogTableView} />
-            </div>
-          </div>
+                  <option value="ALL">All Statuses</option>
+                  <option value="SENT">🟢 Sent</option>
+                  <option value="OPENED">👁️ Opened</option>
+                  <option value="CLICKED">🖱️ Clicked</option>
+                  <option value="FAILED">🔴 Failed</option>
+                </select>
+                <select
+                  aria-label="Filter logs by source module"
+                  value={logModuleFilter}
+                  onChange={e => { setLogModuleFilter(e.target.value); setLogPage(1); }}
+                  className={`${UFB_SELECT_CLASS} font-semibold`}
+                >
+                  <option value="ALL">🧩 All Sources / Modules</option>
+                  <option value="leads">🎯 Lead Management</option>
+                  <option value="party">🏢 Party Master</option>
+                  <option value="end_customers">🚜 End Customers</option>
+                  <option value="orders">🚚 Order Pipeline</option>
+                  <option value="complaints">⚠️ Complaints</option>
+                  <option value="delegation">📋 Delegation</option>
+                  <option value="leaves">🏖️ Leaves &amp; HR</option>
+                  <option value="campaigns">📢 Broadcast Campaigns</option>
+                  <option value="test">🚀 Live Test</option>
+                </select>
+                <select
+                  aria-label="Filter logs by date preset"
+                  value={logDatePreset}
+                  onChange={e => { setLogDatePreset(e.target.value); setLogPage(1); }}
+                  className={`${UFB_SELECT_CLASS} font-semibold`}
+                >
+                  <option value="ALL">📅 All Dates (IST)</option>
+                  <option value="TODAY">📅 Today (IST)</option>
+                  <option value="YESTERDAY">📅 Yesterday (IST)</option>
+                  <option value="LAST_7">📅 Last 7 Days (IST)</option>
+                  <option value="THIS_MONTH">📅 This Month (IST)</option>
+                  <option value="CUSTOM">📅 Custom IST Range</option>
+                </select>
+                {logDatePreset === 'CUSTOM' && (
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <input
+                      type="date"
+                      value={logCustomFrom}
+                      onChange={e => { setLogCustomFrom(e.target.value); setLogPage(1); }}
+                      className={`${UFB_SELECT_CLASS} flex-1 min-w-[130px]`}
+                    />
+                    <span className="text-[12px] text-muted shrink-0">to</span>
+                    <input
+                      type="date"
+                      value={logCustomTo}
+                      onChange={e => { setLogCustomTo(e.target.value); setLogPage(1); }}
+                      className={`${UFB_SELECT_CLASS} flex-1 min-w-[130px]`}
+                    />
+                  </div>
+                )}
+              </>
+            }
+            activeFilterCount={
+              (logStatusFilter !== 'ALL' ? 1 : 0) +
+              (logModuleFilter !== 'ALL' ? 1 : 0) +
+              (logDatePreset !== 'ALL' ? 1 : 0)
+            }
+            onReset={() => {
+              setLogSearch('');
+              setLogStatusFilter('ALL');
+              setLogModuleFilter('ALL');
+              setLogDatePreset('ALL');
+              setLogCustomFrom('');
+              setLogCustomTo('');
+              setLogPage(1);
+            }}
+            viewToggle={<TableViewToggle view={logTableView} onChange={setLogTableView} />}
+          />
 
           {filteredLogs.length === 0 ? (
             <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-secondary)' }}>

@@ -1,6 +1,7 @@
 'use client';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import UniversalFilterBar, { UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { Download, Columns, ChevronDown, Loader2, Edit2, FileText, Search, ChevronLeft, ChevronRight, Filter, Trash2, UserPlus, Check, X, Sliders, Sparkles, Settings, RotateCcw } from 'lucide-react';
@@ -1458,208 +1459,230 @@ export default function ClientReport({
   return (
     <div className="crm-saas-card overflow-hidden flex flex-col h-[calc(100vh-120px)]">
       
-      {/* Header & Controls */}
-      <div className="p-3.5 md:p-6 border-0 border-b border-solid border-line flex flex-wrap justify-between items-start gap-3 md:gap-4">
-        <div>
-          <h2 className="m-0 mb-1 text-[16px] md:text-xl font-bold text-ink">Lead Registered Report</h2>
-          <p className="m-0 text-[13px] md:text-sm text-muted tabular-nums">Total Records: {leads.length}</p>
-        </div>
+      {/* Compact single-line count strip (duplicate title removed — already in top breadcrumb) */}
+      <div className="px-3 py-1.5 border-0 border-b border-solid border-line flex items-center gap-2 flex-wrap">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 text-[11.5px] font-semibold tabular-nums">
+          Total Records: <strong className="tabular-nums">{leads.length}</strong>
+        </span>
+      </div>
 
-        <div className="flex flex-wrap gap-2 md:gap-2.5 items-center relative max-w-full w-full lg:w-auto">
-          
-          <div className="relative w-full md:w-auto">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <input 
-              type="text" 
-              placeholder="Search all data..." 
-              value={globalSearch}
-              onChange={(e) => { setGlobalSearch(e.target.value); setCurrentPage(1); }}
-              className="crm-saas-input w-full md:w-64 pl-9 pr-3 py-2 text-sm border border-solid border-line"
+      {/* Global Universal Search & Filter Bar */}
+      {(() => {
+        const activeRuleCount = Object.keys(filterRules).filter(k => filterRules[k]?.value && filterRules[k].value.trim() !== '').length;
+        const columnModalNode = (
+          <ErrorBoundary fallback={null}>
+            <ColumnSelectorModal
+              isOpen={showColumnModal}
+              onClose={() => setShowColumnModal(false)}
+              columns={reportColumns}
+              visibleColumns={visibleColumns}
+              onApply={(newVis, newCols) => {
+                setVisibleColumns(newVis);
+                setReportColumns(newCols);
+                try {
+                  localStorage.setItem('clientReportVisibleColumns', JSON.stringify(newVis));
+                  localStorage.setItem('clientReportColumnsOrder', JSON.stringify(newCols.map(c => c.key)));
+                } catch (e) {}
+              }}
+              onReset={() => {
+                setVisibleColumns(ALL_COLUMNS.slice(0, 14).map(c => c.key));
+                setReportColumns(ALL_COLUMNS);
+                resetAllColWidths();
+                try {
+                  localStorage.removeItem('clientReportVisibleColumns');
+                  localStorage.removeItem('clientReportColumnsOrder');
+                  localStorage.removeItem('crm_client_report_col_widths');
+                  localStorage.removeItem('crm_client_report_column_sizing');
+                } catch (e) {}
+              }}
             />
-          </div>
-
-          {canManageData && (
-            <button 
-              type="button"
-              onClick={() => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }}
-              className="crm-saas-btn-secondary px-3.5 py-2 cursor-pointer flex items-center gap-2 text-xs sm:text-sm"
-              title="Open Column Data Manager & Bulk Editor"
-            >
-              <Sliders size={16} className="text-accent" /> Data Manager
-            </button>
-          )}
-
-          {/* Settings ⚙️ Icon button with ColumnSelectorModal (Image 1) */}
-          <div className="relative">
-            <button 
-              type="button"
-              onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
-              className={`px-3 py-2 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 font-medium shadow-xs transition-colors ${
-                showColumnModal
-                  ? 'bg-sky-600 text-white border-sky-600'
-                  : 'bg-surface text-ink border-line hover:bg-raised'
-              }`}
-              title="Column Settings (Show/Hide & Push/Keep Reordering)"
-            >
-              <Settings size={18} />
-            </button>
-
-            <ErrorBoundary fallback={null}>
-              <ColumnSelectorModal
-                isOpen={showColumnModal}
-                onClose={() => setShowColumnModal(false)}
-                columns={reportColumns}
-                visibleColumns={visibleColumns}
-                onApply={(newVis, newCols) => {
-                  setVisibleColumns(newVis);
-                  setReportColumns(newCols);
-                  try {
-                    localStorage.setItem('clientReportVisibleColumns', JSON.stringify(newVis));
-                    localStorage.setItem('clientReportColumnsOrder', JSON.stringify(newCols.map(c => c.key)));
-                  } catch (e) {}
-                }}
-                onReset={() => {
-                  setVisibleColumns(ALL_COLUMNS.slice(0, 14).map(c => c.key));
-                  setReportColumns(ALL_COLUMNS);
-                  resetAllColWidths();
-                  try {
-                    localStorage.removeItem('clientReportVisibleColumns');
-                    localStorage.removeItem('clientReportColumnsOrder');
-                    localStorage.removeItem('crm_client_report_col_widths');
-                    localStorage.removeItem('crm_client_report_column_sizing');
-                  } catch (e) {}
-                }}
-              />
-            </ErrorBoundary>
-          </div>
-
-          {/* Filter 🌪️ Icon button with MultiColumnFilterModal (Image 2) */}
-          <div className="relative">
-            {(() => {
-              const activeRuleCount = Object.keys(filterRules).filter(k => filterRules[k]?.value && filterRules[k].value.trim() !== '').length;
-              return (
-                <>
-                  <button 
-                    type="button"
-                    onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
-                    className={`relative px-3 py-2 rounded-lg border border-solid cursor-pointer flex items-center gap-1.5 font-medium shadow-xs transition-colors ${
-                      showFilterModal
-                        ? 'bg-sky-600 text-white border-sky-600'
-                        : activeRuleCount > 0
-                          ? 'bg-sky-500/10 text-sky-600 dark:text-sky-300 border-sky-500/50'
-                          : 'bg-surface text-ink border-line hover:bg-raised'
-                    }`}
-                    title="Advanced Multi-Column Filter (AND / OR conditions)"
-                  >
-                    <Filter size={18} />
-                    {activeRuleCount > 0 && (
-                      <span className="absolute -top-1.5 -right-1.5 bg-sky-600 text-white text-[0.65rem] font-bold rounded-full w-[18px] h-[18px] flex items-center justify-center shadow-sm tabular-nums">
-                        {activeRuleCount}
-                      </span>
-                    )}
-                  </button>
-
-                  <ErrorBoundary fallback={null}>
-                    <MultiColumnFilterModal
-                      isOpen={showFilterModal}
-                      onClose={() => setShowFilterModal(false)}
-                      columns={reportColumns}
-                      filterRules={filterRules}
-                      conditionType={filterConditionType}
-                      onApply={(newRules, newCond) => {
-                        setFilterRules(newRules);
-                        setFilterConditionType(newCond);
-                        setCurrentPage(1);
-                      }}
-                      onResetAll={() => {
-                        setFilterRules({});
-                        setCurrentPage(1);
-                      }}
-                      getUniqueValues={getUniqueValues}
-                    />
-                  </ErrorBoundary>
-                </>
-              );
-            })()}
-          </div>
-
-          {Object.keys(filterRules).some(k => filterRules[k]?.value && filterRules[k].value.trim() !== '') && (
-            <button
-              type="button"
-              onClick={() => { setFilterRules({}); setCurrentPage(1); }}
-              title="Reset all active filters"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-solid border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300 text-xs font-semibold cursor-pointer hover:bg-red-500/15 transition-colors"
-            >
-              <RotateCcw size={13} /> Reset Filter
-            </button>
-          )}
-
-          {selectedRows.length > 0 && (canAssign || canDelete || canManageData) && (
-            <div className="w-full md:w-auto flex flex-wrap gap-2 items-center bg-raised px-2.5 py-1.5 rounded-lg border border-solid border-line">
-              {canAssign && (
-                <>
-                  <SearchableEmployeeSelect 
-                    teamMembers={teamMembers}
-                    value={selectedAssignee}
-                    onChange={setSelectedAssignee}
-                    placeholder="Select Employee..."
-                  />
-                  <button 
-                    type="button"
-                    onClick={handleAssignSelected}
-                    disabled={!selectedAssignee || isAssigning}
-                    className={`px-3 py-1.5 border-0 rounded-md flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors ${(selectedAssignee && !isAssigning) ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 cursor-not-allowed'}`}
-                  >
-                    <UserPlus size={14} /> {isAssigning ? 'Assigning...' : `Assign (${selectedRows.length})`}
-                  </button>
-                </>
-              )}
-
-              {canManageData && (
-                <>
-                  {canAssign && (
-                    <div className="w-px h-6 bg-line mx-1"></div>
-                  )}
-                  <button 
+          </ErrorBoundary>
+        );
+        const filterModalNode = (
+          <ErrorBoundary fallback={null}>
+            <MultiColumnFilterModal
+              isOpen={showFilterModal}
+              onClose={() => setShowFilterModal(false)}
+              columns={reportColumns}
+              filterRules={filterRules}
+              conditionType={filterConditionType}
+              onApply={(newRules, newCond) => {
+                setFilterRules(newRules);
+                setFilterConditionType(newCond);
+                setCurrentPage(1);
+              }}
+              onResetAll={() => {
+                setFilterRules({});
+                setCurrentPage(1);
+              }}
+              getUniqueValues={getUniqueValues}
+            />
+          </ErrorBoundary>
+        );
+        return (
+          <UniversalFilterBar
+            variant="embedded"
+            searchValue={globalSearch}
+            onSearchChange={(val) => { setGlobalSearch(val); setCurrentPage(1); }}
+            searchPlaceholder="Search all data..."
+            searchAriaLabel="Search lead registered report"
+            moreMenuTitle="Report Actions"
+            activeFilterCount={activeRuleCount}
+            onReset={activeRuleCount > 0 ? () => { setFilterRules({}); setCurrentPage(1); } : undefined}
+            resetLabel="Reset Filter"
+            actions={
+              <>
+                {canManageData && (
+                  <button
                     type="button"
                     onClick={() => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors"
-                    title="Bulk update column on selected leads"
+                    className={UFB_BTN_CLASS}
+                    title="Open Column Data Manager & Bulk Editor"
                   >
-                    <Edit2 size={14} /> Edit Column ({selectedRows.length})
+                    <Sliders size={15} className="text-accent" /> Data Manager
                   </button>
-                </>
-              )}
-              
-              {(canAssign || canManageData) && canDelete && (
-                <div className="w-px h-6 bg-line mx-1"></div>
-              )}
+                )}
 
-              {canDelete && (
-                <button 
+                <button
                   type="button"
-                  onClick={handleDeleteSelected}
-                  className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors"
+                  onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
+                  className={`h-9 px-3 rounded-lg border border-solid cursor-pointer inline-flex items-center gap-1.5 font-medium shadow-xs transition-colors ${
+                    showColumnModal
+                      ? 'bg-sky-600 text-white border-sky-600'
+                      : 'bg-surface text-ink border-line hover:bg-raised'
+                  }`}
+                  title="Column Settings (Show/Hide & Push/Keep Reordering)"
+                  aria-label="Column settings"
                 >
-                  <Trash2 size={14} /> Delete ({selectedRows.length})
+                  <Settings size={16} />
                 </button>
-              )}
-            </div>
-          )}
 
-          <TableViewToggle view={reportView} onChange={setReportView} />
+                <button
+                  type="button"
+                  onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
+                  className={`relative h-9 px-3 rounded-lg border border-solid cursor-pointer inline-flex items-center gap-1.5 font-medium shadow-xs transition-colors ${
+                    showFilterModal
+                      ? 'bg-sky-600 text-white border-sky-600'
+                      : activeRuleCount > 0
+                        ? 'bg-sky-500/10 text-sky-600 dark:text-sky-300 border-sky-500/50'
+                        : 'bg-surface text-ink border-line hover:bg-raised'
+                  }`}
+                  title="Advanced Multi-Column Filter (AND / OR conditions)"
+                  aria-label="Advanced filters"
+                >
+                  <Filter size={16} />
+                  {activeRuleCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 bg-sky-600 text-white text-[10px] font-bold rounded-full w-[18px] h-[18px] flex items-center justify-center shadow-sm tabular-nums">
+                      {activeRuleCount}
+                    </span>
+                  )}
+                </button>
+              </>
+            }
+            mobileMoreItems={[
+              ...(canManageData ? [{
+                key: 'data_manager',
+                label: 'Data Manager',
+                icon: Sliders,
+                onClick: () => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }
+              }] : []),
+              {
+                key: 'columns',
+                label: 'Column Settings',
+                icon: Settings,
+                onClick: () => { setShowColumnModal(true); setShowFilterModal(false); }
+              },
+              {
+                key: 'advanced_filters',
+                label: 'Advanced Filters',
+                icon: Filter,
+                badge: activeRuleCount > 0 ? activeRuleCount : null,
+                onClick: () => { setShowFilterModal(true); setShowColumnModal(false); }
+              },
+              ...(canExport ? [{
+                key: 'export_csv',
+                label: 'Download CSV',
+                icon: Download,
+                onClick: handleExportCSV
+              }] : [])
+            ]}
+            viewToggle={<TableViewToggle view={reportView} onChange={setReportView} />}
+            primaryAction={canExport ? {
+              label: 'Download CSV',
+              mobileLabel: 'CSV',
+              icon: Download,
+              onClick: handleExportCSV
+            } : null}
+            chipsOverflowVisible={true}
+            chips={selectedRows.length > 0 && (canAssign || canDelete || canManageData) ? (
+              <div className="px-3 py-2 border-0 border-b border-solid border-line flex flex-wrap gap-2 items-center bg-raised">
+                {canAssign && (
+                  <>
+                    <SearchableEmployeeSelect
+                      teamMembers={teamMembers}
+                      value={selectedAssignee}
+                      onChange={setSelectedAssignee}
+                      placeholder="Select Employee..."
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAssignSelected}
+                      disabled={!selectedAssignee || isAssigning}
+                      className={`px-3 py-1.5 border-0 rounded-md flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors ${(selectedAssignee && !isAssigning) ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 cursor-not-allowed'}`}
+                    >
+                      <UserPlus size={14} /> {isAssigning ? 'Assigning...' : `Assign (${selectedRows.length})`}
+                    </button>
+                  </>
+                )}
 
-          {canExport && (
-            <button 
-              type="button"
-              onClick={handleExportCSV}
-              className="crm-saas-btn-primary px-4 py-2 cursor-pointer flex items-center gap-2 text-xs sm:text-sm"
-            >
-              <Download size={16} /> Download CSV
-            </button>
-          )}
-        </div>
-      </div>
+                {canManageData && (
+                  <>
+                    {canAssign && <div className="w-px h-6 bg-line mx-1" />}
+                    <button
+                      type="button"
+                      onClick={() => { setDataManagerTab('bulk'); setIsDataManagerOpen(true); }}
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors"
+                      title="Bulk update column on selected leads"
+                    >
+                      <Edit2 size={14} /> Edit Column ({selectedRows.length})
+                    </button>
+                  </>
+                )}
+
+                {(canAssign || canManageData) && canDelete && <div className="w-px h-6 bg-line mx-1" />}
+
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelected}
+                    className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white border-0 rounded-md cursor-pointer flex items-center gap-1.5 text-xs font-semibold tabular-nums transition-colors"
+                  >
+                    <Trash2 size={14} /> Delete ({selectedRows.length})
+                  </button>
+                )}
+              </div>
+            ) : null}
+            modals={
+              <>
+                {showColumnModal && (
+                  <div className="flex justify-end px-3">
+                    <div className="relative">
+                      {columnModalNode}
+                    </div>
+                  </div>
+                )}
+                {showFilterModal && (
+                  <div className="flex justify-end px-3">
+                    <div className="relative">
+                      {filterModalNode}
+                    </div>
+                  </div>
+                )}
+              </>
+            }
+          />
+        );
+      })()}
 
       {/* Filter Selection Banner (Select All across entire filtered list) */}
       {isAllPageSelected && filteredLeads.length > paginatedLeads.length && (

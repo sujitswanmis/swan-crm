@@ -331,6 +331,17 @@ test('UserManageTab renders new Last Updated, Updated By, Update Details columns
     '@/components/common/StandardTablePagination': () => React.createElement('div', null, 'Pagination'),
     '@/components/common/ColumnResizer': () => React.createElement('div', null, 'Resizer'),
     '@/components/common/MobileTableView': Object.assign(() => null, { TableViewToggle: () => null, useTableViewPreference: () => ['table', () => {}] }),
+    '@/components/common/UniversalFilterBar': Object.assign(
+      ({ searchValue = '', onSearchChange, searchPlaceholder, filters, moreFilters, actions, viewToggle, primaryAction, chips, modals }) =>
+        React.createElement('div', { 'data-universal-filter-bar': '' },
+          onSearchChange ? React.createElement('input', { type: 'text', value: searchValue, placeholder: searchPlaceholder, onChange: e => onSearchChange(e.target.value) }) : null,
+          filters, moreFilters, actions, viewToggle,
+          primaryAction && typeof primaryAction === 'object' && !React.isValidElement(primaryAction)
+            ? React.createElement('button', { type: 'button', disabled: primaryAction.disabled, onClick: primaryAction.onClick }, primaryAction.label)
+            : primaryAction,
+          chips, modals),
+      { UFB_SELECT_CLASS: 'ufb-select', UFB_BTN_CLASS: 'ufb-btn' }
+    ),
     '@/utils/tableColumnResize': Object.assign((storageKey, defaultWidths) => ({
       colWidths: defaultWidths || {},
       columnWidths: defaultWidths || {},

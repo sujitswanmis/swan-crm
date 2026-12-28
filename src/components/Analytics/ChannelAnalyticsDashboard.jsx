@@ -4,7 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Building2, ChartNoAxesColumnIncreasing, ChevronDown, Clock, Database, IndianRupee, Package, Phone, RefreshCw, Search, ShieldAlert, Truck, User, Users, X } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { getChannelAnalytics } from '@/app/actions/channelAnalytics';
-import { getMemoryChannelAnalytics, readChannelAnalyticsCache, writeChannelAnalyticsCache } from '@/utils/channelAnalyticsCache';
+import { getMemoryChannelAnalytics, readChannelAnalyticsCache, touchChannelAnalyticsCache, writeChannelAnalyticsCache } from '@/utils/channelAnalyticsCache';
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { COMPLAINT_DATE_PRESETS, getComplaintDateRange } from '@/utils/complaintFilters';
@@ -628,25 +629,29 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
   const [refreshCount, setRefreshCount] = useState(0);
   const [result, setResult] = useState(null);
   const [idbSnapshot, setIdbSnapshot] = useState(null);
+  const [idbResolvedKey, setIdbResolvedKey] = useState(null);
   const [cacheReady, setCacheReady] = useState(false);
   const [timedOutKey, setTimedOutKey] = useState(null);
   const lastFetchedAtRef = useRef(0);
+  const forceFullRef = useRef(false);
   const context = JSON.stringify([page, tenantId, viewer, branch]);
   const { workScope = 'all', employees: selectedEmployees = [] } = selection?.context === context ? selection : {};
   const employeeKey = selectedEmployees.map(employee => employee.id).sort().join(',');
   const periodKey = JSON.stringify([preset, startDate, endDate]);
   const cacheKey = JSON.stringify([context, periodKey, workScope, employeeKey]);
   const requestKey = JSON.stringify([cacheKey, refreshCount]);
+  const requireSameDay = preset === 'today' || preset === 'yesterday';
   const request = useMemo(() => ({
     page, tenantId, viewer, branch, preset, startDate, endDate, workScope,
     employeeIds: employeeKey ? employeeKey.split(',') : [],
   }), [page, tenantId, viewer, branch, preset, startDate, endDate, workScope, employeeKey]);
   const freshResult = result?.key === requestKey ? result : null;
-  const memEntry = getMemoryChannelAnalytics(cacheKey);
+  const memEntry = getMemoryChannelAnalytics(cacheKey, { requireSameDay });
   const idbEntry = idbSnapshot?.cacheKey === cacheKey ? idbSnapshot : null;
   const activeEntry = freshResult
-    || (memEntry ? { key: requestKey, context, periodKey, data: memEntry.data } : null)
-    || (idbEntry ? { key: requestKey, context, periodKey, data: idbEntry.data } : null);
+    || (memEntry ? { key: requestKey, context, periodKey, data: memEntry.data, watermark: memEntry.watermark || memEntry.data?.watermark || null } : null)
+    || (idbEntry ? { key: requestKey, context, periodKey, data: idbEntry.data, watermark: idbEntry.watermark || idbEntry.data?.watermark || null } : null);
+  const cacheReadyForKey = Boolean(memEntry) || idbResolvedKey === cacheKey;
   const fallbackEntry = !activeEntry && result?.context === context && result?.data?.success ? result : null;
   const current = activeEntry?.data || fallbackEntry?.data || null;
   const isLoading = !freshResult;
@@ -664,27 +669,43 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
     : undefined;
   const scopeTooltip = `${report.title} · ${viewingLabel} · ${periodLabel || ''}${current?.success && current.branchLabel ? ' · ' + current.branchLabel : ''}${displayRange ? ' (' + displayRange + ')' : ''}`;
   const dbTooltip = effectiveDbStatus === 'active'
-    ? 'Channel Analytics Local DB (IndexedDB) active · auto-syncing with server'
+    ? 'Channel Analytics Local DB (IndexedDB) + Delta Sync active'
     : effectiveDbStatus === 'syncing'
       ? 'Syncing latest channel analytics with server…'
       : effectiveDbStatus === 'live'
         ? 'Loaded live from server (IndexedDB unavailable)'
         : scopeTooltip;
 
+  const activeEntryRef = useRef(activeEntry);
+  useEffect(() => {
+    activeEntryRef.current = activeEntry;
+  }, [activeEntry]);
+
   function handleRefresh() {
+    forceFullRef.current = true;
     setTimedOutKey(null);
     setRefreshCount(count => count + 1);
   }
 
   useEffect(() => {
     let active = true;
-    readChannelAnalyticsCache(cacheKey).then(entry => {
-      if (!active || !entry) return;
-      setCacheReady(true);
-      setIdbSnapshot({ cacheKey, context, periodKey, data: entry.data, savedAt: entry.savedAt });
+    readChannelAnalyticsCache(cacheKey, { requireSameDay }).then(entry => {
+      if (!active) return;
+      if (entry) {
+        setCacheReady(true);
+        setIdbSnapshot({
+          cacheKey,
+          context,
+          periodKey,
+          data: entry.data,
+          watermark: entry.watermark || entry.data?.watermark || null,
+          savedAt: entry.savedAt,
+        });
+      }
+      setIdbResolvedKey(cacheKey);
     });
     return () => { active = false; };
-  }, [cacheKey, context, periodKey]);
+  }, [cacheKey, context, periodKey, requireSameDay]);
 
   useEffect(() => {
     let debounceTimer = null;
@@ -712,14 +733,36 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
   }, []);
 
   useEffect(() => {
+    if (!cacheReadyForKey) return undefined;
     let currentRequest = true;
+    const forceFull = forceFullRef.current;
+    forceFullRef.current = false;
+    const cachedEntry = activeEntryRef.current;
+    const cachedWatermark = !forceFull
+      ? (cachedEntry?.data?.watermark || cachedEntry?.watermark || null)
+      : null;
     const timer = window.setTimeout(() => {
       if (currentRequest) setTimedOutKey(requestKey);
     }, 15000);
-    getChannelAnalytics(request).then(data => {
+    getChannelAnalytics({ ...request, ifNoneMatch: cachedWatermark }).then(data => {
       if (!currentRequest) return;
       window.clearTimeout(timer);
       setTimedOutKey(null);
+      if (data?.success && data?.unchanged) {
+        const latestCached = activeEntryRef.current?.data;
+        if (!latestCached) {
+          forceFullRef.current = true;
+          setRefreshCount(count => count + 1);
+          return;
+        }
+        const nextWatermark = data.watermark || latestCached.watermark || null;
+        lastFetchedAtRef.current = Date.now();
+        touchChannelAnalyticsCache(cacheKey, nextWatermark).then(ok => {
+          if (currentRequest && ok) setCacheReady(true);
+        });
+        setResult({ key: requestKey, context, periodKey, data: { ...latestCached, watermark: nextWatermark } });
+        return;
+      }
       if (data?.success) {
         lastFetchedAtRef.current = Date.now();
         writeChannelAnalyticsCache(cacheKey, data).then(ok => {
@@ -737,7 +780,7 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
       currentRequest = false;
       window.clearTimeout(timer);
     };
-  }, [request, requestKey, cacheKey, context, periodKey]);
+  }, [request, requestKey, cacheKey, context, periodKey, cacheReadyForKey]);
 
   function changeScope(scope, employees = []) {
     setSelection({ context, workScope: scope, employees });
@@ -804,7 +847,7 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
             <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
           </div>
         ) : (
-          <div className={styles.status} role="status">Loading dashboard…</div>
+          <WorkspaceSkeleton variant="analytics" />
         )
       ) : !current.success ? (
         <div className={styles.status + ' ' + styles.statusRow} role="alert">

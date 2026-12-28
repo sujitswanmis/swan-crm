@@ -3,6 +3,7 @@
 import './LocationManagementLayout.css';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import { useCRMPageSize, useCRMResizableTable } from '@/components/common/CRMDesignSystem';
 import { ColumnResizer } from '@/utils/tableColumnResize';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -268,22 +269,17 @@ function LocationDirectory({ table, rows, scope, selectPrompt, loading, toolbar,
 
   return (
     <>
-      <div className="location-master__toolbar">
-        <label className="location-master__search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label={`Search ${table.title}`}
-            placeholder="Search locations…"
-            value={search}
-            disabled={Boolean(selectPrompt)}
-            onChange={event => { setSearch(event.target.value); setPage(1); }}
-            className="border-0 outline-none"
-          />
-        </label>
-        {toolbar}
-        <TableViewToggle view={view} onChange={setView} />
-      </div>
+      <UniversalFilterBar
+        variant="embedded"
+        searchValue={search}
+        onSearchChange={selectPrompt ? undefined : (val => { setSearch(val); setPage(1); })}
+        searchPlaceholder="Search locations…"
+        searchAriaLabel={`Search ${table.title}`}
+        filterSheetTitle={`${table.title} Filters`}
+        chips={toolbar || null}
+        chipsClassName="px-3 py-2 border-0 border-b border-solid border-line"
+        viewToggle={<TableViewToggle view={view} onChange={setView} />}
+      />
       {showRecords ? (
         <div
           ref={sizing.attachContainer}

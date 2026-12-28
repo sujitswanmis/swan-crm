@@ -2,6 +2,7 @@
 
 import { groupBillingSims } from '@/lib/complianceAssets';
 import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel, DetailGrid } from './ComplianceRecordTiles';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -37,7 +38,6 @@ import {
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
-import { exportMonthlyBillingExcel } from './ComplianceAssetsExcelExport';
 import EmployeeSearchPicker from './EmployeeSearchPicker';
 
 const PROVIDER_PRESETS = ['Airtel', 'Vi Business', 'Jio', 'BSNL', 'Tata Tele', 'Electricity Board', 'Internet Leased Line', 'Cloud / SaaS'];
@@ -118,6 +118,7 @@ export default function MonthlyBillingTab({
   onOpenImport = null,
   onReload,
   onToast,
+  syncControls = null,
 }) {
   const billsView = useComplianceView('bills');
   const [search, setSearch] = useState('');
@@ -442,48 +443,43 @@ export default function MonthlyBillingTab({
       )}
 
       {/* Top KPI Cards */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(215px,1fr))] md:gap-4">
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-red-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-red-700 uppercase tracking-wider leading-tight">Total Outstanding Bills</div>
-          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-red-600 mt-1.5 md:mt-2 tabular-nums break-words">{formatINR(kpis.totalOutstanding, 2)}</div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{kpis.unpaidCount} unpaid invoice(s)</div>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-red-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
+          <div className="text-[10.5px] font-bold text-red-700 uppercase tracking-wider leading-tight">Outstanding Bills</div>
+          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-red-600 mt-1 tabular-nums break-words">{formatINR(kpis.totalOutstanding, 2)}</div>
+          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{kpis.unpaidCount} unpaid invoice(s)</div>
         </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-orange-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-orange-700 uppercase tracking-wider leading-tight">Due / Overdue (≤ 7d)</div>
-          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-orange-600 mt-1.5 md:mt-2 tabular-nums break-words">{formatINR(kpis.dueSoonAmt, 2)}</div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{kpis.dueSoonCount} immediate action bill(s)</div>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-orange-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
+          <div className="text-[10.5px] font-bold text-orange-700 uppercase tracking-wider leading-tight">Due / Overdue (≤ 7d)</div>
+          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-orange-600 mt-1 tabular-nums break-words">{formatINR(kpis.dueSoonAmt, 2)}</div>
+          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{kpis.dueSoonCount} immediate bill(s)</div>
         </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-emerald-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider leading-tight">Total Paid Recorded</div>
-          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-emerald-600 mt-1.5 md:mt-2 tabular-nums break-words">{formatINR(kpis.totalPaid, 2)}</div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{filteredInvoices.length} total invoice cycle(s)</div>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-emerald-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
+          <div className="text-[10.5px] font-bold text-emerald-700 uppercase tracking-wider leading-tight">Total Paid Recorded</div>
+          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-emerald-600 mt-1 tabular-nums break-words">{formatINR(kpis.totalPaid, 2)}</div>
+          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{filteredInvoices.length} invoice cycle(s)</div>
         </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-indigo-200 rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider leading-tight">Accounts &amp; Registered SIMs</div>
-          <div className="text-[17px] md:text-[24px] font-extrabold tracking-tight text-indigo-600 mt-1.5 md:mt-2 tabular-nums break-words">
-            {billingAccounts.length} <span className="text-xs md:text-sm font-bold">{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-indigo-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
+          <div className="text-[10.5px] font-bold text-indigo-700 uppercase tracking-wider leading-tight">Accounts &amp; SIMs</div>
+          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-indigo-600 mt-1 tabular-nums break-words">
+            {billingAccounts.length} <span className="text-xs font-bold">{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
           </div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1 md:mt-1.5 tabular-nums">{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
+          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
             className="text-indigo-600 font-semibold underline cursor-pointer bg-transparent border-0 p-0 disabled:text-inherit disabled:no-underline disabled:cursor-default"
             onClick={() => setSimDrillAccount({ unlinked: true, account_name: 'Unlinked SIMs' })}>{simIndex.unlinked.length} unlinked</button></div>
         </div>
       </div>
 
       {/* Billing Accounts Master Strip */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex justify-between items-center flex-wrap gap-3 pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-          <div>
-            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Monthly Billing Accounts (Airtel / Vi / Jio / Utility)</h3>
-            <div className="hidden md:block text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
-              Billable ID wise master accounts — kisi card par click karke uska monthly ledger filter karein.
-            </div>
-          </div>
-          <div className="flex gap-2 flex-wrap">
+      <div className="crm-saas-card p-2.5 md:p-3">
+        <div className="flex justify-between items-center flex-wrap gap-2 pb-2 mb-2.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+          <h3 className="m-0 text-[13.5px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Monthly Billing Accounts (Airtel / Vi / Jio / Utility)</h3>
+          <div className="flex gap-1.5 flex-wrap">
             {accountFilter !== 'ALL' && (
               <button
                 type="button"
                 onClick={() => setAccountFilter('ALL')}
-                className="px-3 py-1.5 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
+                className="h-7 px-2.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11.5px] font-semibold cursor-pointer transition-colors"
               >
                 Show All Accounts
               </button>
@@ -492,27 +488,27 @@ export default function MonthlyBillingTab({
               <button
                 type="button"
                 onClick={openNewAccount}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer transition-colors"
+                className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11.5px] font-semibold cursor-pointer transition-colors"
               >
-                <Plus size={14} /> Add Billing Account
+                <Plus size={13} /> Add Billing Account
               </button>
             )}
           </div>
         </div>
 
         {accountSummaryList.length === 0 ? (
-          <div className="p-8 border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 rounded-xl text-xs text-[var(--spc-view-muted,#64748b)] text-center">
+          <div className="p-5 border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 rounded-xl text-xs text-[var(--spc-view-muted,#64748b)] text-center">
             No monthly billing account configured yet. Click <strong>Add Billing Account</strong> (e.g. Airtel Business · Billable ID 1221665183) or use <strong>Import Excel</strong> to auto-create from Airtel portal CSV/XLSX.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-2">
             {accountSummaryList.map((acc) => {
               const selected = accountFilter === acc.id;
               return (
                 <div
                   key={acc.id}
                   onClick={() => setAccountFilter(selected ? 'ALL' : acc.id)}
-                  className={`cursor-pointer p-3 md:p-4 rounded-xl border-solid flex flex-col gap-2 transition-all duration-150 ${
+                  className={`cursor-pointer p-2.5 rounded-xl border-solid flex flex-col gap-1.5 transition-all duration-150 ${
                     selected
                       ? 'border-2 border-indigo-600 bg-[var(--spc-view-info-bg,#eff6ff)] shadow-sm'
                       : 'border border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/70 hover:bg-[var(--spc-view-surface,#fff)] hover:shadow-sm'
@@ -625,109 +621,153 @@ export default function MonthlyBillingTab({
         </div>
       )}
 
-      {/* Monthly Invoices Ledger Table */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 inline-flex items-center justify-center shrink-0">
-              <Receipt size={18} />
-            </span>
-            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-              Monthly Bills &amp; Invoices Ledger
-              <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
-                {filteredInvoices.length}
-              </span>
-            </h3>
-          </div>
-          <div className="flex flex-wrap gap-2 items-center w-full md:w-auto">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Invoice ID, Billable ID, UTR..."
-              className={`${inputClass} w-full sm:w-[230px] min-w-0`}
-            />
-            <select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className={`${inputClass} w-full sm:w-[190px] min-w-0`}>
-              <option value="ALL">All Billing Accounts</option>
-              {billingAccounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.account_name} ({a.billable_id})</option>
-              ))}
-            </select>
-            <label className="inline-flex items-center justify-between sm:justify-start gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)] w-full sm:w-auto min-w-0">
-              Cycle from
-              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className={`${inputClass} flex-1 sm:flex-none sm:w-[140px] min-w-0`} />
-            </label>
-            <label className="inline-flex items-center justify-between sm:justify-start gap-1.5 text-xs font-semibold text-[var(--spc-view-muted,#475569)] w-full sm:w-auto min-w-0">
-              To
-              <input type="date" min={startDate} value={endDate} onChange={e => setEndDate(e.target.value)} className={`${inputClass} flex-1 sm:flex-none sm:w-[140px] min-w-0`} />
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                const year = Number(todayIso.slice(0,4)) - (Number(todayIso.slice(5,7)) < 4 ? 1 : 0);
-                setStartDate(`${year}-04-01`); setEndDate(`${year + 1}-03-31`);
-              }}
-              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
-            >
-              Current FY
-            </button>
-            {(startDate || endDate) && (
-              <button
-                type="button"
-                onClick={() => { setStartDate(''); setEndDate(''); }}
-                className="px-3 py-2 rounded-xl border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer transition-colors"
-              >
-                All dates
-              </button>
-            )}
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inputClass} w-full sm:w-[145px] min-w-0`}>
-              <option value="ALL">All Statuses</option>
-              <option value="OUTSTANDING">Outstanding</option>
-              <option value="OVERDUE">Overdue</option>
-              <option value="PARTIAL">Partial</option>
-              <option value="PAID">Paid</option>
-              <option value="DISPUTED">Disputed</option>
-            </select>
+      {/* Monthly Invoices Ledger: Bar 1 + Single-line Embedded Filters */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-6 h-6 rounded-md bg-teal-50 text-teal-700 inline-flex items-center justify-center shrink-0">
+            <Receipt size={13} />
+          </span>
+          <span className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">
+            Monthly Invoices Ledger
+          </span>
+          <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+            {filteredInvoices.length}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+          {syncControls}
+          <div className="hidden md:inline-flex items-center gap-1.5">
             {canExport && filteredInvoices.length > 0 && (
               <button
                 type="button"
                 onClick={async () => {
+                  const { exportMonthlyBillingExcel } = await import('./ComplianceAssetsExcelExport');
                   await exportMonthlyBillingExcel({ billingAccounts, monthlyInvoices: filteredInvoices });
                   onToast(`Exported ${filteredInvoices.length} Monthly Bill row(s) to Excel.`, 'success');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
+                className={`${UFB_BTN_CLASS} h-8`}
               >
-                <Download size={14} /> Export Excel
+                <Download size={13} /> Export Excel
               </button>
             )}
             {canWrite && onOpenImport && (
               <button
                 type="button"
                 onClick={onOpenImport}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
+                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
               >
-                <Upload size={14} /> Import Portal Sheet
-              </button>
-            )}
-            {canWrite && (
-              <button
-                type="button"
-                onClick={() => openNewInvoice()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
-              >
-                <Plus size={14} /> Log Monthly Bill
+                <Upload size={13} /> Import Portal Sheet
               </button>
             )}
             {billsView.toggle}
           </div>
+          {canWrite && (
+            <button
+              type="button"
+              onClick={() => openNewInvoice()}
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors whitespace-nowrap"
+            >
+              <Plus size={13} />
+              <span className="hidden md:inline">Log Monthly Bill</span>
+              <span className="md:hidden">Log</span>
+            </button>
+          )}
         </div>
+      </div>
+
+      <div className="crm-saas-card p-2 flex flex-col gap-2">
+        <UniversalFilterBar
+          variant="embedded"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search Invoice ID, Billable ID, UTR..."
+          searchAriaLabel="Search monthly invoices"
+          filterSheetTitle="Billing Filters"
+          moreMenuTitle="Billing Actions"
+          activeFilterCount={
+            (accountFilter !== 'ALL' ? 1 : 0) +
+            (statusFilter !== 'ALL' ? 1 : 0) +
+            (startDate || endDate ? 1 : 0)
+          }
+          onReset={() => { setSearch(''); setAccountFilter('ALL'); setStatusFilter('ALL'); setStartDate(''); setEndDate(''); }}
+          filters={
+            <>
+              <select aria-label="Billing account" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Billing Accounts</option>
+                {billingAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>{a.account_name} ({a.billable_id})</option>
+                ))}
+              </select>
+              <select aria-label="Invoice status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Statuses</option>
+                <option value="OUTSTANDING">Outstanding</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="PARTIAL">Partial</option>
+                <option value="PAID">Paid</option>
+                <option value="DISPUTED">Disputed</option>
+              </select>
+            </>
+          }
+          moreFilters={
+            <>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                Cycle from
+                <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className={`${UFB_SELECT_CLASS} w-full`} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                To
+                <input type="date" min={startDate} value={endDate} onChange={e => setEndDate(e.target.value)} className={`${UFB_SELECT_CLASS} w-full`} />
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const year = Number(todayIso.slice(0,4)) - (Number(todayIso.slice(5,7)) < 4 ? 1 : 0);
+                    setStartDate(`${year}-04-01`); setEndDate(`${year + 1}-03-31`);
+                  }}
+                  className={`${UFB_BTN_CLASS} flex-1 justify-center`}
+                >
+                  Current FY
+                </button>
+                {(startDate || endDate) && (
+                  <button
+                    type="button"
+                    onClick={() => { setStartDate(''); setEndDate(''); }}
+                    className="flex-1 h-9 px-3 rounded-lg border border-solid border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    All dates
+                  </button>
+                )}
+              </div>
+            </>
+          }
+          mobileMoreItems={[
+            ...(canExport && filteredInvoices.length > 0 ? [{
+              key: 'export_excel',
+              label: 'Export Excel',
+              icon: Download,
+              onClick: async () => {
+                const { exportMonthlyBillingExcel } = await import('./ComplianceAssetsExcelExport');
+                await exportMonthlyBillingExcel({ billingAccounts, monthlyInvoices: filteredInvoices });
+                onToast(`Exported ${filteredInvoices.length} Monthly Bill row(s) to Excel.`, 'success');
+              }
+            }] : []),
+            ...(canWrite && onOpenImport ? [{
+              key: 'import_portal',
+              label: 'Import Portal Sheet',
+              icon: Upload,
+              onClick: onOpenImport
+            }] : [])
+          ]}
+        />
 
         {filteredInvoices.length === 0 ? (
-          <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
+          <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-xs">
             {monthlyInvoices.length ? 'No records match these filters.' : 'No monthly invoices recorded yet.'} Click <strong>Log Monthly Bill</strong> or <strong>Import Portal Sheet</strong>.
           </div>
         ) : (
           <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-            <div className={billsView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-340px)] min-h-[200px]'}>
+            <div className={billsView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-250px)] min-h-[180px]'}>
               <MobileTableView {...billsView.props}>
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>

@@ -56,6 +56,7 @@ import TaskPlannerTableView from './TaskPlannerTableView';
 import DeletedTasksView from './DeletedTasksView';
 import QuickTaskModal from './QuickTaskModal';
 import DateRangePicker from '@/components/common/DateRangePicker';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { CRMTabs } from '@/components/common/CRMDesignSystem';
 import styles from './TaskPlanner.module.css';
 
@@ -960,80 +961,77 @@ export default function TaskPlannerModule({
         </div>
 
         {activeTab !== 'trash' && (
-          <div data-tools className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-0 border-t border-solid border-line">
-            {/* Search first */}
-            <div className="relative flex items-center flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[360px]">
-              <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search tasks, slot..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="crm-saas-input border border-solid w-full py-1 pr-6 pl-7 text-xs font-medium"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  title="Clear search"
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer p-0.5 flex items-center text-muted hover:text-ink transition"
+          <UniversalFilterBar
+            variant="embedded"
+            className="border-0 border-t border-solid border-line"
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search tasks, slot..."
+            searchAriaLabel="Search planned tasks"
+            filterSheetTitle="Task Planner Filters"
+            activeFilterCount={(requesterFilter !== 'ALL' ? 1 : 0) + (datePreset !== 'today' && datePreset !== 'all' ? 1 : 0)}
+            onReset={() => {
+              setSearchQuery('');
+              setRequesterFilter('ALL');
+              handleDatePresetChange({ preset: 'today', startDate: '', endDate: '' });
+            }}
+            filters={
+              <>
+                <div className="inline-flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handlePrevDay}
+                    title="Previous Day"
+                    aria-label="Previous Day"
+                    className="h-9 w-8 rounded-lg border border-solid border-line bg-surface cursor-pointer text-muted hover:text-ink hover:bg-raised inline-flex items-center justify-center transition"
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextDay}
+                    title="Next Day"
+                    aria-label="Next Day"
+                    className="h-9 w-8 rounded-lg border border-solid border-line bg-surface cursor-pointer text-muted hover:text-ink hover:bg-raised inline-flex items-center justify-center transition"
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+
+                <DateRangePicker
+                  preset={datePreset}
+                  startDate={startDate}
+                  endDate={endDate}
+                  allowAllTime={true}
+                  title="Filter Tasks by Date Preset (IST)"
+                  onChange={handleDatePresetChange}
+                  style={{
+                    height: '36px',
+                    padding: '0 0.65rem',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    borderRadius: '8px'
+                  }}
+                />
+
+                <select
+                  aria-label="Task initiator filter"
+                  value={requesterFilter}
+                  onChange={(e) => setRequesterFilter(e.target.value)}
+                  title="Filter by Task Initiator"
+                  className={`${UFB_SELECT_CLASS} font-semibold ${
+                    requesterFilter !== 'ALL'
+                      ? 'border-[var(--task-success-border)] bg-[var(--task-success-bg)] text-[var(--task-success)]'
+                      : ''
+                  }`}
                 >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
-
-            {/* Date selection + All Tasks */}
-            <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto sm:shrink-0">
-              <button
-                type="button"
-                onClick={handlePrevDay}
-                title="Previous Day"
-                className="p-1 rounded-md border border-solid border-line bg-transparent cursor-pointer text-muted hover:text-ink hover:bg-raised flex items-center transition"
-              >
-                <ChevronLeft size={14} />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNextDay}
-                title="Next Day"
-                className="p-1 rounded-md border border-solid border-line bg-transparent cursor-pointer text-muted hover:text-ink hover:bg-raised flex items-center transition"
-              >
-                <ChevronRight size={14} />
-              </button>
-
-              <DateRangePicker
-                preset={datePreset}
-                startDate={startDate}
-                endDate={endDate}
-                allowAllTime={true}
-                title="Filter Tasks by Date Preset (IST)"
-                onChange={handleDatePresetChange}
-                style={{
-                  padding: '0.22rem 0.55rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  borderRadius: '6px'
-                }}
-              />
-
-              <select
-                value={requesterFilter}
-                onChange={(e) => setRequesterFilter(e.target.value)}
-                title="Filter by Task Initiator"
-                className={`w-full sm:w-auto px-2 py-1 rounded-lg border border-solid text-xs font-semibold cursor-pointer outline-none transition ${
-                  requesterFilter !== 'ALL'
-                    ? 'border-[var(--task-success-border)] bg-[var(--task-success-bg)] text-[var(--task-success)]'
-                    : 'border-line bg-surface text-ink'
-                }`}
-              >
-                <option value="ALL">👤 All Tasks</option>
-                <option value="SELF">🙋 My Own</option>
-                <option value="OTHERS">👥 Inward</option>
-              </select>
-            </div>
-          </div>
+                  <option value="ALL">👤 All Tasks</option>
+                  <option value="SELF">🙋 My Own</option>
+                  <option value="OTHERS">👥 Inward</option>
+                </select>
+              </>
+            }
+          />
         )}
       </div>
 

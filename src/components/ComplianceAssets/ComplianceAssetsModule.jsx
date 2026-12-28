@@ -4,6 +4,7 @@ import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
 
 import styles from './ComplianceAssets.module.css';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import {
   ShieldCheck,
   FileText,
@@ -23,6 +24,7 @@ import { getComplianceAssetsWorkspace, getComplianceAssetsDelta } from '@/app/ac
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import { formatISTDateTime } from '@/lib/complianceAssets';
 import {
+  buildComplianceScopeKey,
   readComplianceLocalSnapshot,
   saveComplianceLocalSnapshot,
   applyComplianceAssetsDelta,
@@ -35,11 +37,12 @@ import AlertsCalendarTab from './AlertsCalendarTab';
 import AssetsRegisterTab from './AssetsRegisterTab';
 import AssetCustodyTab from './AssetCustodyTab';
 import MaintenanceLogsTab from './MaintenanceLogsTab';
-import AssetHandoverModal from './AssetHandoverModal';
-import AssetCustodyHistoryModal from './AssetCustodyHistoryModal';
-import ComplianceExcelImportModal from './ComplianceExcelImportModal';
-import { exportComplianceAndAssetsExcel, exportAuditTrailExcel } from './ComplianceAssetsExcelExport';
+const AssetHandoverModal = dynamic(() => import('./AssetHandoverModal'), { ssr: false });
+const AssetCustodyHistoryModal = dynamic(() => import('./AssetCustodyHistoryModal'), { ssr: false });
+const ComplianceExcelImportModal = dynamic(() => import('./ComplianceExcelImportModal'), { ssr: false });
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import WorkspaceSkeleton from '@/components/WorkspaceSkeleton';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
@@ -72,6 +75,15 @@ const TABS = [
   { id: 'audit_export', label: '📤 Audit & Exports', icon: History },
 ];
 
+const MEMORY_SNAPSHOTS = new Map();
+const EMPTY_WORKSPACE = {
+  perms: { view: false, add: false, edit: false, export: false, manage: false, selfOnly: false, subTabs: {} },
+  items: [], renewals: [], alertLogs: [], assets: [], myAssets: [], custodyLogs: [],
+  maintenanceLogs: [], auditLogs: [], employees: [], inactiveDirectory: {},
+  exitClearanceAlerts: [], customCategories: { licenses: [], contracts: [], assets: [], byKind: {} },
+  billingAccounts: [], monthlyInvoices: [], billingSchemaPending: false,
+};
+
 export default function ComplianceAssetsModule({
   tenantId = null,
   adminCompanyFilter = 'All',
@@ -83,12 +95,26 @@ export default function ComplianceAssetsModule({
   activeSubTab = null,
   onSubTabChange = null,
 }) {
+  const userEmailHint = String(userEmail || moduleAccess?._userEmail || '').trim().toLowerCase();
+  const memKey =
+    adminCompanyFilter === 'All' && tenantId && tenantId !== 'default' && userEmailHint
+      ? buildComplianceScopeKey(tenantId, userEmailHint)
+      : null;
+  const cachedMem = memKey ? MEMORY_SNAPSHOTS.get(memKey) || null : null;
+  const validMem =
+    cachedMem?.allowDelta &&
+    cachedMem?.perms &&
+    cachedMem.tenantId === tenantId &&
+    String(cachedMem?.actor?.email || '').trim().toLowerCase() === userEmailHint
+      ? cachedMem
+      : null;
+
   const auditView = useComplianceView('audit');
   const [subTab, setSubTab] = useState(activeSubTab || initialSubTab || 'dashboard');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!validMem);
   const [syncing, setSyncing] = useState(false);
-  const [syncMode, setSyncMode] = useState('');
-  const [hydratedFromLocal, setHydratedFromLocal] = useState(false);
+  const [syncMode, setSyncMode] = useState(validMem ? 'local' : '');
+  const [hydratedFromLocal, setHydratedFromLocal] = useState(Boolean(validMem));
   const [lastDeltaCount, setLastDeltaCount] = useState(0);
   const [schemaPending, setSchemaPending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -109,23 +135,9 @@ export default function ComplianceAssetsModule({
   const [auditSearch, setAuditSearch] = useState('');
   const [auditActionFilter, setAuditActionFilter] = useState('ALL');
 
-  const [workspace, setWorkspace] = useState({
-    perms: { view: true, add: false, edit: false, export: false, manage: false, selfOnly: false, subTabs: {} },
-    items: [],
-    renewals: [],
-    alertLogs: [],
-    assets: [],
-    myAssets: [],
-    custodyLogs: [],
-    maintenanceLogs: [],
-    auditLogs: [],
-    employees: [],
-    inactiveDirectory: {},
-    exitClearanceAlerts: [],
-    customCategories: { licenses: [], contracts: [], assets: [], byKind: {} },
-    billingAccounts: [],
-    monthlyInvoices: [],
-    billingSchemaPending: false,
+  const [workspace, setWorkspace] = useState(() => validMem || {
+    ...EMPTY_WORKSPACE,
+    perms: { ...EMPTY_WORKSPACE.perms, view: true },
   });
   const workspaceRef = useRef(workspace);
   useEffect(() => {
@@ -133,8 +145,6 @@ export default function ComplianceAssetsModule({
   }, [workspace]);
   const syncSeqRef = useRef(0);
   const lastAutoSyncAtRef = useRef(0);
-
-  const userEmailHint = String(userEmail || moduleAccess?._userEmail || '').trim().toLowerCase();
 
   const onSubTabChangeRef = useRef(onSubTabChange);
   useEffect(() => {
@@ -184,6 +194,8 @@ export default function ComplianceAssetsModule({
       const res = await getComplianceAssetsWorkspace({ requestedTenantId: tenantId, branch: adminCompanyFilter });
       if (seq !== syncSeqRef.current) return;
       if (!res?.success) {
+        if (memKey) MEMORY_SNAPSHOTS.delete(memKey);
+        setWorkspace(EMPTY_WORKSPACE);
         setSchemaPending(Boolean(res?.schemaPending));
         setErrorMsg(res?.error || 'Could not load Compliance & Assets.');
         return;
@@ -193,7 +205,10 @@ export default function ComplianceAssetsModule({
       setWorkspace(res);
       lastAutoSyncAtRef.current = Date.now();
       setSyncMode('full');
-      if (res.allowDelta && adminCompanyFilter === 'All' && userEmailHint) saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, res, res.serverSyncedAt).catch(() => {});
+      if (res.allowDelta && adminCompanyFilter === 'All' && userEmailHint) {
+        MEMORY_SNAPSHOTS.set(buildComplianceScopeKey(res.tenantId || tenantId, res.actor?.email || userEmailHint), res);
+        saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, res, res.serverSyncedAt).catch(() => {});
+      }
       if (res.perms?.selfOnly && typeof onSubTabChangeRef.current === 'function') {
         onSubTabChangeRef.current('asset_custody');
       }
@@ -228,6 +243,8 @@ export default function ComplianceAssetsModule({
           await runFullSync({ silent: true });
           return;
         }
+        if (memKey) MEMORY_SNAPSHOTS.delete(memKey);
+        setWorkspace(EMPTY_WORKSPACE);
         setSchemaPending(Boolean(deltaRes?.schemaPending));
         setErrorMsg(deltaRes?.error || 'Delta sync failed.');
         return;
@@ -267,6 +284,9 @@ export default function ComplianceAssetsModule({
       lastAutoSyncAtRef.current = Date.now();
       setLastDeltaCount(Number(deltaRes.changedCount || 0));
       setSyncMode('delta');
+      if (nextState.allowDelta && adminCompanyFilter === 'All' && userEmailHint) {
+        MEMORY_SNAPSHOTS.set(buildComplianceScopeKey(nextState.tenantId || tenantId, nextState.actor?.email || userEmailHint), nextState);
+      }
       saveComplianceLocalSnapshot(tenantId || 'default', userEmailHint, nextState, nextState.serverSyncedAt).catch(() => {});
     } catch {
       if (seq === syncSeqRef.current) await runFullSync({ silent: true });
@@ -334,14 +354,42 @@ export default function ComplianceAssetsModule({
   useEffect(() => {
     let active = true;
     (async () => {
-      try {
-        const cached = await readComplianceLocalSnapshot(tenantId || 'default', userEmailHint);
-        if (active && cached?.data?.allowDelta && adminCompanyFilter === 'All') {
-          // Do not render a cached workspace before server-side access is rechecked.
+      if (memKey) {
+        const mem = MEMORY_SNAPSHOTS.get(memKey);
+        if (
+          mem?.allowDelta &&
+          mem?.perms &&
+          mem.tenantId === tenantId &&
+          String(mem?.actor?.email || '').trim().toLowerCase() === userEmailHint
+        ) {
+          setWorkspace(mem);
+          setSchemaPending(false);
+          setLoading(false);
           setHydratedFromLocal(true);
           setSyncMode('local');
-          await runDeltaOrFullSync(cached.data);
+          await runDeltaOrFullSync(mem, { silent: true });
           return;
+        }
+      }
+      try {
+        const cached = await readComplianceLocalSnapshot(tenantId || 'default', userEmailHint);
+        if (active && cached?.data?.allowDelta && cached?.data?.perms && adminCompanyFilter === 'All') {
+          if (memKey) MEMORY_SNAPSHOTS.set(memKey, cached.data);
+          setWorkspace(cached.data);
+          setSchemaPending(false);
+          setLoading(false);
+          setHydratedFromLocal(true);
+          setSyncMode('local');
+          await runDeltaOrFullSync(cached.data, { silent: true });
+          return;
+        }
+        if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production' && active) {
+          console.debug('[ComplianceLocalDB] fallback -> runFullSync', {
+            hasCached: Boolean(cached?.data),
+            allowDelta: cached?.data?.allowDelta,
+            hasPerms: Boolean(cached?.data?.perms),
+            adminCompanyFilter,
+          });
         }
       } catch {}
       if (active) {
@@ -349,7 +397,7 @@ export default function ComplianceAssetsModule({
       }
     })();
     return () => { active = false; };
-  }, [tenantId, userEmailHint, adminCompanyFilter, runDeltaOrFullSync, runFullSync]);
+  }, [tenantId, userEmailHint, adminCompanyFilter, memKey, runDeltaOrFullSync, runFullSync]);
 
   // Auto incremental Delta Sync on tab focus / visibility return and active 25s interval
   useEffect(() => {
@@ -446,6 +494,7 @@ export default function ComplianceAssetsModule({
         showToast(fresh.error || 'Export access changed. Please refresh.', 'error');
         return;
       }
+      const { exportComplianceAndAssetsExcel } = await import('./ComplianceAssetsExcelExport');
       await exportComplianceAndAssetsExcel({
         items: fresh.items,
         assets: fresh.perms.subTabs.assets_register?.view ? fresh.assets : [],
@@ -461,18 +510,66 @@ export default function ComplianceAssetsModule({
     }
   };
 
+  const syncControls = (
+    <div className="hidden md:inline-flex items-center gap-1.5 shrink-0">
+      {syncMode && (
+        <span
+          title={
+            workspace.serverSyncedAt
+              ? `Source: ${hydratedFromLocal ? 'IndexedDB LocalDB (0ms) + ' : ''}${syncMode === 'delta' ? `Delta Sync (+${lastDeltaCount} changes)` : 'Full Sync'} · Cursor: ${formatISTDateTime(workspace.serverSyncedAt)}`
+              : 'LocalDB'
+          }
+          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-solid whitespace-nowrap ${
+            syncMode === 'delta'
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : syncMode === 'local'
+                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                : 'bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] border-[var(--spc-view-border,#cbd5e1)]'
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              syncing
+                ? 'bg-amber-500 animate-pulse'
+                : syncMode === 'delta'
+                  ? 'bg-emerald-500'
+                  : syncMode === 'local'
+                    ? 'bg-indigo-500'
+                    : 'bg-slate-400'
+            }`}
+          />
+          {syncing
+            ? (hydratedFromLocal ? 'LocalDB · Syncing...' : 'Syncing...')
+            : syncMode === 'delta'
+              ? `${hydratedFromLocal ? 'LocalDB + ' : ''}Delta (+${lastDeltaCount})`
+              : syncMode === 'local'
+                ? 'LocalDB'
+                : 'Synced'}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => runFullSync()}
+        disabled={loading || syncing}
+        className="shrink-0 h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#ffffff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11.5px] font-semibold cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 disabled:opacity-60 whitespace-nowrap"
+      >
+        <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Syncing...' : 'Refresh'}
+      </button>
+    </div>
+  );
+
   return (
     <div
       className={`${styles.workspace} flex flex-col min-h-full bg-[var(--spc-view-canvas,#f8fafc)] text-[var(--spc-view-text,#0f172a)]`}
       data-spc-module-theme
     >
-      {/* Top Sub-Tab Bar */}
+      {/* Mobile Sub-Tab Bar (Desktop uses left sidebar + inline syncControls in each tab's Bar 1) */}
       <div
         role="navigation"
         aria-label="Compliance & Assets subpages"
-        className="flex items-center justify-between gap-2 md:gap-3 px-3 py-2 md:px-5 md:py-3 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex-wrap"
+        className="flex md:hidden items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex-wrap"
       >
-        <div className="flex md:inline-flex items-center gap-1 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] w-full md:w-auto max-w-full">
+        <div className="flex md:hidden items-center gap-1 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] w-full max-w-full">
           {visibleTabs.map((t) => {
             const isActive = effectiveSubTab === t.id;
             return (
@@ -481,7 +578,7 @@ export default function ComplianceAssetsModule({
                 type="button"
                 onClick={() => handleChangeTab(t.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`shrink-0 px-3 py-1.5 rounded-lg border border-solid text-xs cursor-pointer whitespace-nowrap transition-all duration-150 ${
+                className={`shrink-0 px-2.5 py-1 rounded-lg border border-solid text-[11.5px] cursor-pointer whitespace-nowrap transition-all duration-150 ${
                   isActive
                     ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#ffffff)] text-indigo-600 font-bold shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
                     : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] hover:bg-[var(--spc-view-surface,#ffffff)]/60 font-medium'
@@ -501,7 +598,7 @@ export default function ComplianceAssetsModule({
                   ? `Source: ${hydratedFromLocal ? 'IndexedDB LocalDB (0ms) + ' : ''}${syncMode === 'delta' ? `Delta Sync (+${lastDeltaCount} changes)` : 'Full Sync'} · Cursor: ${formatISTDateTime(workspace.serverSyncedAt)}`
                   : 'LocalDB'
               }
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border border-solid whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-solid whitespace-nowrap ${
                 syncMode === 'delta'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : syncMode === 'local'
@@ -533,9 +630,9 @@ export default function ComplianceAssetsModule({
             type="button"
             onClick={() => runFullSync()}
             disabled={loading || syncing}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#ffffff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 disabled:opacity-60"
+            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#ffffff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11.5px] font-semibold cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 disabled:opacity-60"
           >
-            <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Syncing...' : 'Refresh'}
+            <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Syncing...' : 'Refresh'}
           </button>
         </div>
       </div>
@@ -543,7 +640,7 @@ export default function ComplianceAssetsModule({
       {toast && (
         <div
           role="status"
-          className={`mx-3 md:mx-5 mt-3.5 mb-0 px-4 py-3 rounded-xl border border-solid text-[13px] font-semibold shadow-sm flex items-center gap-2 ${
+          className={`mx-2.5 md:mx-3 mt-2 mb-0 px-3 py-2 rounded-xl border border-solid text-xs font-semibold shadow-sm flex items-center gap-2 ${
             toast.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-800'
               : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -553,7 +650,7 @@ export default function ComplianceAssetsModule({
         </div>
       )}
 
-      <div className="p-3 md:p-5 flex-1 max-w-[1680px] w-full mx-auto">
+      <div className="p-2 flex-1 w-full">
         {schemaPending ? (
           <div className="bg-amber-50 border border-solid border-amber-200 rounded-2xl p-6 text-amber-900 shadow-sm">
             <div className="flex items-center gap-2 font-extrabold text-[15px] mb-1.5">
@@ -568,9 +665,7 @@ export default function ComplianceAssetsModule({
             {errorMsg}
           </div>
         ) : loading ? (
-          <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-12 text-center text-[var(--spc-view-muted,#64748b)] text-[13px] shadow-sm">
-            Loading Compliance Vault & Company Assets...
-          </div>
+          <WorkspaceSkeleton variant="table" />
         ) : visibleTabs.length === 0 ? (
           <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-12 text-center text-[var(--spc-view-muted,#64748b)] text-[13px] shadow-sm">
             No Compliance & Assets sections are enabled for your role.
@@ -589,6 +684,7 @@ export default function ComplianceAssetsModule({
                 onGoTab={handleChangeTab}
                 onExportExcel={canMasterExport ? handleExportMaster : null}
                 onImportExcel={canImportAny ? () => setImportDataset(defaultImportDataset) : null}
+                syncControls={syncControls}
               />
             )}
 
@@ -609,6 +705,7 @@ export default function ComplianceAssetsModule({
                 onOpenImport={canWriteTab('compliance_vault') ? () => setImportDataset('licenses') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
+                syncControls={syncControls}
               />
             )}
 
@@ -628,6 +725,7 @@ export default function ComplianceAssetsModule({
                 onOpenImport={canWriteTab('contracts_renewals') ? () => setImportDataset('contracts') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
+                syncControls={syncControls}
               />
             )}
 
@@ -647,6 +745,7 @@ export default function ComplianceAssetsModule({
                 onOpenImport={canWriteTab('monthly_billing') ? () => setImportDataset('monthly_billing') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
+                syncControls={syncControls}
               />
             )}
 
@@ -667,6 +766,7 @@ export default function ComplianceAssetsModule({
                 onGoTab={handleChangeTab}
                 onReload={loadWorkspace}
                 onToast={showToast}
+                syncControls={syncControls}
               />
             )}
 
@@ -687,6 +787,7 @@ export default function ComplianceAssetsModule({
                 onOpenQr={setQrAsset}
                 onOpenHistory={setHistoryAsset}
                 onToast={showToast}
+                syncControls={syncControls}
               />
             )}
 
@@ -716,6 +817,7 @@ export default function ComplianceAssetsModule({
                   setQrAutoSign(Boolean(opts?.autoOpenSign));
                 }}
                 onToast={showToast}
+                syncControls={syncControls}
               />
             )}
 
@@ -729,123 +831,147 @@ export default function ComplianceAssetsModule({
                 onOpenImport={canWriteTab('maintenance_logs') ? () => setImportDataset('maintenance') : null}
                 onReload={loadWorkspace}
                 onToast={showToast}
+                syncControls={syncControls}
               />
             )}
 
-            {effectiveSubTab === 'audit_export' && visibleTabs.some((t) => t.id === 'audit_export') && (
-              <div className="flex flex-col gap-4">
-                <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex justify-between items-center flex-wrap gap-3">
-                  <div>
-                    <h3 className="m-0 text-[15px] md:text-base font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Master Compliance & Assets Excel Pack</h3>
-                    <div className="hidden md:block text-xs text-[var(--spc-view-muted,#64748b)] mt-1">
-                      6-Sheet Workbook: Compliance &amp; Contracts · Company Assets · Custody Trail · Maintenance Logs · Monthly Telecom Bills · Audit Trail
+            {effectiveSubTab === 'audit_export' && visibleTabs.some((t) => t.id === 'audit_export') && (() => {
+              const actionBadgeStyle = (act = '') => {
+                const a = String(act).toUpperCase();
+                if (a.includes('RETURN') || a.includes('RETIRE')) return { bg: '#fef2f2', color: '#b91c1c' };
+                if (a.includes('ISSUE') || a.includes('SIGNATURE')) return { bg: '#f0fdfa', color: '#0f766e' };
+                if (a.includes('REGISTER') || a.includes('CREATE') || a.includes('RENEW')) return { bg: '#ecfdf5', color: '#047857' };
+                if (a.includes('IMPORT')) return { bg: '#eef2ff', color: '#3730a3' };
+                return { bg: '#eff6ff', color: '#1d4ed8' };
+              };
+              const pageStartIdx = (auditPag.currentPage - 1) * (auditPag.pageSize === 100000 ? 0 : auditPag.pageSize);
+              const auditFilterCount =
+                (auditActor ? 1 : 0) +
+                (auditActionFilter !== 'ALL' ? 1 : 0) +
+                (auditFrom || auditTo ? 1 : 0);
+              const auditDateCount = auditFrom || auditTo ? 1 : 0;
+
+              return (
+                <div className="flex flex-col gap-2">
+                  {/* Compact Bar 1 */}
+                  <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 inline-flex items-center justify-center shrink-0">
+                        <History size={13} />
+                      </span>
+                      <span className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">Audit Trail &amp; Master Pack</span>
+                      <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+                        {filteredAuditLogs.length}{(auditSearch || auditFilterCount > 0) ? ` / ${workspace.auditLogs.length}` : ''}
+                      </span>
+                    </div>
+                    <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+                      {syncControls}
+                      {canMasterExport && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const { exportAuditTrailExcel } = await import('./ComplianceAssetsExcelExport');
+                            await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
+                            showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
+                          }}
+                          className={`${UFB_BTN_CLASS} h-8`}
+                        >
+                          <Download size={13} /> Export Audit Logs
+                        </button>
+                      )}
+                      {canImportAny && (
+                        <button
+                          type="button"
+                          onClick={() => setImportDataset('master')}
+                          className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          <Upload size={13} /> Import Excel
+                        </button>
+                      )}
+                      {auditView.toggle}
+                      {canMasterExport && (
+                        <button
+                          type="button"
+                          onClick={handleExportMaster}
+                          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors whitespace-nowrap"
+                          title="6-Sheet Workbook: Compliance & Contracts · Company Assets · Custody Trail · Maintenance Logs · Monthly Telecom Bills · Audit Trail"
+                        >
+                          <Download size={13} /> Master Excel
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <div className="flex gap-2.5 flex-wrap">
-                    {canImportAny && (
-                      <button
-                        type="button"
-                        onClick={() => setImportDataset('master')}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
-                      >
-                        <Upload size={14} /> Import from Excel
-                      </button>
-                    )}
-                    {canMasterExport && (
-                      <button type="button" onClick={handleExportMaster} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
-                        <Download size={14} /> Download Master Excel
-                      </button>
-                    )}
-                  </div>
-                </div>
 
-                {(() => {
-                  const actionBadgeStyle = (act = '') => {
-                    const a = String(act).toUpperCase();
-                    if (a.includes('RETURN') || a.includes('RETIRE')) return { bg: '#fef2f2', color: '#b91c1c' };
-                    if (a.includes('ISSUE') || a.includes('SIGNATURE')) return { bg: '#f0fdfa', color: '#0f766e' };
-                    if (a.includes('REGISTER') || a.includes('CREATE') || a.includes('RENEW')) return { bg: '#ecfdf5', color: '#047857' };
-                    if (a.includes('IMPORT')) return { bg: '#eef2ff', color: '#3730a3' };
-                    return { bg: '#eff6ff', color: '#1d4ed8' };
-                  };
-                  const pageStartIdx = (auditPag.currentPage - 1) * (auditPag.pageSize === 100000 ? 0 : auditPag.pageSize);
-
-                  return (
-                    <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                      <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
-                        <div>
-                          <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-                            Immutable Governance Audit Trail
-                            <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
-                              {filteredAuditLogs.length}{(auditSearch || auditActionFilter !== 'ALL') ? ` / ${workspace.auditLogs.length}` : ''}
-                            </span>
-                          </h3>
-                        </div>
-                        <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-                          <input
-                            type="text"
-                            value={auditSearch}
-                            onChange={(e) => setAuditSearch(e.target.value)}
-                            placeholder="Search user, asset, summary..."
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-[220px] min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-                          />
-                          <input
-                            type="date"
-                            title="Audit from (IST)"
-                            value={auditFrom}
-                            onChange={e => setAuditFrom(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-                          />
-                          <input
-                            type="date"
-                            title="Audit to (IST)"
-                            value={auditTo}
-                            min={auditFrom}
-                            onChange={e => setAuditTo(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-                          />
-                          <select
-                            aria-label="Audit employee"
-                            value={auditActor}
-                            onChange={e => setAuditActor(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-                          >
+                  {/* Bar 2: Embedded Filters + Table */}
+                  <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+                    <UniversalFilterBar
+                      variant="embedded"
+                      searchValue={auditSearch}
+                      onSearchChange={setAuditSearch}
+                      searchPlaceholder="Search user, asset, summary..."
+                      searchAriaLabel="Search audit trail"
+                      filterSheetTitle="Audit Filters"
+                      moreMenuTitle="Audit & Master Actions"
+                      activeFilterCount={auditFilterCount}
+                      moreFilterCount={auditDateCount}
+                      onReset={() => {
+                        setAuditSearch('');
+                        setAuditFrom('');
+                        setAuditTo('');
+                        setAuditActor('');
+                        setAuditActionFilter('ALL');
+                      }}
+                      filters={
+                        <>
+                          <select aria-label="Audit employee" value={auditActor} onChange={(e) => setAuditActor(e.target.value)} className={UFB_SELECT_CLASS}>
                             <option value="">All employees</option>
-                            {[...new Set(workspace.auditLogs.map(row => row.actor_name).filter(Boolean))].sort().map(name => <option key={name}>{name}</option>)}
+                            {[...new Set(workspace.auditLogs.map((row) => row.actor_name).filter(Boolean))].sort().map((name) => (
+                              <option key={name}>{name}</option>
+                            ))}
                           </select>
-                          <select
-                            value={auditActionFilter}
-                            onChange={(e) => setAuditActionFilter(e.target.value)}
-                            className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-auto min-w-0 bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-                          >
+                          <select aria-label="Audit action" value={auditActionFilter} onChange={(e) => setAuditActionFilter(e.target.value)} className={UFB_SELECT_CLASS}>
                             <option value="ALL">All Actions</option>
                             {Array.from(new Set(workspace.auditLogs.map((l) => l.action).filter(Boolean))).map((act) => (
                               <option key={act} value={act}>{act}</option>
                             ))}
                           </select>
-                          {canMasterExport && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
-                                showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
-                              }}
-                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
-                            >
-                              <Download size={13} /> Export Audit Logs
-                            </button>
-                          )}
-                          {auditView.toggle}
-                        </div>
-                      </div>
+                        </>
+                      }
+                      moreFilters={
+                        <>
+                          <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                            From (IST)
+                            <input type="date" title="Audit from (IST)" value={auditFrom} onChange={(e) => setAuditFrom(e.target.value)} className={`${UFB_SELECT_CLASS} w-full`} />
+                          </label>
+                          <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                            To (IST)
+                            <input type="date" title="Audit to (IST)" value={auditTo} min={auditFrom} onChange={(e) => setAuditTo(e.target.value)} className={`${UFB_SELECT_CLASS} w-full`} />
+                          </label>
+                        </>
+                      }
+                      mobileMoreItems={[
+                        ...(canImportAny ? [{ key: 'import_master', label: 'Import from Excel', icon: Upload, onClick: () => setImportDataset('master') }] : []),
+                        ...(canMasterExport ? [{
+                          key: 'export_audit',
+                          label: 'Export Audit Logs',
+                          icon: Download,
+                          onClick: async () => {
+                            const { exportAuditTrailExcel } = await import('./ComplianceAssetsExcelExport');
+                            await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
+                            showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
+                          },
+                        }] : []),
+                        ...(canMasterExport ? [{ key: 'export_master', label: 'Download Master Excel', icon: Download, onClick: handleExportMaster }] : []),
+                      ]}
+                    />
 
-                      {filteredAuditLogs.length === 0 ? (
-                        <div className="p-10 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">
-                          No matching audit entries recorded yet.
-                        </div>
-                      ) : (
-                        <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-                          <div className={auditView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-340px)] min-h-[200px]'}>
+                    {filteredAuditLogs.length === 0 ? (
+                      <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">
+                        No matching audit entries recorded yet.
+                      </div>
+                    ) : (
+                      <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+                        <div className={auditView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-245px)] min-h-[180px]'}>
                             <MobileTableView {...auditView.props}>
                             <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: auditTotalMinWidth }}>
                               <thead>
@@ -923,12 +1049,11 @@ export default function ComplianceAssetsModule({
                             />
                           </div>
                         </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </>
         )}
       </div>

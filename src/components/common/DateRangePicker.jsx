@@ -225,11 +225,11 @@ export default function DateRangePicker({
           <div
             aria-hidden="true"
             onClick={() => setShowDropdown(false)}
-            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px] z-[99998] sm:hidden"
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px] z-[99998] md:hidden"
           />
           <div
-            className={`crm-saas-card fixed sm:absolute bottom-3 left-3 right-3 sm:bottom-auto sm:right-auto sm:top-[calc(100%+6px)] sm:left-0 z-[99999] w-auto sm:w-[260px] sm:max-w-[calc(100vw-24px)] rounded-2xl sm:rounded-xl border border-solid border-line bg-surface p-2 sm:p-1.5 shadow-2xl sm:shadow-xl overflow-hidden max-h-[70dvh] overflow-y-auto ${
-              presetOptions ? 'sm:max-h-[min(50vh,440px)]' : ''
+            className={`crm-saas-card fixed md:absolute bottom-3 left-3 right-3 md:bottom-auto md:right-auto md:top-[calc(100%+6px)] md:left-0 z-[99999] w-auto md:w-[260px] md:max-w-[calc(100vw-24px)] rounded-2xl md:rounded-xl border border-solid border-line bg-surface p-2 md:p-1.5 shadow-2xl md:shadow-xl overflow-hidden max-h-[70dvh] overflow-y-auto ${
+              presetOptions ? 'md:max-h-[min(50vh,440px)]' : ''
             }`}
           >
           <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-muted">

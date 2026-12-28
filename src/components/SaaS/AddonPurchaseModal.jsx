@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import {
   X,
   UserPlus,
@@ -431,12 +432,12 @@ export default function AddonPurchaseModal({
         </div>
 
         {/* MODAL BODY */}
-        <div className="px-6 py-5 flex-1 overflow-y-auto min-h-0">
+        <div className="px-3 sm:px-6 py-5 flex-1 overflow-y-auto min-h-0">
           {activeTab === 'SEATS' && (
             <div>
               {/* EXPANSION MODE PILLS */}
               <div className="flex items-center justify-between flex-wrap gap-2.5 mb-3.5">
-                <div className="crm-saas-pill-track">
+                <div className="crm-saas-pill-track max-w-full flex-wrap">
                   <button
                     type="button"
                     onClick={() => { setExpansionMode('MODULES'); setErrorMsg(null); setSuccessMsg(null); }}
@@ -490,104 +491,130 @@ export default function AddonPurchaseModal({
 
               {expansionMode === 'MODULES' ? (
                 <>
-                  <div className="border border-solid border-line rounded-xl overflow-hidden mb-4">
-                    <div className="max-h-[320px] overflow-y-auto overflow-x-auto">
-                      <table className="w-full border-collapse text-xs">
-                        <thead>
-                          <tr className="bg-raised border-0 border-b border-solid border-line sticky top-0 z-[5]">
-                            <th className="px-2.5 py-2 text-center w-9 text-muted font-bold">✓</th>
-                            <th className="px-3 py-2 text-left text-muted font-bold">Active Module</th>
-                            <th className="px-2.5 py-2 text-center text-muted font-bold">Current</th>
-                            <th className="px-2.5 py-2 text-right text-muted font-bold">Rate/u/mo</th>
-                            <th className="px-3 py-2 text-center text-muted font-bold">Add Seats</th>
-                            <th className="px-2.5 py-2 text-center text-muted font-bold">New Total</th>
-                            <th className="px-3 py-2 text-right text-muted font-bold tabular-nums">Cost ({daysRemaining}d)</th>
+                  <div data-addon-seats="" className="min-w-0 border border-solid border-line rounded-xl overflow-hidden mb-4">
+                    <style>{`
+                      [data-addon-seats] { container-type: inline-size; }
+                      @container (max-width: 725px) {
+                        [data-addon-seats] table, [data-addon-seats] tbody {
+                          display: block; width: 100%; min-width: 0 !important;
+                        }
+                        [data-addon-seats] thead { display: none; }
+                        [data-addon-seats] tbody tr {
+                          position: relative; display: grid; align-items: center;
+                          grid-template-columns: repeat(2, minmax(0, 1fr));
+                        }
+                        [data-addon-seats] td:first-child:not([colspan]) { position: absolute; top: 0; left: 0; }
+                        [data-addon-seats] input[type="checkbox"] { width: 20px; height: 20px; }
+                        [data-addon-seats] td:nth-child(2) {
+                          grid-column: 1 / -1; padding-left: 42px !important; min-height: 38px;
+                        }
+                        [data-addon-seats] td[colspan], [data-addon-seats] td:nth-child(5) { grid-column: 1 / -1; }
+                        [data-addon-seats] td[data-label] { text-align: center; }
+                        [data-addon-seats] td[data-label]::before {
+                          display: block; content: attr(data-label); margin-bottom: 3px;
+                          color: var(--text-secondary); font-size: 12px; font-weight: 500;
+                        }
+                        [data-addon-seats] button, [data-addon-seats] input[type="number"] {
+                          min-width: 40px; min-height: 40px;
+                        }
+                      }
+                    `}</style>
+                    <WorkspaceDataTable compact id="saas-addon-seats" label="Module seat adjustments" columns={[
+                      ['select', '✓', 44, 42, 'center'],
+                      ['module', 'Active Module', 150, 110],
+                      ['current', 'Current', 80, 70, 'center'],
+                      ['rate', 'Rate/u/mo', 96, 76, 'right'],
+                      ['add', 'Add Seats', 155, 142, 'center'],
+                      ['total', 'New Total', 90, 70, 'center'],
+                      ['cost', `Cost (${daysRemaining}d)`, 110, 84, 'right'],
+                    ]}>
+                      <tbody>
+                        {activeBillableModules.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="p-6 text-center text-muted">
+                              No active billable modules found. Loading or check workspace entitlements.
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {activeBillableModules.length === 0 ? (
-                            <tr>
-                              <td colSpan={7} className="p-6 text-center text-muted">
-                                No active billable modules found. Loading or check workspace entitlements.
-                              </td>
-                            </tr>
-                          ) : (
-                            activeBillableModules.map((mod) => {
-                              const addVal = Math.max(0, parseInt(seatAdditionsMap[mod.process_code] || 0, 10) || 0);
-                              const isSelected = addVal > 0;
-                              const rowCost = Math.round(addVal * mod.monthly_rate_per_user * proratedMultiplier * 100) / 100;
-                              const IconComp = PROCESS_ICONS[mod.process_code] || Zap;
-                              return (
-                                <tr
-                                  key={mod.process_code}
-                                  className={`border-0 border-b border-solid border-line transition-colors ${
-                                    isSelected ? 'bg-indigo-500/10' : 'bg-surface hover:bg-raised'
-                                  }`}
-                                >
-                                  <td className="px-2.5 py-2 text-center">
+                        ) : (
+                          activeBillableModules.map((mod) => {
+                            const addVal = Math.max(0, parseInt(seatAdditionsMap[mod.process_code] || 0, 10) || 0);
+                            const isSelected = addVal > 0;
+                            const rowCost = Math.round(addVal * mod.monthly_rate_per_user * proratedMultiplier * 100) / 100;
+                            const IconComp = PROCESS_ICONS[mod.process_code] || Zap;
+                            return (
+                              <tr
+                                key={mod.process_code}
+                                className={`border-0 border-b border-solid border-line transition-colors ${
+                                  isSelected ? 'bg-indigo-500/10' : 'bg-surface hover:bg-raised'
+                                }`}
+                              >
+                                <td className="px-2.5 py-2 text-center">
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`Select ${mod.display_name}`}
+                                    checked={isSelected}
+                                    onChange={(e) => setModuleAddCount(mod.process_code, e.target.checked ? (addVal || 1) : 0)}
+                                    className="w-[15px] h-[15px] accent-indigo-600 cursor-pointer"
+                                  />
+                                </td>
+                                <td className="px-3 py-2">
+                                  <div className="flex items-center gap-2">
+                                    <IconComp size={14} className={isSelected ? 'text-accent shrink-0' : 'text-muted shrink-0'} />
+                                    <span className="font-semibold text-ink">{mod.display_name}</span>
+                                  </div>
+                                </td>
+                                <td data-label="Current" className="px-2.5 py-2 text-center font-semibold text-muted tabular-nums">
+                                  {mod.licensed_seats}u
+                                </td>
+                                <td data-label="Rate / user / month" className="px-2.5 py-2 text-right font-semibold text-ink tabular-nums">
+                                  ₹{mod.monthly_rate_per_user}
+                                </td>
+                                <td data-label="Add Seats" className="px-3 py-2 text-center">
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      aria-label={`Decrease seats for ${mod.display_name}`}
+                                      onClick={() => setModuleAddCount(mod.process_code, Math.max(0, addVal - 1))}
+                                      disabled={addVal <= 0}
+                                      className={`crm-saas-btn-secondary w-6 h-6 rounded border border-solid border-line-strong flex items-center justify-center p-0 ${
+                                        addVal <= 0 ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                                      }`}
+                                    >
+                                      <Minus size={12} />
+                                    </button>
                                     <input
-                                      type="checkbox"
-                                      checked={isSelected}
-                                      onChange={(e) => setModuleAddCount(mod.process_code, e.target.checked ? (addVal || 1) : 0)}
-                                      className="w-[15px] h-[15px] accent-indigo-600 cursor-pointer"
+                                      type="number"
+                                      aria-label={`Add seats for ${mod.display_name}`}
+                                      min={0}
+                                      max={10000}
+                                      value={addVal}
+                                      onChange={(e) => setModuleAddCount(mod.process_code, e.target.value)}
+                                      className={`crm-saas-input w-14 h-[26px] text-center rounded border border-solid font-bold text-xs tabular-nums p-0 ${
+                                        isSelected ? 'border-accent' : 'border-line-strong'
+                                      }`}
                                     />
-                                  </td>
-                                  <td className="px-3 py-2">
-                                    <div className="flex items-center gap-2">
-                                      <IconComp size={14} className={isSelected ? 'text-accent shrink-0' : 'text-muted shrink-0'} />
-                                      <span className="font-semibold text-ink">{mod.display_name}</span>
-                                    </div>
-                                  </td>
-                                  <td className="px-2.5 py-2 text-center font-semibold text-muted tabular-nums">
-                                    {mod.licensed_seats}u
-                                  </td>
-                                  <td className="px-2.5 py-2 text-right font-semibold text-ink tabular-nums">
-                                    ₹{mod.monthly_rate_per_user}
-                                  </td>
-                                  <td className="px-3 py-2 text-center">
-                                    <div className="inline-flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={() => setModuleAddCount(mod.process_code, Math.max(0, addVal - 1))}
-                                        disabled={addVal <= 0}
-                                        className={`crm-saas-btn-secondary w-6 h-6 rounded border border-solid border-line-strong flex items-center justify-center p-0 ${
-                                          addVal <= 0 ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-                                        }`}
-                                      >
-                                        <Minus size={12} />
-                                      </button>
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={10000}
-                                        value={addVal}
-                                        onChange={(e) => setModuleAddCount(mod.process_code, e.target.value)}
-                                        className={`crm-saas-input w-14 h-[26px] text-center rounded border border-solid font-bold text-xs tabular-nums p-0 ${
-                                          isSelected ? 'border-accent' : 'border-line-strong'
-                                        }`}
-                                      />
-                                      <button
-                                        type="button"
-                                        onClick={() => setModuleAddCount(mod.process_code, addVal + 1)}
-                                        className="crm-saas-btn-secondary w-6 h-6 rounded border border-solid border-line-strong cursor-pointer flex items-center justify-center p-0"
-                                      >
-                                        <Plus size={12} />
-                                      </button>
-                                    </div>
-                                  </td>
-                                  <td className={`px-2.5 py-2 text-center font-bold tabular-nums ${isSelected ? 'text-accent' : 'text-muted'}`}>
-                                    {mod.licensed_seats + addVal}u
-                                  </td>
-                                  <td className={`px-3 py-2 text-right font-bold tabular-nums ${isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-muted'}`}>
-                                    ₹{rowCost.toLocaleString('en-IN')}
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
+                                    <button
+                                      type="button"
+                                      aria-label={`Increase seats for ${mod.display_name}`}
+                                      onClick={() => setModuleAddCount(mod.process_code, addVal + 1)}
+                                      className="crm-saas-btn-secondary w-6 h-6 rounded border border-solid border-line-strong cursor-pointer flex items-center justify-center p-0"
+                                    >
+                                      <Plus size={12} />
+                                    </button>
+                                  </div>
+                                </td>
+                                <td data-label="New Total" className={`px-2.5 py-2 text-center font-bold tabular-nums ${isSelected ? 'text-accent' : 'text-muted'}`}>
+                                  {mod.licensed_seats + addVal}u
+                                </td>
+                                <td data-label={`Cost (${daysRemaining}d)`} className={`px-3 py-2 text-right font-bold tabular-nums ${isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-muted'}`}>
+                                  ₹{rowCost.toLocaleString('en-IN')}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </WorkspaceDataTable>
                   </div>
                 </>
               ) : (

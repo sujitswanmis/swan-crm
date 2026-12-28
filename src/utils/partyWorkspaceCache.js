@@ -1,5 +1,9 @@
 // Separate from the lead/offline database: only Party and Channel Operations use this cache.
+import { decryptLocalRecord, encryptLocalRecord } from './localDbCrypto.js';
+
 const MAX_AGE_MS = 30 * 60 * 1000;
+const PARTY_WORKSPACE_AAD = 'crm_party_workspace_v1';
+const PARTY_WORKSPACE_KEEP_KEYS = ['savedAt', 'day', 'revision'];
 const entries = new Map();
 const pending = new Map();
 const memoryRevisions = new Map();
@@ -77,12 +81,13 @@ export async function readPartyWorkspaceCache(scope, resource) {
   try {
     const db = await database();
     if (!db) return null;
-    const entry = await new Promise(resolve => {
+    const rawEntry = await new Promise(resolve => {
       const timer = setTimeout(() => resolve(null), 1200);
       const request = db.transaction('snapshots', 'readonly').objectStore('snapshots').get(key);
       request.onsuccess = () => { clearTimeout(timer); resolve(request.result); };
       request.onerror = () => { clearTimeout(timer); resolve(null); };
     });
+    const entry = rawEntry ? await decryptLocalRecord(rawEntry, PARTY_WORKSPACE_AAD) : null;
     if (!usable(entry, scope)) return null;
     // A slow IndexedDB read must never replace a newer network snapshot.
     const current = entries.get(key);
@@ -94,8 +99,10 @@ export async function readPartyWorkspaceCache(scope, resource) {
 
 async function persist(key, entry) {
   try {
+    const encrypted = await encryptLocalRecord(entry, PARTY_WORKSPACE_KEEP_KEYS, PARTY_WORKSPACE_AAD);
+    if (!encrypted) return;
     const db = await database();
-    if (db) db.transaction('snapshots', 'readwrite').objectStore('snapshots').put(entry, key);
+    if (db) db.transaction('snapshots', 'readwrite').objectStore('snapshots').put(encrypted, key);
   } catch { /* Storage unavailable/full: the network and in-memory data still work. */ }
 }
 

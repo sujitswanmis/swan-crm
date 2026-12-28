@@ -426,3 +426,281 @@
   }
   .header .separator { display: block; }
 }
+
+/* Do not flash the desktop cookie layout or an open drawer during hydration. */
+@media (max-width: 1024px) {
+  .workspace:not([data-mobile-nav]) > :global(.sidebar),
+  .workspace:not([data-mobile-nav]) > :global(.sidebar-overlay) {
+    display: none;
+  }
+  .workspace[data-mobile-nav] {
+    --drawer-time: 235ms;
+    --drawer-ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  .workspace[data-mobile-nav] > :global(.sidebar) {
+    left: 0;
+    width: min(290px, 86vw);
+    transform: translate3d(var(--drawer-offset, -100%), 0, 0);
+    visibility: hidden;
+    transition: transform var(--drawer-time) var(--drawer-ease), visibility 0s var(--drawer-time);
+    overscroll-behavior: contain;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    touch-action: pan-y pinch-zoom;
+  }
+  .workspace[data-navigation-position="right"] > :global(.sidebar) {
+    left: auto;
+    right: 0;
+    border-right: 0;
+    border-left: 1px solid var(--border-light);
+    transform: translate3d(var(--drawer-offset, 100%), 0, 0);
+    box-shadow: -4px 0 10px rgb(0 0 0 / .1);
+  }
+  .workspace[data-mobile-nav] > :global(.sidebar.open) {
+    transform: translate3d(var(--drawer-offset, 0px), 0, 0);
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .workspace[data-mobile-nav] > :global(.sidebar-overlay) {
+    display: block;
+    opacity: var(--drawer-opacity, 0);
+    pointer-events: none;
+    transition: opacity var(--drawer-time) var(--drawer-ease);
+    touch-action: none;
+  }
+  .workspace[data-mobile-nav] > :global(.sidebar-overlay.open) {
+    opacity: var(--drawer-opacity, 1);
+    pointer-events: auto;
+  }
+  .workspace[data-mobile-nav] > [data-swiping] {
+    transition: none;
+    visibility: visible;
+  }
+  .workspace[data-navigation-position="top"] { flex-direction: column; }
+  .workspace[data-navigation-position="bottom"] { flex-direction: column-reverse; }
+  .mobileBar { flex: none; min-width: 0; }
+  .workspace .profileMenu {
+    max-height: calc(100dvh - 132px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .positionPicker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: .82rem;
+    color: var(--text-secondary);
+  }
+  .positionPicker > span { grid-column: 1 / -1; }
+  .positionPicker button {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    padding: 4px 0;
+    font-size: .72rem;
+    font-weight: 600;
+    border: 1px solid var(--border-light);
+    border-radius: 9px;
+    background: transparent;
+    color: inherit;
+  }
+  .positionPicker button[aria-pressed="true"] {
+    border-color: var(--accent-color);
+    color: var(--accent-color);
+    background: var(--nav-active-bg);
+  }
+  .positionPicker [data-position="right"] svg { transform: rotate(180deg); }
+  .positionPicker [data-position="top"] svg { transform: rotate(90deg); }
+  .positionPicker [data-position="bottom"] svg { transform: rotate(-90deg); }
+}
+@media (max-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .workspace[data-mobile-nav] { --drawer-time: 0s; }
+}
+
+/* The drawer and the original left sidebar keep their existing layout. */
+@media (min-width: 1025px) {
+  .workspace[data-navigation-position="right"] { flex-direction: row-reverse; }
+  .workspace[data-navigation-position="right"] > :global(.sidebar) {
+    border-right: 0;
+    border-left: 1px solid var(--border-light);
+  }
+  .workspace[data-navigation-position="right"] :global(.sidebar-collapse-toggle) svg {
+    transform: scaleX(-1);
+  }
+  .workspace[data-navigation-position="top"] { flex-direction: column; }
+  .workspace[data-navigation-position="bottom"] { flex-direction: column-reverse; }
+  .workspace > .horizontal {
+    width: 100%;
+    flex: none;
+    height: 44px;
+    box-sizing: border-box;
+    flex-direction: row;
+    align-items: center;
+    overflow: hidden;
+    border: 0;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .workspace[data-navigation-position="bottom"] > .horizontal {
+    border-width: 1px 0 0;
+    border-top-style: solid;
+    border-top-color: var(--border-light);
+  }
+  .horizontal .navigation {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    height: 100%;
+    padding: 0 5px;
+    gap: 3px;
+    overflow: auto hidden;
+    scroll-padding: 0 6px;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  /* Flatten just the category containers. All permitted module buttons stay in DOM order. */
+  .horizontal .navigation > div:has(> :global(.category-header)),
+  .horizontal :global(.category-modules-list),
+  .horizontal :global(.category-modules-inner) {
+    display: contents;
+    visibility: visible;
+  }
+  .horizontal :global(.category-header),
+  .horizontal :global(.sidebar-master-divider),
+  .horizontal :global(.nav-item .nav-chevron) {
+    display: none !important;
+  }
+  .horizontal :global(.nav-item-wrapper),
+  .horizontal :global(.nav-item) {
+    flex: none;
+    width: max-content;
+  }
+  .horizontal :global(.nav-item) {
+    height: 34px;
+    gap: 6px;
+    padding: 0 9px 0 6px;
+    font-size: .79rem;
+    white-space: nowrap;
+  }
+  .horizontal :global(.nav-item[aria-expanded])::after {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-1px) rotate(45deg);
+    margin-inline: 2px;
+  }
+  .workspace[data-navigation-position="bottom"] .horizontal :global(.nav-item[aria-expanded])::after {
+    transform: translateY(1px) rotate(225deg);
+  }
+  .horizontalBrand, .scrollControls {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 4px;
+    padding: 0 7px;
+  }
+  .horizontalBrand { border-right: 1px solid var(--border-light); }
+  .horizontalBrand > span {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: white url('/supuja-logo.png') center / 24px 24px no-repeat;
+  }
+  .scrollControls { border-left: 1px solid var(--border-light); }
+  .scrollControls:not(:has(button:enabled)) { display: none; }
+  .horizontalBrand button, .scrollControls button, .positionPicker button {
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 0;
+    min-width: 28px;
+    min-height: 30px;
+    cursor: pointer;
+  }
+  .scrollControls button:disabled { opacity: .35; cursor: default; }
+  .horizontalBrand button:is(:hover, [data-active="true"]),
+  .scrollControls button:enabled:hover,
+  .positionPicker button:is(:hover, [aria-pressed="true"]) {
+    background: var(--nav-active-bg);
+    color: var(--accent-color);
+  }
+  .horizontal button:focus-visible, .positionPicker button:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 0;
+  }
+  .profileMenu {
+    max-height: calc(100dvh - 116px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .positionPicker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 8px 16px;
+    gap: 7px 5px;
+    font-size: .82rem;
+    color: var(--text-secondary);
+  }
+  .positionPicker > span { grid-column: 1 / -1; }
+  .positionPicker button {
+    gap: 4px;
+    padding: 7px 0;
+    font-size: .72rem;
+    font-weight: 600;
+    border-color: var(--border-light);
+  }
+  .positionPicker button[aria-pressed="true"] { border-color: var(--accent-color); }
+  .positionPicker [data-position="right"] svg { transform: rotate(180deg); }
+  .positionPicker [data-position="top"] svg { transform: rotate(90deg); }
+  .positionPicker [data-position="bottom"] svg { transform: rotate(-90deg); }
+
+  /* Keep the two desktop rows compact only when navigation is above the header. */
+  .workspace[data-navigation-position="top"] > .horizontal { height: 34px; }
+  .workspace[data-navigation-position="top"] .navigation {
+    gap: 1px;
+    padding-inline: 3px;
+  }
+  .workspace[data-navigation-position="top"] .navigation :global(.nav-item) {
+    height: 28px;
+    padding-inline: 4px 6px;
+    gap: 4px;
+  }
+  .workspace[data-navigation-position="top"] .navigation :global(.nav-icon-badge) {
+    width: 20px;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 5px;
+  }
+  .workspace[data-navigation-position="top"] :is(.horizontalBrand, .scrollControls) {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+  .workspace[data-navigation-position="top"] .horizontalBrand > span {
+    width: 24px;
+    height: 24px;
+    background-size: 21px;
+  }
+  .workspace[data-navigation-position="top"] :is(.horizontalBrand, .scrollControls) button {
+    min-height: 28px;
+  }
+  .workspace[data-navigation-position="top"] .header {
+    height: 42px;
+    min-height: 42px;
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .workspace[data-navigation-position="top"] .actions { gap: 6px; }
+  .workspace[data-navigation-position="top"] .branch { margin-right: 0; }
+  .workspace[data-navigation-position="top"] .header :is(.search, .branchButton, .iconButton, .syncButton, .profile) {
+    height: 32px;
+    border-radius: 8px;
+  }
+  .workspace[data-navigation-position="top"] .iconButton:not(:has(> .badge)) { width: 32px; }
+  .workspace[data-navigation-position="top"] .syncButton { min-width: 32px; }
+  .workspace[data-navigation-position="top"] .profile { padding-block: 1px; }
+  .workspace[data-navigation-position="top"] .title { font-size: 1rem; }
+}

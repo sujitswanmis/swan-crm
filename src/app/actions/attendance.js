@@ -22,12 +22,24 @@ import {
 } from '@/utils/attendanceUtils';
 import { calculateDistanceMeters } from '@/utils/geoAttendance';
 import {
+  DEFAULT_GPS_DISCIPLINE_POLICY,
+  normalizeGpsDisciplinePolicy,
+  computeDutyGpsOffStats,
+  evaluateGpsDiscipline,
+  dutyWindows,
+  nextDutySession
+} from '@/utils/gpsDisciplinePolicy';
+import {
   PLATFORM_ACCESS_OPTIONS,
   checkIsMasterAdmin,
   getActiveClientPlatformKey,
   isUserPlatformAllowed,
   isPlatformEntryAllowed
 } from '@/utils/permissionUtils';
+import {
+  enforceGps, gpsActive, gpsBranch, gpsPages, gpsSampleEvent, gpsTenant, gpsTracking,
+  matchesGpsEmployee, readGpsPolicies, selectGpsPolicy
+} from '@/lib/attendanceGpsDiscipline';
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
@@ -103,6 +115,7 @@ function cleanAttendanceRecordForDb(rec, tenantId = DEFAULT_TENANT_ID) {
     is_regularized: (rec.status === 'WEEK_OFF' || rec.status === 'WO' || rec.status === 'LWP' || rec.status === 'ABSENT') ? false : !!rec.is_regularized,
     regularization_id: rec.regularization_id && isValidUuid(rec.regularization_id) ? rec.regularization_id : null,
     branch_name: rec.branch_name || null,
+    ...(rec.gps_duty_sessions ? { gps_duty_sessions: rec.gps_duty_sessions } : {}),
     remarks: dbRemarks,
     created_at: rec.created_at || new Date().toISOString(),
     updated_at: rec.updated_at || new Date().toISOString()
@@ -143,7 +156,7 @@ function cleanRequestForDb(req, tenantId = DEFAULT_TENANT_ID) {
 // optional shift columns; never hide other database errors or overwrite a punch.
 async function persistAttendancePunch(adminClient, record, tenantId, existingDb, punchType, isMultiRePunch = false) {
   const payload = cleanAttendanceRecordForDb(record, tenantId);
-  const optionalColumns = ['short_leave_type', 'is_grace_applied', 'shift_name', 'branch_name'];
+  const optionalColumns = ['short_leave_type', 'is_grace_applied', 'shift_name', 'branch_name', 'gps_duty_sessions'];
   try {
     for (let attempt = 0; attempt <= optionalColumns.length; attempt++) {
       let query;
@@ -329,11 +342,25 @@ const DEFAULT_ATTENDANCE_POLICIES = {
   }
 };
 
+let fallbackPoliciesMemCache = { mtimeMs: 0, ts: 0, data: null };
+
 async function getFallbackPolicies() {
   try {
+    const canStat = typeof fs.stat === 'function';
+    const stat = canStat ? await fs.stat(POLICIES_FILE_PATH).catch(() => null) : null;
+    if (stat && fallbackPoliciesMemCache.data && fallbackPoliciesMemCache.mtimeMs === stat.mtimeMs) {
+      return fallbackPoliciesMemCache.data;
+    }
+    if (!canStat && fallbackPoliciesMemCache.data && (Date.now() - fallbackPoliciesMemCache.ts) < 5000) {
+      return fallbackPoliciesMemCache.data;
+    }
     const raw = await fs.readFile(POLICIES_FILE_PATH, 'utf8');
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_ATTENDANCE_POLICIES, ...parsed };
+    const merged = { ...DEFAULT_ATTENDANCE_POLICIES, ...parsed };
+    if (stat) {
+      fallbackPoliciesMemCache = { mtimeMs: stat.mtimeMs, ts: Date.now(), data: merged };
+    }
+    return merged;
   } catch {
     return DEFAULT_ATTENDANCE_POLICIES;
   }
@@ -343,6 +370,8 @@ async function saveFallbackPolicies(data) {
   try {
     await fs.mkdir(path.dirname(POLICIES_FILE_PATH), { recursive: true });
     await fs.writeFile(POLICIES_FILE_PATH, JSON.stringify(data, null, 2), 'utf8');
+    const stat = typeof fs.stat === 'function' ? await fs.stat(POLICIES_FILE_PATH).catch(() => null) : null;
+    fallbackPoliciesMemCache = { mtimeMs: stat?.mtimeMs || 0, ts: Date.now(), data };
   } catch (err) {
     console.error('Error saving tenant attendance policies:', err);
   }
@@ -441,7 +470,7 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
   const cleanBranch = branchName && branchName !== 'All Branches' && branchName !== 'All Branches (Default)' ? branchName.trim() : '';
   const cacheKey = `${effectiveTenantId}:${cleanBranch}`;
   const cached = tenantPolicyMemCache.get(cacheKey);
-  if (cached && (Date.now() - cached.ts) < 60000) {
+  if (cached && (Date.now() - cached.ts) < 300000) {
     return { success: true, data: cached.data };
   }
 
@@ -467,7 +496,8 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
       geofence_locations: (Array.isArray(db.geofence_locations) && db.geofence_locations.length > 0)
         ? db.geofence_locations
         : (Array.isArray(fb.geofence_locations) ? fb.geofence_locations : []),
-      leave_policy: db.leave_policy || fb.leave_policy || DEFAULT_ATTENDANCE_POLICIES[effectiveTenantId]?.leave_policy || DEFAULT_ATTENDANCE_POLICIES[DEFAULT_TENANT_ID]?.leave_policy
+      leave_policy: db.leave_policy || fb.leave_policy || DEFAULT_ATTENDANCE_POLICIES[effectiveTenantId]?.leave_policy || DEFAULT_ATTENDANCE_POLICIES[DEFAULT_TENANT_ID]?.leave_policy,
+      gps_discipline_policy: normalizeGpsDisciplinePolicy(db.gps_discipline_policy || fb.gps_discipline_policy || DEFAULT_GPS_DISCIPLINE_POLICY)
     };
   };
 
@@ -606,7 +636,8 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
     enable_geofence: false,
     require_gps: 'OFF',
     geofence_mode: 'STRICT_BLOCK',
-    geofence_locations: []
+    geofence_locations: [],
+    gps_discipline_policy: DEFAULT_GPS_DISCIPLINE_POLICY
   };
 
   return returnCachedPolicy(defaultPol);
@@ -650,6 +681,10 @@ export async function saveTenantAttendancePolicy(tenantId, userCompany, policyDa
 
   const defaultShift = cleanShifts.find(s => s.is_default) || cleanShifts[0] || null;
 
+  const fallbackPoliciesForSave = await getFallbackPolicies();
+  const existingGpsKey = cleanBranch ? `${effectiveTenantId}:${cleanBranch}` : effectiveTenantId;
+  const existingGpsPolicy = fallbackPoliciesForSave[existingGpsKey]?.gps_discipline_policy;
+
   const cleanPolicy = {
     tenant_id: effectiveTenantId,
     branch_name: cleanBranch || null,
@@ -690,9 +725,9 @@ export async function saveTenantAttendancePolicy(tenantId, userCompany, policyDa
   // 1. Dual-write to local JSON fallback
   const fallbackPolicies = await getFallbackPolicies();
   const fileKey = cleanBranch ? `${effectiveTenantId}:${cleanBranch}` : effectiveTenantId;
-  fallbackPolicies[fileKey] = cleanPolicy;
+  fallbackPolicies[fileKey] = existingGpsPolicy ? { ...cleanPolicy, gps_discipline_policy: existingGpsPolicy } : cleanPolicy;
   if (!cleanBranch) {
-    fallbackPolicies[`${effectiveTenantId}:All Branches`] = cleanPolicy;
+    fallbackPolicies[`${effectiveTenantId}:All Branches`] = fallbackPolicies[fileKey];
 
     // Also sync branch-tagged campuses to their respective branch entries
     if (Array.isArray(cleanPolicy.geofence_locations)) {
@@ -1199,11 +1234,16 @@ export async function getTodayAttendance(userEmail, userId, tenantId = DEFAULT_T
       ? { ...(localRec?.in_time === dbToday.in_time ? localRec : {}), ...dbToday }
       : localRec || null;
 
+    // The authenticated GPS action refreshes independently of attendance delta sync.
+    const gpsDiscipline = bestRec?.out_time && bestRec.out_method === 'AUTO_GPS_OFF'
+      ? { applicable: true, statusCode: 'AUTO_PUNCHED_OUT' } : undefined;
+
     return {
       success: true,
       data: bestRec,
       date: today,
       monthlyUsage,
+      gpsDiscipline,
       source: dbToday ? 'supabase' : 'local'
     };
   } catch (err) {
@@ -1472,8 +1512,9 @@ export async function punchIn({
       branchName
     });
 
-    if (todayDbRes.error && todayDbRes.error.code !== 'PGRST116') {
-      console.warn('Attendance punch-in verification notice:', todayDbRes.error);
+    // maybeSingle returns data: null for a verified empty day. A failed read is not an empty day.
+    if (todayDbRes.error) {
+      return { success: false, error: 'Aaj ki attendance verify nahi ho saki. Kripya dobara Punch In karein.' };
     }
 
     const existingDb = todayDbRes.data || null;
@@ -1676,6 +1717,8 @@ export async function punchIn({
     email: normalizedEmail,
     department: resolvedDepartment,
     attendance_date: today,
+    ...(isMultiRePunch && gpsTracking(userRole) === 'LIVE_TRACKING'
+      ? { gps_duty_sessions: nextDutySession(currentTodayRec, nowIso) } : {}),
     in_time: canonicalInTime,
     out_time: null,
     in_location: canonicalInLocation,
@@ -1815,8 +1858,8 @@ export async function punchOut({
       branchName
     });
 
-    if (todayDbRes.error && todayDbRes.error.code !== 'PGRST116') {
-      console.warn('Attendance punch-out today query notice:', todayDbRes.error);
+    if (todayDbRes.error) {
+      return { success: false, error: 'Aaj ki attendance verify nahi ho saki. Kripya dobara Punch Out karein.' };
     }
 
     let existingDb = todayDbRes.data || null;
@@ -3405,7 +3448,7 @@ export async function getTeamAttendanceMaster({
     const { data: usersData, error: uErr } = await fetchAllPaginatedRows(() =>
       adminClient
         .from('user_roles')
-        .select('user_id, emp_name, email, emp_id, emp_department, emp_designation, module_access, created_at, is_approved, role, company')
+        .select('user_id, emp_name, email, emp_id, emp_department, emp_designation, tracking_policy, module_access, created_at, is_approved, role, company')
         .order('user_id', { ascending: true })
     );
     if (!uErr && Array.isArray(usersData)) {
@@ -3429,6 +3472,7 @@ export async function getTeamAttendanceMaster({
           department: u.emp_department || 'General',
           designation: u.emp_designation || u.module_access?.emp_designation || u.role || 'Staff',
           emp_status: u.module_access?.emp_status || 'Active',
+          tracking_policy: u.tracking_policy || u.module_access?.tracking_policy || 'PUNCH_ONLY',
           created_at: u.created_at,
           module_access: u.module_access
         }));
@@ -3582,6 +3626,119 @@ export async function getTeamAttendanceMaster({
   const activeEmployeesCount = (department && department !== 'All') 
     ? allUsers.filter(u => u.department === department).length 
     : allUsers.length;
+
+  // Batch-enrich GPS Discipline status for LIVE_TRACKING employees (single query, zero N+1)
+  try {
+    const teamPolicyRes = await getTenantAttendancePolicy(tenantId, company, '').catch(() => null);
+    const legacyGps = teamPolicyRes?.data?.gps_discipline_policy;
+    const liveUserIds = Array.from(new Set(
+      combinedRecords
+        .map(r => {
+          const u = (r.user_id && userMapById.get(r.user_id)) || userMapByEmail.get((r.email || '').toLowerCase());
+          const tp = u?.tracking_policy || u?.module_access?.tracking_policy || 'PUNCH_ONLY';
+          return String(tp).toUpperCase() === 'LIVE_TRACKING' && r.user_id && isValidUuid(r.user_id) ? r.user_id : null;
+        })
+        .filter(Boolean)
+    ));
+
+    const eventsByUser = new Map();
+    const samplesByRow = new Map();
+    const healthByUser = new Map();
+    const policies = liveUserIds.length ? await readGpsPolicies(adminClient, tenantId) : new Map();
+    if (liveUserIds.length > 0 && adminClient) {
+      const rangeStartIso = `${effectiveStart}T00:00:00+05:30`;
+      const rangeEndIso = `${effectiveEnd}T23:59:59+05:30`;
+      for (let offset = 0; offset < liveUserIds.length; offset += 80) {
+        const ids = liveUserIds.slice(offset, offset + 80);
+        const [changes, samples, phones] = await Promise.all([
+          gpsPages(() => adminClient.from('employee_telemetry_events')
+            .select('user_id,company,event_type,recorded_at').in('user_id', ids)
+            .in('event_type', ['GPS_OFF','GPS_ON','PERM_DENIED','PERM_ALL_TIME','PERM_WHILE_USING','NET_OFFLINE','MOCK_GPS_DETECTED'])
+            .gte('recorded_at', rangeStartIso).lte('recorded_at', rangeEndIso).order('recorded_at').order('id')),
+          gpsPages(() => adminClient.from('attendance_gps_samples').select('attendance_id,recorded_at,gps_enabled,location_mode')
+            .eq('tenant_id', tenantId).in('user_id', ids).gte('recorded_at', rangeStartIso)
+            .lte('recorded_at', rangeEndIso).order('attendance_id').order('recorded_at')),
+          gpsPages(() => adminClient.from('employee_device_health')
+            .select('user_id,company,gps_provider_enabled,location_mode,last_checked_at,network_type,internet_validated')
+            .eq('tenant_id', tenantId).in('user_id', ids).order('id'))
+        ]);
+        for (const h of phones) {
+          const old = healthByUser.get(h.user_id);
+          if (!old || Date.parse(h.last_checked_at) > Date.parse(old.last_checked_at)) healthByUser.set(h.user_id, h);
+        }
+        for (const ev of changes) {
+          if (healthByUser.get(ev.user_id)?.company !== ev.company) continue;
+          if (!eventsByUser.has(ev.user_id)) eventsByUser.set(ev.user_id, []);
+          eventsByUser.get(ev.user_id).push(ev);
+        }
+        for (const sample of samples) {
+          if (!samplesByRow.has(sample.attendance_id)) samplesByRow.set(sample.attendance_id, []);
+          samplesByRow.get(sample.attendance_id).push(gpsSampleEvent(sample));
+        }
+      }
+    }
+
+    const nowMs = Date.now();
+    combinedRecords = combinedRecords.map(r => {
+      const u = (r.user_id && userMapById.get(r.user_id)) || userMapByEmail.get((r.email || '').toLowerCase());
+      const tp = u?.tracking_policy || u?.module_access?.tracking_policy || 'PUNCH_ONLY';
+      const isAutoOut = r.out_time && r.out_method === 'AUTO_GPS_OFF';
+      if (String(tp).toUpperCase() !== 'LIVE_TRACKING') {
+        return {
+          ...r,
+          tracking_policy: tp,
+          gps_off_minutes: 0,
+          gps_off_count: 0,
+          gps_discipline_status: 'OFFICE',
+          gps_discipline_stage: 0,
+          gps_has_offline: false,
+          gps_has_mock: false
+        };
+      }
+      if (!r.in_time) {
+        return {
+          ...r,
+          tracking_policy: tp,
+          gps_off_minutes: 0,
+          gps_off_count: 0,
+          gps_discipline_status: 'OFFICE',
+          gps_discipline_stage: 0,
+          gps_has_offline: false,
+          gps_has_mock: false
+        };
+      }
+      const inMs = Date.parse(r.in_time);
+      const outMs = r.out_time ? Date.parse(r.out_time) : null;
+      const stats = computeDutyGpsOffStats({
+        windows: dutyWindows(r, nowMs),
+        events: [...(eventsByUser.get(r.user_id) || []), ...(samplesByRow.get(r.id) || [])],
+        deviceHealth: !outMs ? (healthByUser.get(r.user_id) || null) : null,
+        inTimeMs: inMs,
+        outTimeMs: outMs,
+        nowMs
+      });
+      const evalRes = evaluateGpsDiscipline({
+        trackingPolicy: tp,
+        email: r.email || '',
+        policy: selectGpsPolicy(policies, r.branch_name || u?.module_access?.branch_name, legacyGps),
+        stats,
+        isOnDuty: !outMs,
+        alreadyAutoPunchedOut: isAutoOut
+      });
+      return {
+        ...r,
+        tracking_policy: tp,
+        gps_off_minutes: isAutoOut ? (r.gps_duty_sessions?.deducted ?? evalRes.effectiveOffMinutes) : evalRes.effectiveOffMinutes,
+        gps_off_count: evalRes.offCount,
+        gps_discipline_status: evalRes.statusCode,
+        gps_discipline_stage: evalRes.stage,
+        gps_has_offline: evalRes.hasOfflineEvents,
+        gps_has_mock: evalRes.hasMockGps
+      };
+    });
+  } catch {
+    // Non-blocking: missing telemetry tables must never break Team Attendance Report
+  }
 
   return {
     success: true,
@@ -5539,5 +5696,92 @@ export async function getAttendanceDeltaDigest({
   } catch (err) {
     console.warn('Attendance delta digest fallback:', err);
     return { success: false, requiresFullSync: true, serverNow, hasChanges: true };
+  }
+}
+
+async function gpsSession() {
+  const session = await createSessionClient();
+  const { data, error } = await session.auth.getUser();
+  if (error || !data?.user?.id) throw new Error('Sign in required');
+  const db = getAdminClient();
+  const profile = await db.from('user_roles').select('*').eq('user_id', data.user.id).maybeSingle();
+  const actor = profile.data;
+  if (profile.error || !gpsActive(actor) || actor.user_id !== data.user.id) throw new Error('Unauthorized');
+  return { actor, db };
+}
+
+async function gpsPolicyContext(tenantId, branchName) {
+  const { actor, db } = await gpsSession();
+  const master = checkIsMasterAdmin(actor.module_access, actor.role, actor.email);
+  const role = String(actor.role || '').trim().toLowerCase();
+  const rights = actor.module_access?.attendance;
+  if (!isValidUuid(tenantId) || (!master && gpsTenant(actor) !== tenantId)) throw new Error('Workspace mismatch');
+  const branch = gpsBranch(branchName);
+  if (!master && !['admin', 'superadmin', 'super_admin'].includes(role)) {
+    if (rights?.full !== true || rights?.view === false || rights?.tabs?.shift_rules === false) {
+      throw new Error('Admin access required');
+    }
+    const { getUserBranchAccess } = await import('@/utils/branchAccess');
+    const scope = getUserBranchAccess(actor, tenantId);
+    if (!scope.isAllBranches && (!branch || !scope.allowedBranchNames?.includes(branch))) throw new Error('Branch mismatch');
+  }
+  return { actor, db, branch };
+}
+
+export async function getGpsDisciplineSettings(tenantId, branchName = '') {
+  try {
+    const { db, branch } = await gpsPolicyContext(tenantId, branchName);
+    const [policies, legacy] = await Promise.all([
+      readGpsPolicies(db, tenantId), getTenantAttendancePolicy(tenantId, '', branch)
+    ]);
+    return { success: true, policy: selectGpsPolicy(policies, branch, legacy?.data?.gps_discipline_policy) };
+  } catch {
+    return { success: false, error: 'GPS policy unavailable. Check permissions and database setup.' };
+  }
+}
+
+export async function saveGpsDisciplinePolicy(tenantId, userCompany, gpsPolicyData, updatedBy = 'Admin', branchName = '') {
+  try {
+    const { actor, db, branch } = await gpsPolicyContext(tenantId, branchName);
+    if (typeof gpsPolicyData?.enabled !== 'boolean' || typeof gpsPolicyData?.auto_punch_out_enabled !== 'boolean') {
+      return { success: false, error: 'Invalid GPS policy.' };
+    }
+    const policy = normalizeGpsDisciplinePolicy(gpsPolicyData);
+    const { data, error } = await db.from('attendance_gps_policies').upsert({
+      tenant_id: tenantId, branch_name: branch, policy, updated_by: actor.user_id, updated_at: new Date().toISOString()
+    }, { onConflict: 'tenant_id,branch_name' }).select('tenant_id,branch_name,policy').maybeSingle();
+    if (error || data?.tenant_id !== tenantId || data?.branch_name !== branch ||
+        JSON.stringify(normalizeGpsDisciplinePolicy(data?.policy)) !== JSON.stringify(policy) || !data.policy) {
+      throw new Error('GPS policy not confirmed');
+    }
+    try {
+      await logAuditAction({ action: 'UPDATE_GPS_DISCIPLINE_POLICY', module: 'ATTENDANCE',
+        performedBy: actor.email, tenantId, details: { branch_name: branch, enabled: policy.enabled,
+          auto_punch_out_enabled: policy.auto_punch_out_enabled } });
+    } catch {}
+    return { success: true, gps_discipline_policy: policy };
+  } catch {
+    return { success: false, error: 'GPS policy save confirm nahi hua. Access aur database setup check karein.' };
+  }
+}
+
+// Resolve identity and workspace from the signed-in profile, never from a client email.
+export async function enforceMyGpsDisciplineAutoPunchOut({ attendanceId } = {}) {
+  try {
+    if (!isValidUuid(attendanceId)) return { success: false };
+    const { actor, db } = await gpsSession();
+    const tenant = gpsTenant(actor);
+    if (!isValidUuid(tenant) || gpsTracking(actor) !== 'LIVE_TRACKING') return { success: false };
+    const { data: row, error } = await db.from('attendance_records').select('*')
+      .eq('tenant_id', tenant).eq('user_id', actor.user_id).eq('id', attendanceId)
+      .eq('attendance_date', getTodayDateString()).maybeSingle();
+    if (error || !matchesGpsEmployee(row, actor)) return { success: false };
+    if (row.out_time) return { success: true, closed: true };
+    const shift = await getTenantAttendancePolicy(tenant, actor.company, row.branch_name || actor.branch_name || actor.module_access?.branch_name);
+    if (!shift?.success || !shift.data) return { success: false };
+    const result = await enforceGps(db, row, actor, shift.data);
+    return { success: true, closed: !!result.record, gpsDiscipline: result.view || null };
+  } catch {
+    return { success: false, error: 'GPS confirmation unavailable.' };
   }
 }

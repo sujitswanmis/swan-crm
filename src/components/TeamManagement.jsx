@@ -2,6 +2,7 @@
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import styles from './TeamManagement.module.css';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { getTeamMembers, updateUserRole, toggleUserApproval, toggleUserPermissions, toggleReadPermissions, toggleWritePermissions, updateEmployeeDetailsAdmin, updateModuleAccess, createAccountAdmin, bulkImportEmployeesFast, cleanupDummyImportAccounts, updateEmpStatus, deleteUserAdmin, moveToTrashUser, restoreUserFromTrash, toggleSelfPasswordReset, sendAdminPasswordResetLink, impersonateUserAdmin } from '@/app/actions/team';
@@ -1527,52 +1528,61 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
         ))}
       </div>
 
-      <div className={styles.toolbar}>
-        <input 
-          type="text" 
-          placeholder="Search by name, email, ID, or mobile..." 
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          aria-label="Search employees"
-          className={styles.search}
-        />
-        <div className={styles.toolbarActions}>
-          {users.some(u => /^[0-9]+@swanagro\.in$/.test(u.email || '') || /^emp_?[0-9]+@swanagro\.in$/.test(u.email || '')) && (
-            <button 
-              onClick={handleCleanupDummyAccounts}
-              className="btn-action-secondary"
-              style={{ padding: '0.55rem 0.9rem', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', color: '#b91c1c', borderColor: '#fca5a5', backgroundColor: '#fef2f2', fontWeight: 600 }}
-              title="Delete all auto-generated test dummy accounts"
+      <UniversalFilterBar
+        className="mb-3"
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search by name, email, ID, or mobile..."
+        searchAriaLabel="Search employees"
+        moreMenuTitle="Team Actions"
+        actions={
+          <>
+            {users.some(u => /^[0-9]+@swanagro\.in$/.test(u.email || '') || /^emp_?[0-9]+@swanagro\.in$/.test(u.email || '')) && (
+              <button
+                type="button"
+                onClick={handleCleanupDummyAccounts}
+                className="h-9 px-3 rounded-lg border border-solid border-red-300 bg-red-50 text-red-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title="Delete all auto-generated test dummy accounts"
+              >
+                <Trash2 size={14} /> Clean Dummy Accounts
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportTeamCSV}
+              className={UFB_BTN_CLASS}
+              title="Export team data to CSV"
             >
-              <Trash2 size={15} /> Clean Dummy Accounts
+              <Download size={15} /> Export CSV
             </button>
-          )}
-          <button 
-            onClick={handleExportTeamCSV}
-            className="btn-action-secondary"
-            style={{ padding: '0.55rem 1rem', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}
-            title="Export team data to CSV"
-          >
-            <Download size={16} /> Export CSV
-          </button>
-          <button 
-            onClick={() => setShowImportModal(true)}
-            className="btn-action-primary"
-            style={{ padding: '0.55rem 1rem', borderRadius: '6px', display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', backgroundColor: '#0284c7', color: '#fff', border: 'none' }}
-            title="Import team members from CSV"
-          >
-            <Upload size={16} /> Import CSV
-          </button>
-          <button 
-            onClick={() => setShowAddUserModal(true)}
-            className="btn-primary"
-            style={{ padding: '0.6rem 1.5rem', borderRadius: '6px' }}
-          >
-            Add New User
-          </button>
-          <TableViewToggle view={teamView} onChange={setTeamView} style={{ marginLeft: 0 }} />
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="h-9 px-3 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Import team members from CSV"
+            >
+              <Upload size={15} /> Import CSV
+            </button>
+          </>
+        }
+        mobileMoreItems={[
+          ...(users.some(u => /^[0-9]+@swanagro\.in$/.test(u.email || '') || /^emp_?[0-9]+@swanagro\.in$/.test(u.email || '')) ? [{
+            key: 'clean_dummy',
+            label: 'Clean Dummy Accounts',
+            icon: Trash2,
+            danger: true,
+            onClick: handleCleanupDummyAccounts
+          }] : []),
+          { key: 'export_csv', label: 'Export CSV', icon: Download, onClick: handleExportTeamCSV },
+          { key: 'import_csv', label: 'Import CSV', icon: Upload, onClick: () => setShowImportModal(true) }
+        ]}
+        viewToggle={<TableViewToggle view={teamView} onChange={setTeamView} style={{ marginLeft: 0 }} />}
+        primaryAction={{
+          label: 'Add New User',
+          mobileLabel: 'Add',
+          onClick: () => setShowAddUserModal(true)
+        }}
+      />
 
       <div className={styles.tableViewport}>
         <MobileTableView id="TeamManagement-1" view={teamView} hideToggle><table className={styles.teamTable} style={{ minWidth: `${teamTableWidth}px` }}>

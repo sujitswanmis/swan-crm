@@ -25,8 +25,11 @@ const standardPaginationCode = compile('src/components/common/StandardTablePagin
 const adminCode = compile('src/components/CallCenter/CallAdminModule.jsx', '\nexport { TabCallLogs, TabEndpoints, CallAdminPage };');
 const deskCode = compile('src/components/CallCenter/CallCenterModule.jsx');
 const nodes = (tree, predicate) => Array.isArray(tree) ? tree.flatMap(node => nodes(node, predicate)) : !React.isValidElement(tree) ? []
+  : tree.type?.__isUfbMock ? nodes(tree.type(tree.props), predicate)
   : [...(predicate(tree) ? [tree] : []), ...React.Children.toArray(tree.props.children).flatMap(child => nodes(child, predicate))];
-const text = tree => Array.isArray(tree) ? tree.map(text).join(' ') : !React.isValidElement(tree) ? String(tree ?? '') : React.Children.toArray(tree.props.children).map(text).join(' ');
+const text = tree => Array.isArray(tree) ? tree.map(text).join(' ') : !React.isValidElement(tree) ? String(tree ?? '')
+  : tree.type?.__isUfbMock ? text(tree.type(tree.props))
+  : React.Children.toArray(tree.props.children).map(text).join(' ');
 
 test('page snapshots survive refresh, isolate user/tenant scope and exclude nested SIP secrets', () => {
   const storage = new Map();
@@ -155,6 +158,17 @@ function uiHarness() {
     './callCenterViewCache': cache, './CallCenterPagination': load(paginationCode, { react: hooks, 'lucide-react': require('lucide-react'), '@/components/common/StandardTablePagination': stdPagination }),
     '@/components/common/MobileTableView': { default: ({ children }) => children, useTableViewPreference: () => hooks.useState('table'), TableViewToggle: () => null },
     '@/components/common/DateRangePicker': { default: () => null, computeDateRange: () => ({ startDate: '', endDate: '' }) },
+    '@/components/common/UniversalFilterBar': Object.assign(
+      ({ searchValue = '', onSearchChange, searchPlaceholder, searchAriaLabel, filters, moreFilters, actions, viewToggle, primaryAction, chips, modals }) =>
+        React.createElement('div', { 'data-universal-filter-bar': '' },
+          onSearchChange ? React.createElement('input', { type: 'text', value: searchValue, placeholder: searchPlaceholder, 'aria-label': searchAriaLabel, onChange: e => onSearchChange(e.target.value) }) : null,
+          filters, moreFilters, actions, viewToggle,
+          primaryAction && typeof primaryAction === 'object' && !React.isValidElement(primaryAction)
+            ? React.createElement('button', { type: 'button', disabled: primaryAction.disabled, onClick: primaryAction.onClick }, primaryAction.label)
+            : primaryAction,
+          chips, modals),
+      { __isUfbMock: true, UFB_SELECT_CLASS: 'ufb-select', UFB_BTN_CLASS: 'ufb-btn' }
+    ),
     '@/components/common/StandardTablePagination': stdPagination,
     '@/utils/tableColumnResize': { useTableColumnResize: (_key, widths) => ({ colWidths: widths, getTotalTableWidth: () => 1500 }), ColumnResizer: () => null },
     '../PremiumProgressLoader': { PremiumProgressLoader: () => null },

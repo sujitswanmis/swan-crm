@@ -35,6 +35,7 @@ import {
 } from '@/utils/fieldTasksLocalCache';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { TableViewToggle } from '@/components/common/MobileTableView';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import tileStyles from '@/components/common/MobileTableView.module.css';
@@ -1620,247 +1621,279 @@ export default function FieldTaskManager({
             )}
           </div>
 
-          {/* Filter Bar */}
-          <div className="crm-saas-card flex flex-wrap items-center gap-2 p-2.5">
-            <div className="relative min-w-0 flex-[1_1_220px] max-sm:basis-full">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <input
-                aria-label="Search field tasks"
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search Task ID, Party/Lead, Phone, Instructions, Executive..."
-                className="crm-saas-input w-full py-[0.45rem] pr-[0.65rem] pl-[1.95rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink box-border"
-              />
-            </div>
+          {/* Global Universal Search & Filter Bar */}
+          {(() => {
+            const hasFieldFilter = Boolean(searchTerm || statusFilter !== 'ALL' || priorityFilter !== 'ALL' || purposeFilter !== 'ALL' || execFilter !== 'ALL' || datePreset !== 'all' || dateFrom || dateTo || leadFilter || activeRuleCount > 0);
+            const resetFieldFilters = () => {
+              setSearchTerm('');
+              setStatusFilter('ALL');
+              setPriorityFilter('ALL');
+              setPurposeFilter('ALL');
+              setExecFilter('ALL');
+              setDateFieldMode('scheduled');
+              setDatePreset('all');
+              setDateFrom('');
+              setDateTo('');
+              setLeadFilter(null);
+              setFilterRules({});
+              setFilterConditionType('AND');
+            };
+            const fieldActiveCount =
+              (statusFilter !== 'ALL' ? 1 : 0) +
+              (priorityFilter !== 'ALL' ? 1 : 0) +
+              (purposeFilter !== 'ALL' ? 1 : 0) +
+              (execFilter !== 'ALL' ? 1 : 0) +
+              (datePreset !== 'all' || dateFrom || dateTo ? 1 : 0) +
+              activeRuleCount;
 
-            <select
-              aria-label="Task status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="crm-saas-input w-full sm:w-auto px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="SCHEDULED">Scheduled</option>
-              <option value="PENDING">Pending</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-
-            <select
-              aria-label="Task priority"
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="crm-saas-input w-full sm:w-auto px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink"
-            >
-              <option value="ALL">All Priorities</option>
-              <option value="CRITICAL">🔴 Critical</option>
-              <option value="URGENT">🟠 Urgent</option>
-              <option value="HIGH">🟡 High</option>
-              <option value="MEDIUM">🔵 Medium</option>
-              <option value="LOW">🟢 Low</option>
-            </select>
-
-            <select
-              aria-label="Task type"
-              value={purposeFilter}
-              onChange={(e) => setPurposeFilter(e.target.value)}
-              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink w-full sm:w-auto sm:max-w-[185px]"
-            >
-              <option value="ALL">All Task Types</option>
-              {availablePurposes.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Field executive"
-              value={execFilter}
-              onChange={(e) => setExecFilter(e.target.value)}
-              className="crm-saas-input px-2.5 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] bg-surface text-ink w-full sm:w-auto sm:max-w-[185px]"
-            >
-              <option value="ALL">All Field Executives</option>
-              {availableExecutives.map((ex) => (
-                <option key={ex.id} value={ex.id}>{ex.name}</option>
-              ))}
-            </select>
-
-            <div className="inline-flex items-center gap-1.5 flex-wrap max-sm:basis-full max-sm:justify-between">
-              <div
-                className="crm-saas-pill-track inline-flex bg-raised border border-solid border-line rounded-md p-0.5"
-                title="Choose whether the date filter checks Scheduled Date or Task Created Timestamp"
-              >
-                {[
-                  { id: 'scheduled', label: 'Scheduled' },
-                  { id: 'created', label: 'Created' },
-                ].map((opt) => {
-                  const active = dateFieldMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setDateFieldMode(opt.id)}
-                      className={`px-[0.55rem] py-[0.32rem] rounded border-0 text-[0.74rem] font-bold cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-accent text-white'
-                          : 'bg-transparent text-muted hover:text-ink'
-                      }`}
+            return (
+              <UniversalFilterBar
+                searchValue={searchTerm}
+                onSearchChange={setSearchTerm}
+                searchPlaceholder="Search Task ID, Party/Lead, Phone, Instructions, Executive..."
+                searchAriaLabel="Search field tasks"
+                filterSheetTitle="Field Task Filters"
+                moreMenuTitle="Task Controls"
+                activeFilterCount={fieldActiveCount}
+                onReset={hasFieldFilter ? resetFieldFilters : undefined}
+                filters={
+                  <>
+                    <select
+                      aria-label="Task status"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className={UFB_SELECT_CLASS}
                     >
-                      {opt.label}
+                      <option value="ALL">All Statuses</option>
+                      <option value="SCHEDULED">Scheduled</option>
+                      <option value="PENDING">Pending</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="COMPLETED">Completed</option>
+                      <option value="CANCELLED">Cancelled</option>
+                    </select>
+
+                    <select
+                      aria-label="Task priority"
+                      value={priorityFilter}
+                      onChange={(e) => setPriorityFilter(e.target.value)}
+                      className={UFB_SELECT_CLASS}
+                    >
+                      <option value="ALL">All Priorities</option>
+                      <option value="CRITICAL">🔴 Critical</option>
+                      <option value="URGENT">🟠 Urgent</option>
+                      <option value="HIGH">🟡 High</option>
+                      <option value="MEDIUM">🔵 Medium</option>
+                      <option value="LOW">🟢 Low</option>
+                    </select>
+
+                    <DateRangePicker
+                      preset={datePreset}
+                      startDate={dateFrom}
+                      endDate={dateTo}
+                      allowAllTime={true}
+                      onChange={({ preset, startDate, endDate }) => {
+                        setDatePreset(preset || 'all');
+                        setDateFrom(startDate || '');
+                        setDateTo(endDate || '');
+                      }}
+                      title={dateFieldMode === 'created' ? 'Filter by Task Created Timestamp (IST)' : 'Filter by Scheduled Date (IST)'}
+                      style={{
+                        height: '36px',
+                        padding: '0 0.7rem',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-light)',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                      }}
+                    />
+                  </>
+                }
+                moreFilters={
+                  <>
+                    <select
+                      aria-label="Task type"
+                      value={purposeFilter}
+                      onChange={(e) => setPurposeFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="ALL">All Task Types</option>
+                      {availablePurposes.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+
+                    <select
+                      aria-label="Field executive"
+                      value={execFilter}
+                      onChange={(e) => setExecFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="ALL">All Field Executives</option>
+                      {availableExecutives.map((ex) => (
+                        <option key={ex.id} value={ex.id}>{ex.name}</option>
+                      ))}
+                    </select>
+
+                    <div
+                      className="crm-saas-pill-track inline-flex bg-raised border border-solid border-line rounded-lg p-0.5 w-full"
+                      title="Choose whether the date filter checks Scheduled Date or Task Created Timestamp"
+                    >
+                      {[
+                        { id: 'scheduled', label: 'Scheduled' },
+                        { id: 'created', label: 'Created' },
+                      ].map((opt) => {
+                        const active = dateFieldMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setDateFieldMode(opt.id)}
+                            className={`flex-1 px-2.5 py-1.5 rounded-md border-0 text-xs font-bold cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-accent text-white'
+                                : 'bg-transparent text-muted hover:text-ink'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                }
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowFilterModal((prev) => !prev);
+                        setShowColumnModal(false);
+                      }}
+                      className={`h-9 inline-flex items-center gap-[5px] px-3 rounded-lg border border-solid border-line text-[0.8rem] font-semibold cursor-pointer shadow-xs transition-colors whitespace-nowrap ${
+                        showFilterModal
+                          ? 'bg-accent text-white'
+                          : activeRuleCount > 0
+                            ? 'bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                            : 'bg-surface text-ink hover:bg-raised'
+                      }`}
+                      title="Advanced Multi-Column Filters"
+                    >
+                      <Filter size={13} color="currentColor" />
+                      <span>Filters</span>
+                      {activeRuleCount > 0 && (
+                        <span
+                          className={`inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[0.68rem] font-extrabold tabular-nums ${
+                            showFilterModal
+                              ? 'bg-surface text-blue-600 dark:text-blue-300'
+                              : 'bg-accent text-white'
+                          }`}
+                        >
+                          {activeRuleCount}
+                        </span>
+                      )}
                     </button>
-                  );
-                })}
-              </div>
 
-              <DateRangePicker
-                preset={datePreset}
-                startDate={dateFrom}
-                endDate={dateTo}
-                allowAllTime={true}
-                onChange={({ preset, startDate, endDate }) => {
-                  setDatePreset(preset || 'all');
-                  setDateFrom(startDate || '');
-                  setDateTo(endDate || '');
-                }}
-                title={dateFieldMode === 'created' ? 'Filter by Task Created Timestamp (IST)' : 'Filter by Scheduled Date (IST)'}
-                style={{
-                  padding: '0.42rem 0.7rem',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-light)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                }}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowColumnModal((prev) => !prev);
+                        setShowFilterModal(false);
+                      }}
+                      className={`h-9 inline-flex items-center gap-[5px] px-3 rounded-lg border border-solid border-line text-[0.8rem] font-semibold cursor-pointer shadow-xs transition-colors whitespace-nowrap ${
+                        showColumnModal
+                          ? 'bg-accent text-white'
+                          : 'bg-surface text-ink hover:bg-raised'
+                      }`}
+                      title="Choose visible columns & reorder"
+                    >
+                      <Settings size={13} color="currentColor" />
+                      <span>Columns</span>
+                    </button>
+                  </>
+                }
+                mobileMoreItems={[
+                  {
+                    key: 'advanced_filters',
+                    label: 'Advanced Filters',
+                    icon: Filter,
+                    badge: activeRuleCount > 0 ? activeRuleCount : null,
+                    onClick: () => { setShowFilterModal(true); setShowColumnModal(false); }
+                  },
+                  {
+                    key: 'columns',
+                    label: 'Columns',
+                    icon: Settings,
+                    onClick: () => { setShowColumnModal(true); setShowFilterModal(false); }
+                  }
+                ]}
+                viewToggle={<TableViewToggle view={layoutMode} onChange={handleToggleLayout} />}
+                modals={
+                  <>
+                    {showFilterModal && (
+                      <div className="flex justify-end px-3">
+                        <div className="relative">
+                          <ErrorBoundary fallback={null}>
+                            <MultiColumnFilterModal
+                            isOpen={showFilterModal}
+                            onClose={() => setShowFilterModal(false)}
+                            columns={FILTERABLE_COLUMNS}
+                            filterRules={filterRules}
+                            conditionType={filterConditionType}
+                            getUniqueValues={getFilterUniqueValues}
+                            onApply={(newRules, newCond) => {
+                              setFilterRules(newRules);
+                              setFilterConditionType(newCond);
+                            }}
+                            onResetAll={() => {
+                              setFilterRules({});
+                              setFilterConditionType('AND');
+                            }}
+                          />
+                        </ErrorBoundary>
+                        </div>
+                      </div>
+                    )}
+                    {showColumnModal && (
+                      <div className="flex justify-end px-3">
+                        <div className="relative">
+                          <ErrorBoundary fallback={null}>
+                            <ColumnSelectorModal
+                            isOpen={showColumnModal}
+                            onClose={() => setShowColumnModal(false)}
+                            columns={SELECTOR_COLUMNS}
+                            visibleColumns={visibleColumns.filter((k) => k !== 'actions')}
+                            onApply={(newVisKeys, newOrderedCols) => {
+                              const nextVis = [...newVisKeys, 'actions'];
+                              const nextOrder = [
+                                ...newOrderedCols.map((c) => c.key),
+                                'actions',
+                              ];
+                              setVisibleColumns(nextVis);
+                              setColumnOrder(nextOrder);
+                              try {
+                                localStorage.setItem(COL_VISIBILITY_STORAGE_KEY, JSON.stringify(nextVis));
+                                localStorage.setItem(COL_ORDER_STORAGE_KEY, JSON.stringify(nextOrder));
+                              } catch {}
+                            }}
+                            onReset={() => {
+                              const defaultKeys = ALL_COLUMNS_CONFIG.map((c) => c.key);
+                              setVisibleColumns(defaultKeys);
+                              setColumnOrder(defaultKeys);
+                              try {
+                                localStorage.removeItem(COL_VISIBILITY_STORAGE_KEY);
+                                localStorage.removeItem(COL_ORDER_STORAGE_KEY);
+                              } catch {}
+                            }}
+                          />
+                        </ErrorBoundary>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                }
               />
-            </div>
-
-            {/* Advanced Multi-Column Filter Button */}
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowFilterModal((prev) => !prev);
-                  setShowColumnModal(false);
-                }}
-                className={`inline-flex items-center gap-[5px] px-3 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] font-semibold cursor-pointer shadow-xs transition-colors ${
-                  showFilterModal
-                    ? 'bg-accent text-white'
-                    : activeRuleCount > 0
-                      ? 'bg-blue-500/12 text-blue-600 dark:text-blue-300'
-                      : 'bg-surface text-ink hover:bg-raised'
-                }`}
-                title="Advanced Multi-Column Filters"
-              >
-                <Filter size={13} color="currentColor" />
-                <span className="max-sm:sr-only">Filters</span>
-                {activeRuleCount > 0 && (
-                  <span
-                    className={`inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[0.68rem] font-extrabold tabular-nums ${
-                      showFilterModal
-                        ? 'bg-surface text-blue-600 dark:text-blue-300'
-                        : 'bg-accent text-white'
-                    }`}
-                  >
-                    {activeRuleCount}
-                  </span>
-                )}
-              </button>
-
-              <ErrorBoundary fallback={null}>
-                <MultiColumnFilterModal
-                  isOpen={showFilterModal}
-                  onClose={() => setShowFilterModal(false)}
-                  columns={FILTERABLE_COLUMNS}
-                  filterRules={filterRules}
-                  conditionType={filterConditionType}
-                  getUniqueValues={getFilterUniqueValues}
-                  onApply={(newRules, newCond) => {
-                    setFilterRules(newRules);
-                    setFilterConditionType(newCond);
-                  }}
-                  onResetAll={() => {
-                    setFilterRules({});
-                    setFilterConditionType('AND');
-                  }}
-                />
-              </ErrorBoundary>
-            </div>
-
-            {/* Columns Show/Hide & Reorder Selector */}
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowColumnModal((prev) => !prev);
-                  setShowFilterModal(false);
-                }}
-                className={`inline-flex items-center gap-[5px] px-3 py-[0.45rem] rounded-md border border-solid border-line text-[0.8rem] font-semibold cursor-pointer shadow-xs transition-colors ${
-                  showColumnModal
-                    ? 'bg-accent text-white'
-                    : 'bg-surface text-ink hover:bg-raised'
-                }`}
-                title="Choose visible columns & reorder"
-              >
-                <Settings size={13} color="currentColor" />
-                <span className="max-sm:sr-only">Columns</span>
-              </button>
-
-              <ErrorBoundary fallback={null}>
-                <ColumnSelectorModal
-                  isOpen={showColumnModal}
-                  onClose={() => setShowColumnModal(false)}
-                  columns={SELECTOR_COLUMNS}
-                  visibleColumns={visibleColumns.filter((k) => k !== 'actions')}
-                  onApply={(newVisKeys, newOrderedCols) => {
-                    const nextVis = [...newVisKeys, 'actions'];
-                    const nextOrder = [
-                      ...newOrderedCols.map((c) => c.key),
-                      'actions',
-                    ];
-                    setVisibleColumns(nextVis);
-                    setColumnOrder(nextOrder);
-                    try {
-                      localStorage.setItem(COL_VISIBILITY_STORAGE_KEY, JSON.stringify(nextVis));
-                      localStorage.setItem(COL_ORDER_STORAGE_KEY, JSON.stringify(nextOrder));
-                    } catch {}
-                  }}
-                  onReset={() => {
-                    const defaultKeys = ALL_COLUMNS_CONFIG.map((c) => c.key);
-                    setVisibleColumns(defaultKeys);
-                    setColumnOrder(defaultKeys);
-                    try {
-                      localStorage.removeItem(COL_VISIBILITY_STORAGE_KEY);
-                      localStorage.removeItem(COL_ORDER_STORAGE_KEY);
-                    } catch {}
-                  }}
-                />
-              </ErrorBoundary>
-            </div>
-
-            {(searchTerm || statusFilter !== 'ALL' || priorityFilter !== 'ALL' || purposeFilter !== 'ALL' || execFilter !== 'ALL' || datePreset !== 'all' || dateFrom || dateTo || leadFilter || activeRuleCount > 0) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm('');
-                  setStatusFilter('ALL');
-                  setPriorityFilter('ALL');
-                  setPurposeFilter('ALL');
-                  setExecFilter('ALL');
-                  setDateFieldMode('scheduled');
-                  setDatePreset('all');
-                  setDateFrom('');
-                  setDateTo('');
-                  setLeadFilter(null);
-                  setFilterRules({});
-                  setFilterConditionType('AND');
-                }}
-                className="px-[0.7rem] py-[0.42rem] rounded-md border border-solid border-red-500/35 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-[0.78rem] font-semibold cursor-pointer transition-colors"
-              >
-                Reset
-              </button>
-            )}
-            <TableViewToggle view={layoutMode} onChange={handleToggleLayout} />
-          </div>
+            );
+          })()}
 
           {loadError && (
             <div className="px-4 py-3 rounded-lg bg-red-500/10 border border-solid border-red-500/30 text-red-700 dark:text-red-300 text-[0.84rem] font-semibold">

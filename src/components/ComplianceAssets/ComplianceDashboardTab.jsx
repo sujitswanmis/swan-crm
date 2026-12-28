@@ -38,6 +38,7 @@ export default function ComplianceDashboardTab({
   onGoTab,
   onExportExcel,
   onImportExcel,
+  syncControls = null,
 }) {
   const groupCounts = (rows, label) => {
     const counts = new Map();
@@ -123,14 +124,33 @@ export default function ComplianceDashboardTab({
   }, [items, assets, monthlyInvoices, todayIso]);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-2">
+      {/* Compact Bar 1 */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <span className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 inline-flex items-center justify-center shrink-0">
+            <ShieldCheck size={13} />
+          </span>
+          <span className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">Compliance Dashboard</span>
+          <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+            {items.length} Docs · {assets.length} Assets
+          </span>
+          {stats.expired > 0 && (
+            <span className="px-2 py-0.5 rounded-md border border-solid border-red-200 bg-red-50 text-red-700 text-[11.5px] font-semibold tabular-nums whitespace-nowrap">
+              Expired: {stats.expired}
+            </span>
+          )}
+        </div>
+        {syncControls}
+      </div>
+
       {/* Exit Clearance Radar Alert (High Priority Owner Governance) */}
       {exitClearanceAlerts.length > 0 && (
-        <div className="bg-red-50/90 border border-solid border-red-200 rounded-2xl p-3 md:p-4 text-red-900 shadow-sm">
-          <div className="flex justify-between items-center flex-wrap gap-3">
-            <div className="flex items-center gap-2.5 font-bold text-sm">
-              <span className="w-8 h-8 rounded-xl bg-red-100 text-red-700 inline-flex items-center justify-center shrink-0">
-                <UserX size={16} />
+        <div className="bg-red-50/90 border border-solid border-red-200 rounded-xl px-3 py-2 text-red-900 shadow-sm">
+          <div className="flex justify-between items-center flex-wrap gap-2">
+            <div className="flex items-center gap-2 font-bold text-xs md:text-[13px]">
+              <span className="w-6 h-6 rounded-lg bg-red-100 text-red-700 inline-flex items-center justify-center shrink-0">
+                <UserX size={14} />
               </span>
               Exit Clearance Radar: {exitClearanceAlerts.length} Company Asset(s) Still Held by Inactive / Resigned Staff!
             </div>
@@ -138,15 +158,15 @@ export default function ComplianceDashboardTab({
               <button
                 type="button"
                 onClick={() => onGoTab('asset_custody')}
-                className="px-3.5 py-2 rounded-xl border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
+                className="px-3 py-1.5 rounded-lg border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors"
               >
                 Recover Assets Now
               </button>
             )}
           </div>
-          <div className="flex flex-wrap gap-2 mt-3">
+          <div className="flex flex-wrap gap-1.5 mt-2">
             {exitClearanceAlerts.map(({ asset, employeeInfo }) => (
-              <div key={asset.id} className="bg-white/95 border border-solid border-red-200/80 rounded-xl px-3 py-1.5 text-xs text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+              <div key={asset.id} className="bg-white/95 border border-solid border-red-200/80 rounded-lg px-2.5 py-1 text-[11.5px] text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                 <strong className="text-red-800">{asset.asset_tag}</strong> ({asset.asset_name}) — held by <strong>{asset.assigned_emp_name}</strong> ({employeeInfo.emp_status})
               </div>
             ))}
@@ -155,55 +175,55 @@ export default function ComplianceDashboardTab({
       )}
 
       {/* Traffic-Light KPI Grid */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(215px,1fr))] md:gap-4 lux-stagger">
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="flex justify-between items-center gap-1.5 mb-2 md:mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider leading-tight text-[var(--spc-view-muted,#64748b)]">Compliance Health Score</span>
-            <span className={`w-7 h-7 md:w-8 md:h-8 shrink-0 rounded-xl inline-flex items-center justify-center ${stats.score >= 85 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
-              <ShieldCheck size={17} />
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(175px,1fr))] md:gap-2.5 lux-stagger">
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
+          <div className="flex justify-between items-center gap-1.5 mb-1">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wider leading-tight text-[var(--spc-view-muted,#64748b)]">Health Score</span>
+            <span className={`w-6 h-6 shrink-0 rounded-lg inline-flex items-center justify-center ${stats.score >= 85 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+              <ShieldCheck size={14} />
             </span>
           </div>
-          <div className={`text-[22px] md:text-[28px] leading-none font-extrabold tracking-tight tabular-nums ${stats.score >= 85 ? 'text-emerald-600' : 'text-amber-600'}`}>
+          <div className={`text-[19px] md:text-[22px] leading-none font-extrabold tracking-tight tabular-nums ${stats.score >= 85 ? 'text-emerald-600' : 'text-amber-600'}`}>
             {stats.score === null ? '—' : `${stats.score}%`}
           </div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 md:mt-2 tabular-nums">
-            {items.length} tracked documents & contracts
+          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
+            {items.length} tracked docs &amp; contracts
           </div>
         </div>
 
-        <div className={`border border-solid rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 ${stats.expired > 0 ? 'bg-red-50/75 border-red-200' : 'bg-[var(--spc-view-surface,#fff)] border-[var(--spc-view-border,#e2e8f0)]'}`}>
-          <div className="flex justify-between items-center gap-1.5 mb-2 md:mb-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider leading-tight text-red-700">Expired / Overdue</span>
-            <span className="w-7 h-7 md:w-8 md:h-8 shrink-0 rounded-xl bg-red-100/80 text-red-600 inline-flex items-center justify-center">
-              <AlertTriangle size={17} />
+        <div className={`border border-solid rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150 ${stats.expired > 0 ? 'bg-red-50/75 border-red-200' : 'bg-[var(--spc-view-surface,#fff)] border-[var(--spc-view-border,#e2e8f0)]'}`}>
+          <div className="flex justify-between items-center gap-1.5 mb-1">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider leading-tight text-red-700">Expired / Overdue</span>
+            <span className="w-6 h-6 shrink-0 rounded-lg bg-red-100/80 text-red-600 inline-flex items-center justify-center">
+              <AlertTriangle size={14} />
             </span>
           </div>
-          <div className="text-[22px] md:text-[28px] leading-none font-extrabold tracking-tight tabular-nums text-red-700">{stats.expired}</div>
-          <div className="text-xs text-red-700/80 mt-1.5 md:mt-2">Immediate renewal required</div>
+          <div className="text-[19px] md:text-[22px] leading-none font-extrabold tracking-tight tabular-nums text-red-700">{stats.expired}</div>
+          <div className="text-[11px] text-red-700/80 mt-1">Immediate renewal required</div>
         </div>
 
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="flex justify-between items-center gap-1.5 mb-2 md:mb-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider leading-tight text-orange-700">Expiring ≤ 15 / 60 Days</span>
-            <span className="w-7 h-7 md:w-8 md:h-8 shrink-0 rounded-xl bg-orange-50 text-orange-600 inline-flex items-center justify-center">
-              <Clock size={17} />
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
+          <div className="flex justify-between items-center gap-1.5 mb-1">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider leading-tight text-orange-700">Expiring ≤ 15 / 60d</span>
+            <span className="w-6 h-6 shrink-0 rounded-lg bg-orange-50 text-orange-600 inline-flex items-center justify-center">
+              <Clock size={14} />
             </span>
           </div>
-          <div className="text-[22px] md:text-[28px] leading-none font-extrabold tracking-tight tabular-nums text-orange-700">
-            {stats.critical15} <span className="text-sm md:text-base font-bold text-amber-600">/ {stats.upcoming60}</span>
+          <div className="text-[19px] md:text-[22px] leading-none font-extrabold tracking-tight tabular-nums text-orange-700">
+            {stats.critical15} <span className="text-sm font-bold text-amber-600">/ {stats.upcoming60}</span>
           </div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 md:mt-2">IST auto-alert pipeline active</div>
+          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1">IST auto-alert active</div>
         </div>
 
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-          <div className="flex justify-between items-center gap-1.5 mb-2 md:mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider leading-tight text-[var(--spc-view-muted,#64748b)]">Company Asset Valuation</span>
-            <span className="w-7 h-7 md:w-8 md:h-8 shrink-0 rounded-xl bg-blue-50 text-blue-600 inline-flex items-center justify-center">
-              <Laptop size={17} />
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
+          <div className="flex justify-between items-center gap-1.5 mb-1">
+            <span className="text-[10.5px] font-semibold uppercase tracking-wider leading-tight text-[var(--spc-view-muted,#64748b)]">Asset Valuation</span>
+            <span className="w-6 h-6 shrink-0 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center">
+              <Laptop size={14} />
             </span>
           </div>
-          <div className="text-[17px] md:text-[24px] leading-tight font-extrabold tracking-tight tabular-nums break-words text-[var(--spc-view-text,#0f172a)]">{formatINR(stats.totalAssetVal)}</div>
-          <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 md:mt-2 tabular-nums">
+          <div className="text-[16px] md:text-[18px] leading-tight font-extrabold tracking-tight tabular-nums break-words text-[var(--spc-view-text,#0f172a)]">{formatINR(stats.totalAssetVal)}</div>
+          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
             {stats.assignedAssets} Assigned · {stats.availableAssets} Pool · {stats.inRepairAssets} Repair{stats.simPoolOtherAssets > 0 ? ` · ${stats.simPoolOtherAssets} SIM/Hold` : ''}
           </div>
         </div>
@@ -212,19 +232,19 @@ export default function ComplianceDashboardTab({
           <button
             type="button"
             onClick={() => onGoTab('monthly_billing')}
-            className={`col-span-2 md:col-span-1 text-left cursor-pointer border border-solid rounded-2xl p-2.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 ${
+            className={`col-span-2 md:col-span-1 text-left cursor-pointer border border-solid rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150 ${
               stats.outstandingBillsTotal > 0 ? 'bg-amber-50/70 border-amber-300' : 'bg-[var(--spc-view-surface,#fff)] border-[var(--spc-view-border,#e2e8f0)]'
             }`}
           >
-            <div className="flex justify-between items-center gap-1.5 mb-2 md:mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider leading-tight text-amber-800">Outstanding Monthly Bills</span>
-              <span className="w-7 h-7 md:w-8 md:h-8 shrink-0 rounded-xl bg-amber-100/90 text-amber-700 inline-flex items-center justify-center">
-                <Receipt size={17} />
+            <div className="flex justify-between items-center gap-1.5 mb-1">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider leading-tight text-amber-800">Monthly Bills Due</span>
+              <span className="w-6 h-6 shrink-0 rounded-lg bg-amber-100/90 text-amber-700 inline-flex items-center justify-center">
+                <Receipt size={14} />
               </span>
             </div>
-            <div className={`text-[17px] md:text-[24px] leading-tight font-extrabold tracking-tight tabular-nums break-words ${stats.outstandingBillsTotal > 0 ? 'text-red-700' : 'text-emerald-600'}`}>{formatINR(stats.outstandingBillsTotal, 2)}</div>
-            <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-1.5 md:mt-2 tabular-nums">
-              {stats.unpaidBillsCount} unpaid · {billingAccounts.length} Billing Account(s)
+            <div className={`text-[16px] md:text-[18px] leading-tight font-extrabold tracking-tight tabular-nums break-words ${stats.outstandingBillsTotal > 0 ? 'text-red-700' : 'text-emerald-600'}`}>{formatINR(stats.outstandingBillsTotal, 2)}</div>
+            <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
+              {stats.unpaidBillsCount} unpaid · {billingAccounts.length} Account(s)
             </div>
           </button>
         )}
@@ -240,23 +260,23 @@ export default function ComplianceDashboardTab({
         </details>
       </section>}
 
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-[repeat(auto-fit,minmax(340px,1fr))] md:gap-5">
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(340px,1fr))] md:gap-3">
         {/* Upcoming Renewals Watchlist */}
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col">
-          <div className="flex justify-between items-center pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 inline-flex items-center justify-center shrink-0">
-                <Calendar size={15} />
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col">
+          <div className="flex justify-between items-center pb-2.5 mb-2.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 inline-flex items-center justify-center shrink-0">
+                <Calendar size={14} />
               </span>
-              <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-                Upcoming & Overdue Renewals (60 Days IST{` · ${stats.dueSoonTotal}`})
+              <h3 className="m-0 text-[13.5px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
+                Upcoming &amp; Overdue Renewals (60d IST · {stats.dueSoonTotal})
               </h3>
             </div>
             {availableTabs.includes('alerts_calendar') && (
               <button
                 type="button"
                 onClick={() => onGoTab('alerts_calendar')}
-                className="border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                className="border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] rounded-lg px-2.5 py-1 text-[11.5px] font-semibold cursor-pointer transition-colors"
               >
                 View Calendar
               </button>
@@ -264,27 +284,27 @@ export default function ComplianceDashboardTab({
           </div>
 
           {stats.dueSoon.length === 0 ? (
-            <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
+            <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-xs">
               No expired or upcoming renewals within the next 60 days.
             </div>
           ) : (
-            <div className="flex flex-col gap-2.5 max-h-[45vh] overflow-auto pr-1">
+            <div className="flex flex-col gap-2 max-h-[55vh] overflow-auto pr-1">
               {stats.dueSoon.map((it) => (
                 <div
                   key={it.id}
-                  className="flex justify-between items-center gap-3 px-3.5 py-3 rounded-xl border border-solid transition-shadow hover:shadow-sm"
+                  className="flex justify-between items-center gap-2.5 px-3 py-2 rounded-xl border border-solid transition-shadow hover:shadow-sm"
                   style={{
                     borderColor: it.health.border,
                     background: it.health.bg,
                   }}
                 >
                   <div>
-                    <div className="font-bold text-[13px] text-slate-900">{it.title}</div>
+                    <div className="font-bold text-xs text-slate-900">{it.title}</div>
                     <div className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
                       {it.category} · {it.branch_name} · Expiry {formatISTDate(it.expiry_date)}
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-white/80 text-[11px] font-extrabold whitespace-nowrap tabular-nums" style={{ color: it.health.color }}>
+                  <span className="px-2 py-0.5 rounded-full bg-white/80 text-[10.5px] font-extrabold whitespace-nowrap tabular-nums" style={{ color: it.health.color }}>
                     {it.health.label}
                   </span>
                 </div>
@@ -294,65 +314,64 @@ export default function ComplianceDashboardTab({
         </div>
 
         {/* Quick Owner Actions & Exports */}
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col">
-          <div className="pb-3.5 mb-3.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Quick Owner Controls</h3>
-            <p className="hidden md:block m-0 text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">Jump directly to compliance registers, asset custody, or bulk spreadsheets</p>
+        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col">
+          <div className="pb-2.5 mb-2.5 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
+            <h3 className="m-0 text-[13.5px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">Quick Owner Controls</h3>
           </div>
-          <div className="grid grid-cols-2 gap-2 md:gap-3">
+          <div className="grid grid-cols-2 gap-2">
             {availableTabs.includes('compliance_vault') && (
-              <button type="button" onClick={() => onGoTab('compliance_vault')} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-teal-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 inline-flex items-center justify-center"><FileText size={16} /></span>
-                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2 md:mt-2.5">Licenses & Statutory</div>
+              <button type="button" onClick={() => onGoTab('compliance_vault')} className="p-2.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-teal-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-teal-50 text-teal-700 inline-flex items-center justify-center"><FileText size={14} /></span>
+                <div className="font-bold text-xs text-[var(--spc-view-text,#0f172a)] mt-1.5">Licenses &amp; Statutory</div>
                 <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">GST, ISO, FSSAI, NOC, DSC</div>
               </button>
             )}
             {availableTabs.includes('contracts_renewals') && (
-              <button type="button" onClick={() => onGoTab('contracts_renewals')} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-indigo-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center"><ShieldCheck size={16} /></span>
-                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2 md:mt-2.5">Contracts & Rent</div>
+              <button type="button" onClick={() => onGoTab('contracts_renewals')} className="p-2.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-indigo-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center"><ShieldCheck size={14} /></span>
+                <div className="font-bold text-xs text-[var(--spc-view-text,#0f172a)] mt-1.5">Contracts &amp; Rent</div>
                 <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">Lease, Insurance, AMC, SaaS</div>
               </button>
             )}
             {availableTabs.includes('monthly_billing') && (
-              <button type="button" onClick={() => onGoTab('monthly_billing')} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-amber-200 bg-amber-50/70 hover:bg-amber-50 hover:border-amber-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 inline-flex items-center justify-center"><Receipt size={16} /></span>
-                <div className="font-bold text-[13px] mt-2 md:mt-2.5 text-amber-900">Monthly Telecom Bills</div>
+              <button type="button" onClick={() => onGoTab('monthly_billing')} className="p-2.5 rounded-xl border border-solid border-amber-200 bg-amber-50/70 hover:bg-amber-50 hover:border-amber-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 inline-flex items-center justify-center"><Receipt size={14} /></span>
+                <div className="font-bold text-xs mt-1.5 text-amber-900">Monthly Telecom Bills</div>
                 <div className="text-[11px] text-amber-700 mt-0.5">Airtel / Vi / Jio / Utility</div>
               </button>
             )}
             {availableTabs.includes('assets_register') && (
-              <button type="button" onClick={() => onGoTab('assets_register')} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-blue-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center"><Laptop size={16} /></span>
-                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2 md:mt-2.5">Company Assets</div>
+              <button type="button" onClick={() => onGoTab('assets_register')} className="p-2.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-blue-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center"><Laptop size={14} /></span>
+                <div className="font-bold text-xs text-[var(--spc-view-text,#0f172a)] mt-1.5">Company Assets</div>
                 <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">QR Tags, Laptops, SIM, Fleet</div>
               </button>
             )}
             {availableTabs.includes('asset_custody') && (
-              <button type="button" onClick={() => onGoTab('asset_custody')} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-teal-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 inline-flex items-center justify-center"><ArrowRightLeft size={16} /></span>
-                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2 md:mt-2.5">Issue &amp; Custody</div>
+              <button type="button" onClick={() => onGoTab('asset_custody')} className="p-2.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-teal-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-teal-50 text-teal-700 inline-flex items-center justify-center"><ArrowRightLeft size={14} /></span>
+                <div className="font-bold text-xs text-[var(--spc-view-text,#0f172a)] mt-1.5">Issue &amp; Custody</div>
                 <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">Employee Holdings &amp; QR Sign</div>
               </button>
             )}
             {availableTabs.includes('maintenance_logs') && (
-              <button type="button" onClick={() => onGoTab('maintenance_logs')} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-amber-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center"><Wrench size={16} /></span>
-                <div className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] mt-2 md:mt-2.5">Maintenance Logs</div>
+              <button type="button" onClick={() => onGoTab('maintenance_logs')} className="p-2.5 rounded-xl border border-solid border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-raised,#f8fafc)]/60 hover:bg-[var(--spc-view-surface,#fff)] hover:border-amber-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center"><Wrench size={14} /></span>
+                <div className="font-bold text-xs text-[var(--spc-view-text,#0f172a)] mt-1.5">Maintenance Logs</div>
                 <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">Service, Repair &amp; AMC</div>
               </button>
             )}
             {onExportExcel && (
-              <button type="button" onClick={onExportExcel} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-teal-200 bg-teal-50/70 hover:bg-teal-50 hover:border-teal-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 inline-flex items-center justify-center"><Download size={16} /></span>
-                <div className="font-bold text-[13px] mt-2 md:mt-2.5 text-teal-900">Export Master Excel</div>
+              <button type="button" onClick={onExportExcel} className="p-2.5 rounded-xl border border-solid border-teal-200 bg-teal-50/70 hover:bg-teal-50 hover:border-teal-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 inline-flex items-center justify-center"><Download size={14} /></span>
+                <div className="font-bold text-xs mt-1.5 text-teal-900">Export Master Excel</div>
                 <div className="text-[11px] text-teal-700 mt-0.5">Compliance + Assets + Maint</div>
               </button>
             )}
             {onImportExcel && (
-              <button type="button" onClick={onImportExcel} className="p-2.5 md:p-3.5 rounded-xl border border-solid border-blue-200 bg-blue-50/70 hover:bg-blue-50 hover:border-blue-300 hover:shadow-sm hover:-translate-y-0.5 text-left cursor-pointer transition-all duration-150">
-                <span className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 inline-flex items-center justify-center"><Upload size={16} /></span>
-                <div className="font-bold text-[13px] mt-2 md:mt-2.5 text-blue-900">Import from Excel</div>
+              <button type="button" onClick={onImportExcel} className="p-2.5 rounded-xl border border-solid border-blue-200 bg-blue-50/70 hover:bg-blue-50 hover:border-blue-300 hover:shadow-sm text-left cursor-pointer transition-all duration-150">
+                <span className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 inline-flex items-center justify-center"><Upload size={14} /></span>
+                <div className="font-bold text-xs mt-1.5 text-blue-900">Import from Excel</div>
                 <div className="text-[11px] text-blue-700 mt-0.5">Bulk Upload + Sample Sheet</div>
               </button>
             )}

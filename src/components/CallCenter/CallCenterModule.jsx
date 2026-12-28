@@ -1,5 +1,6 @@
 'use client';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   PhoneCall, Users, Clock, Database, Loader2, ShieldAlert, ChevronDown,
@@ -447,25 +448,22 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
         </div>
       </header>
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2.5">
-        <label className="relative min-w-0 w-full sm:w-auto sm:flex-[1_1_200px] md:@max-[730px]:basis-[calc(100%-170px)]">
-          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted" />
-          <input
-            type="search"
-            aria-label="Search customer number"
-            placeholder="Search number"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-            className="box-border h-[34px] w-full min-w-0 rounded-lg border border-solid border-view-border bg-view-surface pl-8 pr-2 text-[13px] text-view-text focus:border-[var(--spc-view-accent)]"
-          />
-        </label>
-        <label className="relative min-w-0 w-full sm:w-auto">
-          <Calendar size={15} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-view-muted" />
+      <UniversalFilterBar
+        variant="embedded"
+        searchValue={search}
+        onSearchChange={(val) => { setSearch(val); setPage(0); }}
+        searchPlaceholder="Search number"
+        searchAriaLabel="Search customer number"
+        filterSheetTitle="Call Log Filters"
+        moreMenuTitle="Call Log Actions"
+        activeFilterCount={datePreset !== 'all' ? 1 : 0}
+        onReset={() => { setSearch(''); setDatePreset('all'); setPage(0); }}
+        filters={
           <select
             aria-label="Call date range (IST)"
             value={datePreset}
             onChange={(e) => { setDatePreset(e.target.value); setPage(0); }}
-            className="box-border h-[34px] w-full cursor-pointer rounded-lg border border-solid border-view-border bg-view-surface pl-8 pr-2 text-[13px] font-medium text-view-text"
+            className={`${UFB_SELECT_CLASS} font-medium`}
           >
             <option value="all">All time</option>
             <option value="today">Today (IST)</option>
@@ -475,34 +473,54 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
             <option value="last_month">Last month</option>
             <option value="custom">Custom range</option>
           </select>
-        </label>
-        <button
-          type="button"
-          onClick={() => {
-            if (agentData?.id) {
-              fetchCalls(agentData.id, page, pageSize, datePreset, customStartDate, customEndDate, search);
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              if (agentData?.id) {
+                fetchCalls(agentData.id, page, pageSize, datePreset, customStartDate, customEndDate, search);
+              }
+            }}
+            aria-label="Refresh call logs"
+            title="Refresh call logs"
+            disabled={callsLoading}
+            className={`${UFB_BTN_CLASS} disabled:opacity-60`}
+          >
+            <RefreshCw size={14} aria-hidden="true" className={callsLoading ? 'spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        }
+        mobileMoreItems={[
+          {
+            key: 'refresh_calls',
+            label: 'Refresh Call Logs',
+            icon: RefreshCw,
+            disabled: callsLoading,
+            onClick: () => {
+              if (agentData?.id) {
+                fetchCalls(agentData.id, page, pageSize, datePreset, customStartDate, customEndDate, search);
+              }
             }
-          }}
-          aria-label="Refresh call logs"
-          title="Refresh call logs"
-          disabled={callsLoading}
-          className="inline-flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-solid border-view-border bg-view-surface px-2.5 text-[13px] font-semibold text-view-text enabled:hover:bg-view-raised disabled:opacity-60"
-        >
-          <RefreshCw size={15} aria-hidden="true" className={callsLoading ? 'spin' : ''} />
-          <span className="@max-[830px]:sr-only">Refresh</span>
-        </button>
-        <button
-          type="button"
-          onClick={exportToExcel}
-          disabled={exportingExcel || recentCalls.length === 0}
-          className="inline-flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-[var(--spc-view-action)] px-3 text-[13px] font-semibold text-[var(--crm-theme-on-accent,#ffffff)] enabled:hover:bg-[var(--spc-view-action-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-          title="Export displayed call records to Excel"
-        >
-          <FileSpreadsheet size={15} aria-hidden="true" />
-          <span className="@max-[370px]:sr-only">{exportingExcel ? 'Exporting…' : 'Export Excel'}</span>
-        </button>
-        <TableViewToggle view={callLogView} onChange={setCallLogView} />
-      </div>
+          },
+          {
+            key: 'export_excel',
+            label: exportingExcel ? 'Exporting…' : 'Export Excel',
+            icon: FileSpreadsheet,
+            disabled: exportingExcel || recentCalls.length === 0,
+            onClick: exportToExcel
+          }
+        ]}
+        viewToggle={<TableViewToggle view={callLogView} onChange={setCallLogView} />}
+        primaryAction={{
+          label: exportingExcel ? 'Exporting…' : 'Export Excel',
+          mobileLabel: exportingExcel ? '…' : 'Excel',
+          icon: FileSpreadsheet,
+          disabled: exportingExcel || recentCalls.length === 0,
+          onClick: exportToExcel,
+          title: 'Export displayed call records to Excel'
+        }}
+      />
 
       {datePreset === 'custom' && (
         <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 text-xs text-view-muted">

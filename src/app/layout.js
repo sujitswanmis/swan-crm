@@ -58,7 +58,7 @@ export default async function RootLayout({ children }) {
         {children}
         <ClientPlatformSync />
         <PWAInstallPrompt />
-        <DesktopZoomControl />
+        <DesktopZoomControl variant="headless" />
         <LuxuryMotionEffects />
       </body>
     </html>

@@ -6,7 +6,6 @@ import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
 
 import React, { useState, useMemo } from 'react';
 import { Bell, PlayCircle, Calendar, Clock, Download, Upload, CreditCard } from 'lucide-react';
-import { exportAlertsCalendarExcel } from './ComplianceAssetsExcelExport';
 import {
   collectAssetExpiryAlerts,
   daysUntilIST,
@@ -17,6 +16,7 @@ import {
 } from '@/lib/complianceAssets';
 import { runComplianceAlertCheck, saveComplianceItem } from '@/app/actions/complianceAssets';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
@@ -37,6 +37,7 @@ export default function AlertsCalendarTab({
   onGoTab = null,
   onReload,
   onToast,
+  syncControls = null,
 }) {
   const watchView = useComplianceView('watch');
   const dispatchView = useComplianceView('dispatch');
@@ -152,42 +153,45 @@ export default function AlertsCalendarTab({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Header Control */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex justify-between items-center flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 inline-flex items-center justify-center shrink-0">
-            <Calendar size={18} />
+    <div className="flex flex-col gap-2.5 md:gap-3">
+      {/* Compact Bar 1 */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex justify-between items-center flex-wrap gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-6 h-6 rounded-md bg-orange-50 text-orange-600 inline-flex items-center justify-center shrink-0">
+            <Calendar size={13} />
           </span>
-          <div>
-            <div className="font-bold text-[15px] text-[var(--spc-view-text,#0f172a)] tracking-tight">
-              IST Renewal Calendar & Auto-Alert Engine (Next 90 Days)
-            </div>
-            <div className="text-xs text-[var(--spc-view-muted,#64748b)] mt-0.5">
-              Triggers deduplicated alerts at <strong>60 / 30 / 15 / 7 / 1 days</strong> prior to expiry + Overdue escalation (IST).
-            </div>
-          </div>
+          <span className="font-bold text-[13px] text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">
+            IST Renewal Calendar (90d)
+          </span>
+          <span
+            className="px-2 py-0.5 rounded-md border border-solid border-orange-200 bg-orange-50 text-orange-800 text-[11.5px] font-semibold tabular-nums whitespace-nowrap"
+            title="Triggers deduplicated alerts at 60 / 30 / 15 / 7 / 1 days prior to expiry + Overdue escalation (IST)"
+          >
+            {upcomingTimeline.length} due
+          </span>
         </div>
-        <div className="flex gap-2 flex-wrap items-center">
+        <div className="flex gap-1.5 flex-wrap items-center">
+          {syncControls}
           {canExport && (
             <button
               type="button"
               onClick={async () => {
+                const { exportAlertsCalendarExcel } = await import('./ComplianceAssetsExcelExport');
                 await exportAlertsCalendarExcel({ upcomingTimeline, alertLogs: filteredAlertLogs });
                 onToast('Exported 90-Day Watchlist & Alert Logs Excel.', 'success');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
+              className={`${UFB_BTN_CLASS} h-8`}
             >
-              <Download size={14} /> Export Excel
+              <Download size={13} /> Export Excel
             </button>
           )}
           {onOpenImport && (
             <button
               type="button"
               onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
+              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
             >
-              <Upload size={14} /> Import Excel
+              <Upload size={13} /> Import Excel
             </button>
           )}
           {canWrite && (
@@ -195,18 +199,18 @@ export default function AlertsCalendarTab({
               type="button"
               disabled={running}
               onClick={handleRunSweep}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-0 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors disabled:opacity-60"
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border-0 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors disabled:opacity-60 whitespace-nowrap"
             >
-              <PlayCircle size={14} /> {running ? 'Scanning IST Dates...' : 'Run Alert Check Now'}
+              <PlayCircle size={13} /> {running ? 'Scanning...' : 'Run Alert Check'}
             </button>
           )}
         </div>
       </div>
 
       {/* Monthly Calendar */}
-      <section className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <section className="crm-saas-card overflow-hidden">
         <div className={styles.toolbar}>
-          <strong className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)]">Monthly calendar · IST</strong>
+          <strong className="text-xs font-bold text-[var(--spc-view-text,#0f172a)]">Monthly calendar · IST</strong>
           <input
             type="month"
             aria-label="Calendar month"
@@ -214,20 +218,20 @@ export default function AlertsCalendarTab({
             onChange={e => {
               if (e.target.value) { setMonth(e.target.value); setDay(''); }
             }}
-            className="px-2.5 py-1.5 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
           />
-          <span className="text-xs text-[var(--spc-view-muted,#64748b)]">Choose a date to filter the list</span>
+          <span className="text-[11.5px] text-[var(--spc-view-muted,#64748b)]">Choose a date to filter the list</span>
           {day && (
             <button
               type="button"
               onClick={() => setDay('')}
-              className="ml-auto px-2.5 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer transition-colors"
+              className="ml-auto px-2 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11.5px] font-semibold cursor-pointer transition-colors"
             >
               Show 90 days
             </button>
           )}
         </div>
-        <div className="p-4">
+        <div className="p-2.5">
           <div className={styles.calendar}>
             {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(label => (
               <strong key={label} className="text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)] pb-1">{label}</strong>
@@ -246,41 +250,38 @@ export default function AlertsCalendarTab({
         </div>
       </section>
 
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-          <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-            {day ? formatISTDate(day) : 'Due within 90 days / overdue'}
-            <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
-              {upcomingTimeline.length}
-            </span>
-          </h3>
-          <div className="flex gap-2 flex-wrap items-center">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search title, category, branch..."
-              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-[220px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-            />
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-            >
-              <option value="ALL">All Types</option>
-              <option value="COMPLIANCE">Licenses &amp; Contracts</option>
-              <option value="ASSET">Assets / SIM Due</option>
-              <option value="MONTHLY_BILL">Monthly Bills Due</option>
-            </select>
-            {watchView.toggle}
-          </div>
-        </div>
+      <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+        <UniversalFilterBar
+          variant="embedded"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search title, category, branch..."
+          searchAriaLabel="Search upcoming renewals"
+          filterSheetTitle="Upcoming Renewals Filters"
+          activeFilterCount={(typeFilter !== 'ALL' ? 1 : 0) + (day ? 1 : 0)}
+          onReset={() => { setSearch(''); setTypeFilter('ALL'); setDay(''); }}
+          filters={
+            <>
+              <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
+                {day ? formatISTDate(day) : '90d / Overdue'}: {upcomingTimeline.length}
+              </span>
+              <select aria-label="Source type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={UFB_SELECT_CLASS}>
+                <option value="ALL">All Types</option>
+                <option value="COMPLIANCE">Licenses &amp; Contracts</option>
+                <option value="ASSET">Assets / SIM Due</option>
+                <option value="MONTHLY_BILL">Monthly Bills Due</option>
+              </select>
+            </>
+          }
+          viewToggle={watchView.toggle}
+        />
         {upcomingTimeline.length === 0 ? (
-          <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-[13px]">
+          <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-[var(--spc-view-muted,#64748b)] text-xs">
             No matching renewals or bills for this period.
           </div>
         ) : (
           <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
-            <div className={watchView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-360px)] min-h-[180px]'}>
+            <div className={watchView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-260px)] min-h-[180px]'}>
               <MobileTableView {...watchView.props}>
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: watchTotalMinWidth }}>
                 <thead>
@@ -368,31 +369,23 @@ export default function AlertsCalendarTab({
       </div>
 
       {/* Sent Alert Logs */}
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex justify-between items-center flex-wrap gap-3 pb-4 mb-4 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 inline-flex items-center justify-center shrink-0">
-              <Bell size={15} />
+      <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+        <UniversalFilterBar
+          variant="embedded"
+          searchValue={logSearch}
+          onSearchChange={setLogSearch}
+          searchPlaceholder="Search dispatched alerts..."
+          searchAriaLabel="Search alert dispatch log"
+          onReset={() => setLogSearch('')}
+          filters={
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-solid border-indigo-200 bg-indigo-50 text-indigo-700 text-[11.5px] font-semibold tabular-nums whitespace-nowrap">
+              <Bell size={12} /> Alert Log: {filteredAlertLogs.length}
             </span>
-            <h3 className="m-0 text-[15px] font-bold text-[var(--spc-view-text,#0f172a)] tracking-tight">
-              Alert Dispatch Log
-              <span className="ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] tabular-nums">
-                {filteredAlertLogs.length}
-              </span>
-            </h3>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <input
-              value={logSearch}
-              onChange={(e) => setLogSearch(e.target.value)}
-              placeholder="Search dispatched alerts..."
-              className="px-3 py-2 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] text-xs w-full sm:w-[220px] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-            />
-            {dispatchView.toggle}
-          </div>
-        </div>
+          }
+          viewToggle={dispatchView.toggle}
+        />
         {filteredAlertLogs.length === 0 ? (
-          <div className="p-8 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">No matching alert logs recorded yet.</div>
+          <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">No matching alert logs recorded yet.</div>
         ) : (
           <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
             <div className={dispatchView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[320px] min-h-[140px]'}>

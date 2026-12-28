@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { RotateCcw, Trash2, Loader2, X, AlertTriangle } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import MobileTableView from '@/components/common/MobileTableView';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import styles from '@/components/Sales/SalesWorkspace.module.css';
 import { tableWidth } from '@/components/Sales/SalesDataTable';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
@@ -209,48 +210,54 @@ export default function RegistrationHistoryTable({
   };
 
   return <div>
-    <div className={styles.toolbar}>
-      <h3 className="m-0 text-ink tabular-nums">{deleted ? 'Lead Deleted' : 'Lead Submitted'} ({rows.length})</h3>
-      <div className="flex flex-wrap items-center gap-2">
-        {showDeletedControls && validSelectedIds.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-solid border-line bg-raised px-2.5 py-1">
-            <span className="text-[0.8rem] font-semibold text-ink tabular-nums">
-              {validSelectedIds.length} selected
-            </span>
-            {canRestore && (
-              <button
-                type="button"
-                disabled={actionBusy}
-                onClick={() => handleRestore(validSelectedIds)}
-                className={`inline-flex items-center gap-1 rounded-md border-0 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white tabular-nums transition-colors hover:bg-emerald-700 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-              >
-                {actionBusy ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
-                Restore ({validSelectedIds.length})
-              </button>
-            )}
-            {canPermanentDelete && (
-              <button
-                type="button"
-                disabled={actionBusy}
-                onClick={() => openPurgeModal(validSelectedIds)}
-                className={`inline-flex items-center gap-1 rounded-md border-0 bg-red-600 px-2.5 py-1 text-xs font-semibold text-white tabular-nums transition-colors hover:bg-red-700 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-              >
-                <Trash2 size={13} /> Delete Permanently ({validSelectedIds.length})
-              </button>
-            )}
+    <UniversalFilterBar
+      className="mb-2"
+      searchValue={search}
+      onSearchChange={val => { setSearch(val); setPage(1); }}
+      searchPlaceholder="Search name, phone, lead number..."
+      searchAriaLabel="Search registration history"
+      filters={
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-raised border border-solid border-line text-xs font-semibold text-muted whitespace-nowrap tabular-nums">
+          {deleted ? 'Deleted' : 'Submitted'}: <strong className="text-ink tabular-nums">{rows.length}</strong>
+        </span>
+      }
+      actions={showDeletedControls && validSelectedIds.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-solid border-line bg-raised px-2.5 py-1">
+          <span className="text-[0.8rem] font-semibold text-ink tabular-nums">
+            {validSelectedIds.length} selected
+          </span>
+          {canRestore && (
             <button
               type="button"
               disabled={actionBusy}
-              onClick={() => setSelectedIds([])}
-              className="crm-saas-btn-secondary cursor-pointer px-2 py-1 text-xs font-semibold"
+              onClick={() => handleRestore(validSelectedIds)}
+              className={`inline-flex items-center gap-1 rounded-md border-0 bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white tabular-nums transition-colors hover:bg-emerald-700 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
             >
-              Clear
+              {actionBusy ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
+              Restore ({validSelectedIds.length})
             </button>
-          </div>
-        )}
-        <input aria-label="Search registration history" placeholder="Search name, phone, lead number..." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} className="crm-saas-input px-2.5 py-1.5 text-sm" />
-      </div>
-    </div>
+          )}
+          {canPermanentDelete && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={() => openPurgeModal(validSelectedIds)}
+              className={`inline-flex items-center gap-1 rounded-md border-0 bg-red-600 px-2.5 py-1 text-xs font-semibold text-white tabular-nums transition-colors hover:bg-red-700 ${actionBusy ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+            >
+              <Trash2 size={13} /> Delete Permanently ({validSelectedIds.length})
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={actionBusy}
+            onClick={() => setSelectedIds([])}
+            className="crm-saas-btn-secondary cursor-pointer px-2 py-1 text-xs font-semibold"
+          >
+            Clear
+          </button>
+        </div>
+      ) : null}
+    />
 
     {actionMessage && (
       <div

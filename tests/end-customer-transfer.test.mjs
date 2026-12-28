@@ -146,7 +146,18 @@ function server({ user = { id: 'user-1' }, role = { role: 'admin', tenant_id: '0
     },
     from(table) {
     const query = { select() { return this; }, eq(key, value) { this[key] = value; return this; }, order() { return this; }, limit() { return this; },
-      async maybeSingle() { return { data: table === 'user_roles' ? role : null }; },
+      async maybeSingle() {
+        if (this._updatePayload && table === 'end_customers') {
+          if (readError) return { data: null, error: readError };
+          const idx = [...existing, ...inserted].findIndex(r => r.id === this.id && (!r.tenant_id || r.tenant_id === this.tenant_id));
+          if (idx === -1) return { data: null, error: null };
+          const source = idx < existing.length ? existing[idx] : inserted[idx - existing.length];
+          Object.assign(source, this._updatePayload);
+          return { data: structuredClone(source), error: null };
+        }
+        return { data: table === 'user_roles' ? role : null };
+      },
+      update(payload) { this._updatePayload = structuredClone(payload); return this; },
       async range(start, end) { reads.push({ table, tenant: this.tenant_id }); return { data: [...existing, ...inserted].filter(row => !row.tenant_id || row.tenant_id === this.tenant_id).slice(start, end + 1), error: readError }; },
       insert(payloads) { this.payloads = structuredClone(payloads); return this; },
       finishInsert() { if (!insertError && !readError && !this.saved) { inserted.push(...this.payloads); this.saved = true; } return { data: this.payloads, error: insertError || readError }; },
@@ -163,6 +174,7 @@ function server({ user = { id: 'user-1' }, role = { role: 'admin', tenant_id: '0
   const mocks = {
     '@supabase/supabase-js': { createClient: () => db },
     'fs/promises': { access: async () => {}, readFile: async () => corruptLocal ? '{bad json' : JSON.stringify(local), mkdir: async () => {}, writeFile: async (_path, value) => { if (failWrite) throw new Error('disk error'); writes++; local = JSON.parse(value); } },
+    '@/app/actions/audit': { logAuditAction: async () => {} },
     '@/utils/warrantyUtils': { calculateWarrantyStatus: () => ({ status: 'ACTIVE' }) },
     '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) } }) },
     '@/utils/permissionUtils': { getSubItemPermissions },
@@ -386,6 +398,9 @@ test('registration UI requires Company Name, clears the previous dealer on compa
   const mocks = { react: mockReact, 'lucide-react': new Proxy({}, { get: () => () => null }),
     '@/config/indianStateDistricts': { INDIAN_STATE_DISTRICTS: lookups.districtsByState }, '@/config/productCatalog': { PRODUCT_GROUPS: products },
     '@/app/actions/tenantProducts': {}, '@/app/actions/centralLocationMaster': {}, '@/app/actions/partyMaster': {},
+    '@/utils/branchAccess': require('../src/utils/branchAccess.js'),
+    '@/components/common/UniversalBranchSelect': () => null,
+    '@/app/actions/tenantBranches': { getTenantBranches: async () => [] },
     '@/components/common/SearchableProductSelect': () => null,
     '@/app/actions/endCustomers': { createEndCustomer: async data => { saved.push({ ...data }); return { success: true, customer: data }; } },
     '@/utils/warrantyUtils': { calculateWarrantyStatus: () => ({ status: 'ACTIVE', daysRemaining: 365 }) }, '@/utils/endCustomerTransfer': transfer };
@@ -396,10 +411,10 @@ test('registration UI requires Company Name, clears the previous dealer on compa
   const find = (tree, predicate) => nodes(tree).find(predicate);
   const content = node => Array.isArray(node) ? node.map(content).join('') : node?.props ? content(node.props.children) : String(node ?? '');
   let tree = render();
-  let company = find(tree, node => node.props.id === 'end-customer-company');
+  let company = find(tree, node => node.props.label === 'Company Name');
   assert.equal(company.props.required, true);
   assert.equal(find(tree, node => node.props.id === 'linked-dealer-input').props.disabled, true);
-  company.props.onChange({ target: { value: 'NSMLR' } });
+  company.props.onChange('NSMLR');
   tree = render();
   find(tree, node => node.props.id === 'linked-dealer-input').props.onFocus();
   tree = render();
@@ -408,7 +423,7 @@ test('registration UI requires Company Name, clears the previous dealer on compa
   find(tree, node => node.type === 'div' && node.props.onClick && content(node).startsWith('Sujit Agro')).props.onClick();
   tree = render();
   assert.equal(find(tree, node => node.props.id === 'linked-dealer-input').props.readOnly, true);
-  find(tree, node => node.props.id === 'end-customer-company').props.onChange({ target: { value: 'NSTLP' } });
+  find(tree, node => node.props.label === 'Company Name').props.onChange('NSTLP');
   tree = render();
   const dealer = find(tree, node => node.props.id === 'linked-dealer-input');
   assert.equal(dealer.props.value, '');
@@ -426,7 +441,7 @@ test('registration UI requires Company Name, clears the previous dealer on compa
   assert.equal(saved.length, 1);
   assert.equal(saved[0].our_company, 'NSTLP');
   assert.equal(saved[0].linked_party_id, parties[1].id);
-  find(tree, node => node.props.id === 'end-customer-company').props.onChange({ target: { value: 'NSMLR' } });
+  find(tree, node => node.props.label === 'Company Name').props.onChange('NSMLR');
   tree = render();
   find(tree, node => node.props.id === 'linked-dealer-input').props.onFocus();
   tree = render();
@@ -434,4 +449,54 @@ test('registration UI requires Company Name, clears the previous dealer on compa
   tree = render();
   assert.equal(find(tree, node => node.props.id === 'linked-dealer-input').props.value, 'Dealer without code');
   assert.ok(!content(tree).includes('private-database-id'));
+});
+
+test('Register and Import modals keep crm-saas-modal-backdrop when salesView/salesStyles is active', () => {
+  const registerSrc = fs.readFileSync(new URL('../src/components/Orders/modals/RegisterEndCustomerModal.jsx', import.meta.url), 'utf8');
+  const importSrc = fs.readFileSync(new URL('../src/components/Orders/modals/ImportEndCustomersModal.jsx', import.meta.url), 'utf8');
+  assert.match(registerSrc, /salesStyles\?\.backdrop\s*\?\s*`crm-saas-modal-backdrop[^`]*\$\{salesStyles\.backdrop\}`/);
+  assert.match(registerSrc, /maxWidth:\s*'min\(850px,\s*100%\)'/);
+  assert.match(importSrc, /salesView\s*\?\s*`crm-saas-modal-backdrop[^`]*\$\{styles\.backdrop\}`/);
+  assert.match(importSrc, /maxWidth:\s*'min\(1180px,\s*100%\)'/);
+});
+
+test('warrantyUtils clamps Jan 31 + 1 month to Feb 28 in IST without overflow', async () => {
+  const { calculateWarrantyStatus } = await import('../src/utils/warrantyUtils.js');
+  const feb = calculateWarrantyStatus('2026-01-31', 1);
+  assert.equal(feb.expiryDate, '2026-02-28');
+  const leap = calculateWarrantyStatus('2024-01-31', 1);
+  assert.equal(leap.expiryDate, '2024-02-29');
+  const empty = calculateWarrantyStatus('', 12);
+  assert.equal(empty.status, 'UNKNOWN');
+  assert.equal(empty.expiryDate, null);
+});
+
+test('updateEndCustomer succeeds for DB-backed records absent from local JSON', async () => {
+  const dbRecord = { id: 'db-only-1', tenant_id: 'TNT00002', full_name: 'Old Name', mobile_1: '9876543210', purchase_date: '2026-01-15', warranty_months: 12 };
+  const app = server({ existing: [dbRecord], initial: { TNT00002: [] } });
+  const res = await app.actions.updateEndCustomer('db-only-1', { full_name: 'Updated Name', mobile_1: '9123456789' }, 'TNT00002');
+  assert.equal(res.success, true);
+  assert.equal(res.customer.full_name, 'Updated Name');
+  assert.equal(res.customer.mobile_1, '9123456789');
+  const missing = await app.actions.updateEndCustomer('does-not-exist', { full_name: 'Nobody' }, 'TNT00002');
+  assert.equal(missing.success, false);
+  assert.equal(missing.error, 'Customer not found');
+});
+
+test('created_by and updated_by persist with employee name fallback and export/import keep separate columns', async () => {
+  const app = server({ initial: { TNT00002: [] }, now: '2026-12-28T10:00:00Z' });
+  const created = await app.actions.createEndCustomer(customer({ performed_by: 'Sujit Kumar' }), 'TNT00002');
+  assert.equal(created.success, true);
+  assert.equal(created.customer.created_by, 'Sujit Kumar');
+  assert.equal(created.customer.updated_by, 'Sujit Kumar');
+  assert.equal(app.local.TNT00002[0].updated_by, 'Sujit Kumar');
+  const updated = await app.actions.updateEndCustomer(created.customer.id, { full_name: 'Renamed Owner', performed_by: 'Ravi Sharma' }, 'TNT00002');
+  assert.equal(updated.success, true);
+  assert.equal(updated.customer.updated_by, 'Ravi Sharma');
+  assert.match(updated.customer.updated_at, /\+05:30$/);
+  const cols = transfer.END_CUSTOMER_COLUMNS.map(c => c.key);
+  assert.equal(cols.length, 26);
+  for (const key of ['customer_code', 'full_name', 'mobile_1', 'state_name', 'district_name', 'linked_party_name', 'linked_party_code', 'product_name', 'chassis_serial_number', 'purchase_date', 'purchase_invoice_no', 'warranty_status', 'our_company']) {
+    assert.ok(cols.includes(key), `Missing separate transfer column: ${key}`);
+  }
 });

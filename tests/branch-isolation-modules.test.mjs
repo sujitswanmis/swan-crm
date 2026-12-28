@@ -21,6 +21,12 @@ async function compile(file) {
 }
 
 const branchAccessCode = await compile('src/utils/branchAccess.js');
+const guard = loadExports(await compile('src/lib/serverAuthGuard.js'), {
+  'server-only': {}, 'node:async_hooks': require('node:async_hooks'), 'node:dns/promises': require('node:dns/promises'),
+  'node:net': require('node:net'), 'next/headers': {}, 'next/server': require('next/server'),
+  '@supabase/supabase-js': {}, '@/utils/supabase/server': {}
+});
+const teamGuard = { ...guard, requireAuthenticatedUser: async () => ({ tenantId: guard.DEFAULT_SWAN_TENANT_ID, company: "NSMLR" }) };
 const teamCode = await compile('src/app/actions/team.js');
 const attendanceCode = await compile('src/app/actions/attendance.js');
 const fieldTasksCode = await compile('src/app/actions/fieldTasks.js');
@@ -118,6 +124,9 @@ test('team.js getTeamMembers enforces SINGLE, MULTI, ALL branchScope and exclude
   };
 
   const team = loadExports(teamCode, {
+    'node:crypto': require('node:crypto'), '@/lib/adminEmailOtpInternal': {},
+    '@/lib/saasSeatLimits': { assertTenantWorkspaceSeatAvailable: async () => {}, assertTenantModuleSeatsAvailable: async () => {} },
+    '@/lib/serverAuthGuard': teamGuard,
     '@supabase/supabase-js': { createClient: () => fakeDb },
     '@/utils/supabase/server': { createClient: async () => fakeDb },
     './adminMessageConfig': { sendAdminAccountEmailOtp: async () => ({}) },
@@ -160,6 +169,7 @@ test('attendance.js getTeamAttendanceMaster & getTeamMonthlyMatrix filter team s
         lte() { return q; },
         order() { return q; },
         in() { return q; },
+        range(start, end) { return Promise.resolve({ data: result.slice(start, end + 1), error: null }); },
         then(res, rej) { return Promise.resolve({ data: result, error: null }).then(res, rej); }
       };
       return q;
@@ -167,6 +177,9 @@ test('attendance.js getTeamAttendanceMaster & getTeamMonthlyMatrix filter team s
   };
 
   const attendance = loadExports(attendanceCode, {
+    './checklist': { getCompanyHolidays: async () => ({ data: [] }) },
+    'next/headers': { headers: async () => new Headers() },
+    '@/utils/permissionUtils': require('../src/utils/permissionUtils.js'),
     '@supabase/supabase-js': { createClient: () => fakeDb },
     '@/utils/supabase/server': {},
     '@/utils/reportingHierarchy': {},
@@ -313,6 +326,7 @@ test('liveTracking.js getDeviceHealthFleetReport isolates employees and branches
       })
     },
     '@/config/appReleaseConfig': {
+      ...require('../src/config/appReleaseConfig.js'),
       DEFAULT_ANDROID_RELEASE_POLICY: { latest_version_code: 4, min_supported_version_code: 4, download_url: '/api/public/android-apk' },
       sanitizeReleasePolicy: p => p,
       classifyDeviceHealth: () => ({ status: 'OFFLINE', issues: [], issueSummary: 'Offline', locationMode: 'unknown' }),

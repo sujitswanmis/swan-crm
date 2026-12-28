@@ -6,6 +6,7 @@ import styles from './DelegationTaskModule.module.css';
 import { useCRMPageSize, useCRMResizableTable } from '@/components/common/CRMDesignSystem';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Clock, AlertTriangle, CheckCircle2, AlertCircle, Plus,
@@ -2586,50 +2587,91 @@ export default function DelegationTaskModule({
         </div>
       )}
 
-      <div className={styles.navigation}>
-        <nav className={`${styles.tabs} no-scrollbar max-md:flex-nowrap! max-md:flex-[1_0_100%]! max-md:overflow-x-auto! max-md:whitespace-nowrap!`} aria-label="Delegation pages">
-          {[
-            moduleAccess?.delegation?.sub_items?.dashboard?.view !== false && { id: 'dashboard', label: 'Delegation Dashboard', icon: LayoutDashboard },
-            canAccessToMe && { id: 'to_me', label: 'Tasks To Me', icon: Inbox },
-            canAccessByMe && { id: 'by_me', label: 'Tasks By Me', icon: Send },
-            canAccessTeamBoard && { id: 'all', label: 'Team Task Board', icon: Users }
-          ].filter(Boolean).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`${styles.tab} shrink-0 whitespace-nowrap`}
-              aria-current={activeTab === id ? 'page' : undefined}
-              onClick={() => handleTabChange(id)}
-            >
-              <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </nav>
-
-        <div className={styles.actions}>
-          {!isDashboard && (
-            <span role="status" className={styles.taskCount}>
-              {loading ? 'Loading…' : syncing ? `${filteredTasks.length} ${filteredTasks.length === 1 ? 'Task' : 'Tasks'} · Syncing` : `${filteredTasks.length} ${filteredTasks.length === 1 ? 'Task' : 'Tasks'}`}
-            </span>
-          )}
-          <button type="button" className={`${styles.action} ${styles.primaryAction}`} onClick={handleOpenCreateModal}>
-            <Plus size={16} aria-hidden="true" /> Assign New Task
+      {/* Mobile-only tab bar (desktop already lists all 4 links directly under Delegation Tasks in sidebar) */}
+      <nav className="md:hidden crm-saas-card p-1 flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1" aria-label="Delegation pages">
+        {[
+          moduleAccess?.delegation?.sub_items?.dashboard?.view !== false && { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+          canAccessToMe && { id: 'to_me', label: 'To Me', icon: Inbox },
+          canAccessByMe && { id: 'by_me', label: 'By Me', icon: Send },
+          canAccessTeamBoard && { id: 'all', label: 'Team Board', icon: Users }
+        ].filter(Boolean).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={activeTab === id ? 'page' : undefined}
+            onClick={() => handleTabChange(id)}
+            className={`shrink-0 px-2.5 py-1.5 rounded-lg border-0 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition ${
+              activeTab === id ? 'bg-accent text-white shadow-xs' : 'bg-transparent text-muted hover:text-ink hover:bg-raised'
+            }`}
+          >
+            <Icon size={13} strokeWidth={1.75} aria-hidden="true" />
+            {label}
           </button>
+        ))}
+      </nav>
+
+      {/* Bar 1: Ultra-compact single-line KPI + Action Bar (matched to Complaint Management) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center flex-wrap gap-2 min-w-0">
+          <div className="hidden md:flex items-center gap-1.5 shrink-0">
+            <div className="w-6 h-6 rounded-md bg-accent/12 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0">
+              <Users size={13} />
+            </div>
+            <span className="text-[13px] font-bold text-ink whitespace-nowrap">Delegation</span>
+          </div>
+
+          {!isDashboard && (
+            <div className="md:pl-2 md:border-0 md:border-l md:border-solid md:border-line flex items-center flex-nowrap overflow-x-auto no-scrollbar max-w-full md:flex-wrap gap-1.5 text-[12px] md:text-[11.5px] tabular-nums w-full md:w-auto">
+              {(activeTabKpis || []).map((metric) => {
+                const toneClass =
+                  metric.tone === 'danger'
+                    ? 'bg-red-500/10 border-red-500/25 text-red-600 dark:text-red-400'
+                    : metric.tone === 'warning'
+                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-300'
+                    : metric.tone === 'success'
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                    : metric.tone === 'accent'
+                    ? 'bg-sky-500/10 border-sky-500/25 text-sky-700 dark:text-sky-300'
+                    : 'bg-raised border-line text-muted';
+                return (
+                  <span
+                    key={metric.label}
+                    title={metric.subtext || metric.label}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-solid font-semibold whitespace-nowrap shrink-0 ${toneClass}`}
+                  >
+                    {metric.label}: <strong className="tabular-nums text-ink">{metric.value}</strong>
+                  </span>
+                );
+              })}
+              <span role="status" className="text-[11px] font-semibold text-muted whitespace-nowrap shrink-0 ml-0.5">
+                {loading ? 'Loading…' : syncing ? 'Syncing…' : ''}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center flex-wrap gap-1.5 w-full md:w-auto md:ml-auto shrink-0">
           <button
             type="button"
-            className={`${styles.action} ${styles.refreshAction}`}
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             onClick={isDashboard ? handleExportLeaderboardCsv : handleExportTasksCsv}
             title={isDashboard ? 'Export Leaderboard to CSV' : 'Export Filtered Tasks to CSV'}
           >
-            <Download size={15} aria-hidden="true" /> Export CSV
+            <Download size={12} aria-hidden="true" /> Export CSV
           </button>
           <button
             type="button"
-            className={`${styles.action} ${styles.refreshAction}`}
+            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             onClick={() => { loadTasks({ forceRefreshAll: true }); loadEmployees(); }}
           >
-            <RefreshCw size={15} className={(loading || syncing) ? 'spin' : ''} aria-hidden="true" /> Refresh
+            <RefreshCw size={12} className={(loading || syncing) ? 'animate-spin' : ''} aria-hidden="true" /> Refresh
+          </button>
+          <button
+            type="button"
+            className="border-0 px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white inline-flex items-center gap-1 cursor-pointer text-xs font-semibold shadow-xs transition whitespace-nowrap"
+            onClick={handleOpenCreateModal}
+          >
+            <Plus size={13} aria-hidden="true" /> Assign New Task
           </button>
         </div>
       </div>
@@ -2886,40 +2928,39 @@ export default function DelegationTaskModule({
                 </div>
               </div>
 
-              <div className={styles.leaderboardFilters}>
-                <label className={styles.searchField}>
-                  <Search size={15} aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label="Search staff"
-                    placeholder="Search staff, email or department"
-                    value={leaderboardSearch}
-                    onChange={event => setLeaderboardSearch(event.target.value)}
-                  />
-                </label>
-
-                <div role="group" aria-label="Performance tier" className={`${styles.scopePicker} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:w-full! max-md:overflow-x-auto! max-md:whitespace-nowrap!`}>
-                  {[
-                    { id: 'ALL', label: 'All Staff' },
-                    { id: 'ACTIVE', label: 'Active' },
-                    { id: 'STAR', label: 'Star (≥90%)' },
-                    { id: 'RELIABLE', label: 'Reliable (75–89%)' },
-                    { id: 'ON_TRACK', label: 'On Track' },
-                    { id: 'AT_RISK', label: 'At Risk' },
-                    { id: 'NO_TASKS', label: 'No Tasks' }
-                  ].map(tier => (
-                    <button
-                      key={tier.id}
-                      type="button"
-                      className={`${styles.scopeButton} shrink-0 whitespace-nowrap`}
-                      aria-pressed={leaderboardTier === tier.id}
-                      onClick={() => setLeaderboardTier(tier.id)}
-                    >
-                      {tier.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <UniversalFilterBar
+                variant="embedded"
+                searchValue={leaderboardSearch}
+                onSearchChange={setLeaderboardSearch}
+                searchPlaceholder="Search staff, email or department"
+                searchAriaLabel="Search staff"
+                filterSheetTitle="Leaderboard Filters"
+                activeFilterCount={leaderboardTier !== 'ALL' ? 1 : 0}
+                onReset={() => { setLeaderboardSearch(''); setLeaderboardTier('ALL'); }}
+                filters={
+                  <div role="group" aria-label="Performance tier" className={`${styles.scopePicker} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:w-full! max-md:overflow-x-auto! max-md:whitespace-nowrap!`}>
+                    {[
+                      { id: 'ALL', label: 'All Staff' },
+                      { id: 'ACTIVE', label: 'Active' },
+                      { id: 'STAR', label: 'Star (≥90%)' },
+                      { id: 'RELIABLE', label: 'Reliable (75–89%)' },
+                      { id: 'ON_TRACK', label: 'On Track' },
+                      { id: 'AT_RISK', label: 'At Risk' },
+                      { id: 'NO_TASKS', label: 'No Tasks' }
+                    ].map(tier => (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        className={`${styles.scopeButton} shrink-0 whitespace-nowrap`}
+                        aria-pressed={leaderboardTier === tier.id}
+                        onClick={() => setLeaderboardTier(tier.id)}
+                      >
+                        {tier.label}
+                      </button>
+                    ))}
+                  </div>
+                }
+              />
             </div>
 
             {/* Leaderboard Table */}
@@ -3162,82 +3203,89 @@ export default function DelegationTaskModule({
       )}
 
       {!isDashboard && (
-        <DelegationMetrics label="Task summary" metrics={activeTabKpis} />
-      )}
+        <UniversalFilterBar
+          className="mb-2"
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search task title, code, employee, category..."
+          searchAriaLabel="Search tasks"
+          filterSheetTitle="Task Filters"
+          activeFilterCount={
+            (statusFilter !== 'ALL' ? 1 : 0) +
+            (priorityFilter !== 'ALL' ? 1 : 0) +
+            (taskDateRange !== 'all' ? 1 : 0) +
+            (activeTab === 'all' && teamBoardFilter !== 'ALL' ? 1 : 0)
+          }
+          onReset={() => {
+            setSearchQuery('');
+            setStatusFilter('ALL');
+            setPriorityFilter('ALL');
+            setTaskDateRange('all');
+            setTaskCustomStartDate('');
+            setTaskCustomEndDate('');
+            if (activeTab === 'all') setTeamBoardFilter('ALL');
+          }}
+          filters={
+            <>
+              {activeTab === 'all' && (isAdmin || myReportingTeam.length > 0) && (
+                <DelegationScopePicker
+                  label="Task scope"
+                  value={teamBoardFilter}
+                  onChange={setTeamBoardFilter}
+                  options={[
+                    isAdmin && { value: 'ALL', label: 'All Company' },
+                    myReportingTeam.length > 0 && { value: 'MY_TEAM', label: `My Reporting Team (${myReportingTeam.length})` }
+                  ].filter(Boolean)}
+                />
+              )}
 
-      {!isDashboard && (
-        <div className={styles.filterBar} role="group" aria-label="Task filters">
-          <label className={styles.searchField}>
-            <Search size={15} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search tasks"
-              placeholder="Search task title, code, employee, category..."
-              value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
-            />
-          </label>
+              <select
+                aria-label="Task status"
+                value={statusFilter}
+                onChange={event => setStatusFilter(event.target.value)}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="OVERDUE">Overdue (Past Deadline)</option>
+                <option value="PENDING">Pending (Not Started)</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="SUBMITTED">Submitted for Review</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="REOPENED">Reopened</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
 
-          {activeTab === 'all' && (isAdmin || myReportingTeam.length > 0) && (
-            <DelegationScopePicker
-              label="Task scope"
-              value={teamBoardFilter}
-              onChange={setTeamBoardFilter}
-              options={[
-                isAdmin && { value: 'ALL', label: 'All Company' },
-                myReportingTeam.length > 0 && { value: 'MY_TEAM', label: `My Reporting Team (${myReportingTeam.length})` }
-              ].filter(Boolean)}
-            />
-          )}
+              <select
+                aria-label="Task priority"
+                value={priorityFilter}
+                onChange={event => setPriorityFilter(event.target.value)}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="ALL">All Priorities</option>
+                {DELEGATION_PRIORITY_ORDER.map(key => (
+                  <option key={key} value={key}>{DELEGATION_PRIORITY_CONFIG[key].label}</option>
+                ))}
+              </select>
 
-          <select
-            aria-label="Task status"
-            value={statusFilter}
-            onChange={event => setStatusFilter(event.target.value)}
-            className={`${styles.field} ${styles.statusField} w-full sm:w-auto max-sm:w-full! max-sm:[inline-size:100%]! max-sm:max-w-none!`}
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="OVERDUE">Overdue (Past Deadline)</option>
-            <option value="PENDING">Pending (Not Started)</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="SUBMITTED">Submitted for Review</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="REOPENED">Reopened</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-
-          <select
-            aria-label="Task priority"
-            value={priorityFilter}
-            onChange={event => setPriorityFilter(event.target.value)}
-            className={`${styles.field} ${styles.priorityField} w-full sm:w-auto max-sm:w-full! max-sm:[inline-size:100%]! max-sm:max-w-none!`}
-          >
-            <option value="ALL">All Priorities</option>
-            {DELEGATION_PRIORITY_ORDER.map(key => (
-              <option key={key} value={key}>{DELEGATION_PRIORITY_CONFIG[key].label}</option>
-            ))}
-          </select>
-
-          <DateRangePicker
-            preset={taskDateRange}
-            startDate={taskCustomStartDate}
-            endDate={taskCustomEndDate}
-            allowAllTime={true}
-            presetOptions={delegationDatePresetOptions}
-            rangeResolver={resolveDelegationDateRange}
-            title="Filter Tasks Date Range"
-            style={{ minHeight: '34px', padding: '0.35rem 0.7rem', borderRadius: '7px', fontSize: '0.8125rem' }}
-            onChange={({ preset, startDate, endDate }) => {
-              setTaskDateRange(preset);
-              setTaskCustomStartDate(startDate || '');
-              setTaskCustomEndDate(endDate === 'Onwards' ? '' : (endDate || ''));
-            }}
-          />
-
-          <div className={styles.viewToggle}>
-            <TableViewToggle view={viewMode} onChange={setViewMode} />
-          </div>
-        </div>
+              <DateRangePicker
+                preset={taskDateRange}
+                startDate={taskCustomStartDate}
+                endDate={taskCustomEndDate}
+                allowAllTime={true}
+                presetOptions={delegationDatePresetOptions}
+                rangeResolver={resolveDelegationDateRange}
+                title="Filter Tasks Date Range"
+                style={{ height: '36px', padding: '0 0.7rem', borderRadius: '8px', fontSize: '0.8125rem' }}
+                onChange={({ preset, startDate, endDate }) => {
+                  setTaskDateRange(preset);
+                  setTaskCustomStartDate(startDate || '');
+                  setTaskCustomEndDate(endDate === 'Onwards' ? '' : (endDate || ''));
+                }}
+              />
+            </>
+          }
+          viewToggle={<TableViewToggle view={viewMode} onChange={setViewMode} />}
+        />
       )}
 
       {/* Loading state */}

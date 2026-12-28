@@ -30,6 +30,17 @@ function panel(h,extra={}){
     '@/lib/saasBilling':billing,
     '@/components/common/MobileTableView':Object.assign(({children})=>children,{TableViewToggle:()=>null,useTableViewPreference:()=>['table',()=>{}]}),
     '@/components/common/CRMDesignSystem':{CRMTabs:()=>null},
+    '@/components/common/UniversalFilterBar':Object.assign(
+      ({searchValue='',onSearchChange,searchPlaceholder,filters,moreFilters,actions,viewToggle,primaryAction,chips,modals})=>
+        React.createElement('div',{'data-universal-filter-bar':''},
+          onSearchChange?React.createElement('input',{type:'text',value:searchValue,placeholder:searchPlaceholder,onChange:e=>onSearchChange(e.target.value)}):null,
+          filters,moreFilters,actions,viewToggle,
+          primaryAction&&typeof primaryAction==='object'&&!React.isValidElement(primaryAction)
+            ?React.createElement('button',{type:'button',disabled:primaryAction.disabled,onClick:primaryAction.onClick},primaryAction.label)
+            :primaryAction,
+          chips,modals),
+      {UFB_SELECT_CLASS:'ufb-select',UFB_BTN_CLASS:'ufb-btn'}
+    ),
     '../MasterAdmin/MasterDataTable':function MasterDataTable({children}){return children;},
     '../MasterAdmin/MasterSystem.module.css':cssProxy,
     '@/components/common/StandardTablePagination':function Pagination(){return null;},

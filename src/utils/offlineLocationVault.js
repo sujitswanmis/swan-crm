@@ -5,10 +5,17 @@
  * to Supabase when network connectivity resumes.
  */
 
+import {
+  decryptLocalRecord,
+  encryptLocalRecord
+} from './localDbCrypto.js';
+
 const DB_NAME = 'supuja_field_offline_vault';
 const DB_VERSION = 1;
 const STORE_PINGS = 'queued_gps_pings';
 const STORE_SUBMISSIONS = 'queued_form_submissions';
+const VAULT_AAD = 'supuja_field_offline_vault';
+const VAULT_KEEP_KEYS = ['id', 'timestamp', 'savedAt'];
 
 function openVaultDB() {
   return new Promise((resolve, reject) => {
@@ -44,14 +51,21 @@ export async function queueOfflineGpsPing(pingData) {
   const db = await openVaultDB();
   if (!db) return false;
 
+  const encrypted = await encryptLocalRecord(
+    {
+      ...pingData,
+      queued_at: new Date().toISOString()
+    },
+    VAULT_KEEP_KEYS,
+    VAULT_AAD
+  );
+  if (!encrypted) return false;
+
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_PINGS, 'readwrite');
       const store = tx.objectStore(STORE_PINGS);
-      store.add({
-        ...pingData,
-        queued_at: new Date().toISOString()
-      });
+      store.add(encrypted);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
     } catch (_) {
@@ -67,15 +81,22 @@ export async function queueOfflineFormSubmission(submissionData) {
   const db = await openVaultDB();
   if (!db) return false;
 
+  const encrypted = await encryptLocalRecord(
+    {
+      ...submissionData,
+      is_offline_synced: true,
+      queued_at: new Date().toISOString()
+    },
+    VAULT_KEEP_KEYS,
+    VAULT_AAD
+  );
+  if (!encrypted) return false;
+
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SUBMISSIONS, 'readwrite');
       const store = tx.objectStore(STORE_SUBMISSIONS);
-      store.add({
-        ...submissionData,
-        is_offline_synced: true,
-        queued_at: new Date().toISOString()
-      });
+      store.add(encrypted);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
     } catch (_) {
@@ -128,12 +149,20 @@ export async function flushOfflineVault(syncPingsFn, syncSubmissionFn) {
     while (true) {
       const txPings = db.transaction(STORE_PINGS, 'readonly');
       const pingsReq = txPings.objectStore(STORE_PINGS).getAll(null, 50);
-      const pings = await new Promise((res) => {
+      const rawPings = await new Promise((res) => {
         pingsReq.onsuccess = () => res(pingsReq.result || []);
         pingsReq.onerror = () => res([]);
       });
 
-      if (!pings.length || typeof syncPingsFn !== 'function') break;
+      if (!rawPings.length || typeof syncPingsFn !== 'function') break;
+
+      const pings = [];
+      for (const raw of rawPings) {
+        const decrypted = await decryptLocalRecord(raw, VAULT_AAD);
+        if (!decrypted) continue;
+        pings.push(raw?.id !== undefined ? { ...decrypted, id: raw.id } : decrypted);
+      }
+      if (!pings.length) break;
 
       const payload = pings.map(({ id, queued_at, ...rest }) => rest);
       const success = await syncPingsFn(payload);
@@ -150,7 +179,7 @@ export async function flushOfflineVault(syncPingsFn, syncSubmissionFn) {
         delTx.onabort = () => resolve(false);
       });
       syncedPings += pings.length;
-      if (pings.length < 50) break;
+      if (rawPings.length < 50 || pings.length < rawPings.length) break;
     }
   } catch (err) {
     console.warn('Error syncing queued offline pings:', err);
@@ -160,13 +189,16 @@ export async function flushOfflineVault(syncPingsFn, syncSubmissionFn) {
   try {
     const txSubs = db.transaction(STORE_SUBMISSIONS, 'readonly');
     const subsReq = txSubs.objectStore(STORE_SUBMISSIONS).getAll();
-    const subs = await new Promise((res) => {
+    const rawSubs = await new Promise((res) => {
       subsReq.onsuccess = () => res(subsReq.result || []);
       subsReq.onerror = () => res([]);
     });
 
-    if (subs.length > 0 && typeof syncSubmissionFn === 'function') {
-      for (const item of subs) {
+    if (rawSubs.length > 0 && typeof syncSubmissionFn === 'function') {
+      for (const raw of rawSubs) {
+        const decrypted = await decryptLocalRecord(raw, VAULT_AAD);
+        if (!decrypted) continue;
+        const item = raw?.id !== undefined ? { ...decrypted, id: raw.id } : decrypted;
         const ok = await syncSubmissionFn(item);
         if (ok) {
           const deleteTx = db.transaction(STORE_SUBMISSIONS, 'readwrite');

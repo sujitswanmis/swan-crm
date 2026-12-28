@@ -40,9 +40,13 @@ import { saveThemePreferencesAction } from '@/app/actions/themePreferences';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import WorkspaceSkeleton from './WorkspaceSkeleton';
 import SidebarSubmenu from './SidebarSubmenu';
+import TopNavigation from './TopNavigation';
 import ResponsiveTableResizer from './ResponsiveTableResizer';
 import GlobalSpotlightModal from './GlobalSearch/GlobalSpotlightModal';
 import SessionExpiryTracker from './SessionExpiryTracker';
+import InspectGuard from './InspectGuard';
+import DesktopZoomControl from './DesktopZoomControl';
+import { unlockLocalDbCrypto, lockLocalDbCrypto } from '@/utils/localDbCrypto';
 import OfflineSyncCenter from './OfflineSyncCenter';
 import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPreview, isModuleAllowedOffline, upsertLeadsLocally, deleteLeadLocally, pruneOldLeadGenerations, getFastLeadsSnapshot, saveFastLeadsSnapshot, setLeadCacheScope, getLeadStagePreview, matchesLeadPreviewStage, markLeadStartupTiming, pruneStaleLeadSnapshotsFromLocalStorage } from '@/utils/offlineSync';
 import { getUserPendingAlerts } from '@/app/actions/userAlerts';
@@ -566,6 +570,33 @@ export const CHANNEL_OPS_SUBTAB_TITLES = {
   end_customers: 'End Customer Master'
 };
 
+const END_CUSTOMER_SECTION_TITLES = {
+  directory: 'Registered End Customers',
+  approvals: 'Pending Party Approvals',
+  links: 'Party Sale Links',
+  tracker: 'Daily Party Tracker'
+};
+
+const resolveEndCustomerSectionFromPath = (rawPath = '', rawQuery = '') => {
+  const clean = String(rawPath || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+  const parts = clean.split('/');
+  const tail = (parts[0] === 'channel-operations' || parts[0] === 'channel_ops')
+    ? (parts[1] === 'end_customers' ? (parts[2] || '') : (parts[1] || ''))
+    : '';
+  const token = (tail || String(rawQuery || '').toLowerCase()).trim();
+  if (token === 'approvals' || token === 'end_customer_approvals') return 'approvals';
+  if (token === 'links' || token === 'end_customer_party_links') return 'links';
+  if (token === 'tracker' || token === 'end_customer_daily_tracker') return 'tracker';
+  return 'directory';
+};
+
+const END_CUSTOMER_SUB_KEYS = new Set([
+  'end_customers',
+  'end_customer_approvals',
+  'end_customer_party_links',
+  'end_customer_daily_tracker'
+]);
+
 const SHELL_PAGE_IDS = {
   dashboard: 'analytics', ai: 'new_swan_ai', saas_studio: 'saas_master',
   client_registration: 'registration', report: 'registration', client_report: 'registration',
@@ -593,7 +624,7 @@ function cleanHeadingLabel(label) {
   return String(label || '').replace(/^[^\p{L}\p{N}+]+/u, '').trim();
 }
 
-function resolveShellHeading(activeTab, tabs, { path, recruiterStages, orderStage, complaintStage, voicePages }) {
+function resolveShellHeading(activeTab, tabs, { path, recruiterStages, orderStage, complaintStage, endCustomerSection, voicePages }) {
   const route = (activeTab || '').replaceAll('-', '_');
   const id = Object.hasOwn(SHELL_PAGE_IDS, route) ? SHELL_PAGE_IDS[route] : route;
   const entry = MODULES_CONFIG.find(item => item.id === id);
@@ -612,7 +643,13 @@ function resolveShellHeading(activeTab, tabs, { path, recruiterStages, orderStag
     page = group?.label || page;
     subpage = group?.items.find(item => item.id === tab || item.matchIds?.includes(tab))?.label;
   } else if (id === 'channel_ops') {
-    if (['monthly_feedback', 'end_customers'].includes(tab)) return { page: CHANNEL_OPS_SUBTAB_TITLES[tab] };
+    if (tab === 'monthly_feedback') return { page: CHANNEL_OPS_SUBTAB_TITLES.monthly_feedback };
+    if (tab === 'end_customers') {
+      if (endCustomerSection && endCustomerSection !== 'directory') {
+        return { page: CHANNEL_OPS_SUBTAB_TITLES.end_customers, subpage: END_CUSTOMER_SECTION_TITLES[endCustomerSection] };
+      }
+      return { page: CHANNEL_OPS_SUBTAB_TITLES.end_customers };
+    }
     if (tab === 'complaints') {
       page = CHANNEL_OPS_SUBTAB_TITLES.complaints;
       if (/^C\d+$/i.test(complaintStage)) tab = complaintStage.toLowerCase();
@@ -882,6 +919,102 @@ function handleCrmTableRowClick(event) {
   row.toggleAttribute('data-crm-row-highlight', !row.matches('.active-row, .is-selected, [aria-selected="true"]'));
 }
 
+const NAVIGATION_POSITIONS = ['left', 'right', 'top', 'bottom'];
+
+function useNavigationPosition(tenantId, userId, preview, initialPosition) {
+  const [selection, setSelection] = useState(null);
+  // Keep the server layout through hydration. CSS handles picker visibility independently.
+  const [desktop, setDesktop] = useState(null);
+  const mobile = desktop === false;
+  const scope = userId && !preview ? `${tenantId || 'default'}:${userId}` : null;
+  const key = scope ? `${mobile ? 'crm-mobile-navigation-position' : 'crm-navigation-position'}:${scope}` : null;
+  const cookie = scope && !mobile ? `crm-nav-${encodeURIComponent(tenantId || 'default')}.${encodeURIComponent(userId)}` : null;
+
+  React.useLayoutEffect(() => {
+    const media = window.matchMedia('(min-width: 1025px)');
+    const update = () => setDesktop(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  const savedPosition = useMemo(() => {
+    if (!key) return 'left';
+    if (desktop === null) return initialPosition;
+    const fallback = mobile ? 'left' : initialPosition;
+    try {
+      const saved = localStorage.getItem(key);
+      return NAVIGATION_POSITIONS.includes(saved) ? saved : fallback;
+    } catch {
+      return fallback;
+    }
+  }, [desktop, key, initialPosition, mobile]);
+
+  const position = selection?.key === key ? selection.position : savedPosition;
+  React.useLayoutEffect(() => {
+    if (!cookie || desktop === null) return;
+    // Migrate existing browser choices and persist the desktop choice, never the mobile fallback.
+    try {
+      const value = `${cookie}=${position}`;
+      if (document.cookie.split(/;\s*/).includes(value)) return;
+      document.cookie = `${value}; path=/; max-age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    } catch { /* Local storage still works if preference cookies are blocked. */ }
+  }, [cookie, desktop, position]);
+
+  const select = (position) => {
+    if (!NAVIGATION_POSITIONS.includes(position) || preview) return;
+    setSelection({ key, position });
+    try {
+      if (key) localStorage.setItem(key, position);
+    } catch { /* The layout still works for this session. */ }
+  };
+  return { position: preview ? 'left' : position, mobile, select, ready: desktop !== null };
+}
+
+function NavigationScrollControls({ listRef, activeTab, subpage }) {
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(false);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const remaining = list.scrollWidth - list.clientWidth - list.scrollLeft;
+      setCanGoBack(list.scrollLeft > 1);
+      setCanGoForward(remaining > 1);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    list.addEventListener('scroll', measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      list.removeEventListener('scroll', measure);
+    };
+  }, [listRef]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector('.nav-item[data-active="true"]');
+    if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    else if (list && activeTab === 'home') list.scrollLeft = 0;
+  }, [listRef, activeTab, subpage]);
+
+  const scroll = (direction) => {
+    const list = listRef.current;
+    list?.scrollBy({ left: direction * list.clientWidth * 0.75, behavior: 'smooth' });
+  };
+  return (
+    <div className={shellStyles.scrollControls}>
+      <button type="button" aria-label="Previous modules" disabled={!canGoBack} onClick={() => scroll(-1)}>
+        <ChevronLeft size={16} />
+      </button>
+      <button type="button" aria-label="Next modules" disabled={!canGoForward} onClick={() => scroll(1)}>
+        <ChevronRight size={16} />
+      </button>
+    </div>
+  );
+}
+
 export default function CRMContainer({ 
   initialLeads, 
   userRole, 
@@ -903,6 +1036,7 @@ export default function CRMContainer({
   initialTheme = 'default',
   initialThemePreferences = null,
   initialSidebarCollapsed = false,
+  initialNavigationPosition = 'left',
   initialExpandedCategories = null,
   tenantId = null,
   tenantEntitlements = null,
@@ -1473,9 +1607,11 @@ export default function CRMContainer({
     if (cleanPath && cleanPath.startsWith('party/')) {
       let sub = cleanPath.split('/')[1];
       if (sub === 'r03' || sub === 'party-master-report') sub = 'report';
+      if (sub === 'end_customers') return 'dashboard';
       if (sub) return sub;
     }
     if (queryTab === 'r03' || queryTab === 'party-master-report') queryTab = 'report';
+    if (queryTab === 'end_customers') return 'dashboard';
     if (queryTab) return queryTab;
     return 'dashboard';
   });
@@ -1488,12 +1624,27 @@ export default function CRMContainer({
     const raw = (initialRoute || pathname || '');
     let cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
     let queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || searchParams?.get('step') || initialSearchParams?.tab || initialSearchParams?.subtab || initialSearchParams?.step || '').toLowerCase();
+    if (cleanPath === 'party/end_customers' || (cleanPath.startsWith('party/') && queryTab === 'end_customers')) {
+      return 'end_customers';
+    }
     if (cleanPath && (cleanPath.startsWith('channel-operations/') || cleanPath.startsWith('channel_ops/'))) {
       let sub = cleanPath.split('/')[1];
+      if (END_CUSTOMER_SUB_KEYS.has(sub)) return 'end_customers';
       if (sub) return sub;
     }
+    if (END_CUSTOMER_SUB_KEYS.has(queryTab)) return 'end_customers';
     if (queryTab && ['frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback', 'monthly_feedback', 'complaints', 'end_customers'].includes(queryTab)) return queryTab;
     return 'frequency_rules';
+  });
+  const [endCustomerMenuExpanded, setEndCustomerMenuExpanded] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    let cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    return cleanPath.startsWith('channel-operations/end_customer') || cleanPath.startsWith('channel_ops/end_customer');
+  });
+  const [endCustomerSection, setEndCustomerSection] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const rawSection = searchParams?.get('section') || initialSearchParams?.section || '';
+    return resolveEndCustomerSectionFromPath(raw, rawSection);
   });
   const [registrationMenuExpanded, setRegistrationMenuExpanded] = useState(() => {
     const raw = (initialRoute || pathname || '');
@@ -1776,6 +1927,14 @@ export default function CRMContainer({
         }
         if (sub) {
           let cleanSub = sub.toLowerCase();
+          if (cleanSub === 'end_customers') {
+            setChannelOpsSubTab('end_customers');
+            setActiveTab('channel_ops');
+            if (typeof window !== 'undefined') {
+              window.history.replaceState(null, '', '/channel-operations/end_customers');
+            }
+            return;
+          }
           if (cleanSub === 'r03' || cleanSub === 'party-master-report') {
             cleanSub = 'report';
             if (typeof window !== 'undefined' && window.location.pathname.toLowerCase() === '/party/r03') {
@@ -1797,7 +1956,14 @@ export default function CRMContainer({
           sub = 'frequency_rules';
         }
         if (sub) {
-          setChannelOpsSubTab(sub.toLowerCase());
+          const cleanSub = sub.toLowerCase();
+          if (END_CUSTOMER_SUB_KEYS.has(cleanSub)) {
+            setChannelOpsSubTab('end_customers');
+            setEndCustomerSection(resolveEndCustomerSectionFromPath(path, search.get('section') || ''));
+            setEndCustomerMenuExpanded(true);
+          } else {
+            setChannelOpsSubTab(cleanSub);
+          }
         }
         setChannelOpsMenuExpanded(true);
       }
@@ -2299,7 +2465,12 @@ export default function CRMContainer({
   const [leadDataExpanded, setLeadDataExpanded] = useState(false);
   const [recruiterMenuExpanded, setRecruiterMenuExpanded] = useState(false);
   const [recruiterFilterStage, setRecruiterFilterStage] = useState('dashboard');
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+  const navigation = useNavigationPosition(effectiveTenantId, userId, isThemePreview, initialNavigationPosition);
+  const horizontalNavigation = navigation.position === 'top' || navigation.position === 'bottom';
+  const mobileBar = navigation.mobile && horizontalNavigation;
+  // In the side drawers, tapping a parent only expands it. Only destinations navigate.
+  const mobileDrawer = navigation.mobile && !horizontalNavigation;
+  const [verticalCollapsed, setIsSidebarCollapsed] = useState(() => {
     if (typeof initialSidebarCollapsed === 'boolean') {
       return initialSidebarCollapsed;
     }
@@ -2311,6 +2482,8 @@ export default function CRMContainer({
     }
     return false;
   });
+  // Horizontal menus use the existing compact flyouts without saving a sidebar collapse.
+  const isSidebarCollapsed = horizontalNavigation || (!navigation.mobile && verticalCollapsed);
   const sidebarRef = useRef(null);
   const navListRef = useRef(null);
   const [isSidebarScrolled, setIsSidebarScrolled] = useState(false);
@@ -2332,11 +2505,18 @@ export default function CRMContainer({
     }
   }, [isSidebarCollapsed, isSidebarOpen]);
 
+  React.useLayoutEffect(() => {
+    if (navigation.mobile) setIsSidebarOpen(false);
+  }, [navigation.mobile, navigation.position]);
+
+  const openDrawer = useCallback(() => setIsSidebarOpen(true), []);
+  const closeDrawer = useCallback(() => setIsSidebarOpen(false), []);
   useMobileSidebarSwipe({
     sidebarRef,
+    side: navigation.position,
     isOpen: isSidebarOpen,
-    onOpen: () => setIsSidebarOpen(true),
-    onClose: () => setIsSidebarOpen(false)
+    onOpen: openDrawer,
+    onClose: closeDrawer
   });
   const [expandedCategories, setExpandedCategories] = useState(() => {
     if (initialExpandedCategories && typeof initialExpandedCategories === 'object') {
@@ -2477,8 +2657,8 @@ export default function CRMContainer({
 
   useEffect(() => {
     if (!sidebarMountedRef.current || sidebarAutoHide) return;
-    saveSidebarCollapsed(isSidebarCollapsed);
-  }, [isSidebarCollapsed, sidebarAutoHide]);
+    saveSidebarCollapsed(verticalCollapsed);
+  }, [verticalCollapsed, sidebarAutoHide]);
 
   // Auto-expand categories and submenus when activeTab changes
   useEffect(() => {
@@ -3007,6 +3187,11 @@ export default function CRMContainer({
       fetchUser();
     }
   }, [isImpersonating, initialUserEmail]);
+
+  // Unlock RAM-only AES-256-GCM LocalDB encryption key on authenticated session mount
+  useEffect(() => {
+    unlockLocalDbCrypto().catch(() => {});
+  }, [userEmail, userRole]);
   
   // Fetch team members for LeadTable dropdown
   useEffect(() => {
@@ -6050,7 +6235,7 @@ export default function CRMContainer({
   const handlePartySubTabChange = (subTabId) => {
     let cleanSub = (subTabId || 'dashboard').toLowerCase();
     if (cleanSub === 'r03' || cleanSub === 'party-master-report') cleanSub = 'report';
-    if (['frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback', 'monthly_feedback', 'complaints'].includes(cleanSub)) {
+    if (['frequency_rules', 'order_followup', 'order_pipeline', 'order_feedback', 'monthly_feedback', 'complaints', 'end_customers'].includes(cleanSub)) {
       handleChannelOpsSubTabChange(cleanSub);
       return;
     }
@@ -6088,6 +6273,22 @@ export default function CRMContainer({
   const handleComplaintStageSelect = (stageId) => {
     setComplaintStageFilter(stageId);
     handleChannelOpsSubTabChange('complaints');
+  };
+
+  const handleEndCustomerSectionSelect = (sectionKey) => {
+    const clean = ['directory', 'approvals', 'links', 'tracker'].includes(sectionKey) ? sectionKey : 'directory';
+    setEndCustomerSection(clean);
+    setChannelOpsSubTab('end_customers');
+    if (activeTab !== 'channel_ops' && activeTab !== 'channel-operations') {
+      setActiveTab('channel_ops');
+    }
+    const newPath = clean === 'directory'
+      ? '/channel-operations/end_customers'
+      : `/channel-operations/end_customers/${clean}`;
+    window.history.pushState(null, '', newPath);
+    if (window.innerWidth <= 768) {
+      setIsSidebarOpen(false);
+    }
   };
 
   const handleSaasSubTabChange = (subTabId) => {
@@ -6446,8 +6647,9 @@ export default function CRMContainer({
       logAuditAction('User Logout', 'User logged out of active session').catch(() => {});
     } catch (e) {}
 
-    // 2. Clear client session locally (keep other devices such as Mobile APK logged in)
+    // 2. Lock LocalDB (RAM key dropped, zero data wipe) & clear client session locally
     try {
+      lockLocalDbCrypto();
       supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       sessionStorage.clear();
     } catch (e) {}
@@ -7462,7 +7664,7 @@ export default function CRMContainer({
     settings: currentSettingSubTab === INTEGRATION_PAGE.id ? activeIntegrationSubTab : currentSettingSubTab,
   }, {
     path: pathname || initialRoute, recruiterStages: recruiterPipelineStages, voicePages: aiVoiceSubpages,
-    orderStage: orderPipelineStage, complaintStage: complaintStageFilter,
+    orderStage: orderPipelineStage, complaintStage: complaintStageFilter, endCustomerSection,
   });
 
   // Track every page & sub-tab visit in Audit Logs (debounced, deduplicated, non-blocking)
@@ -7509,6 +7711,23 @@ export default function CRMContainer({
   const enableTableFormatting = !(activeTab === 'field_force' && fieldForceSubTab === 'live_radar');
   const allowExpiredBilling = Boolean(canManageSaaSBilling && expiredBillingView && activeTab === 'settings' && currentSettingSubTab === 'subscription_billing');
   const showCompactSidebarBar = isSidebarScrolled && (!isSidebarCollapsed || isSidebarOpen);
+
+  // Give the Top layout the same filtered menu and page handlers as the sidebar.
+  const renderNavigation = (list) => {
+    const controls = horizontalNavigation && !mobileBar && (
+      <NavigationScrollControls listRef={navListRef} activeTab={activeTab} subpage={heading?.subpage} />
+    );
+    const original = <>{list}{controls}</>;
+    // Favourites read localStorage on mount. Keep the initial server and client trees identical.
+    if ((!mobileBar && navigation.position !== 'top') || !navigation.ready) return original;
+    const storageKey = userId ? `crm-${mobileBar ? 'mobile' : 'top'}-favourites:v1:${effectiveTenantId || 'default'}:${userId}` : null;
+    return (
+      <ErrorBoundary fallback={mobileBar ? <button type="button" onClick={() => navigation.select('left')}>Use left menu</button> : original}>
+        <TopNavigation key={storageKey} storageKey={storageKey} list={list} controls={controls}
+          mobilePosition={mobileBar ? navigation.position : undefined} />
+      </ErrorBoundary>
+    );
+  };
 
   if (!isImpersonating && isMounted && !isUserPlatformAllowed(moduleAccess, userRole, null, userEmail)) {
     const currentPlatKey = getActiveClientPlatformKey();
@@ -7581,7 +7800,7 @@ export default function CRMContainer({
   }
 
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${shellStyles.workspace}`} data-navigation-position={navigation.position} data-mobile-nav={navigation.mobile || undefined}>
       <ResponsiveTableResizer />
       <SubscriptionExpiredModal
         subscription={tenantSubscription}
@@ -7596,14 +7815,22 @@ export default function CRMContainer({
         entitlements={effectiveTenantEntitlements}
       />
       {/* Mobile Overlay */}
-      <div className={`sidebar-overlay ${isSidebarOpen ? 'open' : ''}`} onClick={() => setIsSidebarOpen(false)}></div>
+      <div className={`sidebar-overlay ${isSidebarOpen && !mobileBar ? 'open' : ''}`} onClick={closeDrawer}></div>
 
       {/* Sidebar */}
       <aside 
         ref={sidebarRef}
-        className={`sidebar spc-sidebar ${isSidebarOpen ? 'open' : ''} ${isSidebarCollapsed ? 'collapsed' : ''}`}
+        className={mobileBar ? shellStyles.mobileBar : `sidebar spc-sidebar ${isSidebarOpen ? 'open' : ''} ${horizontalNavigation ? shellStyles.horizontal : isSidebarCollapsed ? 'collapsed' : ''}`}
+        onKeyDown={mobileDrawer ? event => {
+          if (event.key === 'Escape') closeDrawer();
+        } : undefined}
+        onClick={mobileDrawer ? event => {
+          const button = event.target.closest('button');
+          if (button?.matches('.submenu-item:not([aria-expanded])') ||
+              (button?.matches('.nav-item') && !button.querySelector('.nav-chevron:not(.nav-chevron-spacer)'))) closeDrawer();
+        } : undefined}
         onMouseEnter={() => {
-          if (!sidebarAutoHide || isThemePreview) return;
+          if (horizontalNavigation || !sidebarAutoHide || isThemePreview) return;
           if (typeof window !== 'undefined' && window.innerWidth <= 1024) return;
           if (autoHideTimerRef.current) {
             clearTimeout(autoHideTimerRef.current);
@@ -7612,7 +7839,7 @@ export default function CRMContainer({
           if (isSidebarCollapsed) setIsSidebarCollapsed(false);
         }}
         onMouseLeave={() => {
-          if (!sidebarAutoHide || isThemePreview) return;
+          if (horizontalNavigation || !sidebarAutoHide || isThemePreview) return;
           if (typeof window !== 'undefined' && window.innerWidth <= 1024) return;
           if (autoHideTimerRef.current) clearTimeout(autoHideTimerRef.current);
           autoHideTimerRef.current = setTimeout(() => {
@@ -7620,7 +7847,16 @@ export default function CRMContainer({
           }, 220);
         }}
       >
-        {showCompactSidebarBar ? (
+        {mobileBar ? null : horizontalNavigation ? (
+          <div className={shellStyles.horizontalBrand}>
+            <span role="img" aria-label="SPC Workspace" title={`SPC Workspace v${pkg.version}`} />
+            {canShowSidebarModule('home', true) && (
+              <button type="button" aria-label="Home" title="Home" data-active={activeTab === 'home'} onClick={() => handleTabChange('home')}>
+                <Home size={17} />
+              </button>
+            )}
+          </div>
+        ) : showCompactSidebarBar ? (
           <div className="sidebar-sticky-home scrolled shrink-0 flex items-center justify-between gap-1 h-[44px] px-1.5 border-0 border-b border-solid border-line bg-[var(--spc-navigation,var(--bg-surface))] shadow-[0_3px_10px_rgba(0,0,0,0.06)]">
             <button
               type="button"
@@ -7811,8 +8047,9 @@ export default function CRMContainer({
             )}
           </>
         )}
-        <nav
+        {renderNavigation(<nav
           ref={navListRef}
+          aria-label="Workspace modules"
           className={`nav-list ${shellStyles.navigation}`}
           onScroll={(e) => updateSidebarScrollState(e.currentTarget)}
         >
@@ -7839,6 +8076,7 @@ export default function CRMContainer({
                   <SidebarSubmenu collapsed={isSidebarCollapsed}>
                     <button
                       onClick={() => {
+                        if (mobileDrawer) return setSaasMenuExpanded(open => !open);
                         const isCurrentlyActive = activeTab === 'saas_master' || activeTab === 'saas_studio';
                         if (isSidebarCollapsed) {
                           setIsSidebarCollapsed(false);
@@ -7933,6 +8171,7 @@ export default function CRMContainer({
                   <SidebarSubmenu collapsed={isSidebarCollapsed}>
                     <button
                       onClick={() => {
+                        if (mobileDrawer) return setConfigMasterMenuExpanded(open => !open);
                         const isCurrentlyActive = activeTab === 'config_master';
                         if (isSidebarCollapsed) {
                           setIsSidebarCollapsed(false);
@@ -8036,6 +8275,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setAnalyticsMenuExpanded(open => !open);
                   const isCurrentlyActive = activeTab === 'dashboard';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8147,6 +8387,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setAiMenuExpanded(open => !open);
                   const isCurrentlyActive = ['ai', 'aiadmin', 'aiknowledgebase'].includes(activeTab);
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8207,6 +8448,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setCallCenterMenuExpanded(open => !open);
                   const isCurrentlyActive = ['callcenter', 'calladmin', 'call_contacts'].includes(activeTab);
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8262,6 +8504,7 @@ export default function CRMContainer({
               <button
                 type="button"
                 onClick={() => {
+                  if (mobileDrawer) return setAiVoiceMenuExpanded(open => !open);
                   if (isSidebarCollapsed) setIsSidebarCollapsed(false);
                   setAiVoiceMenuExpanded(isSidebarCollapsed || activeTab !== 'aicallcenter' || !aiVoiceMenuExpanded);
                   if (activeTab !== 'aicallcenter') handleTabChange('aicallcenter', aiVoiceSubpages[0].slug);
@@ -8305,6 +8548,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setAttendanceMenuExpanded(open => !open);
                   const isCurrentlyActive = activeTab === 'attendance';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8421,6 +8665,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setChecklistMenuExpanded(open => !open);
                   const isCurrentlyActive = activeTab === 'checklist';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8492,6 +8737,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setDelegationMenuExpanded(open => !open);
                   const isCurrentlyActive = activeTab === 'delegation';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8563,6 +8809,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setTaskPlannerMenuExpanded(open => !open);
                   const isCurrentlyActive = activeTab === 'task_planner';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8652,6 +8899,7 @@ export default function CRMContainer({
             <SidebarSubmenu collapsed={isSidebarCollapsed}>
               <button 
                 onClick={() => {
+                  if (mobileDrawer) return setFieldForceMenuExpanded(open => !open);
                   const isCurrentlyActive = activeTab === 'field_force';
                   if (isSidebarCollapsed) {
                     setIsSidebarCollapsed(false);
@@ -8780,7 +9028,7 @@ export default function CRMContainer({
                               } else {
                                 setRegistrationMenuExpanded(!registrationMenuExpanded);
                               }
-                              handleTabChange('registration');
+                              if (!mobileDrawer) handleTabChange('registration');
                             } else if (module.id === 'leads') {
                               if (isSidebarCollapsed) {
                                 setIsSidebarCollapsed(false);
@@ -8788,7 +9036,7 @@ export default function CRMContainer({
                               } else {
                                 setLeadDataExpanded(!leadDataExpanded);
                               }
-                              handleTabChange('leads');
+                              if (!mobileDrawer) handleTabChange('leads');
                             } else if (module.id === 'recruiter') {
                               if (isSidebarCollapsed) {
                                 setIsSidebarCollapsed(false);
@@ -8803,7 +9051,7 @@ export default function CRMContainer({
                               } else {
                                 setAttendanceMenuExpanded(!attendanceMenuExpanded);
                               }
-                              handleTabChange('attendance');
+                              if (!mobileDrawer) handleTabChange('attendance');
                             } else if (module.id === 'party') {
                               if (isSidebarCollapsed) {
                                 setIsSidebarCollapsed(false);
@@ -8811,7 +9059,7 @@ export default function CRMContainer({
                               } else {
                                 setPartyMenuExpanded(!partyMenuExpanded);
                               }
-                              handleTabChange('party');
+                              if (!mobileDrawer) handleTabChange('party');
                             } else if (module.id === 'channel_ops' || module.id === 'channel-operations') {
                               if (isSidebarCollapsed) {
                                 setIsSidebarCollapsed(false);
@@ -8819,7 +9067,7 @@ export default function CRMContainer({
                               } else {
                                 setChannelOpsMenuExpanded(!channelOpsMenuExpanded);
                               }
-                              handleTabChange('channel_ops');
+                              if (!mobileDrawer) handleTabChange('channel_ops');
                             } else if (module.id === 'finance_gst') {
                               if (isSidebarCollapsed) {
                                 setIsSidebarCollapsed(false);
@@ -8827,7 +9075,7 @@ export default function CRMContainer({
                               } else {
                                 setFinanceGstMenuExpanded(!financeGstMenuExpanded);
                               }
-                              handleTabChange('finance_gst');
+                              if (!mobileDrawer) handleTabChange('finance_gst');
                             } else if (module.id === 'payroll') {
                               if (isSidebarCollapsed) {
                                 setIsSidebarCollapsed(false);
@@ -8835,7 +9083,7 @@ export default function CRMContainer({
                               } else {
                                 setPayrollMenuExpanded(!payrollMenuExpanded);
                               }
-                              handleTabChange('payroll');
+                              if (!mobileDrawer) handleTabChange('payroll');
                             } else if (module.id === 'compliance_assets') {
                               if (isSidebarCollapsed) {
                                 setIsSidebarCollapsed(false);
@@ -8843,7 +9091,7 @@ export default function CRMContainer({
                               } else {
                                 setComplianceAssetsMenuExpanded(!complianceAssetsMenuExpanded);
                               }
-                              handleTabChange('compliance_assets');
+                              if (!mobileDrawer) handleTabChange('compliance_assets');
                             } else {
                               handleTabChange(module.path || module.id); 
                             }
@@ -9362,16 +9610,6 @@ export default function CRMContainer({
                                         🌳 Channel Hierarchy Tree
                                       </button>
                                     )}
-
-                                    {canOpenPartySub('end_customers') && isFeatureEntitled('end_customers', effectiveTenantEntitlements, effectiveTenantId) && (
-                                      <button
-                                        onClick={() => handlePartySubTabChange('end_customers')}
-                                        className="submenu-item"
-                                        data-active={activeTab === 'party' && partySubTab === 'end_customers'}
-                                      >
-                                        🚜 End Customer Master
-                                      </button>
-                                    )}
                                   </>
                                 );
                               })()}
@@ -9408,11 +9646,13 @@ export default function CRMContainer({
                                     onClick={() => {
                                       const nextState = !orderPipelineMenuExpanded;
                                       setOrderPipelineMenuExpanded(nextState);
+                                      if (mobileDrawer) return;
                                       if (activeTab !== 'channel_ops' || channelOpsSubTab !== 'order_pipeline') {
                                         handleChannelOpsSubTabChange('order_pipeline');
                                       }
                                     }}
                                     className="submenu-item flex items-center justify-between"
+                                    aria-expanded={mobileDrawer ? orderPipelineMenuExpanded : undefined}
                                     data-active={activeTab === 'channel_ops' && channelOpsSubTab === 'order_pipeline'}
                                   >
                                     <span className="flex items-center gap-1.5">
@@ -9422,8 +9662,9 @@ export default function CRMContainer({
                                       {orderPipelineMenuExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                     </span>
                                   </button>
-                                  {orderPipelineMenuExpanded && (
-                                    <div className="pl-3.5 flex flex-col gap-1 my-1">
+                                  {/* Keep permitted stages available to Top search and pins even when the flyout is folded. */}
+                                  {(orderPipelineMenuExpanded || navigation.position === 'top' || mobileBar) && (
+                                    <div className="pl-3.5 flex flex-col gap-1 my-1" style={orderPipelineMenuExpanded ? undefined : { display: 'none' }}>
                                       <button
                                         onClick={() => handlePipelineStageSelect('ALL')}
                                         className="submenu-item"
@@ -9480,7 +9721,7 @@ export default function CRMContainer({
                         <SidebarSubmenu key="monthly_feedback_sub" collapsed={isSidebarCollapsed}>
                           <button
                             onClick={() => {
-                              if (isSidebarCollapsed) setIsSidebarCollapsed(false);
+                              if (!horizontalNavigation && isSidebarCollapsed) setIsSidebarCollapsed(false);
                               handleChannelOpsSubTabChange('monthly_feedback');
                             }}
                             className="nav-item [--nav-item-color:#4f46e5] w-full text-left cursor-pointer font-[inherit] flex items-center"
@@ -9504,7 +9745,7 @@ export default function CRMContainer({
                               } else {
                                 setComplaintMenuExpanded(!complaintMenuExpanded);
                               }
-                              handleChannelOpsSubTabChange('complaints');
+                              if (!mobileDrawer) handleChannelOpsSubTabChange('complaints');
                             }}
                             className="nav-item [--nav-item-color:#ef4444] w-full text-left cursor-pointer font-[inherit] flex items-center"
                             data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'complaints'}
@@ -9548,23 +9789,62 @@ export default function CRMContainer({
                         </SidebarSubmenu>
                       )}
 
-                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('end_customers', effectiveTenantEntitlements, effectiveTenantId) && getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'end_customers', ssrSafePlatformKey).view && (
-                        <SidebarSubmenu key="end_customers_sub" collapsed={isSidebarCollapsed}>
-                          <button
-                            onClick={() => {
-                              if (isSidebarCollapsed) setIsSidebarCollapsed(false);
-                              handleChannelOpsSubTabChange('end_customers');
-                            }}
-                            className="nav-item [--nav-item-color:#16a34a] w-full text-left cursor-pointer font-[inherit] flex items-center"
-                            data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'end_customers'}
-                            title={isSidebarCollapsed ? "End Customer Master" : undefined}
-                          >
-                            <span className="nav-chevron nav-chevron-spacer" aria-hidden="true" />
-                            {renderNavIconBadge(<Truck />, '#16a34a')}
-                            <span>End Customer Master</span>
-                          </button>
-                        </SidebarSubmenu>
-                      )}
+                      {(module.id === 'channel_ops' || module.id === 'channel-operations') && isFeatureEntitled('end_customers', effectiveTenantEntitlements, effectiveTenantId) && (() => {
+                        const canDir = getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'end_customers', ssrSafePlatformKey).view || getSubItemPermissions(moduleAccess, userRole, 'party', 'end_customers', ssrSafePlatformKey).view;
+                        const canApp = getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'end_customer_approvals', ssrSafePlatformKey).view;
+                        const canLinks = getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'end_customer_party_links', ssrSafePlatformKey).view;
+                        const canTracker = getSubItemPermissions(moduleAccess, userRole, 'channel_ops', 'end_customer_daily_tracker', ssrSafePlatformKey).view;
+                        const ecItems = [
+                          canDir && { key: 'directory', label: '🚜 Registered End Customers' },
+                          canApp && { key: 'approvals', label: '✅ Pending Party Approvals' },
+                          canLinks && { key: 'links', label: '🔗 Party Sale Links' },
+                          canTracker && { key: 'tracker', label: '📊 Daily Party Tracker' }
+                        ].filter(Boolean);
+                        if (ecItems.length === 0) return null;
+                        return (
+                          <SidebarSubmenu key="end_customers_sub" collapsed={isSidebarCollapsed}>
+                            <button
+                              onClick={() => {
+                                if (mobileDrawer) return setEndCustomerMenuExpanded(open => !open);
+                                const isOnEndCustomer = (activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'end_customers';
+                                if (isSidebarCollapsed) {
+                                  setIsSidebarCollapsed(false);
+                                  setEndCustomerMenuExpanded(true);
+                                  if (!isOnEndCustomer) handleEndCustomerSectionSelect(ecItems[0].key);
+                                } else {
+                                  const nextExpanded = !endCustomerMenuExpanded;
+                                  setEndCustomerMenuExpanded(nextExpanded);
+                                  if (!isOnEndCustomer) handleEndCustomerSectionSelect(ecItems[0].key);
+                                }
+                              }}
+                              className="nav-item [--nav-item-color:#16a34a] w-full text-left cursor-pointer font-[inherit] flex items-center"
+                              data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'end_customers'}
+                              data-expanded={endCustomerMenuExpanded ? 'true' : undefined}
+                              title={isSidebarCollapsed ? "End Customer Master" : undefined}
+                            >
+                              <span className="nav-chevron">
+                                {endCustomerMenuExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                              </span>
+                              {renderNavIconBadge(<Truck />, '#16a34a')}
+                              <span>End Customer Master</span>
+                            </button>
+                            <div className={`submenu-list [--nav-item-color:#16a34a] ${endCustomerMenuExpanded ? 'expanded' : ''}`}>
+                              <div className="submenu-inner">
+                                {ecItems.map(item => (
+                                  <button
+                                    key={item.key}
+                                    onClick={() => handleEndCustomerSectionSelect(item.key)}
+                                    className="submenu-item"
+                                    data-active={(activeTab === 'channel_ops' || activeTab === 'channel-operations') && channelOpsSubTab === 'end_customers' && endCustomerSection === item.key}
+                                  >
+                                    {item.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </SidebarSubmenu>
+                        );
+                      })()}
                         </React.Fragment>
                       );
                     })}
@@ -9580,7 +9860,7 @@ export default function CRMContainer({
               <button
                 onClick={() => {
                   toggleCategory('User Management');
-                  if (activeTab !== 'user_management_new') {
+                  if (!mobileDrawer && activeTab !== 'user_management_new') {
                     handleTabChange('user_management_new');
                   }
                 }}
@@ -9608,6 +9888,7 @@ export default function CRMContainer({
                           } else {
                             setUserManageMenuExpanded(!userManageMenuExpanded);
                           }
+                          if (mobileDrawer) return;
                           if (activeTab !== 'user_management_new') {
                             handleTabChange('user_management_new');
                           }
@@ -9684,6 +9965,7 @@ export default function CRMContainer({
                           } else {
                             setUserAuditMenuExpanded(!userAuditMenuExpanded);
                           }
+                          if (mobileDrawer) return;
                           if (activeTab !== 'user_management_new') {
                             handleTabChange('user_management_new');
                           }
@@ -9746,7 +10028,7 @@ export default function CRMContainer({
               <button
                 onClick={() => {
                   toggleCategory('Workflow Builder');
-                  if (activeTab !== 'workplace') {
+                  if (!mobileDrawer && activeTab !== 'workplace') {
                     handleTabChange('workplace');
                   }
                 }}
@@ -9824,7 +10106,7 @@ export default function CRMContainer({
                             } else {
                               setWaOfficialMenuExpanded(!waOfficialMenuExpanded);
                             }
-                            if (activeTab !== 'whatsapp_official') {
+                            if (!mobileDrawer && activeTab !== 'whatsapp_official') {
                               handleTabChange('whatsapp_official');
                             }
                           }}
@@ -9979,7 +10261,7 @@ export default function CRMContainer({
                             } else {
                               setEmailConfigMenuExpanded(!emailConfigMenuExpanded);
                             }
-                            if (activeTab !== 'email_config') {
+                            if (!mobileDrawer && activeTab !== 'email_config') {
                               handleTabChange('email_config');
                             }
                           }}
@@ -10240,7 +10522,7 @@ export default function CRMContainer({
               </div>
             </div>
           )}
-        </nav>
+        </nav>)}
       </aside>
 
       {/* Main Content Area */}
@@ -10259,9 +10541,15 @@ export default function CRMContainer({
             />
           )}
           <div className={shellStyles.leading}>
-            <button type="button" className="mobile-menu-toggle" aria-label="Open navigation" onClick={() => setIsSidebarOpen(true)}>
-              <Menu size={22} />
-            </button>
+            {mobileBar ? canShowSidebarModule('home', true) && (
+              <button type="button" className="mobile-menu-toggle" aria-label="Home" onClick={() => handleTabChange('home')}>
+                <Home size={21} />
+              </button>
+            ) : (
+              <button type="button" className="mobile-menu-toggle" aria-label="Open navigation" aria-expanded={isSidebarOpen} onClick={openDrawer}>
+                <Menu size={22} />
+              </button>
+            )}
 
             <ShellHeading key={activeTab} {...heading} mounted={isMounted && visitedTabs.has(activeTab)} />
 
@@ -11741,6 +12029,7 @@ export default function CRMContainer({
             />
 
             {/* Live Session Inactivity Expiry Countdown & Mouse Tracker (Desktop) */}
+            {!isThemePreview && <InspectGuard isMasterAdmin={isMasterAdmin} />}
             {!isThemePreview && (
               <div className={`desktop-only ${shellStyles.session}`}>
                 <SessionExpiryTracker 
@@ -11834,7 +12123,7 @@ export default function CRMContainer({
 
               {/* Profile Dropdown Menu */}
               {showProfileMenu && (
-                <div className="absolute top-[calc(100%+8px)] right-0 w-[280px] max-w-[calc(100vw-20px)] bg-surface/95 backdrop-blur-lg border border-solid border-line rounded-[14px] shadow-xl z-[var(--z-modal,10000)] overflow-hidden">
+                <div className={`${shellStyles.profileMenu} absolute top-[calc(100%+8px)] right-0 w-[280px] max-w-[calc(100vw-20px)] bg-surface/95 backdrop-blur-lg border border-solid border-line rounded-[14px] shadow-xl z-[var(--z-modal,10000)] overflow-hidden`}>
                   {/* Avatar Upload Card */}
                   <div className="py-5 px-4 border-0 border-b border-solid border-line bg-canvas flex flex-col items-center text-center">
                     <div className="relative w-16 h-16 mb-3">
@@ -11921,6 +12210,30 @@ export default function CRMContainer({
                         <span className="font-semibold text-ink">{userCompany}</span>
                       </div>
                     )}
+
+                    {!isThemePreview && (
+                      <div className={shellStyles.positionPicker} role="group" aria-label="Navigation Position">
+                        <span>{navigation.mobile ? 'Mobile Navigation Position' : 'Navigation Position'}</span>
+                        {NAVIGATION_POSITIONS.map(position => (
+                          <button
+                            key={position}
+                            type="button"
+                            data-position={position}
+                            aria-pressed={navigation.position === position}
+                            onClick={() => {
+                              navigation.select(position);
+                              setShowProfileMenu(false);
+                              profileMenuRef.current?.querySelector('button')?.focus();
+                            }}
+                          >
+                            <PanelLeft size={19} aria-hidden="true" />
+                            {position[0].toUpperCase() + position.slice(1)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {!isThemePreview && <DesktopZoomControl variant="profile" />}
 
                     {/* Mobile Quick Theme Switcher */}
                     <div className="mobile-only py-2 px-4 flex flex-col gap-1.5 border-0 border-t border-solid border-line">
@@ -12870,6 +13183,8 @@ export default function CRMContainer({
                     initialComplaintStage={complaintStageFilter}
                     onPipelineStageChange={setOrderPipelineStage}
                     onComplaintStageChange={setComplaintStageFilter}
+                    activeEndCustomerSection={endCustomerSection}
+                    onEndCustomerSectionChange={handleEndCustomerSectionSelect}
                     userRole={userRole}
                     moduleAccess={moduleAccess}
                     userCompany={userCompany}

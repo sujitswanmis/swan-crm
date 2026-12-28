@@ -457,12 +457,12 @@ export async function getTenantSubscription(tenantId = DEFAULT_TENANT_ID) {
       subscription: null
     };
     const { daysRemaining, isExpired, isExpiringSoon } = getIstDaysSummary(sub.valid_until);
-    let blocked=sub.plan_name==='PAYMENT_PENDING';
-    if(['SUSPENDED','CANCELLED'].includes(sub.status)){
-      const {data:override}=await admin.from('saas_subscription_changes').select('request_id')
-        .eq('tenant_id',target).contains('change_set',{kind:'lifecycle_override',status:sub.status}).limit(1).maybeSingle();
-      blocked=Boolean(override);
-    }
+    const tenantStatus = String(tenantRow?.status || '').toUpperCase();
+    const subStatus = String(sub.status || '').toUpperCase();
+    const isSuspended =
+      ['SUSPENDED', 'ARCHIVED', 'CANCELLED'].includes(tenantStatus) ||
+      ['SUSPENDED', 'CANCELLED'].includes(subStatus);
+    const blocked = sub.plan_name === 'PAYMENT_PENDING' || isSuspended;
     const days = daysRemaining ?? 0;
     return {
       success: true,
@@ -470,12 +470,14 @@ export async function getTenantSubscription(tenantId = DEFAULT_TENANT_ID) {
         ...sub,
         tenant_name: tenantRow?.name ?? null,
         tenant_code: tenantRow?.tenant_code ?? null,
+        tenant_status: tenantStatus || null,
+        is_suspended: isSuspended,
         days_remaining: days,
         is_expired: isExpired || blocked,
         is_expiring_soon: !blocked && isExpiringSoon,
         is_master_hq: false,
         never_expires: false,
-        status: isExpired ? 'EXPIRED' : isExpiringSoon && sub.status === 'ACTIVE' ? 'EXPIRING_SOON' : sub.status
+        status: isSuspended ? 'SUSPENDED' : isExpired ? 'EXPIRED' : isExpiringSoon && sub.status === 'ACTIVE' ? 'EXPIRING_SOON' : sub.status
       }
     };
   } catch (err) {
@@ -2051,8 +2053,13 @@ export async function updateTenantValidityAndStatus({
     const admin = getAdminClient();
     await requireSaasMaster(admin);
     if (!SAAS_UUID.test(String(tenantId))) throw new Error('Invalid workspace.');
-    const normalized = status === 'FREE TRIAL' ? 'TRIAL' : status;
+    const rawStatus = String(status || 'ACTIVE').trim().toUpperCase();
+    const normalized = rawStatus === 'FREE TRIAL' ? 'TRIAL' : rawStatus === 'EXPIRING_SOON' ? 'ACTIVE' : rawStatus;
     if (!['ACTIVE', 'TRIAL', 'DRAFT', 'EXPIRED', 'SUSPENDED', 'GRACE_PERIOD', 'READ_ONLY'].includes(normalized)) throw new Error('Invalid status.');
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    if (normalized === 'EXPIRED' && String(validUntil || '').slice(0, 10) > todayIst) {
+      throw new Error('Cannot save status EXPIRED with a future expiry date. Choose ACTIVE, TRIAL, or SUSPENDED.');
+    }
     if (billingCycle && !SAAS_CYCLE_MONTHS[billingCycle] && !/^TRIAL_[0-9]+D$/.test(billingCycle)) throw new Error('Invalid billing cycle.');
     const expiry = saasEndOfDay(validUntil).toISOString();
     const {

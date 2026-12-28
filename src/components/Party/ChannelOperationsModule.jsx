@@ -88,6 +88,8 @@ export default function ChannelOperationsModule({
   initialComplaintStage = 'ALL',
   onPipelineStageChange,
   onComplaintStageChange,
+  activeEndCustomerSection = 'directory',
+  onEndCustomerSectionChange = null,
   userRole,
   moduleAccess,
   userCompany,
@@ -109,7 +111,16 @@ export default function ChannelOperationsModule({
   }, [branchAccess, userCompany, moduleAccess, userRole, effectiveTenantId]);
 
   const visibleTabs = useMemo(() => {
-    return filterVisibleSubTabs(moduleAccess, userRole, 'channel_ops', OPERATIONS_TABS);
+    const base = filterVisibleSubTabs(moduleAccess, userRole, 'channel_ops', OPERATIONS_TABS);
+    if (!base.some(t => t.id === 'end_customers')) {
+      const hasAnyEcPerm =
+        ['end_customers', 'end_customer_approvals', 'end_customer_party_links', 'end_customer_daily_tracker']
+          .some(subId => getSubItemPermissions(moduleAccess, userRole, 'channel_ops', subId).view) ||
+        getSubItemPermissions(moduleAccess, userRole, 'party', 'end_customers').view;
+      const ecTab = OPERATIONS_TABS.find(t => t.id === 'end_customers');
+      if (hasAnyEcPerm && ecTab) return [...base, ecTab];
+    }
+    return base;
   }, [moduleAccess, userRole]);
   const orderFollowupTabs = useMemo(
     () => visibleTabs.filter(t => ORDER_FOLLOWUP_TAB_IDS.has(t.id)),
@@ -171,6 +182,7 @@ export default function ChannelOperationsModule({
   const [loadError, setLoadError] = useState('');
   const [monthlyHeaderTarget, setMonthlyHeaderTarget] = useState(null);
   const [monthlySyncTick, setMonthlySyncTick] = useState(0);
+  const [pendingComplaintCustomer, setPendingComplaintCustomer] = useState(null);
 
   // Only the selected tab is fetched. Cached rows remain visible during revalidation.
   const loadOperationsData = useCallback(async (force = true) => {
@@ -409,6 +421,8 @@ export default function ChannelOperationsModule({
           userRole={userRole}
           initialStageFilter={initialComplaintStage}
           onStageFilterChange={onComplaintStageChange}
+          prefillEndCustomer={pendingComplaintCustomer}
+          onPrefillConsumed={() => setPendingComplaintCustomer(null)}
         />
       )}
 
@@ -418,7 +432,13 @@ export default function ChannelOperationsModule({
           userCompany={userCompany}
           userRole={userRole}
           userName={userName}
+          moduleAccess={moduleAccess}
+          branchAccess={effectiveBranchAccess}
+          adminCompanyFilter={adminCompanyFilter}
+          activeSectionProp={activeEndCustomerSection}
+          onSectionChange={onEndCustomerSectionChange}
           onNavigateToComplaints={(cust) => {
+            setPendingComplaintCustomer(cust || null);
             setActiveTab('complaints');
             if (onSubTabChange) onSubTabChange('complaints');
           }}

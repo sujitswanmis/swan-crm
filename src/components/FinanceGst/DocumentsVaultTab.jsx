@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import MobileTableView from '@/components/common/MobileTableView';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { FolderOpen, Upload, ExternalLink, FileText, Search } from 'lucide-react';
 import { formatISTDate } from '@/lib/financeGst';
 import { uploadFinanceAttachment, getFinanceAttachmentSignedUrl } from '@/app/actions/financeGst';
@@ -156,28 +157,30 @@ export default function DocumentsVaultTab({
         </form>
       )}
 
-      {/* Search & Filter */}
-      <div className="flex flex-wrap gap-2.5 items-center">
-        <div className="relative w-full sm:w-auto min-w-0 sm:flex-[1_1_240px] sm:max-w-[360px]">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-          <input
-            placeholder="Search bill, receipt, filename..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="crm-saas-input w-full box-border border border-solid border-line-strong py-2 pr-3 pl-9 text-[13px]"
-          />
-        </div>
-        <select
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="crm-saas-input border border-solid border-line-strong px-3 py-2 text-[13px] w-full sm:w-auto min-w-0"
-        >
-          <option value="ALL">All Categories ({attachments.length})</option>
-          {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>{c.label}</option>
-          ))}
-        </select>
-      </div>
+      {/* Global Universal Search & Filter Bar */}
+      <UniversalFilterBar
+        className="mb-0"
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search bill, receipt, filename..."
+        searchAriaLabel="Search finance documents"
+        filterSheetTitle="Document Category Filter"
+        activeFilterCount={categoryFilter !== 'ALL' ? 1 : 0}
+        onReset={() => { setSearch(''); setCategoryFilter('ALL'); }}
+        filters={
+          <select
+            aria-label="Document category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className={UFB_SELECT_CLASS}
+          >
+            <option value="ALL">All Categories ({attachments.length})</option>
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>{c.label}</option>
+            ))}
+          </select>
+        }
+      />
 
       {/* Vault List */}
       <div className="crm-saas-card overflow-x-auto">

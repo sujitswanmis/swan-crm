@@ -6,7 +6,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Download, History, Users, X } from 'lucide-react';
 import { formatEmployeeDisplay, formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
 import { getSingleAssetCustodyHistory } from '@/app/actions/complianceAssets';
-import { exportAssetCustodyExcel } from './ComplianceAssetsExcelExport';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
@@ -131,7 +130,10 @@ export default function AssetCustodyHistoryModal({
             {canExport && logs.length > 0 && (
               <button
                 type="button"
-                onClick={() => exportAssetCustodyExcel({ assets: [asset], custodyLogs: logs })}
+                onClick={async () => {
+                  const { exportAssetCustodyExcel } = await import('./ComplianceAssetsExcelExport');
+                  await exportAssetCustodyExcel({ assets: [asset], custodyLogs: logs });
+                }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
               >
                 <Download size={13} /> Export Excel

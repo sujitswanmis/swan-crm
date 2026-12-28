@@ -1,11 +1,22 @@
 // Official-only cache. No auth tokens, media URLs or provider credentials.
+import {
+  encryptLocalRecord,
+  decryptLocalRecord,
+  encryptLocalRecordsBatch,
+  decryptLocalRecordsBatch,
+} from './localDbCrypto.js';
+
+const DB_NAME = 'spc_wa_official_operations';
+const RECORD_KEEP_KEYS = ['scope', 'key', 'updated_at'];
+const SNAPSHOT_KEEP_KEYS = ['savedAt', 'syncedAt', 'updatedAt'];
+
 let opening;
 const memory = new Map();
 const prefix = 'wa.official.v1/';
 function database() {
   if (typeof indexedDB === 'undefined') return Promise.reject(Error('Storage unavailable'));
   if (!opening) opening = new Promise((resolve,reject) => {
-    const req = indexedDB.open('spc_wa_official_operations',1);
+    const req = indexedDB.open(DB_NAME,1);
     req.onupgradeneeded = () => {
       req.result.createObjectStore('records',{keyPath:['scope','key']}).createIndex('scope','scope');
       req.result.createObjectStore('snapshots');
@@ -37,23 +48,33 @@ export async function readSnapshot(scope) {
   if (!scope) return null;
   try {
     const db = await database();
-    return await new Promise((resolve,reject) => {
+    const raw = await new Promise((resolve,reject) => {
       const tx = db.transaction(['records','snapshots']);
       const meta = tx.objectStore('snapshots').get(scope);
       const records = tx.objectStore('records').index('scope').getAll(scope);
-      tx.oncomplete = () => resolve(meta.result ? {...meta.result,rows:records.result.map(r=>r.value)} : null);
+      tx.oncomplete = () => resolve(meta.result ? { rawMeta: meta.result, rawRecords: records.result || [] } : null);
       tx.onerror = tx.onabort = reject;
     });
+    if (!raw) return null;
+    const decryptedMeta = await decryptLocalRecord(raw.rawMeta, DB_NAME);
+    if (!decryptedMeta) return null;
+    const decryptedRecords = await decryptLocalRecordsBatch(raw.rawRecords, DB_NAME);
+    return { ...decryptedMeta, rows: decryptedRecords.map(r => r.value) };
   } catch { return null; }
 }
 
 export async function writeSnapshot(scope,meta,rows,replace = false) {
   if (!scope) return;
   try {
+    const rowRecords = rows.map(row => ({ scope, key: row.key, value: row }));
+    const encryptedMeta = await encryptLocalRecord(meta, SNAPSHOT_KEEP_KEYS, DB_NAME);
+    if (meta !== null && meta !== undefined && !encryptedMeta) return;
+    const encryptedRows = await encryptLocalRecordsBatch(rowRecords, RECORD_KEEP_KEYS, DB_NAME);
+    if (rowRecords.length > 0 && encryptedRows.length !== rowRecords.length) return;
     const db = await database();
     await new Promise((resolve,reject) => {
       const tx = db.transaction(['records','snapshots'],'readwrite');
-      tx.objectStore('snapshots').put(meta,scope);
+      tx.objectStore('snapshots').put(encryptedMeta,scope);
       const store = tx.objectStore('records');
       if (replace) {
         const idx = store.index('scope');
@@ -64,11 +85,11 @@ export async function writeSnapshot(scope,meta,rows,replace = false) {
             store.delete(cursor.primaryKey);
             cursor.continue();
           } else {
-            for (const row of rows) store.put({scope,key:row.key,value:row});
+            for (const record of encryptedRows) store.put(record);
           }
         };
       } else {
-        for (const row of rows) store.put({scope,key:row.key,value:row});
+        for (const record of encryptedRows) store.put(record);
       }
       tx.oncomplete = resolve;
       tx.onerror = tx.onabort = reject;
@@ -94,16 +115,25 @@ export function mergeRecords(previous = [], incoming = [], activeIds = null, sor
 export async function applyDeltaSnapshot(scope, meta, deltaRows = [], activeIds = null) {
   if (!scope) return;
   try {
+    const rowRecords = deltaRows
+      .map(row => {
+        const key = String(row?.id ?? row?.key ?? '');
+        return key ? { scope, key, value: row } : null;
+      })
+      .filter(Boolean);
+    const encryptedMeta = await encryptLocalRecord(meta, SNAPSHOT_KEEP_KEYS, DB_NAME);
+    if (meta !== null && meta !== undefined && !encryptedMeta) return;
+    const encryptedRows = await encryptLocalRecordsBatch(rowRecords, RECORD_KEEP_KEYS, DB_NAME);
+    if (rowRecords.length > 0 && encryptedRows.length !== rowRecords.length) return;
     const db = await database();
     const active = Array.isArray(activeIds) ? new Set(activeIds.map(String)) : null;
     await new Promise((resolve, reject) => {
       const tx = db.transaction(['records', 'snapshots'], 'readwrite');
-      tx.objectStore('snapshots').put(meta, scope);
+      tx.objectStore('snapshots').put(encryptedMeta, scope);
       const store = tx.objectStore('records');
       const writeRows = () => {
-        for (const row of deltaRows) {
-          const key = String(row?.id ?? row?.key ?? '');
-          if (key) store.put({ scope, key, value: row });
+        for (const record of encryptedRows) {
+          store.put(record);
         }
       };
       if (active) {

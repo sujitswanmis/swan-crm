@@ -5,6 +5,7 @@ import { Clock, ShieldAlert, Activity, CheckCircle2, RefreshCw, AlertTriangle, U
 import { createClient } from '@/utils/supabase/client';
 import { getSessionSecuritySettings, recordUserActivityHeartbeat, startEmployeeBreak, endEmployeeBreak, getCurrentEmployeeStatus } from '@/app/actions/sessionSettings';
 import { getClientDeviceSignature } from '@/utils/deviceSessionId';
+import { lockLocalDbCrypto } from '@/utils/localDbCrypto';
 
 const SESSION_SETTINGS_CACHE_KEY = 'crm_session_security_settings';
 
@@ -459,6 +460,8 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
   // 6. Handle Auto Logout
   const handleAutoLogout = async () => {
     try {
+      lockLocalDbCrypto();
+      try { sessionStorage.clear(); } catch (e) {}
       const supabase = createClient();
       try {
         const { logAuditAction } = await import('@/app/actions/audit');

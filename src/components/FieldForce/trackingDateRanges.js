@@ -1,4 +1,6 @@
 // Field Force-only range orchestration. Daily GPS analysis remains in getEmployee360Route.
+import { decryptLocalRecord, encryptLocalRecord } from '../../utils/localDbCrypto.js';
+
 const DAY_MS = 86400000;
 const IST_DAYS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const TRACKING_RANGE_PRESETS = [
@@ -90,22 +92,26 @@ function openTrackingCache() {
 async function readStoredDay(key) {
   const db = await openTrackingCache();
   if (!db) return null;
-  return new Promise(resolve => {
+  const raw = await new Promise(resolve => {
     try {
       const request = db.transaction('days', 'readonly').objectStore('days').get(key);
       request.onsuccess = () => resolve(request.result || null);
       request.onerror = () => resolve(null);
     } catch { resolve(null); }
   });
+  if (!raw) return null;
+  return decryptLocalRecord(raw, 'crm_field_tracking_ranges_v1');
 }
 
 function storeDay(record) {
   // Persistence is secondary; a blocked IndexedDB request never blocks route playback.
-  void openTrackingCache().then(db => {
+  void openTrackingCache().then(async db => {
     if (!db) return;
     try {
       const { rawPolyline: _raw, ...compact } = record.data;
-      db.transaction('days', 'readwrite').objectStore('days').put({ ...record, data: compact });
+      const encrypted = await encryptLocalRecord({ ...record, data: compact }, ['key', 'at'], 'crm_field_tracking_ranges_v1');
+      if (!encrypted) return;
+      db.transaction('days', 'readwrite').objectStore('days').put(encrypted);
     } catch { /* optional cache */ }
   }).catch(() => {});
 }

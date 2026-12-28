@@ -1,5 +1,12 @@
 'use client';
 
+import {
+  encryptLocalValue,
+  decryptLocalValue,
+  readSessionFastCache,
+  writeSessionFastCache,
+} from './localDbCrypto.js';
+
 const DB_NAME = 'crm-call-contacts-v1';
 const STORE = 'private-pages';
 const memory = new Map();
@@ -18,19 +25,21 @@ function openDirectoryDb() {
 
 export function getFastContactsPage(key) {
   if (memory.has(key)) return memory.get(key);
-  try { return JSON.parse(localStorage.getItem(keyPrefix + key) || 'null'); }
+  try { return JSON.parse(readSessionFastCache(keyPrefix + key) || 'null'); }
   catch { return null; }
 }
 
 export async function getContactsPage(key) {
   const db = await openDirectoryDb();
   if (!db) return null;
-  return new Promise(resolve => {
+  const raw = await new Promise(resolve => {
     const tx = db.transaction(STORE, 'readonly');
     const request = tx.objectStore(STORE).get(key);
     tx.oncomplete = () => { db.close(); resolve(request.result || null); };
     tx.onerror = tx.onabort = () => { db.close(); resolve(null); };
   });
+  if (raw === null || raw === undefined) return null;
+  return (await decryptLocalValue(raw, DB_NAME)) || null;
 }
 
 export async function cacheContactsPage(key, data) {
@@ -46,12 +55,14 @@ export async function cacheContactsPage(key, data) {
   };
   memory.set(key, snapshot);
   if (memory.size > 24) memory.delete(memory.keys().next().value);
-  try { localStorage.setItem(keyPrefix + key, JSON.stringify(snapshot)); } catch { /* Storage quota may be unavailable. */ }
+  try { writeSessionFastCache(keyPrefix + key, JSON.stringify(snapshot)); } catch { /* Storage quota may be unavailable. */ }
+  const encrypted = await encryptLocalValue(snapshot, DB_NAME);
+  if (!encrypted) return;
   const db = await openDirectoryDb();
   if (!db) return;
   await new Promise(resolve => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(snapshot, key);
+    tx.objectStore(STORE).put(encrypted, key);
     tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); resolve(); };
   });
 }

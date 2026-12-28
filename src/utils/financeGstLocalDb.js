@@ -6,11 +6,13 @@
  */
 
 import { DOC_TYPE_META, round2 } from '@/lib/financeGst';
+import { decryptLocalRecord, encryptLocalRecord } from './localDbCrypto.js';
 
 const DB_NAME = 'supuja_finance_gst_localdb_v1';
 const DB_VERSION = 1;
 const STORE_SNAPSHOTS = 'workspace_snapshots';
 const META_LS_PREFIX = 'spc_finance_gst_meta_v1_';
+const FINANCE_KEEP_KEYS = ['scopeKey', 'tenantId', 'serverSyncedAt', 'savedAt'];
 
 let cachedDb = null;
 let openPromise = null;
@@ -68,7 +70,7 @@ export async function readFinanceLocalSnapshot(tenantId = 'default') {
   const db = await openFinanceLocalDb();
   if (!db) return null;
 
-  return new Promise((resolve) => {
+  const raw = await new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SNAPSHOTS, 'readonly');
       const req = tx.objectStore(STORE_SNAPSHOTS).get(scopeKey);
@@ -78,6 +80,8 @@ export async function readFinanceLocalSnapshot(tenantId = 'default') {
       resolve(null);
     }
   });
+  if (!raw) return null;
+  return (await decryptLocalRecord(raw, DB_NAME)) || null;
 }
 
 export async function saveFinanceLocalSnapshot(tenantId = 'default', workspaceData = {}, serverSyncedAt = null) {
@@ -96,6 +100,9 @@ export async function saveFinanceLocalSnapshot(tenantId = 'default', workspaceDa
     },
   };
 
+  const encrypted = await encryptLocalRecord(record, FINANCE_KEEP_KEYS, DB_NAME);
+  if (!encrypted) return false;
+
   try {
     localStorage.setItem(
       `${META_LS_PREFIX}${scopeKey}`,
@@ -109,7 +116,7 @@ export async function saveFinanceLocalSnapshot(tenantId = 'default', workspaceDa
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SNAPSHOTS, 'readwrite');
-      tx.objectStore(STORE_SNAPSHOTS).put(record);
+      tx.objectStore(STORE_SNAPSHOTS).put(encrypted);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
     } catch {

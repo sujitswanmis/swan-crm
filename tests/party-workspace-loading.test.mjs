@@ -152,6 +152,16 @@ test('storage disabled still permits network reads and in-memory invalidation', 
 function loadActions(filename, dependencies, fixedTime = null) {
   const source = fs.readFileSync(new URL(filename, import.meta.url), 'utf8')
     .replace(/^import[\s\S]*?;\r?\n/gm, '').replace(/^export /gm, '');
+  if (!filename.includes('partyMaster.js')) {
+    dependencies = { ...dependencies,
+      resolveDbTenantUuid: async id => id,
+      requireAuthenticatedUser: async () => ({ tenantId }),
+      resolveScopedTenantId(actor, requested) {
+        assert.equal(requested, actor.tenantId);
+        return actor.tenantId;
+      }
+    };
+  }
   const names = Object.keys(dependencies);
   const Clock = fixedTime ? class extends Date {
     constructor(...args) { super(...(args.length ? args : [fixedTime])); }
@@ -331,7 +341,12 @@ function componentHarness(filename, modules) {
     clearTimeout: id => timers.delete(id), setInterval: () => 0, clearInterval: noop,
     require(name) {
       if (name === 'react') return hooks;
+      if (name === '@/utils/branchAccess') return require('../src/utils/branchAccess.js');
+      if (name.includes('CRMDesignSystem')) return { useCRMPageSize: () => hooks.useState(25), crmStyles: {} };
       if (modules[name]) return modules[name];
+      if (name.includes('tenantBranches')) return { getTenantBranches: async () => [] };
+      if (name.includes('notificationDeepLink')) return { subscribeModuleDeepLink: () => noop };
+      if (name.includes('partyContactUtils')) return require('../src/components/Party/partyContactUtils.js');
       if (name.includes('permissionUtils')) return { filterVisibleSubTabs: (_access, _role, _mod, tabs) => tabs, getSubItemPermissions: () => ({ view: true, edit: true, create: true }) };
       if (name.includes('tableColumnResize')) return { __esModule: true, default: resize, useTableColumnResize: resize, ColumnResizer: noop };
       if (name.includes('MobileTableView')) return { __esModule: true, default: noop, useTableViewPreference: () => ['table', noop], TableViewToggle: noop };
@@ -383,9 +398,9 @@ function componentHarness(filename, modules) {
 test('real Channel module displays cached rows while revalidating and loads only the selected tab', async () => {
   browser();
   const cache = await cacheModule();
-  const props = { tenantId, userCompany: context.company, userId: context.userId, userRole: context.userRole, initialSubTab: 'order_followup' };
+  const props = { tenantId, userCompany: context.company, userId: context.userId, userRole: context.userRole, branchAccess: { scope: 'ALL' }, initialSubTab: 'order_followup' };
   const scope = cache.createPartyWorkspaceScope(context);
-  await cache.fetchPartyWorkspaceResource(scope, 'channel:order_followup', async () => [{ party_id: 'saved' }]);
+  await cache.fetchPartyWorkspaceResource(scope, 'channel:order_followup', async () => [{ party_id: 'saved', our_company: 'NSMLR' }]);
   const calls = [];
   let release;
   const ui = componentHarness('../src/components/Party/ChannelOperationsModule.jsx', {
@@ -400,7 +415,7 @@ test('real Channel module displays cached rows while revalidating and loads only
   assert.equal(child().props.queue[0].party_id, 'saved');
   assert.equal(child().props.loading, false);
   assert.deepEqual(calls, ['order_followup']);
-  release({ success: true, data: [{ party_id: 'latest' }] });
+  release({ success: true, data: [{ party_id: 'latest', our_company: 'NSMLR' }] });
   await ui.flush();
   assert.equal(child().props.queue[0].party_id, 'latest');
   await ui.update({ ...props, activeSubTab: 'frequency_rules' });
@@ -418,11 +433,11 @@ test('real Party module renders the list before supporting requests complete', a
     '@/utils/partyWorkspaceCache': cache,
     '@/app/actions/partyWorkspaceData': { getPartyWorkspaceData: async (_tenant, section = 'parties') => {
       calls.push(section);
-      if (section === 'parties') return { success: true, data: [{ id: 'p1', firm_name: 'Loaded Partner' }] };
+      if (section === 'parties') return { success: true, data: [{ id: 'p1', firm_name: 'Loaded Partner', our_company: 'NSMLR' }] };
       return new Promise(() => {});
     } }
   });
-  await ui.update({ tenantId, userCompany: context.company, userEmail: 'caller@example.com', userRole: context.userRole });
+  await ui.update({ tenantId, userCompany: context.company, userEmail: 'caller@example.com', userRole: context.userRole, branchAccess: { scope: 'ALL' } });
   const dashboard = ui.find(node => node.type === ui.component('./PartyMasterDashboard'))[0];
   assert.equal(dashboard.props.parties[0].firm_name, 'Loaded Partner');
   assert.equal(calls[0], 'parties');

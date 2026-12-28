@@ -3,25 +3,37 @@
 import { createClient } from './supabase/client';
 import { enqueueOfflineAction, syncPendingQueue } from './offlineSync';
 import { changeTenantCenter } from '@/app/actions/saasTenantCenter';
+import { encryptLocalValue, decryptLocalValue } from './localDbCrypto.js';
 
+const DB_NAME = 'spc-subscriptions';
 const entity = 'saas_tenant_change';
 export const centerEvent = 'spc:subscription:update';
 const key = ({tenantId,actor}, suffix) => ['subscription',tenantId,actor,suffix].join(':');
 
-function store(id, value) {
-  return new Promise((resolve,reject)=>{
-    const open = indexedDB.open('spc-subscriptions',1);
+async function store(id, value) {
+  let payload;
+  if (value !== undefined) {
+    payload = await encryptLocalValue(value, DB_NAME);
+    if (value !== null && payload === null) return null;
+  }
+  const raw = await new Promise((resolve,reject)=>{
+    const open = indexedDB.open(DB_NAME,1);
     open.onupgradeneeded=()=>open.result.createObjectStore('data');
     open.onerror=()=>reject(open.error);
     open.onsuccess=()=>{
       const db=open.result;
       const tx=db.transaction('data',value===undefined?'readonly':'readwrite');
       const table=tx.objectStore('data');
-      const action=value===undefined?table.get(id):table.put(value,id);
+      const action=value===undefined?table.get(id):table.put(payload,id);
       tx.oncomplete=()=>{db.close();resolve(action.result);};
       tx.onabort=()=>{db.close();reject(tx.error);};
     };
   });
+  if (value === undefined) {
+    if (raw === null || raw === undefined) return raw;
+    return decryptLocalValue(raw, DB_NAME);
+  }
+  return raw;
 }
 
 export async function readLocalCenter(tenantId,master) {

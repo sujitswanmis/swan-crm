@@ -1,5 +1,12 @@
 'use client';
 
+import {
+  encryptLocalRecord,
+  decryptLocalRecord,
+  encryptLocalRecordsBatch,
+  decryptLocalRecordsBatch
+} from './localDbCrypto.js';
+
 const DB_NAME = 'spc_lead_table_meta_local_db';
 const DB_VERSION = 1;
 const STORE_WORK = 'work_sessions';
@@ -131,10 +138,17 @@ export async function loadCachedLeadMeta(tenantId) {
     if (!db) return empty;
 
     const tx = db.transaction([STORE_WORK, STORE_FIELD, STORE_META], 'readonly');
-    const [workRows, fieldRows, meta] = await Promise.all([
+    const [rawWorkRows, rawFieldRows, rawMeta] = await Promise.all([
       readAllByScope(tx.objectStore(STORE_WORK), scope),
       readAllByScope(tx.objectStore(STORE_FIELD), scope),
       readMetaByScope(tx.objectStore(STORE_META), scope)
+    ]);
+
+    // Decrypt outside the IDB transaction (Golden IDB Rule)
+    const [workRows, fieldRows, meta] = await Promise.all([
+      decryptLocalRecordsBatch(rawWorkRows, 'spc_lead_table_meta_local_db'),
+      decryptLocalRecordsBatch(rawFieldRows, 'spc_lead_table_meta_local_db'),
+      decryptLocalRecord(rawMeta, 'spc_lead_table_meta_local_db')
     ]);
 
     const workMap = {};
@@ -167,33 +181,71 @@ async function upsertStoreMap(storeName, metaField, tenantId, map, syncedAt) {
     const entries = Object.entries(map || {});
     if (entries.length === 0 && !syncedAt) return true;
 
+    const rawRecords = [];
+    for (const [leadId, data] of entries) {
+      if (!leadId || !data) continue;
+      rawRecords.push({
+        key: `${scope}::${leadId}`,
+        scope,
+        leadId: String(leadId),
+        data
+      });
+    }
+
+    // Encrypt records BEFORE opening readwrite tx (Golden IDB Rule)
+    const encryptedRecords = rawRecords.length > 0
+      ? await encryptLocalRecordsBatch(
+          rawRecords,
+          ['key', 'scope', 'leadId', 'updatedAt'],
+          'spc_lead_table_meta_local_db'
+        )
+      : [];
+
+    let encryptedMeta = null;
+    if (syncedAt) {
+      const rawExisting = await new Promise((resolve) => {
+        try {
+          const rtx = db.transaction(STORE_META, 'readonly');
+          const req = rtx.objectStore(STORE_META).get(scope);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+          rtx.onabort = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+      const existing = rawExisting
+        ? await decryptLocalRecord(rawExisting, 'spc_lead_table_meta_local_db')
+        : null;
+      const nextMeta = {
+        ...(existing || { scope }),
+        scope,
+        [metaField]: syncedAt,
+        updatedAt: new Date().toISOString()
+      };
+      encryptedMeta = await encryptLocalRecord(
+        nextMeta,
+        ['scope', 'syncedAt', 'updatedAt'],
+        'spc_lead_table_meta_local_db'
+      );
+    }
+
+    if (encryptedRecords.length === 0 && !encryptedMeta) {
+      return false; // Locked — skip writing plaintext
+    }
+
     return await new Promise((resolve) => {
       try {
         const tx = db.transaction([storeName, STORE_META], 'readwrite');
         const store = tx.objectStore(storeName);
         const metaStore = tx.objectStore(STORE_META);
 
-        for (const [leadId, data] of entries) {
-          if (!leadId || !data) continue;
-          store.put({
-            key: `${scope}::${leadId}`,
-            scope,
-            leadId: String(leadId),
-            data
-          });
+        for (const rec of encryptedRecords) {
+          store.put(rec);
         }
 
-        if (syncedAt) {
-          const getReq = metaStore.get(scope);
-          getReq.onsuccess = () => {
-            const existing = getReq.result || { scope };
-            metaStore.put({
-              ...existing,
-              scope,
-              [metaField]: syncedAt,
-              updatedAt: new Date().toISOString()
-            });
-          };
+        if (encryptedMeta) {
+          metaStore.put(encryptedMeta);
         }
 
         tx.oncomplete = () => resolve(true);

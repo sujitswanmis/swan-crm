@@ -159,19 +159,52 @@ export default function AiCallCenterModule({
     }
   };
 
+  const activeSubpage = subpages.find((t) => t.id === currentTab) || subpages[0] || null;
+
   return (
     <div data-spc-module-theme className="w-full min-w-0 min-h-full bg-view-canvas">
-      <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-2.5 md:gap-3">
-        <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0">
-          <div className="p-2 md:p-3 rounded-xl bg-accent text-white shadow-xs shrink-0">
-            <Bot className="w-5 h-5 md:w-7 md:h-7" />
+      {/* Desktop: Single ultra-slim Bar 1 (replaces redundant hero + 9-tab bar) */}
+      <div className="hidden md:flex crm-saas-card px-2.5 py-1.5 mb-2.5 items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {activeSubpage && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/12 text-view-accent border border-solid border-accent/25 text-xs font-semibold whitespace-nowrap">
+              {AI_VOICE_TAB_ICONS[activeSubpage.id]}
+              <span>{activeSubpage.label}</span>
+            </span>
+          )}
+        </div>
+        {onNavigateTab && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigateTab('aiknowledgebase')}
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 text-xs cursor-pointer rounded-lg"
+            >
+              <BookOpen size={13} /> Manage Knowledge Base <ExternalLink size={11} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('aiadmin')}
+              className="crm-saas-btn-secondary border border-solid border-view-border inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 text-xs cursor-pointer rounded-lg"
+            >
+              <Cpu size={13} /> Manage AI Models <ExternalLink size={11} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile: Keep compact hero & horizontal swipeable 9-tab navigation intact */}
+      <div className="md:hidden mb-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="p-2 rounded-xl bg-accent text-white shadow-xs shrink-0">
+            <Bot className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base md:text-2xl font-bold text-view-text m-0 truncate tracking-tight">AI Voice Call Center</h1>
+            <h1 className="text-base font-bold text-view-text m-0 truncate tracking-tight">AI Voice Call Center</h1>
           </div>
         </div>
         {onNavigateTab && (
-          <div className="flex w-full md:w-auto max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2">
+          <div className="flex w-full max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar gap-2">
             <button
               type="button"
               onClick={() => onNavigateTab('aiknowledgebase')}
@@ -191,14 +224,14 @@ export default function AiCallCenterModule({
       </div>
 
       {subpages.length > 0 && (
-        <nav aria-label="AI Voice Call Center" className="mb-3.5 md:mb-5 flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1.5 border-b border-solid border-view-border pb-2.5 md:pb-3">
+        <nav aria-label="AI Voice Call Center" className="md:hidden mb-3.5 flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar gap-1.5 border-b border-solid border-view-border pb-2.5">
           {subpages.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => handleSelectSubTab(t.id)}
               aria-current={currentTab === t.id ? 'page' : undefined}
-              className={`inline-flex shrink-0 whitespace-nowrap min-h-9 md:min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer sm:gap-2 sm:px-3.5 sm:text-sm border border-solid ${
+              className={`inline-flex shrink-0 whitespace-nowrap min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer sm:gap-2 sm:px-3.5 sm:text-sm border border-solid ${
                 currentTab === t.id
                   ? 'bg-accent/12 text-view-accent border-accent/25 shadow-xs'
                   : 'bg-transparent text-view-muted border-transparent hover:bg-view-raised hover:text-view-text'

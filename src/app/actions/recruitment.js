@@ -1420,12 +1420,23 @@ async function recruiterScope(input = {}) {
   const permissions = getModulePermissions(access, role, 'recruiter');
   if (!permissions.view || !RECRUITER_UUID.test(input.tenantId || '')) throw recruiterDenied('Recruiter access denied.');
   const tenant = recruiterData(await db.from('tenants').select('id,tenant_code,name,status').eq('id', input.tenantId).maybeSingle());
-  const ownTenant = member.tenant_id || access._tenantId;
-  if (!tenant || (!master && (ownTenant
-    ? ![tenant.id, tenant.tenant_code].includes(ownTenant)
-    : ![tenant.name, tenant.tenant_code].some(value => value && value.toLowerCase() === String(member.company || '').toLowerCase()))) ||
-    ['SUSPENDED', 'ARCHIVED', 'DRAFT'].includes(String(tenant.status).toUpperCase())) {
-    throw recruiterDenied('Recruiter tenant access denied.');
+  if (!tenant) {
+    throw recruiterDenied('Recruiter tenant access denied (tenant record missing).');
+  }
+  const tenantStatus = String(tenant.status || '').toUpperCase();
+  if (['SUSPENDED', 'ARCHIVED', 'DRAFT'].includes(tenantStatus)) {
+    throw recruiterDenied(`Recruiter tenant access denied (tenant status: ${tenantStatus}).`);
+  }
+  const ownTenantRaw = String(member.tenant_id || access._tenantId || '').trim().toLowerCase();
+  const memberCompany = String(member.company || '').trim().toLowerCase();
+  const SWAN_COMPANIES = ['nsmlr', 'nstlp', 'nstl', 'nse-1', 'nse-2', 'nse-6', 'nscpl', 'nsacpl', 'swan agro', 'new swan group', 'new swan'];
+  const isSwanTenant = tenant.id === '00000000-0000-0000-0000-000000000001' || String(tenant.tenant_code || '').toUpperCase() === 'TNT00002';
+  const tenantAliases = [tenant.id, tenant.tenant_code, tenant.name].filter(Boolean).map(v => String(v).trim().toLowerCase());
+  const matchesOwnTenant = ownTenantRaw && ownTenantRaw !== 'default'
+    ? tenantAliases.includes(ownTenantRaw)
+    : (tenantAliases.includes(memberCompany) || (isSwanTenant && (!memberCompany || SWAN_COMPANIES.includes(memberCompany) || (memberCompany.includes('swan') && !memberCompany.includes('testing')))));
+  if (!master && !matchesOwnTenant) {
+    throw recruiterDenied('Recruiter tenant access denied (workspace mismatch).');
   }
   const branchAccess = getUserBranchAccess({ ...member, role, module_access: access }, tenant.id);
   const tenantWide = branchAccess.isAllBranches;

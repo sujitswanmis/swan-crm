@@ -1473,6 +1473,7 @@ export async function triggerWhatsappAutomationForModule({
   leadId = null,
   entityId = null,
   recipientPhones = [],
+  recipientPhoneMap = null,
   templateParams = [],
   recipientName = 'Partner'
 }) {
@@ -1507,7 +1508,16 @@ export async function triggerWhatsappAutomationForModule({
     }
 
     const rule = matchingRules.find(r => r.company && r.company !== 'All') || matchingRules[0];
-    const phones = Array.from(new Set((recipientPhones || []).filter(p => p && String(p).trim() !== '' && String(p).trim().toUpperCase() !== 'N/A')));
+    const parsedRule = parseAutomationStageServer(rule.stage_name);
+    const mappedPhones =
+      recipientPhoneMap &&
+      typeof recipientPhoneMap === 'object' &&
+      parsedRule.recipientId &&
+      Array.isArray(recipientPhoneMap[parsedRule.recipientId])
+        ? recipientPhoneMap[parsedRule.recipientId]
+        : null;
+    const rawTargetPhones = mappedPhones && mappedPhones.length > 0 ? mappedPhones : recipientPhones;
+    const phones = Array.from(new Set((rawTargetPhones || []).filter(p => p && String(p).trim() !== '' && String(p).trim().toUpperCase() !== 'N/A')));
     if (phones.length === 0) {
       return { success: false, error: 'No recipient phone numbers provided for automation.' };
     }

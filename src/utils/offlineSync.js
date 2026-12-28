@@ -1,5 +1,14 @@
 // ============================================================================
 import { isMobileLeadDevice, readLeadCacheInPages } from './leadPerformance.js';
+import {
+  encryptLocalRecord,
+  decryptLocalRecord,
+  encryptLocalRecordsBatch,
+  decryptLocalRecordsBatch,
+  readSessionFastCache,
+  writeSessionFastCache,
+  removeSessionFastCache
+} from './localDbCrypto.js';
 // SuPuja Creations CRM - Robust IndexedDB Offline Storage & Auto-Sync Engine
 // ============================================================================
 
@@ -610,22 +619,51 @@ export async function getLocalLeadsPreview(userCompany, userRole, stage, { displ
   try {
     const db = await openOfflineDB();
     if (!db) return [];
-    return await new Promise(resolve => {
+    const primaryKey = leadPreviewKey(cacheScope, stage, displayFields);
+    const hasFallback = Boolean(normalizePreviewStage(stage));
+    const fallbackKey = hasFallback ? leadPreviewKey(cacheScope, undefined, displayFields) : null;
+    const rawPair = await new Promise(resolve => {
       const tx = db.transaction(STORES.LEADS_CACHE, 'readonly');
       const store = tx.objectStore(STORES.LEADS_CACHE);
-      const read = (key, fallback = false) => {
-        const request = store.get(key);
-        request.onsuccess = () => {
-          const row = request.result;
-          const valid = isLocalLeadPreview(row, cacheScope, getLeadCacheGeneration(cacheScope), userCompany, userRole, displayFields);
-          if (!valid && fallback) { read(leadPreviewKey(cacheScope, undefined, displayFields)); return; }
-          resolve(valid ? getLeadStagePreview(row.leads, stage) : []);
-        };
-        request.onerror = () => resolve([]);
+      const out = { primary: null, fallback: null };
+      const wantFallback = Boolean(fallbackKey && fallbackKey !== primaryKey);
+      let remaining = wantFallback ? 2 : 1;
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve(out);
       };
-      read(leadPreviewKey(cacheScope, stage, displayFields), Boolean(normalizePreviewStage(stage)));
-      tx.onabort = () => resolve([]);
+      const tick = () => {
+        remaining -= 1;
+        if (remaining <= 0) done();
+      };
+      const pReq = store.get(primaryKey);
+      pReq.onsuccess = () => { out.primary = pReq.result || null; tick(); };
+      pReq.onerror = () => { tick(); };
+      if (wantFallback) {
+        const fReq = store.get(fallbackKey);
+        fReq.onsuccess = () => { out.fallback = fReq.result || null; tick(); };
+        fReq.onerror = () => { tick(); };
+      }
+      tx.oncomplete = done;
+      tx.onerror = done;
+      tx.onabort = done;
     });
+    const generation = getLeadCacheGeneration(cacheScope);
+    if (rawPair.primary) {
+      const row = await decryptLocalRecord(rawPair.primary, 'supuja_crm_offline_db:leads');
+      if (isLocalLeadPreview(row, cacheScope, generation, userCompany, userRole, displayFields)) {
+        return getLeadStagePreview(row.leads, stage);
+      }
+    }
+    if (rawPair.fallback) {
+      const row = await decryptLocalRecord(rawPair.fallback, 'supuja_crm_offline_db:leads');
+      if (isLocalLeadPreview(row, cacheScope, generation, userCompany, userRole, displayFields)) {
+        return getLeadStagePreview(row.leads, stage);
+      }
+    }
+    return [];
   } catch (e) {
     return [];
   }
@@ -639,34 +677,51 @@ export async function saveLocalLeadsPreview(leads, generation, userCompany, user
   try {
     const db = await openOfflineDB();
     if (!db) return false;
+    const key = leadPreviewKey(cacheScope, stage, displayFields);
+    let previousRows = [];
+    if (displayFields && !employeeNames) {
+      const rawPrev = await new Promise(resolve => {
+        try {
+          const tx = db.transaction(STORES.LEADS_CACHE, 'readonly');
+          const req = tx.objectStore(STORES.LEADS_CACHE).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+          tx.onabort = () => resolve(null);
+        } catch { resolve(null); }
+      });
+      if (rawPrev) {
+        const previous = await decryptLocalRecord(rawPrev, 'supuja_crm_offline_db:leads');
+        if (isLocalLeadPreview(previous, cacheScope, cacheGeneration, userCompany, userRole, true)) {
+          previousRows = previous.leads;
+        }
+      }
+    }
+    const rows = displayFields ? projectLeadDisplayRows(leads, stage, employeeNames, previousRows) : projectFastLeads(leads, stage);
+    if (displayFields && rows.length === 0) return true;
+    const record = {
+      id: key,
+      __cacheScope: cacheScope,
+      __cacheGeneration: cacheGeneration,
+      __userCompany: userCompany || '',
+      __userRole: userRole,
+      ...(displayFields ? { previewFormat: LEAD_DISPLAY_PREVIEW_FORMAT } : {}),
+      leads: rows
+    };
+    const encrypted = await encryptLocalRecord(
+      record,
+      ['id', '__cacheScope', '__cacheGeneration', 'savedAt'],
+      'supuja_crm_offline_db:leads'
+    );
+    if (!encrypted) return false;
     return await new Promise(resolve => {
-      const tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
-      const store = tx.objectStore(STORES.LEADS_CACHE);
-      const key = leadPreviewKey(cacheScope, stage, displayFields);
-      const putPreview = previousRows => {
-        const rows = displayFields ? projectLeadDisplayRows(leads, stage, employeeNames, previousRows) : projectFastLeads(leads, stage);
-        if (displayFields && rows.length === 0) return;
-        store.put({
-          id: key,
-          __cacheScope: cacheScope,
-          __cacheGeneration: cacheGeneration,
-          __userCompany: userCompany || '',
-          __userRole: userRole,
-          ...(displayFields ? { previewFormat: LEAD_DISPLAY_PREVIEW_FORMAT } : {}),
-          leads: rows
-        });
-      };
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
-      if (displayFields && !employeeNames) {
-        const request = store.get(key);
-        request.onsuccess = () => {
-          const previous = request.result;
-          putPreview(isLocalLeadPreview(previous, cacheScope, cacheGeneration, userCompany, userRole, true) ? previous.leads : []);
-        };
-      } else {
-        putPreview();
+      try {
+        const tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
+        tx.objectStore(STORES.LEADS_CACHE).put(encrypted);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch {
+        resolve(false);
       }
     });
   } catch (e) {
@@ -712,9 +767,14 @@ function hasLocalStorageHeadroom(storage) {
  */
 export function pruneStaleLeadSnapshotsFromLocalStorage(userId, keepStageKey = null, { preserveKeys = [] } = {}) {
   if (typeof window === 'undefined') return 0;
-  let storage;
-  try { storage = globalThis.localStorage; } catch (_e) { return 0; }
-  if (!storage || typeof storage.removeItem !== 'function') return 0;
+  const storages = [];
+  for (const name of ['localStorage', 'sessionStorage']) {
+    try {
+      const s = globalThis[name];
+      if (s && !storages.includes(s)) storages.push(s);
+    } catch (_e) {}
+  }
+  if (storages.length === 0) return 0;
 
   const keepSet = new Set(preserveKeys.filter(Boolean));
   if (userId) {
@@ -722,124 +782,107 @@ export function pruneStaleLeadSnapshotsFromLocalStorage(userId, keepStageKey = n
     if (normalizePreviewStage(keepStageKey)) keepSet.add(fastSnapshotKey(userId, keepStageKey, true));
   }
 
+  const toRemove = new Set();
+  for (const storage of storages) {
+    for (const k of listStorageKeys(storage)) {
+      if (isFastLeadSnapshotStorageKey(k) && !keepSet.has(k)) {
+        toRemove.add(k);
+      }
+    }
+  }
+
   let removed = 0;
-  for (const k of listStorageKeys(storage)) {
-    if (!isFastLeadSnapshotStorageKey(k) || keepSet.has(k)) continue;
+  for (const k of toRemove) {
+    let deleted = false;
     try {
-      storage.removeItem(k);
-      removed++;
+      removeSessionFastCache(k);
+      deleted = true;
     } catch (_e) {}
+    for (const storage of storages) {
+      try {
+        if (typeof storage.removeItem === 'function') {
+          storage.removeItem(k);
+          deleted = true;
+        }
+      } catch (_e) {}
+    }
+    if (deleted) removed++;
   }
   return removed;
 }
 
-function getLeadPreviewStorages() {
-  const storages = [];
-  for (const key of ['sessionStorage', 'localStorage']) {
-    try {
-      const storage = globalThis[key];
-      if (storage) storages.push(storage);
-    } catch (e) {}
+function readLeadDisplaySnapshot(key, context, generation) {
+  try {
+    const raw = readSessionFastCache(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (parsed?.previewFormat !== LEAD_DISPLAY_PREVIEW_FORMAT || parsed.userCompany !== (context.userCompany || '') ||
+      parsed.userRole !== context.userRole || parsed.generation !== generation || !Array.isArray(parsed.leads)) return [];
+    return getLeadStagePreview(parsed.leads, context.stageKey).filter(lead => lead?.id != null);
+  } catch (e) {
+    return [];
   }
-  return storages;
-}
-
-function readLeadDisplaySnapshot(key, context, generation, storages) {
-  let fullest = [];
-  for (const storage of storages) {
-    try {
-      const parsed = JSON.parse(storage.getItem(key) || 'null');
-      if (parsed?.previewFormat !== LEAD_DISPLAY_PREVIEW_FORMAT || parsed.userCompany !== (context.userCompany || '') ||
-        parsed.userRole !== context.userRole || parsed.generation !== generation || !Array.isArray(parsed.leads)) continue;
-      const selected = getLeadStagePreview(parsed.leads, context.stageKey).filter(lead => lead?.id != null);
-      if (selected.length > fullest.length) fullest = selected;
-      if (fullest.length === LEAD_PREVIEW_LIMIT) break;
-    } catch (e) {}
-  }
-  return fullest;
 }
 
 /**
  * Small synchronous preview for the first render after page reload/F5.
- * Stored in sessionStorage which is preserved across refreshes in the same tab.
+ * Stored strictly in sessionStorage via readSessionFastCache (never persisted in localStorage).
  */
 export function getFastLeadsSnapshot(userId, context) {
   if (typeof window === 'undefined') return [];
   if (context?.displayFields) {
     const generation = getLeadCacheGeneration(userId);
-    const storages = getLeadPreviewStorages();
     for (const key of new Set([fastSnapshotKey(userId, context.stageKey, true), fastSnapshotKey(userId, undefined, true)])) {
-      const preview = readLeadDisplaySnapshot(key, context, generation, storages);
+      const preview = readLeadDisplaySnapshot(key, context, generation);
       if (preview.length > 0) return preview;
     }
     return [];
   }
   const keys = [...new Set([fastSnapshotKey(userId, context?.stageKey), fastSnapshotKey(userId)])];
   for (const key of keys) {
-    for (const storage of [sessionStorage, localStorage]) {
-      try {
-        const raw = storage.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        const leads = Array.isArray(parsed) ? parsed : parsed?.leads;
-        if (Array.isArray(leads) && leads.length > 0 && (!context || (
-          !Array.isArray(parsed) &&
-          parsed.userCompany === (context.userCompany || '') &&
-          parsed.userRole === context.userRole &&
-          parsed.generation === getLeadCacheGeneration(userId)
-        ))) {
-          const selected = getLeadStagePreview(leads, context?.stageKey);
-          if (selected.length > 0) return selected;
-        }
-      } catch (e) {}
-    }
+    try {
+      const raw = readSessionFastCache(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      const leads = Array.isArray(parsed) ? parsed : parsed?.leads;
+      if (Array.isArray(leads) && leads.length > 0 && (!context || (
+        !Array.isArray(parsed) &&
+        parsed.userCompany === (context.userCompany || '') &&
+        parsed.userRole === context.userRole &&
+        parsed.generation === getLeadCacheGeneration(userId)
+      ))) {
+        const selected = getLeadStagePreview(leads, context?.stageKey);
+        if (selected.length > 0) return selected;
+      }
+    } catch (e) {}
   }
   return [];
 }
 
 /**
- * Saves bounded previews in both storages, with smaller fallbacks for quota limits.
+ * Saves bounded previews in sessionStorage via writeSessionFastCache, with smaller fallbacks for quota limits.
  */
 export function saveFastLeadsSnapshot(leads, userId, context) {
   if (typeof window === 'undefined' || !Array.isArray(leads) || leads.length === 0) return;
   const key = fastSnapshotKey(userId, context?.stageKey, context?.displayFields);
-  let localRef = null;
-  try { localRef = globalThis.localStorage; } catch (_e) {}
-  const tryWriteWithHeadroom = (storage, serialized) => {
-    storage.setItem(key, serialized);
-    if (storage === localRef && !hasLocalStorageHeadroom(storage)) {
-      try { storage.removeItem(key); } catch (_e) {}
-      return false;
-    }
-    return true;
-  };
   try {
+    pruneStaleLeadSnapshotsFromLocalStorage(userId, context?.stageKey, {
+      preserveKeys: [key, fastSnapshotKey(userId, undefined, Boolean(context?.displayFields))]
+    });
     if (context?.displayFields) {
       const generation = getLeadCacheGeneration(userId);
-      const storages = getLeadPreviewStorages();
-      const previous = context.employeeNames ? [] : readLeadDisplaySnapshot(key, context, generation, storages);
+      const previous = context.employeeNames ? [] : readLeadDisplaySnapshot(key, context, generation);
       const rows = projectLeadDisplayRows(leads, context.stageKey, context.employeeNames, previous);
       if (rows.length === 0) return;
-      const sessionLengths = [...new Set([rows.length, 100, 25, 10, 1].map(limit => Math.min(limit, rows.length)))];
-      const localLengths = [...new Set([Math.min(LOCAL_STORAGE_DISPLAY_MAX_ROWS, rows.length), 25, 10, 1].map(limit => Math.min(limit, rows.length)))];
-      const payloads = new Map();
-      for (const storage of storages) {
-        const isLocal = storage === localRef;
-        if (isLocal) {
-          pruneStaleLeadSnapshotsFromLocalStorage(userId, context.stageKey, {
-            preserveKeys: [key, fastSnapshotKey(userId, undefined, true)]
+      const lengths = [...new Set([rows.length, 100, 25, 10, 1].map(limit => Math.min(limit, rows.length)))];
+      for (const length of lengths) {
+        try {
+          const serialized = JSON.stringify({
+            previewFormat: LEAD_DISPLAY_PREVIEW_FORMAT,
+            userCompany: context.userCompany || '', userRole: context.userRole, generation, leads: rows.slice(0, length)
           });
-        }
-        const lengths = isLocal ? localLengths : sessionLengths;
-        for (const length of lengths) {
-          try {
-            if (!payloads.has(length)) payloads.set(length, JSON.stringify({
-              previewFormat: LEAD_DISPLAY_PREVIEW_FORMAT,
-              userCompany: context.userCompany || '', userRole: context.userRole, generation, leads: rows.slice(0, length)
-            }));
-            if (tryWriteWithHeadroom(storage, payloads.get(length))) break;
-          } catch (e) {}
-        }
+          if (writeSessionFastCache(key, serialized)) break;
+        } catch (e) {}
       }
       return;
     }
@@ -857,29 +900,17 @@ export function saveFastLeadsSnapshot(leads, userId, context) {
       created_at: l.created_at,
       lead_notes: []
     }));
-    // setItem can fail when an older snapshot has filled the storage quota.
-    // Retry each storage with smaller payloads so refresh still has a preview.
-    for (const storage of [sessionStorage, localStorage]) {
-      const isLocal = storage === localRef;
-      if (isLocal) {
-        pruneStaleLeadSnapshotsFromLocalStorage(userId, context?.stageKey, {
-          preserveKeys: [key, fastSnapshotKey(userId, undefined, false)]
-        });
-      }
-      const candidates = isLocal
-        ? [compact.slice(0, LOCAL_STORAGE_DISPLAY_MAX_ROWS), compact.slice(0, 25), compact.slice(0, 10), compact.slice(0, 1)]
-        : [subset, subset.slice(0, 100), compact, compact.slice(0, 25), compact.slice(0, 10), compact.slice(0, 1)];
-      for (const candidate of candidates) {
-        try {
-          const serialized = JSON.stringify(context ? {
-            userCompany: context.userCompany || '',
-            userRole: context.userRole,
-            generation: getLeadCacheGeneration(userId),
-            leads: candidate
-          } : candidate);
-          if (tryWriteWithHeadroom(storage, serialized)) break;
-        } catch (e) {}
-      }
+    const candidates = [subset, subset.slice(0, 100), compact, compact.slice(0, 25), compact.slice(0, 10), compact.slice(0, 1)];
+    for (const candidate of candidates) {
+      try {
+        const serialized = JSON.stringify(context ? {
+          userCompany: context.userCompany || '',
+          userRole: context.userRole,
+          generation: getLeadCacheGeneration(userId),
+          leads: candidate
+        } : candidate);
+        if (writeSessionFastCache(key, serialized)) break;
+      } catch (e) {}
     }
   } catch (e) {
     // IndexedDB remains the source for the complete cache when storage is unavailable.
@@ -902,14 +933,25 @@ export async function saveLeadsLocally(leads, generation) {
     const CHUNK_SIZE = 1500;
     for (let i = 0; i < leads.length; i += CHUNK_SIZE) {
       const chunk = leads.slice(i, i + CHUNK_SIZE);
+      const sanitized = chunk
+        .map((lead) => sanitizeLeadForLocalStore(lead, cacheScope, cacheGeneration))
+        .filter(Boolean);
+      if (sanitized.length === 0) continue;
+      // Encrypt BEFORE opening readwrite tx (Golden IDB Rule: never await WebCrypto inside a tx)
+      const encrypted = await encryptLocalRecordsBatch(
+        sanitized,
+        ['id', '__cacheScope', '__cacheGeneration'],
+        'supuja_crm_offline_db:leads'
+      );
+      if (encrypted.length === 0) return false;
+
       const saved = await new Promise((resolve) => {
         try {
           const tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
           const store = tx.objectStore(STORES.LEADS_CACHE);
-          
-          for (const lead of chunk) {
-            const cachedLead = sanitizeLeadForLocalStore(lead, cacheScope, cacheGeneration);
-            if (cachedLead) store.put(cachedLead);
+
+          for (const item of encrypted) {
+            store.put(item);
           }
 
           tx.oncomplete = () => resolve(true);
@@ -957,14 +999,25 @@ export async function upsertLeadsLocally(leadsToUpsert) {
     const CHUNK_SIZE = 1500;
     for (let i = 0; i < arr.length; i += CHUNK_SIZE) {
       const chunk = arr.slice(i, i + CHUNK_SIZE);
+      const sanitized = chunk
+        .map((lead) => sanitizeLeadForLocalStore(lead, cacheScope, cacheGeneration))
+        .filter(Boolean);
+      if (sanitized.length === 0) continue;
+      // Encrypt BEFORE opening readwrite tx (Golden IDB Rule: never await WebCrypto inside a tx)
+      const encrypted = await encryptLocalRecordsBatch(
+        sanitized,
+        ['id', '__cacheScope', '__cacheGeneration'],
+        'supuja_crm_offline_db:leads'
+      );
+      if (encrypted.length === 0) return false;
+
       const saved = await new Promise((resolve) => {
         try {
           const tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
           const store = tx.objectStore(STORES.LEADS_CACHE);
-          
-          for (const lead of chunk) {
-            const cachedLead = sanitizeLeadForLocalStore(lead, cacheScope, cacheGeneration);
-            if (cachedLead) store.put(cachedLead);
+
+          for (const item of encrypted) {
+            store.put(item);
           }
 
           tx.oncomplete = () => resolve(true);
@@ -1041,11 +1094,11 @@ export async function pruneOldLeadGenerations(cacheScope, keepGeneration) {
   try {
     const db = await openOfflineDB();
     if (!db) return 0;
-    return await new Promise((resolve) => {
-      let deleted = 0;
-      let tx;
+    // Pass 1: collect candidate stale-generation rows inside a readonly tx
+    const candidates = await new Promise((resolve) => {
+      const rows = [];
       try {
-        tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
+        const tx = db.transaction(STORES.LEADS_CACHE, 'readonly');
         const store = tx.objectStore(STORES.LEADS_CACHE);
         const cursorReq = store.openCursor();
         cursorReq.onsuccess = (ev) => {
@@ -1054,20 +1107,48 @@ export async function pruneOldLeadGenerations(cacheScope, keepGeneration) {
           const row = cursor.value;
           const belongsToScope = row && row.__cacheScope === cacheScope;
           const isStaleGen = belongsToScope && row.__cacheGeneration !== keepGeneration;
-          if (isStaleGen && !row.is_offline_pending) {
-            try {
-              cursor.delete();
-              deleted++;
-            } catch (_e) {}
+          if (isStaleGen) {
+            rows.push(row);
           }
           cursor.continue();
         };
-        cursorReq.onerror = () => resolve(deleted);
-        tx.oncomplete = () => resolve(deleted);
-        tx.onerror = () => resolve(deleted);
-        tx.onabort = () => resolve(deleted);
+        cursorReq.onerror = () => resolve(rows);
+        tx.oncomplete = () => resolve(rows);
+        tx.onerror = () => resolve(rows);
+        tx.onabort = () => resolve(rows);
       } catch (_txErr) {
-        resolve(deleted);
+        resolve(rows);
+      }
+    });
+    if (candidates.length === 0) return 0;
+    // Pass 2: decrypt OUTSIDE tx to protect any is_offline_pending edits
+    const idsToDelete = [];
+    for (const row of candidates) {
+      if (isLeadPreviewRecordId(row?.id)) {
+        idsToDelete.push(row.id);
+        continue;
+      }
+      const decrypted = await decryptLocalRecord(row, 'supuja_crm_offline_db:leads');
+      if (decrypted && !decrypted.is_offline_pending) {
+        idsToDelete.push(row.id);
+      }
+    }
+    if (idsToDelete.length === 0) return 0;
+    // Pass 3: delete confirmed stale IDs inside a short readwrite tx
+    return await new Promise((resolve) => {
+      let deleted = 0;
+      try {
+        const tx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
+        const store = tx.objectStore(STORES.LEADS_CACHE);
+        for (const id of idsToDelete) {
+          store.delete(id);
+          deleted++;
+        }
+        tx.oncomplete = () => resolve(deleted);
+        tx.onerror = () => resolve(0);
+        tx.onabort = () => resolve(0);
+      } catch (_txErr) {
+        resolve(0);
       }
     });
   } catch (err) {
@@ -1237,13 +1318,13 @@ export async function getLocalLeads({ onPreview, onTiming, displayFields = false
           const cursorReq = scopedIndex
             ? scopedIndex.openCursor(rangeFactory.only([scope, generation]))
             : cursorStore.openCursor();
-          const items = [];
-          const append = (lead) => {
+          const rawItems = [];
+          let cursorPreviewQueued = false;
+          const collectRaw = (lead) => {
             if (!lead || !lead.id || String(lead.id).startsWith('__')) return;
             if (scope && lead.__cacheScope !== scope) return;
             if (generation && lead.__cacheGeneration !== generation) return;
-            items.push(lead);
-            if (items.length >= 100) publishPreview(items);
+            rawItems.push(lead);
           };
           cursorReq.onsuccess = (ev) => {
             if (isResolved) return;
@@ -1252,18 +1333,29 @@ export async function getLocalLeads({ onPreview, onTiming, displayFields = false
               if (isLeadPreviewRecordId(cursor.value?.id)) {
                 // A preview is a projection of real rows, not another cache page.
               } else if (cursor.value && cursor.value.id && !String(cursor.value.id).startsWith('__bucket_')) {
-                append(cursor.value);
+                collectRaw(cursor.value);
               } else if (cursor.value && Array.isArray(cursor.value.leads)) {
-                cursor.value.leads.forEach(append);
+                cursor.value.leads.forEach(collectRaw);
+              }
+              if (!cursorPreviewQueued && rawItems.length >= 100 && typeof onPreview === 'function') {
+                cursorPreviewQueued = true;
+                const sample = rawItems.slice(0, 100);
+                decryptLocalRecordsBatch(sample, 'supuja_crm_offline_db:leads')
+                  .then(decrypted => { if (!isResolved) publishPreview(decrypted); })
+                  .catch(() => {});
               }
               cursor.continue();
             } else {
-              safeResolve(items);
+              decryptLocalRecordsBatch(rawItems, 'supuja_crm_offline_db:leads')
+                .then(decrypted => safeResolve(decrypted, 'cursor'))
+                .catch(() => safeResolve([], 'error'));
             }
           };
           cursorReq.onerror = (e) => {
             console.warn('[IndexedDB] cursor streaming error:', e);
-            safeResolve(items);
+            decryptLocalRecordsBatch(rawItems, 'supuja_crm_offline_db:leads')
+              .then(decrypted => safeResolve(decrypted, 'cursor'))
+              .catch(() => safeResolve([], 'error'));
           };
         } catch (cursorErr) {
           console.warn('[IndexedDB] cursor fallback exception:', cursorErr);
@@ -1300,13 +1392,19 @@ export async function getLocalLeads({ onPreview, onTiming, displayFields = false
         if (scope && typeof onPreview === 'function') {
           const previewRequest = store.get(leadPreviewKey(scope, undefined, displayFields));
           previewRequest.onsuccess = () => {
-            const row = previewRequest.result;
-            const valid = displayFields ? isLocalLeadPreview(row, scope, generation, userCompany, userRole, true) :
-              row?.__cacheScope === scope && row.__cacheGeneration === generation;
-            if (valid) {
-              publishPreview((row.leads || []).map(lead => ({ ...lead,
-                __cacheScope: scope, __cacheGeneration: generation })), displayFields ? LEAD_PREVIEW_LIMIT : 100);
-            }
+            const rawPreview = previewRequest.result;
+            if (!rawPreview) return;
+            decryptLocalRecord(rawPreview, 'supuja_crm_offline_db:leads')
+              .then((row) => {
+                if (isResolved) return;
+                const valid = displayFields ? isLocalLeadPreview(row, scope, generation, userCompany, userRole, true) :
+                  row?.__cacheScope === scope && row.__cacheGeneration === generation;
+                if (valid) {
+                  publishPreview((row.leads || []).map(lead => ({ ...lead,
+                    __cacheScope: scope, __cacheGeneration: generation })), displayFields ? LEAD_PREVIEW_LIMIT : 100);
+                }
+              })
+              .catch(() => {});
           };
         }
         let request;
@@ -1322,7 +1420,9 @@ export async function getLocalLeads({ onPreview, onTiming, displayFields = false
         }
 
         request.onsuccess = () => {
+          clearTimeout(fallbackTimer);
           const res = request.result || [];
+          let rawRows = res;
           if (Array.isArray(res) && res.some(r => r && typeof r.id === 'string' && r.id.startsWith('__bucket_'))) {
             let unpacked = [];
             for (const r of res) {
@@ -1335,10 +1435,14 @@ export async function getLocalLeads({ onPreview, onTiming, displayFields = false
                 unpacked.push(r);
               }
             }
-            safeResolve(unpacked, 'bulk');
+            rawRows = unpacked;
           } else {
-            safeResolve(res, 'bulk');
+            rawRows = res.filter(r => !isLeadPreviewRecordId(r?.id));
           }
+          // Decrypt outside the IDB transaction (Golden IDB Rule)
+          decryptLocalRecordsBatch(rawRows, 'supuja_crm_offline_db:leads')
+            .then(decrypted => safeResolve(decrypted, 'bulk'))
+            .catch(() => safeResolve([], 'error'));
         };
 
         request.onerror = (e) => {
@@ -1366,16 +1470,27 @@ export async function saveChecklistsLocally(checklists, userEmail = '') {
     const db = await openOfflineDB();
     if (!db) return;
 
+    const scope = String(userEmail || '').trim().toLowerCase();
+    const rawRows = checklists
+      .map((item, idx) => {
+        if (!item) return null;
+        const id = item.id || (item.template?.id ? `${item.template.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}` : `chk_${idx}`);
+        return { ...item, id, __offlineUserEmail: scope };
+      })
+      .filter(Boolean);
+    const encryptedRows = await encryptLocalRecordsBatch(
+      rawRows,
+      ['id', '__offlineUserEmail'],
+      'supuja_crm_offline_db:checklists'
+    );
+    if (rawRows.length > 0 && encryptedRows.length === 0) return false;
+
     const tx = db.transaction(STORES.CHECKLIST_CACHE, 'readwrite');
     const store = tx.objectStore(STORES.CHECKLIST_CACHE);
-    const scope = String(userEmail || '').trim().toLowerCase();
 
     const writeRows = () => {
-      checklists.forEach((item, idx) => {
-        if (item) {
-          const id = item.id || (item.template?.id ? `${item.template.id}_${item.currentPeriodKey || item.slotInfo?.slot_id || item.slotIndex || idx}` : `chk_${idx}`);
-          store.put({ ...item, id, __offlineUserEmail: scope });
-        }
+      encryptedRows.forEach((row) => {
+        store.put(row);
       });
     };
 
@@ -1416,18 +1531,17 @@ export async function getLocalChecklists(userEmail = '') {
     const db = await openOfflineDB();
     if (!db) return [];
 
-    const tx = db.transaction(STORES.CHECKLIST_CACHE, 'readonly');
-    const store = tx.objectStore(STORES.CHECKLIST_CACHE);
-    const request = store.getAll();
-
-    return new Promise((resolve) => {
-      request.onsuccess = () => {
-        const rows = request.result || [];
-        const scope = String(userEmail).trim().toLowerCase();
-        resolve(scope ? rows.filter((row) => row.__offlineUserEmail === scope) : rows);
-      };
+    const rawRows = await new Promise((resolve) => {
+      const tx = db.transaction(STORES.CHECKLIST_CACHE, 'readonly');
+      const store = tx.objectStore(STORES.CHECKLIST_CACHE);
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result || []);
       request.onerror = () => resolve([]);
+      tx.onabort = () => resolve([]);
     });
+    const rows = await decryptLocalRecordsBatch(rawRows, 'supuja_crm_offline_db:checklists');
+    const scope = String(userEmail).trim().toLowerCase();
+    return scope ? rows.filter((row) => row.__offlineUserEmail === scope) : rows;
   } catch (e) {
     return [];
   }
@@ -1442,16 +1556,27 @@ export async function saveDelegationTasksLocally(tasks, userEmail = '') {
     const db = await openOfflineDB();
     if (!db) return;
 
+    const scope = String(userEmail || '').trim().toLowerCase();
+    const rawRows = tasks
+      .map((t, idx) => {
+        if (!t) return null;
+        const id = t.id || t.task_id || t.uuid || `del_${idx}`;
+        return { ...t, id, __offlineUserEmail: scope };
+      })
+      .filter(Boolean);
+    const encryptedRows = await encryptLocalRecordsBatch(
+      rawRows,
+      ['id', '__offlineUserEmail'],
+      'supuja_crm_offline_db:delegations'
+    );
+    if (rawRows.length > 0 && encryptedRows.length === 0) return false;
+
     const tx = db.transaction(STORES.DELEGATION_CACHE, 'readwrite');
     const store = tx.objectStore(STORES.DELEGATION_CACHE);
-    const scope = String(userEmail || '').trim().toLowerCase();
 
     const writeRows = () => {
-      tasks.forEach((t, idx) => {
-        if (t) {
-          const id = t.id || t.task_id || t.uuid || `del_${idx}`;
-          store.put({ ...t, id, __offlineUserEmail: scope });
-        }
+      encryptedRows.forEach((row) => {
+        store.put(row);
       });
     };
 
@@ -1492,18 +1617,17 @@ export async function getLocalDelegationTasks(userEmail = '') {
     const db = await openOfflineDB();
     if (!db) return [];
 
-    const tx = db.transaction(STORES.DELEGATION_CACHE, 'readonly');
-    const store = tx.objectStore(STORES.DELEGATION_CACHE);
-    const request = store.getAll();
-
-    return new Promise((resolve) => {
-      request.onsuccess = () => {
-        const rows = request.result || [];
-        const scope = String(userEmail).trim().toLowerCase();
-        resolve(scope ? rows.filter((row) => row.__offlineUserEmail === scope) : rows);
-      };
+    const rawRows = await new Promise((resolve) => {
+      const tx = db.transaction(STORES.DELEGATION_CACHE, 'readonly');
+      const store = tx.objectStore(STORES.DELEGATION_CACHE);
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result || []);
       request.onerror = () => resolve([]);
+      tx.onabort = () => resolve([]);
     });
+    const rows = await decryptLocalRecordsBatch(rawRows, 'supuja_crm_offline_db:delegations');
+    const scope = String(userEmail).trim().toLowerCase();
+    return scope ? rows.filter((row) => row.__offlineUserEmail === scope) : rows;
   } catch (e) {
     return [];
   }
@@ -1551,6 +1675,16 @@ export async function enqueueOfflineAction(actionType, entityType, payload) {
       retryCount: 0
     };
 
+    const encryptedQueueItem = await encryptLocalRecord(
+      queueItem,
+      ['queueId', 'timestamp', 'status'],
+      'supuja_crm_offline_db:queue'
+    );
+    if (!encryptedQueueItem) {
+      console.warn('Offline action could not be encrypted (LocalDB locked)');
+      return null;
+    }
+
     const tx = db.transaction(STORES.SYNC_QUEUE, 'readwrite');
     const store = tx.objectStore(STORES.SYNC_QUEUE);
     const committed = new Promise((resolve) => {
@@ -1558,7 +1692,7 @@ export async function enqueueOfflineAction(actionType, entityType, payload) {
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
     });
-    store.put(queueItem);
+    store.put(encryptedQueueItem);
 
     if (!await committed) {
       console.warn('Offline action could not be committed to IndexedDB');
@@ -1571,59 +1705,82 @@ export async function enqueueOfflineAction(actionType, entityType, payload) {
       try {
         const cacheScope = getLeadCacheScope() || 'default';
         const cacheGeneration = getLeadCacheGeneration(cacheScope) || 'default';
-        await new Promise((resolve) => {
-          try {
-            const cacheTx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
-            const cacheStore = cacheTx.objectStore(STORES.LEADS_CACHE);
-            cacheTx.oncomplete = () => resolve(true);
-            cacheTx.onerror = () => resolve(false);
-            cacheTx.onabort = () => resolve(false);
-            if (actionType === 'update' && payload.id) {
-              const getReq = cacheStore.get(payload.id);
-              getReq.onsuccess = () => {
-                const existing = getReq.result || {};
-                const nowIso = payload.updated_at || new Date().toISOString();
-                const existingNotes = Array.isArray(existing.lead_notes) ? [...existing.lead_notes] : [];
-                if (payload.noteText || payload.remarks) {
-                  const noteText = payload.noteText || payload.remarks;
-                  existingNotes.unshift({
-                    id: `local_note_${Date.now()}`,
-                    lead_id: payload.id,
-                    note_text: noteText,
-                    created_by: payload.actor || payload.userName || 'System',
-                    created_at: nowIso
-                  });
-                }
-                cacheStore.put({
-                  ...existing,
-                  ...payload,
-                  lead_notes: existingNotes,
-                  is_offline_pending: true,
-                  updated_at: nowIso,
-                  last_timestamp: nowIso,
-                  latest_remark: payload.latest_remark || payload.noteText || payload.remarks || existing.latest_remark || '',
-                  __cacheScope: cacheScope,
-                  __cacheGeneration: cacheGeneration
-                });
-              };
-              getReq.onerror = () => resolve(false);
-            } else {
-              const nowIso = payload.created_at || new Date().toISOString();
-              cacheStore.put({
-                ...payload,
-                id: payload.id || queueItem.queueId,
-                is_offline_pending: true,
-                created_at: nowIso,
-                updated_at: nowIso,
-                last_timestamp: nowIso,
-                __cacheScope: cacheScope,
-                __cacheGeneration: cacheGeneration
+        let nextLeadRecord = null;
+        if (actionType === 'update' && payload.id) {
+          const rawExisting = await new Promise((resolve) => {
+            try {
+              const rtx = db.transaction(STORES.LEADS_CACHE, 'readonly');
+              const getReq = rtx.objectStore(STORES.LEADS_CACHE).get(payload.id);
+              getReq.onsuccess = () => resolve(getReq.result || null);
+              getReq.onerror = () => resolve(null);
+              rtx.onabort = () => resolve(null);
+            } catch { resolve(null); }
+          });
+          const decryptedExisting = rawExisting
+            ? await decryptLocalRecord(rawExisting, 'supuja_crm_offline_db:leads')
+            : null;
+          if (rawExisting && !decryptedExisting) {
+            // Existing row is locked or belongs to another key — preserve it untouched.
+            nextLeadRecord = null;
+          } else {
+            const existing = decryptedExisting || {};
+            const nowIso = payload.updated_at || new Date().toISOString();
+            const existingNotes = Array.isArray(existing.lead_notes) ? [...existing.lead_notes] : [];
+            if (payload.noteText || payload.remarks) {
+              const noteText = payload.noteText || payload.remarks;
+              existingNotes.unshift({
+                id: `local_note_${Date.now()}`,
+                lead_id: payload.id,
+                note_text: noteText,
+                created_by: payload.actor || payload.userName || 'System',
+                created_at: nowIso
               });
             }
-          } catch (_txErr) {
-            resolve(false);
+            nextLeadRecord = {
+              ...existing,
+              ...payload,
+              lead_notes: existingNotes,
+              is_offline_pending: true,
+              updated_at: nowIso,
+              last_timestamp: nowIso,
+              latest_remark: payload.latest_remark || payload.noteText || payload.remarks || existing.latest_remark || '',
+              __cacheScope: cacheScope,
+              __cacheGeneration: cacheGeneration
+            };
           }
-        });
+        } else {
+          const nowIso = payload.created_at || new Date().toISOString();
+          nextLeadRecord = {
+            ...payload,
+            id: payload.id || queueItem.queueId,
+            is_offline_pending: true,
+            created_at: nowIso,
+            updated_at: nowIso,
+            last_timestamp: nowIso,
+            __cacheScope: cacheScope,
+            __cacheGeneration: cacheGeneration
+          };
+        }
+        if (nextLeadRecord) {
+          const encryptedLead = await encryptLocalRecord(
+            nextLeadRecord,
+            ['id', '__cacheScope', '__cacheGeneration'],
+            'supuja_crm_offline_db:leads'
+          );
+          if (encryptedLead) {
+            await new Promise((resolve) => {
+              try {
+                const cacheTx = db.transaction(STORES.LEADS_CACHE, 'readwrite');
+                cacheTx.objectStore(STORES.LEADS_CACHE).put(encryptedLead);
+                cacheTx.oncomplete = () => resolve(true);
+                cacheTx.onerror = () => resolve(false);
+                cacheTx.onabort = () => resolve(false);
+              } catch (_txErr) {
+                resolve(false);
+              }
+            });
+          }
+        }
       } catch (e) {}
     }
 
@@ -1666,18 +1823,17 @@ export async function getPendingQueue() {
     const db = await openOfflineDB();
     if (!db) return [];
 
-    const tx = db.transaction(STORES.SYNC_QUEUE, 'readonly');
-    const store = tx.objectStore(STORES.SYNC_QUEUE);
-    const request = store.getAll();
-
-    return new Promise((resolve) => {
-      request.onsuccess = () => {
-        const items = request.result || [];
-        items.sort((a, b) => b.timestamp - a.timestamp);
-        resolve(items);
-      };
+    const rawItems = await new Promise((resolve) => {
+      const tx = db.transaction(STORES.SYNC_QUEUE, 'readonly');
+      const store = tx.objectStore(STORES.SYNC_QUEUE);
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result || []);
       request.onerror = () => resolve([]);
+      tx.onabort = () => resolve([]);
     });
+    const items = await decryptLocalRecordsBatch(rawItems, 'supuja_crm_offline_db:queue');
+    items.sort((a, b) => b.timestamp - a.timestamp);
+    return items;
   } catch (err) {
     console.warn('Failed to read sync queue:', err);
     return [];
@@ -1692,18 +1848,17 @@ export async function getSyncHistory() {
     const db = await openOfflineDB();
     if (!db) return [];
 
-    const tx = db.transaction(STORES.SYNC_HISTORY, 'readonly');
-    const store = tx.objectStore(STORES.SYNC_HISTORY);
-    const request = store.getAll();
-
-    return new Promise((resolve) => {
-      request.onsuccess = () => {
-        const items = request.result || [];
-        items.sort((a, b) => b.syncedAt - a.syncedAt);
-        resolve(items.slice(0, 20));
-      };
+    const rawItems = await new Promise((resolve) => {
+      const tx = db.transaction(STORES.SYNC_HISTORY, 'readonly');
+      const store = tx.objectStore(STORES.SYNC_HISTORY);
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result || []);
       request.onerror = () => resolve([]);
+      tx.onabort = () => resolve([]);
     });
+    const items = await decryptLocalRecordsBatch(rawItems, 'supuja_crm_offline_db:history');
+    items.sort((a, b) => b.syncedAt - a.syncedAt);
+    return items.slice(0, 20);
   } catch (err) {
     return [];
   }
@@ -1717,6 +1872,22 @@ export async function removeQueueItem(queueId, syncedData = null) {
     const db = await openOfflineDB();
     if (!db) return;
 
+    let encryptedHistory = null;
+    if (syncedData) {
+      const historyRecord = {
+        id: `hist_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        title: syncedData.title || syncedData.name || 'Synced Item',
+        entityType: syncedData.entityType || 'lead',
+        actionType: syncedData.actionType || 'create',
+        syncedAt: Date.now()
+      };
+      encryptedHistory = await encryptLocalRecord(
+        historyRecord,
+        ['id', 'syncedAt'],
+        'supuja_crm_offline_db:history'
+      );
+    }
+
     await new Promise((resolve) => {
       const tx = db.transaction([STORES.SYNC_QUEUE, STORES.SYNC_HISTORY], 'readwrite');
       const queueStore = tx.objectStore(STORES.SYNC_QUEUE);
@@ -1728,14 +1899,8 @@ export async function removeQueueItem(queueId, syncedData = null) {
 
       queueStore.delete(queueId);
 
-      if (syncedData) {
-        historyStore.put({
-          id: `hist_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-          title: syncedData.title || syncedData.name || 'Synced Item',
-          entityType: syncedData.entityType || 'lead',
-          actionType: syncedData.actionType || 'create',
-          syncedAt: Date.now()
-        });
+      if (encryptedHistory) {
+        historyStore.put(encryptedHistory);
       }
     });
 
@@ -2268,18 +2433,26 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
       try {
         const db = await openOfflineDB();
         if (db) {
-          await new Promise((resolve) => {
-            const tx = db.transaction(STORES.SYNC_QUEUE, 'readwrite');
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => resolve(false);
-            tx.onabort = () => resolve(false);
-            // ZERO DATA LOSS GUARANTEE: Never delete user actions on error. Always keep full payload preserved in IndexedDB.
-            tx.objectStore(STORES.SYNC_QUEUE).put({
+          // Encrypt BEFORE opening readwrite tx (Golden IDB Rule)
+          const encryptedRetryItem = await encryptLocalRecord(
+            {
               ...item,
               retryCount: currentRetries,
               lastError: errMsg
+            },
+            ['queueId', 'timestamp', 'status'],
+            'supuja_crm_offline_db:queue'
+          );
+          if (encryptedRetryItem) {
+            await new Promise((resolve) => {
+              const tx = db.transaction(STORES.SYNC_QUEUE, 'readwrite');
+              tx.oncomplete = () => resolve(true);
+              tx.onerror = () => resolve(false);
+              tx.onabort = () => resolve(false);
+              // ZERO DATA LOSS GUARANTEE: Never delete user actions on error. Always keep full payload preserved in IndexedDB.
+              tx.objectStore(STORES.SYNC_QUEUE).put(encryptedRetryItem);
             });
-          });
+          }
         }
       } catch (e) {}
     }

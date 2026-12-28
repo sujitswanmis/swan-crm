@@ -9,6 +9,7 @@ import {
 import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import MobileCopyId from '@/components/common/MobileCopyId';
+import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import { getOrderPipelineConfig } from '@/app/actions/orderPipelineConfig';
 import { getSubItemPermissions, checkIsAdminRole } from '@/utils/permissionUtils';
@@ -624,47 +625,40 @@ export default function OrderDeliveryPipeline({
         )}
       </div>
 
-      {/* Compact Filter and Search Bar (Search FIRST) */}
-      <div className="crm-saas-card px-2.5 py-1.5 flex justify-between items-center flex-wrap gap-2">
-        <div className="flex items-center gap-2 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[380px]">
-          <div className="relative w-full">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Search Order #, Partner, City, Transporter, LR/Bilty..."
-              className="w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="bg-transparent border-0 absolute right-1.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
-                title="Clear search"
-                aria-label="Clear search"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
+      {/* Global Universal Search & Filter Bar */}
+      <UniversalFilterBar
+        searchValue={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder="Search Order #, Partner, City, Transporter, LR/Bilty..."
+        searchAriaLabel="Search orders"
+        filterSheetTitle="Order Pipeline Filters"
+        moreMenuTitle="Order Pipeline Actions"
+        activeFilterCount={
+          (stageFilter !== 'ALL' ? 1 : 0) +
+          (pipelineDatePreset !== 'all' ? 1 : 0)
+        }
+        onReset={() => {
+          setSearchTerm('');
+          setStageFilter('ALL');
+          setPipelineDatePreset('all');
+          setPipelineStartDate('');
+          setPipelineEndDate('');
+        }}
+        filters={
+          <>
+            <select
+              aria-label="Order stage filter"
+              value={stageFilter}
+              onChange={e => setStageFilter(e.target.value)}
+              className={UFB_SELECT_CLASS}
+            >
+              <option value="ALL">All Stages ({stageCounts.ALL})</option>
+              {stages.map(s => (
+                <option key={s.id} value={s.id}>{s.id} — {s.name} ({stageCounts[s.id] || 0})</option>
+              ))}
+              <option value="CANCELLED">Cancelled Orders ({stageCounts.CANCELLED || 0})</option>
+            </select>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-1.5 sm:flex-wrap w-full sm:w-auto">
-          <select
-            value={stageFilter}
-            onChange={e => setStageFilter(e.target.value)}
-            className="w-full sm:w-auto sm:order-2 px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
-          >
-            <option value="ALL">All Stages ({stageCounts.ALL})</option>
-            {stages.map(s => (
-              <option key={s.id} value={s.id}>{s.id} — {s.name} ({stageCounts[s.id] || 0})</option>
-            ))}
-            <option value="CANCELLED">Cancelled Orders ({stageCounts.CANCELLED || 0})</option>
-          </select>
-
-          <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto sm:contents">
-            {/* Quick Date Presets Dropdown */}
             <DateRangePicker
               preset={pipelineDatePreset}
               startDate={pipelineStartDate}
@@ -673,23 +667,30 @@ export default function OrderDeliveryPipeline({
               title="Filter Order Pipeline by Date"
               onChange={handleDateRangeChange}
             />
-
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              className="sm:order-3 px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:border-accent/50 inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-              <span>Refresh</span>
-            </button>
-
-            <div className="sm:order-4">
-              <TableViewToggle view={pipelineView} onChange={setPipelineView} style={{ marginLeft: 0 }} />
-            </div>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+            className={`${UFB_BTN_CLASS} disabled:opacity-60 disabled:cursor-not-allowed`}
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        }
+        mobileMoreItems={[
+          {
+            key: 'refresh',
+            label: loading ? 'Refreshing…' : 'Refresh Pipeline',
+            icon: RefreshCw,
+            onClick: onRefresh,
+            disabled: loading
+          }
+        ]}
+        viewToggle={<TableViewToggle view={pipelineView} onChange={setPipelineView} style={{ marginLeft: 0 }} />}
+      />
 
       {/* Orders Table with Resizable Columns and Sticky Header */}
       <div className="crm-saas-card overflow-hidden flex flex-col">

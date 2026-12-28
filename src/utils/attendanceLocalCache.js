@@ -1,9 +1,20 @@
 'use client';
 
+import {
+  decryptLocalRecord,
+  decryptLocalRecordsBatch,
+  encryptLocalRecord,
+  readSessionFastCache,
+  writeSessionFastCache
+} from './localDbCrypto.js';
+
 const IDB_NAME = 'spc_attendance_local_db';
 const IDB_VERSION = 1;
 const STORE_CACHES = 'att_caches';
 const STORE_META = 'att_sync_meta';
+const ATT_AAD = 'spc_attendance_local_db';
+const ATT_CACHE_KEEP_KEYS = ['cacheKey', 'scopeKey', 'syncedAt', 'savedAt', 'computedDate', 'updatedAt'];
+const ATT_META_KEEP_KEYS = ['scopeKey', 'syncedAt', 'updatedAt'];
 
 const FAST_SNAPSHOT_PREFIX = 'spc_att_fast_v1_';
 const FAST_META_PREFIX = 'spc_att_meta_v1_';
@@ -82,7 +93,7 @@ function openAttendanceDB() {
 export function getAttendanceFastSnapshot(cacheKey) {
   if (typeof window === 'undefined' || !cacheKey) return null;
   try {
-    const raw = window.localStorage.getItem(`${FAST_SNAPSHOT_PREFIX}${cacheKey}`);
+    const raw = readSessionFastCache(`${FAST_SNAPSHOT_PREFIX}${cacheKey}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : null;
@@ -96,17 +107,19 @@ export function saveAttendanceFastSnapshot(cacheKey, data, computedDate = null) 
   try {
     const payload = JSON.stringify({ data, savedAt: Date.now(), computedDate });
     if (payload.length > MAX_FAST_JSON_CHARS) return;
-    try {
-      window.localStorage.setItem(`${FAST_SNAPSHOT_PREFIX}${cacheKey}`, payload);
-    } catch {
+    const storageKey = `${FAST_SNAPSHOT_PREFIX}${cacheKey}`;
+    if (!writeSessionFastCache(storageKey, payload)) {
       // Evict older attendance fast snapshots on quota pressure
-      const keys = Object.keys(window.localStorage).filter((k) => k.startsWith(FAST_SNAPSHOT_PREFIX));
-      for (const oldKey of keys.slice(0, Math.max(1, Math.floor(keys.length / 2)))) {
-        try { window.localStorage.removeItem(oldKey); } catch {}
-      }
       try {
-        window.localStorage.setItem(`${FAST_SNAPSHOT_PREFIX}${cacheKey}`, payload);
+        const storage = window.sessionStorage;
+        if (storage) {
+          const keys = Object.keys(storage).filter((k) => k.startsWith(FAST_SNAPSHOT_PREFIX));
+          for (const oldKey of keys.slice(0, Math.max(1, Math.floor(keys.length / 2)))) {
+            try { storage.removeItem(oldKey); } catch {}
+          }
+        }
       } catch {}
+      writeSessionFastCache(storageKey, payload);
     }
   } catch {}
 }
@@ -114,7 +127,7 @@ export function saveAttendanceFastSnapshot(cacheKey, data, computedDate = null) 
 export function getAttendanceFastMeta(scopeKey) {
   if (typeof window === 'undefined' || !scopeKey) return null;
   try {
-    const raw = window.localStorage.getItem(`${FAST_META_PREFIX}${scopeKey}`);
+    const raw = readSessionFastCache(`${FAST_META_PREFIX}${scopeKey}`);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -124,7 +137,7 @@ export function getAttendanceFastMeta(scopeKey) {
 export function saveAttendanceFastMeta(scopeKey, meta) {
   if (typeof window === 'undefined' || !scopeKey || !meta) return;
   try {
-    window.localStorage.setItem(`${FAST_META_PREFIX}${scopeKey}`, JSON.stringify(meta));
+    writeSessionFastCache(`${FAST_META_PREFIX}${scopeKey}`, JSON.stringify(meta));
   } catch {}
 }
 
@@ -133,7 +146,7 @@ export async function getAttendanceLocalCache(cacheKey) {
   try {
     const db = await openAttendanceDB();
     if (!db) return getAttendanceFastSnapshot(cacheKey);
-    return await new Promise((resolve) => {
+    const raw = await new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_CACHES, 'readonly');
         const req = tx.objectStore(STORE_CACHES).get(cacheKey);
@@ -143,6 +156,8 @@ export async function getAttendanceLocalCache(cacheKey) {
         resolve(null);
       }
     });
+    if (!raw) return null;
+    return await decryptLocalRecord(raw, ATT_AAD);
   } catch {
     return getAttendanceFastSnapshot(cacheKey);
   }
@@ -150,6 +165,16 @@ export async function getAttendanceLocalCache(cacheKey) {
 
 export async function saveAttendanceLocalCache(cacheKey, scopeKey, data, syncedAt = null, computedDate = null) {
   if (!cacheKey || !scopeKey || data === undefined) return false;
+  const record = {
+    cacheKey,
+    scopeKey,
+    data,
+    syncedAt: syncedAt || new Date().toISOString(),
+    computedDate,
+    updatedAt: Date.now()
+  };
+  const encrypted = await encryptLocalRecord(record, ATT_CACHE_KEEP_KEYS, ATT_AAD);
+  if (!encrypted) return false;
   saveAttendanceFastSnapshot(cacheKey, data, computedDate);
   try {
     const db = await openAttendanceDB();
@@ -157,14 +182,7 @@ export async function saveAttendanceLocalCache(cacheKey, scopeKey, data, syncedA
     return await new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_CACHES, 'readwrite');
-        tx.objectStore(STORE_CACHES).put({
-          cacheKey,
-          scopeKey,
-          data,
-          syncedAt: syncedAt || new Date().toISOString(),
-          computedDate,
-          updatedAt: Date.now()
-        });
+        tx.objectStore(STORE_CACHES).put(encrypted);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
         tx.onabort = () => resolve(false);
@@ -183,27 +201,26 @@ export async function getAllAttendanceLocalCachesForScope(scopeKey) {
   try {
     const db = await openAttendanceDB();
     if (!db) return resultMap;
-    return await new Promise((resolve) => {
+    const rawRows = await new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_CACHES, 'readonly');
         const store = tx.objectStore(STORE_CACHES);
         const req = store.indexNames.contains('scopeKey')
           ? store.index('scopeKey').getAll(scopeKey)
           : store.getAll();
-        req.onsuccess = () => {
-          const rows = Array.isArray(req.result) ? req.result : [];
-          for (const row of rows) {
-            if (row && row.cacheKey && row.scopeKey === scopeKey) {
-              resultMap.set(row.cacheKey, row);
-            }
-          }
-          resolve(resultMap);
-        };
-        req.onerror = () => resolve(resultMap);
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
       } catch {
-        resolve(resultMap);
+        resolve([]);
       }
     });
+    const decryptedRows = await decryptLocalRecordsBatch(rawRows, ATT_AAD);
+    for (const row of decryptedRows) {
+      if (row && row.cacheKey && row.scopeKey === scopeKey) {
+        resultMap.set(row.cacheKey, row);
+      }
+    }
+    return resultMap;
   } catch {
     return resultMap;
   }
@@ -214,7 +231,7 @@ export async function getAttendanceSyncMeta(scopeKey) {
   try {
     const db = await openAttendanceDB();
     if (!db) return getAttendanceFastMeta(scopeKey);
-    const idbMeta = await new Promise((resolve) => {
+    const rawMeta = await new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_META, 'readonly');
         const req = tx.objectStore(STORE_META).get(scopeKey);
@@ -224,6 +241,7 @@ export async function getAttendanceSyncMeta(scopeKey) {
         resolve(null);
       }
     });
+    const idbMeta = rawMeta ? await decryptLocalRecord(rawMeta, ATT_AAD) : null;
     return idbMeta || getAttendanceFastMeta(scopeKey);
   } catch {
     return getAttendanceFastMeta(scopeKey);
@@ -233,6 +251,8 @@ export async function getAttendanceSyncMeta(scopeKey) {
 export async function saveAttendanceSyncMeta(scopeKey, meta) {
   if (!scopeKey || !meta) return false;
   const record = { scopeKey, ...meta, updatedAt: Date.now() };
+  const encrypted = await encryptLocalRecord(record, ATT_META_KEEP_KEYS, ATT_AAD);
+  if (!encrypted) return false;
   saveAttendanceFastMeta(scopeKey, record);
   try {
     const db = await openAttendanceDB();
@@ -240,7 +260,7 @@ export async function saveAttendanceSyncMeta(scopeKey, meta) {
     return await new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_META, 'readwrite');
-        tx.objectStore(STORE_META).put(record);
+        tx.objectStore(STORE_META).put(encrypted);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
         tx.onabort = () => resolve(false);
@@ -259,16 +279,19 @@ export async function invalidateAttendanceCachePrefixes(scopeKey, prefixes = [])
   if (fullPrefixes.length === 0) return false;
 
   if (typeof window !== 'undefined') {
-    try {
-      const lsKeys = Object.keys(window.localStorage);
-      for (const lsKey of lsKeys) {
-        if (!lsKey.startsWith(FAST_SNAPSHOT_PREFIX)) continue;
-        const rawCacheKey = lsKey.slice(FAST_SNAPSHOT_PREFIX.length);
-        if (fullPrefixes.some((fp) => rawCacheKey.startsWith(fp))) {
-          try { window.localStorage.removeItem(lsKey); } catch {}
+    for (const storage of [window.sessionStorage, window.localStorage]) {
+      if (!storage) continue;
+      try {
+        const keys = Object.keys(storage);
+        for (const key of keys) {
+          if (!key.startsWith(FAST_SNAPSHOT_PREFIX)) continue;
+          const rawCacheKey = key.slice(FAST_SNAPSHOT_PREFIX.length);
+          if (fullPrefixes.some((fp) => rawCacheKey.startsWith(fp))) {
+            try { storage.removeItem(key); } catch {}
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
   }
 
   try {
@@ -306,13 +329,16 @@ export async function invalidateAttendanceCachePrefixes(scopeKey, prefixes = [])
 export async function clearAttendanceScopeCaches(scopeKey) {
   if (!scopeKey) return false;
   if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.removeItem(`${FAST_META_PREFIX}${scopeKey}`);
-      const keys = Object.keys(window.localStorage).filter((k) => k.startsWith(`${FAST_SNAPSHOT_PREFIX}${scopeKey}::`));
-      for (const k of keys) {
-        try { window.localStorage.removeItem(k); } catch {}
-      }
-    } catch {}
+    for (const storage of [window.sessionStorage, window.localStorage]) {
+      if (!storage) continue;
+      try {
+        storage.removeItem(`${FAST_META_PREFIX}${scopeKey}`);
+        const keys = Object.keys(storage).filter((k) => k.startsWith(`${FAST_SNAPSHOT_PREFIX}${scopeKey}::`));
+        for (const k of keys) {
+          try { storage.removeItem(k); } catch {}
+        }
+      } catch {}
+    }
   }
   try {
     const db = await openAttendanceDB();

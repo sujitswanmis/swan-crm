@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import {
   IndianRupee,
   FileText,
@@ -1231,23 +1233,18 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 2: SALES & INVOICES ================= */}
       {activeTab === 'sales' && (
         <div className="flex flex-col gap-3">
-          <div className="flex justify-between flex-wrap gap-2.5 items-center">
-            <input
-              placeholder="Search invoice no or customer..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[320px]`}
-            />
-            {canWrite && (
-              <button
-                type="button"
-                onClick={() => openDocCreator('SALES_INVOICE')}
-                className="crm-saas-btn-primary border-0 px-3.5 py-2 text-[13px] cursor-pointer"
-              >
-                + Create Sales Tax Invoice
-              </button>
-            )}
-          </div>
+          <UniversalFilterBar
+            className="mb-0"
+            searchValue={searchText}
+            onSearchChange={setSearchText}
+            searchPlaceholder="Search invoice no or customer..."
+            searchAriaLabel="Search sales invoices"
+            primaryAction={canWrite ? {
+              label: 'Create Sales Tax Invoice',
+              mobileLabel: 'New',
+              onClick: () => openDocCreator('SALES_INVOICE')
+            } : null}
+          />
           {renderDocTable(salesDocs, { side: 'SALES' })}
         </div>
       )}
@@ -1255,39 +1252,44 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 3: CREDIT & DEBIT NOTES ================= */}
       {activeTab === 'notes' && (
         <div className="flex flex-col gap-3">
-          <div className="flex justify-between flex-wrap gap-2.5 items-center">
-            <input
-              placeholder="Search credit/debit note..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[300px]`}
-            />
-            {canWrite && (
-              <div className="flex gap-2 flex-wrap">
+          <UniversalFilterBar
+            className="mb-0"
+            searchValue={searchText}
+            onSearchChange={setSearchText}
+            searchPlaceholder="Search credit/debit note..."
+            searchAriaLabel="Search credit and debit notes"
+            moreMenuTitle="Create Note"
+            actions={canWrite ? (
+              <>
                 <button
                   type="button"
                   onClick={() => openDocCreator('CREDIT_NOTE')}
-                  className="px-3 py-2 rounded-xl border-0 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-colors"
+                  className="h-9 px-3 rounded-lg border-0 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-colors whitespace-nowrap"
                 >
                   + Sales Credit Note
                 </button>
                 <button
                   type="button"
                   onClick={() => openDocCreator('DEBIT_NOTE')}
-                  className="crm-saas-btn-primary border-0 px-3 py-2 text-xs cursor-pointer"
+                  className="crm-saas-btn-primary h-9 border-0 px-3 text-xs cursor-pointer whitespace-nowrap"
                 >
                   + Sales Debit Note
                 </button>
                 <button
                   type="button"
                   onClick={() => openDocCreator('PURCHASE_DEBIT_NOTE')}
-                  className="px-3 py-2 rounded-xl border-0 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-colors"
+                  className="h-9 px-3 rounded-lg border-0 bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs cursor-pointer shadow-xs transition-colors whitespace-nowrap"
                 >
                   + Purchase Debit Note
                 </button>
-              </div>
-            )}
-          </div>
+              </>
+            ) : null}
+            mobileMoreItems={canWrite ? [
+              { key: 'cn', label: 'Sales Credit Note', icon: Plus, onClick: () => openDocCreator('CREDIT_NOTE') },
+              { key: 'dn', label: 'Sales Debit Note', icon: Plus, onClick: () => openDocCreator('DEBIT_NOTE') },
+              { key: 'pdn', label: 'Purchase Debit Note', icon: Plus, onClick: () => openDocCreator('PURCHASE_DEBIT_NOTE') }
+            ] : null}
+          />
           {renderDocTable(noteDocs, { showVendorInv: true, side: 'SALES' })}
         </div>
       )}
@@ -1295,23 +1297,19 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 4: PURCHASE REGISTER ================= */}
       {activeTab === 'purchases' && (
         <div className="flex flex-col gap-3">
-          <div className="flex justify-between flex-wrap gap-2.5 items-center">
-            <input
-              placeholder="Search vendor bill or supplier..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[320px]`}
-            />
-            {canWrite && (
-              <button
-                type="button"
-                onClick={() => openDocCreator('PURCHASE_BILL')}
-                className="px-3.5 py-2 rounded-xl border-0 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-[13px] cursor-pointer shadow-xs transition-colors"
-              >
-                + Record Purchase Bill
-              </button>
-            )}
-          </div>
+          <UniversalFilterBar
+            className="mb-0"
+            searchValue={searchText}
+            onSearchChange={setSearchText}
+            searchPlaceholder="Search vendor bill or supplier..."
+            searchAriaLabel="Search purchase bills"
+            primaryAction={canWrite ? {
+              label: 'Record Purchase Bill',
+              mobileLabel: 'New',
+              onClick: () => openDocCreator('PURCHASE_BILL'),
+              className: 'bg-violet-600 hover:bg-violet-700'
+            } : null}
+          />
           {renderDocTable(purchaseDocs, { showVendorInv: true, showItc: true, side: 'PURCHASE' })}
         </div>
       )}
@@ -1319,23 +1317,19 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 5: EXPENSE REGISTER ================= */}
       {activeTab === 'expenses' && (
         <div className="flex flex-col gap-3">
-          <div className="flex justify-between flex-wrap gap-2.5 items-center">
-            <input
-              placeholder="Search expense category or payee..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className={`${INPUT_CLS} w-full sm:w-auto min-w-0 sm:max-w-[320px]`}
-            />
-            {canWrite && (
-              <button
-                type="button"
-                onClick={() => openDocCreator('EXPENSE_VOUCHER')}
-                className="px-3.5 py-2 rounded-xl border-0 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[13px] cursor-pointer shadow-xs transition-colors"
-              >
-                + Record Expense Voucher
-              </button>
-            )}
-          </div>
+          <UniversalFilterBar
+            className="mb-0"
+            searchValue={searchText}
+            onSearchChange={setSearchText}
+            searchPlaceholder="Search expense category or payee..."
+            searchAriaLabel="Search expense vouchers"
+            primaryAction={canWrite ? {
+              label: 'Record Expense Voucher',
+              mobileLabel: 'New',
+              onClick: () => openDocCreator('EXPENSE_VOUCHER'),
+              className: 'bg-amber-600 hover:bg-amber-700'
+            } : null}
+          />
           {renderDocTable(expenseDocs, { showVendorInv: true, showItc: true, showExpenseCat: true, side: 'EXPENSE' })}
         </div>
       )}
@@ -1452,14 +1446,16 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
       {/* ================= TAB 7: CUSTOMERS & VENDORS ================= */}
       {activeTab === 'parties' && (
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2.5 justify-between items-center">
-            <div className="flex gap-2 flex-wrap items-center w-full md:w-auto">
-              <input
-                placeholder="Search name, GSTIN, mobile..."
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                className="crm-saas-input border border-solid border-line-strong px-2.5 py-2 text-[13px] w-full sm:w-[240px] min-w-0"
-              />
+          <UniversalFilterBar
+            className="mb-0"
+            searchValue={searchText}
+            onSearchChange={setSearchText}
+            searchPlaceholder="Search name, GSTIN, mobile..."
+            searchAriaLabel="Search parties"
+            filterSheetTitle="Party Type Filter"
+            activeFilterCount={partyFilter !== 'ALL' ? 1 : 0}
+            onReset={() => { setSearchText(''); setPartyFilter('ALL'); }}
+            filters={
               <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full md:flex-wrap">
                 {['ALL', 'CUSTOMER', 'VENDOR'].map((f) => {
                   const active = partyFilter === f;
@@ -1479,29 +1475,33 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                   );
                 })}
               </div>
-            </div>
-            {canWrite && (
-              <div className="flex gap-2 flex-wrap">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleImportParties}
-                  className="px-3 py-2 rounded-xl border border-solid border-teal-500/35 bg-teal-500/12 hover:bg-teal-500/20 text-teal-700 dark:text-teal-400 font-semibold text-[12.5px] cursor-pointer disabled:opacity-60 transition-colors"
-                >
-                  Sync from Party Master
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPartyModal({
-                      counterparty_type: partyFilter === 'VENDOR' ? 'VENDOR' : 'CUSTOMER',
-                      display_name: '',
-                      gstin: '',
-                      state_code: defaultProfile?.state_code || '03',
-                      gst_treatment: 'REGISTERED_REGULAR',
-                      phone: '',
-                      email: '',
-                      billing_address: '',
+            }
+            actions={canWrite ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleImportParties}
+                className="h-9 px-3 rounded-lg border border-solid border-teal-500/35 bg-teal-500/12 hover:bg-teal-500/20 text-teal-700 dark:text-teal-400 font-semibold text-xs cursor-pointer disabled:opacity-60 transition-colors whitespace-nowrap"
+              >
+                Sync from Party Master
+              </button>
+            ) : null}
+            mobileMoreItems={canWrite ? [
+              { key: 'sync_parties', label: 'Sync from Party Master', icon: RefreshCw, disabled: saving, onClick: handleImportParties }
+            ] : null}
+            primaryAction={canWrite ? {
+              label: 'Add Customer / Vendor',
+              mobileLabel: 'Add',
+              onClick: () =>
+                setPartyModal({
+                  counterparty_type: partyFilter === 'VENDOR' ? 'VENDOR' : 'CUSTOMER',
+                  display_name: '',
+                  gstin: '',
+                  state_code: defaultProfile?.state_code || '03',
+                  gst_treatment: 'REGISTERED_REGULAR',
+                  phone: '',
+                  email: '',
+                  billing_address: '',
                       city: '',
                       pincode: '',
                       credit_days: 0,
@@ -1510,14 +1510,8 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                       ifsc_code: '',
                       upi_id: '',
                     })
-                  }
-                  className="crm-saas-btn-primary border-0 px-3.5 py-2 text-[13px] cursor-pointer"
-                >
-                  + Add Customer / Vendor
-                </button>
-              </div>
-            )}
-          </div>
+            } : null}
+          />
 
           <div className="crm-saas-card overflow-x-auto">
             <table className="w-full border-collapse text-[13px]">
@@ -1899,15 +1893,12 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                 </button>
               </form>
             )}
-            <div className="max-h-[380px] overflow-y-auto border border-solid border-line rounded-xl">
-              <table className="w-full border-collapse text-[12.5px]">
-                <thead>
-                  <tr className="bg-raised border-b border-solid border-line text-left">
-                    <th className="p-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Code</th>
-                    <th className="p-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Description</th>
-                    <th className="p-2 text-[11px] font-semibold uppercase tracking-wide text-muted text-right">GST %</th>
-                  </tr>
-                </thead>
+            <div className="min-w-0 overflow-hidden border border-solid border-line rounded-xl">
+              <WorkspaceDataTable compact id="finance-gst-tax-codes" label="GST tax codes" columns={[
+                ['code', 'Code', 130, 100],
+                ['description', 'Description', 240, 160],
+                ['rate', 'GST %', 84, 70, 'right'],
+              ]}>
                 <tbody>
                   {taxCodes.map((tc) => (
                     <tr key={tc.id} className="border-b border-solid border-line hover:bg-raised/60 transition-colors">
@@ -1917,7 +1908,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </WorkspaceDataTable>
             </div>
           </div>
         </div>

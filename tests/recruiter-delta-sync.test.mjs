@@ -149,6 +149,7 @@ function testDb({ existing } = {}) {
 
 async function loadServer(db) {
   return load('../src/app/actions/recruitment.js', {
+    './audit': { logAuditAction: async () => {} },
     '@supabase/supabase-js': { createClient: () => db },
     './recruiterConfig': {},
     '@/utils/supabase/server': { createClient: async () => ({ auth: {

@@ -10,6 +10,7 @@ import {
 import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import MobileCopyId from '@/components/common/MobileCopyId';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { useCRMPageSize } from '@/components/common/CRMDesignSystem';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import SearchableProductSelect from '@/components/common/SearchableProductSelect';
@@ -907,114 +908,97 @@ export default function DailyFollowupQueueTable({
       {/* VIEW MODE 1: CALLING QUEUE */}
       {viewMode === 'QUEUE' && (
         <>
-          {/* Compact Search & Filters Bar (Search FIRST) */}
-          <div className="crm-saas-card px-2.5 py-1.5 mb-2 flex justify-between items-center flex-wrap gap-1.5">
-            <div className="flex items-center gap-1.5 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[320px]">
-              <div className="relative w-full">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  placeholder="Search Code, Firm, Phone, District..."
-                  className="w-full py-1 pr-6 pl-7 bg-canvas border border-solid border-line rounded-lg text-ink text-xs outline-none focus:border-accent transition"
-                />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchTerm('')}
-                    className="bg-transparent border-0 absolute right-1.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer p-0.5 flex items-center justify-center"
-                    title="Clear search"
-                    aria-label="Clear search"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 sm:gap-1.5 sm:flex-wrap w-full sm:w-auto">
-              {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={e => setStatusFilter(e.target.value)}
-                className="w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
-              >
-                <option value="DUE_TODAY">Due Today ({kpis.dueToday})</option>
-                <option value="OVERDUE">Overdue ({kpis.overdue})</option>
-                <option value="COMPLETED_TODAY">Completed ({kpis.completedToday})</option>
-                <option value="ALL">All Network ({kpis.total})</option>
-              </select>
-
-              {/* Partner Tier */}
-              <select
-                value={tierFilter}
-                onChange={e => setTierFilter(e.target.value)}
-                className="w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 bg-canvas border border-solid border-line rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition"
-              >
-                <option value="ALL">All Tiers</option>
-                <option value="Distributor">Distributor</option>
-                <option value="Dealer">Dealer</option>
-                <option value="Sub-Dealer">Sub-Dealer</option>
-              </select>
-
-              {/* State Filter */}
-              <select
-                value={stateFilter}
-                onChange={e => handleStateChange(e.target.value)}
-                className={`w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 border border-solid rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition ${
-                  stateFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
-                }`}
-              >
-                <option value="ALL">All States ({availableStates.length})</option>
-                {availableStates.map(st => (
-                  <option key={st} value={st}>{st}</option>
-                ))}
-              </select>
-
-              {/* District Filter (Dependent on State) */}
-              <select
-                value={districtFilter}
-                onChange={e => setDistrictFilter(e.target.value)}
-                className={`w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 border border-solid rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition ${
-                  districtFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
-                }`}
-              >
-                <option value="ALL">
-                  {stateFilter === 'ALL' ? `All Districts (${availableDistricts.length})` : `All in ${stateFilter} (${availableDistricts.length})`}
-                </option>
-                {availableDistricts.map(dt => (
-                  <option key={dt} value={dt}>{dt}</option>
-                ))}
-              </select>
-
-              {/* Billing Type Filter */}
-              <select
-                value={billingTypeFilter}
-                onChange={e => setBillingTypeFilter(e.target.value)}
-                className={`w-full sm:w-auto px-2.5 py-1.5 sm:px-2 sm:py-1 border border-solid rounded-lg text-ink text-[13px] sm:text-xs outline-none focus:border-accent transition ${
-                  billingTypeFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : 'bg-canvas border-line font-normal'
-                }`}
-              >
-                <option value="ALL">All Billing Types</option>
-                <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
-                <option value="DEALER_BILLED">Dealer Billed</option>
-                <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
-              </select>
-
-              {/* Reset Filters Button */}
-              {isAnyFilterActive && (
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="w-fit sm:w-auto inline-flex items-center gap-1 px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-lg border border-solid border-line bg-canvas hover:bg-raised text-muted hover:text-ink text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                  title="Reset all filters to default"
+          {/* Global Universal Search & Filter Bar */}
+          <UniversalFilterBar
+            className="mb-2"
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            searchPlaceholder="Search Code, Firm, Phone, District..."
+            searchAriaLabel="Search order desk queue"
+            filterSheetTitle="Order Desk Queue Filters"
+            activeFilterCount={
+              (statusFilter !== 'DUE_TODAY' ? 1 : 0) +
+              (tierFilter !== 'ALL' ? 1 : 0) +
+              (stateFilter !== 'ALL' ? 1 : 0) +
+              (districtFilter !== 'ALL' ? 1 : 0) +
+              (billingTypeFilter !== 'ALL' ? 1 : 0)
+            }
+            onReset={isAnyFilterActive ? handleResetFilters : undefined}
+            filters={
+              <>
+                <select
+                  aria-label="Queue status filter"
+                  value={statusFilter}
+                  onChange={e => setStatusFilter(e.target.value)}
+                  className={UFB_SELECT_CLASS}
                 >
-                  <RefreshCw size={11} /> Reset
-                </button>
-              )}
-            </div>
-          </div>
+                  <option value="DUE_TODAY">Due Today ({kpis.dueToday})</option>
+                  <option value="OVERDUE">Overdue ({kpis.overdue})</option>
+                  <option value="COMPLETED_TODAY">Completed ({kpis.completedToday})</option>
+                  <option value="ALL">All Network ({kpis.total})</option>
+                </select>
+
+                <select
+                  aria-label="Partner tier filter"
+                  value={tierFilter}
+                  onChange={e => setTierFilter(e.target.value)}
+                  className={UFB_SELECT_CLASS}
+                >
+                  <option value="ALL">All Tiers</option>
+                  <option value="Distributor">Distributor</option>
+                  <option value="Dealer">Dealer</option>
+                  <option value="Sub-Dealer">Sub-Dealer</option>
+                </select>
+              </>
+            }
+            moreFilters={
+              <>
+                <select
+                  aria-label="State filter"
+                  value={stateFilter}
+                  onChange={e => handleStateChange(e.target.value)}
+                  className={`${UFB_SELECT_CLASS} w-full ${
+                    stateFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : ''
+                  }`}
+                >
+                  <option value="ALL">All States ({availableStates.length})</option>
+                  {availableStates.map(st => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="District filter"
+                  value={districtFilter}
+                  onChange={e => setDistrictFilter(e.target.value)}
+                  className={`${UFB_SELECT_CLASS} w-full ${
+                    districtFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : ''
+                  }`}
+                >
+                  <option value="ALL">
+                    {stateFilter === 'ALL' ? `All Districts (${availableDistricts.length})` : `All in ${stateFilter} (${availableDistricts.length})`}
+                  </option>
+                  {availableDistricts.map(dt => (
+                    <option key={dt} value={dt}>{dt}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Billing type filter"
+                  value={billingTypeFilter}
+                  onChange={e => setBillingTypeFilter(e.target.value)}
+                  className={`${UFB_SELECT_CLASS} w-full ${
+                    billingTypeFilter !== 'ALL' ? 'bg-sky-500/12 border-accent font-semibold' : ''
+                  }`}
+                >
+                  <option value="ALL">All Billing Types</option>
+                  <option value="DIRECT_COMPANY_BILLING">Direct Company Billing</option>
+                  <option value="DEALER_BILLED">Dealer Billed</option>
+                  <option value="DISTRIBUTOR_BILLED">Distributor Billed</option>
+                </select>
+              </>
+            }
+          />
 
           {/* Table with Resizable Columns and Sticky Header */}
           <div className="crm-saas-card overflow-hidden w-full flex flex-col">

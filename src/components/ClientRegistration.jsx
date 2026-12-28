@@ -2,6 +2,7 @@
 
 import MobileTableView from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import RegistrationHistoryTable from '@/components/Registration/RegistrationHistoryTable';
@@ -3000,86 +3001,83 @@ export default function ClientRegistration({
   };
 
   return (
-    <div className="reg-mobile-outer w-full flex-1 overflow-y-auto pr-0 sm:pr-2 pb-8">
-      <div className="reg-mobile-card bg-surface rounded-xl border border-line p-2.5 sm:p-7 shadow-sm">
+    <div className="reg-mobile-outer w-full flex-1 overflow-y-auto pr-0 sm:pr-2 pb-6">
+      <div className="reg-mobile-card bg-surface rounded-xl border border-line p-2 sm:p-3 shadow-sm">
         
-        {/* Header with Upload Tools */}
-        <div className="flex flex-wrap justify-between items-center mb-3 sm:mb-5 gap-2.5 sm:gap-3">
-          <h2 className="reg-mobile-title m-0 flex items-center gap-2.5 text-ink font-bold text-lg sm:text-xl">
-            <CheckCircle2 size={22} className="text-accent shrink-0" />
-            <span>{isEditMode ? 'Edit Lead Profile' : 'New Lead Registration'}</span>
-          </h2>
-          
-          <div className="reg-mobile-tools flex gap-2.5 items-center flex-wrap">
-            {!isEditMode && (
-              <>
-                <div className="grid grid-cols-2 sm:flex gap-1 border border-line rounded-lg p-0.5 bg-canvas w-full sm:w-auto">
-                  <button 
-                    type="button"
-                    onClick={handleDownloadTemplate}
-                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
-                    title="Download Excel Template"
-                  >
-                    <Download size={14} /> Template (.xlsx)
-                  </button>
-                  <button 
-                    type="button"
-                    onClick={handleDownloadCsvTemplate}
-                    className="px-2.5 py-1.5 bg-transparent border-0 rounded-md cursor-pointer flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
-                    title="Download CSV Template"
-                  >
-                    <Download size={14} /> Template (.csv)
-                  </button>
-                </div>
-                <label className="w-full sm:w-auto justify-center px-3.5 py-2 bg-canvas border border-line rounded-lg cursor-pointer flex items-center gap-2 text-xs sm:text-sm font-semibold text-ink hover:border-accent">
-                  <Upload size={15} className="text-accent" /> Bulk Upload CSV
-                  <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileUpload} className="hidden" />
-                </label>
-              </>
-            )}
-            {isEditMode && onClose && (
-              <button type="button" onClick={onClose} aria-label="Close edit profile" className="bg-surface-subtle border border-line cursor-pointer p-2 rounded-full text-muted hover:text-ink"><X size={18} /></button>
+        {/* Bar 1: Ultra-compact single-line Tab Pills + Upload Tools (matched to Complaint Management) */}
+        {isEditMode ? (
+          <div className="flex flex-wrap justify-between items-center mb-2.5 gap-2 border-0 border-b border-solid border-line pb-2">
+            <h2 className="reg-mobile-title m-0 flex items-center gap-2 text-ink font-bold text-base sm:text-lg">
+              <CheckCircle2 size={18} className="text-accent shrink-0" />
+              <span>Edit Lead Profile</span>
+            </h2>
+            {onClose && (
+              <button type="button" onClick={onClose} aria-label="Close edit profile" className="bg-surface-subtle border border-solid border-line cursor-pointer p-1.5 rounded-full text-muted hover:text-ink"><X size={16} /></button>
             )}
           </div>
-        </div>
-
-        {/* Registration lifecycle tabs */}
-        {!isEditMode && (
-          <div role="tablist" aria-label="Lead registration" className="reg-mobile-tabs mobile-scroll-row flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-2 mb-4 md:mb-5 border-0 border-b border-solid border-line pb-2.5 md:pb-3 max-w-full">
-            {allowedTabs.map(tab => {
-              const isTabActive = !showUploadHistory && activeView === tab.id;
-              return (
+        ) : (
+          <div className="flex flex-wrap justify-between items-center gap-2 mb-2.5 border-0 border-b border-solid border-line pb-2">
+            <div role="tablist" aria-label="Lead registration" className="reg-mobile-tabs mobile-scroll-row flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar items-center gap-0.5 bg-raised p-[3px] rounded-xl border border-solid border-line max-w-full">
+              {allowedTabs.map(tab => {
+                const isTabActive = !showUploadHistory && activeView === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isTabActive}
+                    onClick={() => { setShowUploadHistory(false); setActiveView(tab.id); }}
+                    className={`shrink-0 px-2.5 py-1 rounded-lg border-0 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
+                      isTabActive
+                        ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                        : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
+                    }`}
+                  >
+                    {tab.label}{tab.id === 'drafts' ? ` (${draftsList.length})` : ''}
+                  </button>
+                );
+              })}
+              {canViewTab('form') && (
                 <button
-                  key={tab.id}
                   type="button"
                   role="tab"
-                  aria-selected={isTabActive}
-                  onClick={() => { setShowUploadHistory(false); setActiveView(tab.id); }}
-                  className={`shrink-0 px-4 py-2 rounded-lg border border-solid text-[13px] md:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                    isTabActive
-                      ? 'bg-accent border-accent text-white shadow-xs'
-                      : 'bg-canvas border-line text-muted hover:text-ink'
+                  aria-selected={showUploadHistory}
+                  onClick={() => setShowUploadHistory(true)}
+                  className={`shrink-0 px-2.5 py-1 rounded-lg border-0 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 transition-colors whitespace-nowrap tabular-nums ${
+                    showUploadHistory
+                      ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                      : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
                   }`}
                 >
-                  {tab.label}{tab.id === 'drafts' ? ` (${draftsList.length})` : ''}
+                  <History size={12} /> Uploads ({uploadHistoryCount})
                 </button>
-              );
-            })}
-            {canViewTab('form') && (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={showUploadHistory}
-                onClick={() => setShowUploadHistory(true)}
-                className={`shrink-0 px-4 py-2 rounded-lg border border-solid text-[13px] md:text-sm font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  showUploadHistory
-                    ? 'bg-accent border-accent text-white shadow-xs'
-                    : 'bg-canvas border-line text-muted hover:text-ink'
-                }`}
-              >
-                <History size={15} /> Upload History ({uploadHistoryCount})
-              </button>
-            )}
+              )}
+            </div>
+
+            <div className="reg-mobile-tools flex gap-1.5 items-center flex-wrap shrink-0 md:ml-auto">
+              <div className="inline-flex items-center gap-0.5 border border-solid border-line rounded-lg p-0.5 bg-canvas">
+                <button 
+                  type="button"
+                  onClick={handleDownloadTemplate}
+                  className="px-2 py-1 bg-transparent border-0 rounded-md cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
+                  title="Download Excel Template"
+                >
+                  <Download size={12} /> .xlsx
+                </button>
+                <button 
+                  type="button"
+                  onClick={handleDownloadCsvTemplate}
+                  className="px-2 py-1 bg-transparent border-0 rounded-md cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
+                  title="Download CSV Template"
+                >
+                  <Download size={12} /> .csv
+                </button>
+              </div>
+              <label className="px-2.5 py-1 bg-canvas border border-solid border-line rounded-lg cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold text-ink hover:border-accent whitespace-nowrap">
+                <Upload size={13} className="text-accent" /> Bulk Upload
+                <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileUpload} className="hidden" />
+              </label>
+            </div>
           </div>
         )}
         {deleteDraft && (
@@ -3164,21 +3162,14 @@ export default function ClientRegistration({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
-                {/* Search Bar */}
-                <div className="relative flex items-center w-full sm:w-auto">
-                  <Search size={14} className="absolute left-2.5 text-muted pointer-events-none" />
-                  <input
-                    type="text"
-                    value={draftSearch}
-                    onChange={(e) => { setDraftSearch(e.target.value); setDraftPage(1); }}
-                    placeholder="Search drafts by Name, Phone, City, GST..."
-                    className="crm-saas-input py-2 pr-2.5 pl-8 text-sm w-full sm:w-[240px]"
-                  />
-                </div>
-
-                {/* Tarika A vs Tarika B Scope Toggle (for authorized users with can_view_all_drafts power) */}
-                {canViewAllDrafts && (
+              <UniversalFilterBar
+                className="mb-3"
+                searchValue={draftSearch}
+                onSearchChange={(val) => { setDraftSearch(val); setDraftPage(1); }}
+                searchPlaceholder="Search drafts by Name, Phone, City, GST..."
+                searchAriaLabel="Search saved drafts"
+                filterSheetTitle="Draft Filters"
+                filters={canViewAllDrafts ? (
                   <div className="crm-saas-pill-track flex max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
                     <button
                       type="button"
@@ -3203,19 +3194,17 @@ export default function ClientRegistration({
                       👤 My Drafts ({draftsList.filter(d => (d.entry_by || d.created_by || '').toLowerCase().includes((currentActor || '').toLowerCase())).length})
                     </button>
                   </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
+                ) : null}
+                primaryAction={{
+                  label: 'Start New Client Form',
+                  mobileLabel: 'New',
+                  icon: UserPlus,
+                  onClick: () => {
                     setCurrentDraftId(null);
                     setActiveView('form');
-                  }}
-                  className="crm-saas-btn-primary w-full sm:w-auto justify-center px-4 py-2 text-sm cursor-pointer flex items-center gap-1.5"
-                >
-                  <UserPlus size={15} /> Start New Client Form
-                </button>
-              </div>
+                  }
+                }}
+              />
             </div>
 
             {registrationErrors.drafts && <p role="alert" className="m-0 mb-3 text-sm text-red-600 dark:text-red-400">{registrationErrors.drafts} <button type="button" onClick={loadDrafts} className="crm-saas-btn-secondary px-2 py-0.5 text-xs ml-2 cursor-pointer">Retry</button></p>}

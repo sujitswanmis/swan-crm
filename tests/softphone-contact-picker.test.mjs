@@ -219,7 +219,7 @@ test('Admin Assigned Parties and Add Call read S08 parties without S07 from the 
     read.equal.tenant_id === tenant && read.equal.onboarding_stage === 'S08_Party_Activation'));
   const row = JSON.parse(JSON.stringify(list.body.items[0]));
   assert.deepEqual(row, {
-    id: contact, name: 'Example firm', code: 'PTY001', branchLabel: 'TNT00004-B0001 — Branch One', status: 'Active',
+    id: contact, name: 'Example firm', code: 'PTY001', branchLabel: 'BR1 · B0001', status: 'Active',
     businessNumbers: { biz_contact_no_1: '••••••3210', biz_contact_no_2: '', biz_alt_no_1: '••••••7093', biz_alt_no_2: '' },
     cp1Name: 'First Contact', cp2Name: 'Second Contact',
     cp1Numbers: [{ slot: 'Mobile 2', key: 'contact_mobile_1_2', label: '••••••3211' }],

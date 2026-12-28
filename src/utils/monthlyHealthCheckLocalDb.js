@@ -1,7 +1,13 @@
 'use client';
 
+import { decryptLocalRecord, encryptLocalRecord } from './localDbCrypto.js';
+
 const SNAPSHOTS = 'snapshots';
 const SAVES = 'pending_saves';
+const SNAPSHOTS_AAD = 'spc_monthly_health_checks:snapshots';
+const SAVES_AAD = 'spc_monthly_health_checks:saves';
+const SNAPSHOT_KEEP_KEYS = ['savedAt', 'startedAt', 'verifiedAt'];
+const SAVE_KEEP_KEYS = ['ownerKey', 'slot', 'status', 'requestId'];
 export const MONTHLY_HEALTH_OFFLINE_AGE_MS = 30 * 60 * 1000;
 let connection;
 
@@ -54,12 +60,14 @@ async function transact(storeName, mode, work) {
   } catch { return null; }
 }
 
-export function readMonthlyHealthSnapshot(key) {
-  if (!key) return Promise.resolve(null);
-  return transact(SNAPSHOTS, 'readonly', (store, finish) => {
+export async function readMonthlyHealthSnapshot(key) {
+  if (!key) return null;
+  const raw = await transact(SNAPSHOTS, 'readonly', (store, finish) => {
     const request = store.get(key);
     request.onsuccess = () => finish(request.result || null);
   });
+  if (!raw) return null;
+  return (await decryptLocalRecord(raw, SNAPSHOTS_AAD)) || null;
 }
 
 export function isMonthlyHealthSnapshotFresh(snapshot, now = Date.now()) {
@@ -82,57 +90,99 @@ export function mergeMonthlyHealthDelta(previous, response) {
   };
 }
 
-export function writeMonthlyHealthSnapshot(key, snapshot) {
-  if (!key) return Promise.resolve(null);
-  return transact(SNAPSHOTS, 'readwrite', (store, finish) => {
+export async function writeMonthlyHealthSnapshot(key, snapshot) {
+  if (!key) return null;
+  const rawPrev = await transact(SNAPSHOTS, 'readonly', (store, finish) => {
+    const request = store.get(key);
+    request.onsuccess = () => finish(request.result || null);
+  });
+  const previous = rawPrev ? await decryptLocalRecord(rawPrev, SNAPSHOTS_AAD) : null;
+  if (previous && previous.startedAt > snapshot.startedAt) {
+    return previous;
+  }
+  const encrypted = await encryptLocalRecord(snapshot, SNAPSHOT_KEEP_KEYS, SNAPSHOTS_AAD);
+  if (!encrypted) return null;
+  const txResult = await transact(SNAPSHOTS, 'readwrite', (store, finish) => {
     const request = store.get(key);
     request.onsuccess = () => {
-      const previous = request.result;
-      if (previous && previous.startedAt > snapshot.startedAt) {
-        finish(previous);
+      const currentRaw = request.result;
+      if (currentRaw && currentRaw.startedAt !== undefined && currentRaw.startedAt > snapshot.startedAt) {
+        finish({ written: false });
         return;
       }
-      store.put(snapshot, key);
-      finish(snapshot);
+      store.put(encrypted, key);
+      finish({ written: true });
     };
   });
+  if (!txResult) return null;
+  if (txResult.written) return snapshot;
+  return readMonthlyHealthSnapshot(key);
 }
 
-export function readMonthlyHealthPending(ownerKey) {
-  if (!ownerKey) return Promise.resolve([]);
-  return transact(SAVES, 'readonly', (store, finish) => {
+export async function readMonthlyHealthPending(ownerKey) {
+  if (!ownerKey) return [];
+  const rawRows = await transact(SAVES, 'readonly', (store, finish) => {
     const request = store.index('owner').getAll(ownerKey);
     request.onsuccess = () => finish(request.result.filter(entry => !['synced', 'closed'].includes(entry.status)));
   });
+  if (!Array.isArray(rawRows)) return rawRows;
+  if (rawRows.length === 0) return [];
+  const decrypted = await Promise.all(rawRows.map(row => decryptLocalRecord(row, SAVES_AAD)));
+  return decrypted.filter(entry => entry && !['synced', 'closed'].includes(entry.status));
 }
 
-export function stageMonthlyHealthSave(entry, replaceRequestId = null) {
+export async function stageMonthlyHealthSave(entry, replaceRequestId = null) {
+  const slotKey = [entry.ownerKey, entry.slot];
+  const rawPrev = await transact(SAVES, 'readonly', (store, finish) => {
+    const request = store.get(slotKey);
+    request.onsuccess = () => finish(request.result || null);
+  });
+  const previous = rawPrev ? await decryptLocalRecord(rawPrev, SAVES_AAD) : null;
+  const guard = previous || rawPrev;
+  if (guard && !['synced', 'closed'].includes(guard.status) &&
+      (guard.requestId !== replaceRequestId || guard.status !== 'blocked')) {
+    return { accepted: false };
+  }
+  const encrypted = await encryptLocalRecord(entry, SAVE_KEEP_KEYS, SAVES_AAD);
+  if (!encrypted) return { accepted: false };
   return transact(SAVES, 'readwrite', (store, finish) => {
-    const request = store.get([entry.ownerKey, entry.slot]);
+    const request = store.get(slotKey);
     request.onsuccess = () => {
-      const previous = request.result;
-      if (previous && !['synced', 'closed'].includes(previous.status) &&
-          (previous.requestId !== replaceRequestId || previous.status !== 'blocked')) {
+      const current = request.result;
+      if (current && !['synced', 'closed'].includes(current.status) &&
+          (current.requestId !== replaceRequestId || current.status !== 'blocked')) {
         finish({ accepted: false });
         return;
       }
-      store.put(entry);
+      store.put(encrypted);
       finish({ accepted: true });
     };
   });
 }
 
-export function markMonthlyHealthSave(entry, status, error = '') {
+export async function markMonthlyHealthSave(entry, status, error = '') {
+  const slotKey = [entry.ownerKey, entry.slot];
+  const rawLatest = await transact(SAVES, 'readonly', (store, finish) => {
+    const request = store.get(slotKey);
+    request.onsuccess = () => finish(request.result || null);
+  });
+  const latest = rawLatest ? await decryptLocalRecord(rawLatest, SAVES_AAD) : null;
+  if (!latest || latest.requestId !== entry.requestId || ['synced', 'closed'].includes(latest.status) ||
+      (status === 'pending' && latest.status === 'blocked')) {
+    return false;
+  }
+  const encrypted = await encryptLocalRecord({ ...latest, status, error }, SAVE_KEEP_KEYS, SAVES_AAD);
+  if (!encrypted) return false;
   return transact(SAVES, 'readwrite', (store, finish) => {
-    const request = store.get([entry.ownerKey, entry.slot]);
+    const request = store.get(slotKey);
     request.onsuccess = () => {
-      const latest = request.result;
-      if (latest?.requestId !== entry.requestId || ['synced', 'closed'].includes(latest.status) ||
-          (status === 'pending' && latest.status === 'blocked')) {
+      const current = request.result;
+      if (current?.requestId !== entry.requestId || ['synced', 'closed'].includes(current.status) ||
+          (status === 'pending' && current.status === 'blocked')) {
         finish(false);
         return;
       }
-      store.put({ ...latest, status, error });
+      store.put(encrypted);
       finish(true);
     };
   });

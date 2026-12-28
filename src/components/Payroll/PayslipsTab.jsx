@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import MobileTableView from '@/components/common/MobileTableView';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { FileText, Printer, CheckCircle2, UserCheck } from 'lucide-react';
 import { formatINR, formatISTDate, getMonthLabel } from '@/lib/payrollCalculations';
 import { getPayrollRunDetails, markPayslipItemPaid } from '@/app/actions/payroll';
@@ -119,22 +120,29 @@ export default function PayslipsTab({
         </div>
 
         {viewMode === 'all' && !isSelfOnly && (
-          <div className="flex gap-2 flex-wrap w-full sm:w-auto">
-            <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className={`${inputBaseCls} w-full sm:w-auto min-w-0 sm:min-w-[210px]`}>
-              {runs.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.run_code} · {getMonthLabel(r.year, r.month)} ({r.status})
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employee or slip #..."
-              className={`${inputBaseCls} w-full sm:w-[200px] min-w-0`}
-            />
-          </div>
+          <UniversalFilterBar
+            variant="embedded"
+            className="w-full"
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search employee or slip #..."
+            searchAriaLabel="Search payslips"
+            filterSheetTitle="Payroll Run Filter"
+            filters={
+              <select
+                aria-label="Payroll run"
+                value={selectedRunId}
+                onChange={(e) => setSelectedRunId(e.target.value)}
+                className={`${UFB_SELECT_CLASS} sm:min-w-[210px]`}
+              >
+                {runs.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.run_code} · {getMonthLabel(r.year, r.month)} ({r.status})
+                  </option>
+                ))}
+              </select>
+            }
+          />
         )}
       </div>
 

@@ -34,6 +34,54 @@ function getISTTimestamp() {
   return istTime.toISOString().replace('Z', '+05:30');
 }
 
+function extractPartyPhones(party) {
+  if (!party || typeof party !== 'object') return [];
+  let parsedBiz = {};
+  if (typeof party.business_nature === 'string' && party.business_nature.trim().startsWith('{')) {
+    try { parsedBiz = JSON.parse(party.business_nature) || {}; } catch (_) {}
+  } else if (party.business_nature && typeof party.business_nature === 'object') {
+    parsedBiz = party.business_nature;
+  }
+  const candidates = [
+    party.biz_contact_no_1,
+    party.primary_mobile,
+    party.mobile,
+    party.contact_mobile_1_1,
+    party.phone,
+    party.meta?.biz_contact_no_1,
+    party.meta?.contact_mobile_1_1,
+    party.meta?.primary_mobile,
+    parsedBiz.biz_contact_no_1,
+    parsedBiz.contact_mobile_1_1
+  ];
+  const seen = new Set();
+  const out = [];
+  for (const val of candidates) {
+    const raw = String(val || '').trim();
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length >= 10 && !seen.has(digits.slice(-10))) {
+      seen.add(digits.slice(-10));
+      out.push(raw);
+    }
+  }
+  return out;
+}
+
+async function lookupLinkedPartyPhones(adminClient, linkedPartyId) {
+  if (!adminClient || !linkedPartyId) return [];
+  try {
+    const { data, error } = await adminClient
+      .from('party_master')
+      .select('primary_mobile, business_nature, meta')
+      .eq('id', linkedPartyId)
+      .maybeSingle();
+    if (error || !data) return [];
+    return extractPartyPhones(data);
+  } catch (_) {
+    return [];
+  }
+}
+
 function normalizeTenantCode(tenantId) {
   if (!tenantId) return 'TNT00002';
   const str = String(tenantId).trim();
@@ -42,6 +90,7 @@ function normalizeTenantCode(tenantId) {
   if (str.toLowerCase().includes('testing')) return 'TNT00003';
   if (str === 'TNT00001' || str.toLowerCase().includes('supuja')) return 'TNT00001';
   if (str === 'TNT00002' || str.toLowerCase().includes('swan')) return 'TNT00002';
+  if (/^TNT\d+$/i.test(str)) return str.toUpperCase();
   if (str.startsWith('TNT')) return str;
   return 'TNT00002';
 }
@@ -151,6 +200,36 @@ async function writeLocalCustomers(data) {
   }
 }
 
+const missingAuditUserColumn = error =>
+  ['PGRST204', '42703'].includes(error?.code) &&
+  /created_by|updated_by/i.test(String(error?.message || error?.details || ''));
+
+function stripAuditUserCols(row) {
+  const { created_by, updated_by, ...rest } = row || {};
+  return rest;
+}
+
+async function resolveActorName(db, fallbackName = '') {
+  try {
+    const session = await createSessionClient();
+    const { data: authData } = await session.auth.getUser();
+    const user = authData?.user;
+    if (user) {
+      if (db) {
+        try {
+          const { data: role } = await db.from('user_roles').select('*').eq('user_id', user.id).maybeSingle();
+          const roleName = role?.employee_name || role?.full_name || role?.name || role?.emp_name || '';
+          if (roleName && String(roleName).trim()) return String(roleName).trim();
+        } catch (_) {}
+      }
+      const metaName = user.user_metadata?.full_name || user.user_metadata?.emp_name || user.user_metadata?.name || '';
+      if (metaName && String(metaName).trim()) return String(metaName).trim();
+      if (user.email) return String(user.email).split('@')[0];
+    }
+  } catch (_) {}
+  return String(fallbackName || '').trim();
+}
+
 /**
  * 1. GET ALL END CUSTOMERS (Tenant Wise)
  */
@@ -158,25 +237,53 @@ export async function getEndCustomers(tenantId = 'TNT00002', filters = {}) {
   const tenantKey = normalizeTenantCode(tenantId);
   const adminClient = getAdminClient();
 
-  // Try Supabase first
+  // Try Supabase first with pagination so >1,000 rows are never truncated
   if (adminClient) {
     try {
-      let query = adminClient
-        .from('end_customers')
-        .select('*')
-        .eq('tenant_id', tenantKey)
-        .order('created_at', { ascending: false });
+      const dbRows = [];
+      let dbOk = true;
+      for (let offset = 0; ; offset += 1000) {
+        let query = adminClient
+          .from('end_customers')
+          .select('*')
+          .eq('tenant_id', tenantKey)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + 999);
 
-      if (filters.party_id) {
-        query = query.eq('linked_party_id', filters.party_id);
+        if (filters.party_id) {
+          query = query.eq('linked_party_id', filters.party_id);
+        }
+
+        const { data, error } = await query;
+        if (error) {
+          dbOk = false;
+          break;
+        }
+        if (!Array.isArray(data) || data.length === 0) break;
+        dbRows.push(...data);
+        if (data.length < 1000) break;
       }
-
-      const { data, error } = await query;
-      if (!error && Array.isArray(data) && data.length > 0) {
-        return (data || []).map(cust => ({
-          ...cust,
-          warranty_info: calculateWarrantyStatus(cust.purchase_date, cust.warranty_months || 12)
-        }));
+      if (dbOk && dbRows.length > 0) {
+        // Merge created_by / updated_by from local backup when DB columns are absent or empty
+        let localById = new Map();
+        let localByCode = new Map();
+        try {
+          const allLocal = await readLocalCustomers();
+          const localList = Array.isArray(allLocal[tenantKey]) ? allLocal[tenantKey] : [];
+          localList.forEach(item => {
+            if (item?.id) localById.set(item.id, item);
+            if (item?.customer_code) localByCode.set(item.customer_code, item);
+          });
+        } catch (_) {}
+        return dbRows.map(cust => {
+          const localRow = localById.get(cust.id) || localByCode.get(cust.customer_code);
+          return {
+            ...cust,
+            created_by: cust.created_by || localRow?.created_by || '',
+            updated_by: cust.updated_by || localRow?.updated_by || '',
+            warranty_info: calculateWarrantyStatus(cust.purchase_date, cust.warranty_months || 12)
+          };
+        });
       }
     } catch (_) {
       // Fall through to local JSON fallback
@@ -185,7 +292,10 @@ export async function getEndCustomers(tenantId = 'TNT00002', filters = {}) {
 
   // Local JSON fallback
   const allData = await readLocalCustomers();
-  const list = allData[tenantKey] || [];
+  let list = Array.isArray(allData[tenantKey]) ? allData[tenantKey] : [];
+  if (filters.party_id) {
+    list = list.filter(cust => String(cust.linked_party_id) === String(filters.party_id));
+  }
 
   return list.map(cust => ({
     ...cust,
@@ -226,6 +336,10 @@ export async function createEndCustomer(customerData, tenantId = 'TNT00002') {
     const company = await resolveRegistrationCompany(customerData, tenantKey);
     const [code] = await reserveCustomerCodes(adminClient, tenantKey, 1);
     const timestamp = getISTTimestamp();
+    const actorName = await resolveActorName(
+      adminClient,
+      customerData?.performed_by || customerData?.updated_by || customerData?.created_by
+    );
 
     const payload = {
       id: `cust_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -257,17 +371,28 @@ export async function createEndCustomer(customerData, tenantId = 'TNT00002') {
       chassis_serial_number: customerData.chassis_serial_number || '',
       chassis_plate_photo_url: customerData.chassis_plate_photo_url || '',
       warranty_months: Number(customerData.warranty_months) || 12,
+      created_by: actorName,
+      updated_by: actorName,
       created_at: timestamp,
       updated_at: timestamp
     };
 
     let savedToDb = false;
     if (adminClient) {
-      const { data, error } = await adminClient
+      let { data, error } = await adminClient
         .from('end_customers')
         .insert([payload])
         .select()
         .single();
+      if (error && missingAuditUserColumn(error)) {
+        const retry = await adminClient
+          .from('end_customers')
+          .insert([stripAuditUserCols(payload)])
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (!error && data) {
         savedToDb = true;
       } else if (!missingCustomerTable(error)) throw new Error('Customer could not be saved. Please retry.');
@@ -290,7 +415,7 @@ export async function createEndCustomer(customerData, tenantId = 'TNT00002') {
     try {
       await logAuditAction(
         'Create End Customer',
-        `Registered end customer "${payload.customer_name || payload.name || payload.id}" (${payload.phone || payload.mobile || payload.chassis_serial_number || ''})`
+        `Registered end customer "${payload.full_name || payload.customer_code || payload.id}" (${payload.mobile_1 || payload.chassis_serial_number || ''})`
       );
     } catch (_) {}
 
@@ -316,6 +441,41 @@ export async function createEndCustomer(customerData, tenantId = 'TNT00002') {
       }
     } catch (_) {}
 
+    // Non-blocking WhatsApp Official Stage Automation for End Customer Registration
+    try {
+      const linkedPartyPhones = await lookupLinkedPartyPhones(adminClient, payload.linked_party_id);
+      const p1Phones = [payload.mobile_1 || payload.mobile_2].filter(Boolean);
+      const p2Phones = [payload.mobile_2 || payload.alternate_mobile_1 || payload.mobile_1].filter(Boolean);
+      const allPhones = Array.from(new Set([payload.mobile_1, payload.mobile_2, ...linkedPartyPhones].filter(Boolean)));
+      const defaultPhones = p1Phones.length > 0 ? p1Phones : linkedPartyPhones;
+      if (allPhones.length > 0) {
+        const { triggerWhatsappAutomationForModule } = await import('@/app/actions/whatsapp');
+        await triggerWhatsappAutomationForModule({
+          moduleId: 'end_customers',
+          stageName: 'Machine Purchased / Registered',
+          company: payload.our_company || tenantKey,
+          entityId: payload.customer_code || payload.id,
+          recipientPhones: defaultPhones,
+          recipientPhoneMap: {
+            end_customer_p1: p1Phones,
+            end_customer_p2: p2Phones,
+            linked_party_master: linkedPartyPhones,
+            end_customer_all: allPhones
+          },
+          templateParams: [
+            payload.full_name || 'Valued Customer',
+            payload.mobile_1 || '',
+            payload.linked_party_name || 'Direct Company',
+            payload.product_name || 'Equipment',
+            payload.chassis_serial_number || 'N/A',
+            payload.purchase_date || '',
+            payload.customer_code || ''
+          ],
+          recipientName: payload.full_name || 'Valued Customer'
+        });
+      }
+    } catch (_) {}
+
     return {
       success: true,
       customer: {
@@ -332,52 +492,215 @@ export async function createEndCustomer(customerData, tenantId = 'TNT00002') {
 /**
  * 4. UPDATE END CUSTOMER
  */
+const EDITABLE_END_CUSTOMER_FIELDS = [
+  'our_company', 'full_name', 'mobile_1', 'mobile_2', 'alternate_mobile_1', 'alternate_mobile_2',
+  'email_1', 'alternate_email_1', 'state_name', 'district_name', 'pin_code', 'landmark',
+  'block_area_name', 'full_address', 'linked_party_id', 'linked_party_code', 'linked_party_name',
+  'dealer_city_district', 'purchase_invoice_no', 'purchase_date', 'invoice_document_url',
+  'product_id', 'product_name', 'chassis_serial_number', 'chassis_plate_photo_url', 'warranty_months'
+];
+
 export async function updateEndCustomer(customerId, updateData, tenantId = 'TNT00002') {
-  const tenantKey = normalizeTenantCode(tenantId);
-  const adminClient = getAdminClient();
-  const timestamp = getISTTimestamp();
+  try {
+    if (!customerId) return { success: false, error: 'Customer ID is required.' };
+    const tenantKey = normalizeTenantCode(tenantId);
+    const adminClient = getAdminClient();
+    const timestamp = getISTTimestamp();
 
-  const sanitizedUpdate = { ...updateData };
-  if ('purchase_date' in sanitizedUpdate && !sanitizedUpdate.purchase_date) {
-    sanitizedUpdate.purchase_date = null;
-  }
+    const sanitizedUpdate = {};
+    for (const key of EDITABLE_END_CUSTOMER_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(updateData || {}, key)) {
+        sanitizedUpdate[key] = updateData[key];
+      }
+    }
 
-  if (adminClient) {
-    try {
-      await adminClient
+    if ('full_name' in sanitizedUpdate) {
+      sanitizedUpdate.full_name = String(sanitizedUpdate.full_name || '').trim();
+      if (!sanitizedUpdate.full_name) {
+        return { success: false, error: 'Customer Full Name is required.' };
+      }
+    }
+    if ('mobile_1' in sanitizedUpdate) {
+      const cleanMobile = String(sanitizedUpdate.mobile_1 || '').replace(/\D/g, '');
+      if (cleanMobile.length !== 10) {
+        return { success: false, error: 'Valid 10-digit Primary Mobile Number (Mobile 1) is required.' };
+      }
+      sanitizedUpdate.mobile_1 = cleanMobile;
+    }
+    if ('our_company' in sanitizedUpdate && sanitizedUpdate.our_company) {
+      const resolvedCompany = await resolveRegistrationCompany(sanitizedUpdate, tenantKey);
+      sanitizedUpdate.our_company = resolvedCompany;
+    }
+    if ('purchase_date' in sanitizedUpdate && !sanitizedUpdate.purchase_date) {
+      sanitizedUpdate.purchase_date = null;
+    }
+    if ('linked_party_id' in sanitizedUpdate && !sanitizedUpdate.linked_party_id) {
+      sanitizedUpdate.linked_party_id = null;
+    }
+    if ('linked_party_code' in sanitizedUpdate && sanitizedUpdate.linked_party_code === sanitizedUpdate.linked_party_id) {
+      sanitizedUpdate.linked_party_code = '';
+    }
+    if ('warranty_months' in sanitizedUpdate) {
+      const months = Number(sanitizedUpdate.warranty_months);
+      if (!Number.isInteger(months) || months < 1 || months > 120) {
+        return { success: false, error: 'Warranty Months must be a whole number from 1 to 120.' };
+      }
+      sanitizedUpdate.warranty_months = months;
+    }
+
+    const actorName = await resolveActorName(
+      adminClient,
+      updateData?.performed_by || updateData?.updated_by
+    );
+    const dbUpdatePayload = {
+      ...sanitizedUpdate,
+      ...(actorName ? { updated_by: actorName } : {}),
+      updated_at: timestamp
+    };
+
+    let dbUpdatedRow = null;
+    if (adminClient) {
+      let { data, error } = await adminClient
         .from('end_customers')
-        .update({ ...sanitizedUpdate, updated_at: timestamp })
+        .update(dbUpdatePayload)
         .eq('id', customerId)
-        .eq('tenant_id', tenantKey);
-    } catch (_) {
-      // Ignore
-    }
-  }
-
-  return withCustomerWrite(async () => {
-    const allData = await readLocalCustomers();
-    const list = allData[tenantKey] || [];
-    const idx = list.findIndex(c => c.id === customerId);
-    if (idx !== -1) {
-      list[idx] = { ...list[idx], ...updateData, updated_at: timestamp };
-      allData[tenantKey] = list;
-      await writeLocalCustomers(allData);
-      try {
-        await logAuditAction(
-          'Update End Customer',
-          `Updated end customer "${list[idx]?.customer_name || customerId}"`
-        );
-      } catch (_) {}
-      return {
-        success: true,
-        customer: {
-          ...list[idx],
-          warranty_info: calculateWarrantyStatus(list[idx].purchase_date, list[idx].warranty_months)
+        .eq('tenant_id', tenantKey)
+        .select()
+        .maybeSingle();
+      if (error && missingAuditUserColumn(error)) {
+        const retry = await adminClient
+          .from('end_customers')
+          .update(stripAuditUserCols(dbUpdatePayload))
+          .eq('id', customerId)
+          .eq('tenant_id', tenantKey)
+          .select()
+          .maybeSingle();
+        data = retry.data;
+        error = retry.error;
+      }
+      if (error) {
+        if (!missingCustomerTable(error)) {
+          return { success: false, error: 'Customer could not be updated. Please retry.' };
         }
-      };
+      } else if (data) {
+        dbUpdatedRow = data;
+      }
     }
-    return { success: false, error: 'Customer not found' };
-  });
+
+    let localUpdatedRow = null;
+    try {
+      localUpdatedRow = await withCustomerWrite(async () => {
+        const allData = await readLocalCustomers();
+        const list = Array.isArray(allData[tenantKey]) ? allData[tenantKey] : [];
+        const idx = list.findIndex(c => c.id === customerId);
+        if (idx !== -1) {
+          list[idx] = {
+            ...list[idx],
+            ...sanitizedUpdate,
+            ...(actorName ? { updated_by: actorName } : {}),
+            updated_at: timestamp
+          };
+          allData[tenantKey] = list;
+          await writeLocalCustomers(allData);
+          return list[idx];
+        }
+        return null;
+      });
+    } catch (_) {
+      // If DB update succeeded, do not fail on local backup write issue
+    }
+
+    const updatedCustomer = dbUpdatedRow || localUpdatedRow;
+    if (!updatedCustomer) {
+      return { success: false, error: 'Customer not found' };
+    }
+
+    try {
+      await logAuditAction(
+        'Update End Customer',
+        `Updated end customer "${updatedCustomer.full_name || updatedCustomer.customer_code || customerId}"`
+      );
+    } catch (_) {}
+
+    return {
+      success: true,
+      customer: {
+        ...updatedCustomer,
+        ...(actorName ? { updated_by: actorName } : {}),
+        warranty_info: calculateWarrantyStatus(updatedCustomer.purchase_date, updatedCustomer.warranty_months || 12)
+      }
+    };
+  } catch (error) {
+    return { success: false, error: error.message || 'Customer could not be updated. Please retry.' };
+  }
+}
+
+/**
+ * 5. DELETE END CUSTOMER (RBAC protected)
+ */
+export async function deleteEndCustomer(customerId, tenantId = 'TNT00002') {
+  try {
+    if (!customerId) return { success: false, error: 'Customer ID is required.' };
+    const context = await requireEndCustomerTransferAccess(tenantId, 'delete');
+    const tenantKey = context.tenant.code;
+
+    let deletedName = customerId;
+    let deletedFromDb = false;
+
+    const { data: dbRow, error: dbErr } = await context.db
+      .from('end_customers')
+      .delete()
+      .eq('id', customerId)
+      .eq('tenant_id', tenantKey)
+      .select()
+      .maybeSingle();
+
+    if (dbErr) {
+      if (!missingCustomerTable(dbErr)) {
+        return { success: false, error: 'Customer could not be deleted. Please retry.' };
+      }
+    } else if (dbRow) {
+      deletedFromDb = true;
+      deletedName = dbRow.full_name || dbRow.customer_code || customerId;
+    }
+
+    let deletedFromLocal = false;
+    try {
+      await withCustomerWrite(async () => {
+        const allData = await readLocalCustomers();
+        const list = Array.isArray(allData[tenantKey]) ? allData[tenantKey] : [];
+        const idx = list.findIndex(c => c.id === customerId);
+        if (idx !== -1) {
+          if (!deletedFromDb) {
+            deletedName = list[idx].full_name || list[idx].customer_code || customerId;
+          }
+          list.splice(idx, 1);
+          allData[tenantKey] = list;
+          await writeLocalCustomers(allData);
+          deletedFromLocal = true;
+        }
+      });
+    } catch (_) {
+      if (!deletedFromDb) {
+        return { success: false, error: 'Customer could not be deleted from local storage.' };
+      }
+    }
+
+    if (!deletedFromDb && !deletedFromLocal) {
+      return { success: false, error: 'Customer not found' };
+    }
+
+    try {
+      await logAuditAction(
+        'Delete End Customer',
+        `Deleted end customer "${deletedName}" (${customerId})`
+      );
+    } catch (_) {}
+
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error.message || 'Customer could not be deleted. Please retry.' };
+  }
 }
 
 // Import is additive; the existing register/update/read APIs retain their contracts.
@@ -389,8 +712,39 @@ const IMPORT_TENANTS = [
 let importQueue = Promise.resolve();
 
 async function resolveRegistrationCompany(customerData, tenantKey) {
-  const requested = normalizeEndCustomerCompany(customerData.our_company);
-  if (requested && !END_CUSTOMER_COMPANIES.includes(requested)) throw new Error('Company Name must be NSMLR or NSTLP.');
+  const rawRequested = String(customerData.our_company ?? '').trim();
+  const normalizedSwan = normalizeEndCustomerCompany(rawRequested);
+  const isSwanTenant = tenantKey === 'TNT00002' || tenantKey === 'TNT00003';
+  let requested = normalizedSwan;
+  let validTenantBranch = false;
+
+  if (rawRequested) {
+    if (END_CUSTOMER_COMPANIES.includes(normalizedSwan)) {
+      requested = normalizedSwan;
+      validTenantBranch = true;
+    } else if (!isSwanTenant) {
+      try {
+        const { getTenantBranches } = await import('@/app/actions/tenantBranches');
+        const branchResult = await getTenantBranches(tenantKey);
+        const branchList = Array.isArray(branchResult)
+          ? branchResult
+          : (Array.isArray(branchResult?.branches) ? branchResult.branches : []);
+        const target = rawRequested.toUpperCase();
+        const matchedBranch = branchList.find(b =>
+          b && b.is_active !== false && [b.branch_code, b.custom_code, b.legacy_code, b.branch_name, b.name, b.id]
+            .some(v => v && String(v).trim().toUpperCase() === target)
+        );
+        if (matchedBranch) {
+          requested = String(matchedBranch.custom_code || matchedBranch.branch_code || matchedBranch.name || rawRequested).trim();
+          validTenantBranch = true;
+        }
+      } catch (_) {
+        // Leave validTenantBranch false if branch lookup unavailable
+      }
+    }
+    if (!validTenantBranch) throw new Error('Selected Company / Branch is not valid for this workspace.');
+  }
+
   let dealerCompany = '';
   if (customerData.linked_party_id || customerData.linked_party_code) {
     const tenant = IMPORT_TENANTS.find(item => item.code === tenantKey);
@@ -401,11 +755,11 @@ async function resolveRegistrationCompany(customerData, tenantKey) {
     if (!party) throw new Error('Linked Dealer was not found in this workspace.');
     if (customerData.linked_party_code && partyCode(party) !== String(customerData.linked_party_code).trim() && customerData.linked_party_code !== party.id) throw new Error('Linked Dealer code does not match the selected dealer.');
     dealerCompany = endCustomerDealerCompany(party);
-    if (requested && requested !== dealerCompany) throw new Error('Selected Dealer does not belong to Company Name.');
+    if (requested && END_CUSTOMER_COMPANIES.includes(requested) && requested !== dealerCompany) throw new Error('Selected Dealer does not belong to Company Name.');
   }
   // Preserve earlier callers/templates that had no operating-company field.
   const company = requested || dealerCompany || 'NSMLR';
-  if (!END_CUSTOMER_COMPANIES.includes(company)) throw new Error('Dealer Company is not supported; check Party Master.');
+  if (isSwanTenant && !END_CUSTOMER_COMPANIES.includes(company)) throw new Error('Dealer Company is not supported; check Party Master.');
   return company;
 }
 
@@ -418,7 +772,13 @@ async function requireEndCustomerTransferAccess(tenantId, operation = 'view') {
   const { data: role, error } = await db.from('user_roles').select('*').eq('user_id', user.id).maybeSingle();
   if (error || !role || role.is_approved === false) throw new Error('Could not verify your workspace access.');
   const permissions = ['channel_ops', 'party'].map(moduleId => getSubItemPermissions(role.module_access, role.role, moduleId, 'end_customers'));
-  if (!permissions.some(p => p.view && (operation === 'view' || p.add))) throw new Error('You do not have permission to import end customers.');
+  const roleName = String(role.role || '').trim().toLowerCase();
+  const isAdminOrMaster = ['masteradmin', 'master_admin', 'admin', 'tenant_admin'].includes(roleName) || role.module_access?.is_master_admin === true;
+  if (operation === 'delete') {
+    if (!isAdminOrMaster && !permissions.some(p => p.delete)) throw new Error('You do not have permission to delete end customers.');
+  } else if (!permissions.some(p => p.view && (operation === 'view' || p.add))) {
+    throw new Error('You do not have permission to import end customers.');
+  }
   const resolve = async value => {
     const raw = String(value || '').trim();
     const known = IMPORT_TENANTS.find(t => [t.code, t.id, t.name].some(alias => alias.toLowerCase() === raw.toLowerCase()));
@@ -509,17 +869,22 @@ async function importEndCustomerBatch(rows, tenantId) {
   const results = validateEndCustomerRows(rows, { ...lookups, existingCustomers: existing });
   const valid = results.filter(row => row.status === 'ready');
   const timestamp = getISTTimestamp();
+  const actorName = await resolveActorName(context.db);
   const codes = await reserveCustomerCodes(context.db, tenantKey, valid.length, { localOnly, existing });
   const fields = ['our_company', 'full_name', 'mobile_1', 'mobile_2', 'alternate_mobile_1', 'alternate_mobile_2', 'email_1', 'alternate_email_1',
     'state_name', 'district_name', 'pin_code', 'landmark', 'block_area_name', 'full_address', 'linked_party_id', 'linked_party_code',
     'linked_party_name', 'dealer_city_district', 'purchase_invoice_no', 'purchase_date', 'product_id', 'product_name', 'chassis_serial_number', 'warranty_months'];
   const payloads = valid.map((row, index) => ({ ...Object.fromEntries(fields.map(key => [key, row.data[key] ?? (key === 'linked_party_id' ? null : '')])),
     id: `cust_${randomUUID()}`, customer_code: codes[index],
-    tenant_id: tenantKey, created_at: timestamp, updated_at: timestamp, invoice_document_url: '', chassis_plate_photo_url: '' }));
+    tenant_id: tenantKey, created_by: actorName, updated_by: actorName, created_at: timestamp, updated_at: timestamp, invoice_document_url: '', chassis_plate_photo_url: '' }));
   let warning = '';
   if (payloads.length) {
     if (!localOnly) {
-      const { error } = await context.db.from('end_customers').insert(payloads);
+      let { error } = await context.db.from('end_customers').insert(payloads);
+      if (error && missingAuditUserColumn(error)) {
+        const retry = await context.db.from('end_customers').insert(payloads.map(stripAuditUserCols));
+        error = retry.error;
+      }
       if (error) throw new Error('Customers could not be saved. No existing records were changed. Please retry.');
     }
     try {

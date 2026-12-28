@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { MoreVertical, Trash2, Edit2, History, ChevronDown, Filter, RotateCcw, Settings, Phone, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { MoreVertical, Trash2, Edit2, History, ChevronDown, Filter, RotateCcw, Settings, Phone, ArrowUp, ArrowDown, ArrowUpDown, Upload, Download } from 'lucide-react';
 import ColumnSelectorModal from './TableControls/ColumnSelectorModal';
 import MultiColumnFilterModal from './TableControls/MultiColumnFilterModal';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -22,6 +22,7 @@ import { enqueueOfflineAction, canPerformOfflineAction, upsertLeadsLocally, matc
 import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, normalizeCityName, cleanContactFieldForSave } from '@/utils/dataSanitizer';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
 import MobileCopyId from '@/components/common/MobileCopyId';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import Papa from 'papaparse';
 import { sendLeadToParty } from '@/app/actions/partyHandoff';
@@ -2482,7 +2483,7 @@ export default function LeadTable({
 
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth <= 768);
+      setIsMobile(window.innerWidth <= 767);
     };
     handleResize();
     window.addEventListener('resize', handleResize);
@@ -4064,43 +4065,121 @@ export default function LeadTable({
     <LeadEmployeeNamesContext.Provider value={displayEmployeeNames}>
     <div data-spc-module-theme className="crm-saas-card lead-data">
       
-      {/* Search, Filters, and Export Header */}
-      <div className="lead-data-toolbar">
-        
-        {/* Left Side: Search, Status Filter & Clear Filters */}
-        <div className="lead:flex lead:min-w-0 lead:flex-[1_1_25rem] lead:flex-wrap lead:items-center lead:gap-2">
-          <div className="lead-data-search">
-            <input
-              type="text"
-              aria-label="Search leads"
-              placeholder="Search name, email, phone…"
-              value={searchInput}
-              onChange={e => handleSearchChange(e.target.value)}
-              className="lead-data-control"
+      {/* Global Universal Search & Filter Bar */}
+      {(() => {
+        const rawStatusFilter = table.getColumn('status')?.getFilterValue();
+        const scalarStatusFilter = Array.isArray(rawStatusFilter)
+          ? (rawStatusFilter.length === 1 ? rawStatusFilter[0] : (rawStatusFilter.length > 1 ? '__multiple__' : ''))
+          : (rawStatusFilter ?? '');
+        const activeRuleCount = Object.keys(filterRules).filter(k => filterRules[k]?.value && filterRules[k].value.trim() !== '').length;
+        const canImport = userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_import_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.import;
+        const canExport = userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_export_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.export;
+
+        const columnModalNode = (
+          <ErrorBoundary fallback={null}>
+            <ColumnSelectorModal
+              isOpen={showColumnModal}
+              onClose={() => setShowColumnModal(false)}
+              columns={leadTableColumns}
+              visibleColumns={leadTableVisibleKeys}
+              onApply={(newVisKeys, newOrderedCols) => {
+                const newVis = {};
+                table.getAllLeafColumns().forEach(col => {
+                  newVis[col.id] = newVisKeys.includes(col.id);
+                });
+                setColumnVisibility(newVis);
+
+                const newOrderIds = newOrderedCols.map(c => c.key).filter(k => k !== 'select' && k !== 'actions');
+                setColumnOrder(newOrderIds);
+                if (typeof window !== 'undefined') {
+                  localStorage.setItem('leadTableColumnVisibility', JSON.stringify(newVis));
+                  localStorage.setItem('leadTableColumnOrder', JSON.stringify(newOrderIds));
+                }
+              }}
+              onReset={() => {
+                const allColIds = columns.map(c => c.id || c.accessorKey).filter(Boolean);
+                setColumnOrder(allColIds);
+                const allVisible = {};
+                table.getAllLeafColumns().forEach(col => { allVisible[col.id] = true; });
+                setColumnVisibility(allVisible);
+                setColumnSizing({});
+                if (typeof window !== 'undefined') {
+                  localStorage.removeItem('leadTableColumnVisibility');
+                  localStorage.removeItem('leadTableColumnOrder');
+                  localStorage.removeItem('crm_lead_table_column_sizing');
+                }
+              }}
             />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => handleSearchChange('')}
-                aria-label="Clear search"
-                className="lead-data-clear-search"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-          {(() => {
-            const rawStatusFilter = table.getColumn('status')?.getFilterValue();
-            const scalarStatusFilter = Array.isArray(rawStatusFilter)
-              ? (rawStatusFilter.length === 1 ? rawStatusFilter[0] : (rawStatusFilter.length > 1 ? '__multiple__' : ''))
-              : (rawStatusFilter ?? '');
-            
-            return (
+          </ErrorBoundary>
+        );
+
+        const filterModalNode = (
+          <ErrorBoundary fallback={null}>
+            <MultiColumnFilterModal
+              isOpen={showFilterModal}
+              onClose={() => setShowFilterModal(false)}
+              columns={filterableRuleColumns}
+              filterRules={filterRules}
+              conditionType={filterConditionType}
+              onApply={(newRules, newCond) => {
+                setFilterRules(newRules);
+                setFilterConditionType(newCond);
+              }}
+              onResetAll={() => {
+                setFilterRules({});
+              }}
+              getUniqueValues={getUniqueValues}
+            />
+          </ErrorBoundary>
+        );
+
+        const mobileMoreItems = [
+          {
+            key: 'columns',
+            label: 'Column Settings',
+            icon: Settings,
+            onClick: () => { setShowColumnModal(true); setShowFilterModal(false); }
+          },
+          {
+            key: 'advanced_filters',
+            label: 'Advanced Filters',
+            icon: Filter,
+            badge: activeRuleCount > 0 ? activeRuleCount : null,
+            onClick: () => { setShowFilterModal(true); setShowColumnModal(false); }
+          },
+          ...(canImport ? [{
+            key: 'import_csv',
+            label: isImporting ? 'Importing…' : 'Import CSV',
+            icon: Upload,
+            disabled: isImporting,
+            onClick: () => fileInputRef.current?.click()
+          }] : []),
+          ...(canExport ? [{
+            key: 'export_csv',
+            label: 'Export CSV',
+            icon: Download,
+            onClick: exportToCSV
+          }] : [])
+        ];
+
+        return (
+          <UniversalFilterBar
+            variant="embedded"
+            searchValue={searchInput}
+            onSearchChange={handleSearchChange}
+            searchPlaceholder="Search name, email, phone…"
+            searchAriaLabel="Search leads"
+            filterSheetTitle="Lead Filters"
+            moreMenuTitle="Lead Actions"
+            activeFilterCount={activeFilterCount}
+            onReset={handleClearAllFilters}
+            resetLabel="Clear"
+            filters={
               <select
                 aria-label="Lead status"
                 value={scalarStatusFilter}
                 onChange={e => table.getColumn('status')?.setFilterValue(e.target.value || undefined)}
-                className="lead-data-control lead:min-w-0 lead:flex-[1_1_9rem] lead:sm:max-w-52"
+                className={`${UFB_SELECT_CLASS} sm:max-w-[210px]`}
               >
                 {scalarStatusFilter === '__multiple__' && (
                   <option value="__multiple__" disabled>{`${rawStatusFilter.length} Statuses Selected`}</option>
@@ -4126,81 +4205,26 @@ export default function LeadTable({
                   );
                 })}
               </select>
-            );
-          })()}
-
-          {activeFilterCount > 0 && (
-            <button
-              onClick={handleClearAllFilters}
-              title="Reset all active column filters and search queries in one click"
-              className="lead-data-control"
-            >
-              <RotateCcw size={13} />
-              <span>Clear ({activeFilterCount})</span>
-            </button>
-          )}
-
-        </div>
-
-        {/* Right Side: Columns, Import/Export, Table/Tiles & Add Lead */}
-        <div className="lead:flex lead:max-w-full lead:flex-wrap lead:items-center lead:gap-2">
-          
-          {/* Settings ⚙️ Icon Button with ColumnSelectorModal (Image 1) */}
-          <div className="lead:relative lead:shrink-0">
-            <button
-              onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
-              className="lead-data-control"
-              aria-label="Column settings"
-              aria-pressed={showColumnModal}
-              title="Column Settings (Show/Hide & Push/Keep Reordering)"
-            >
-              <Settings size={17} />
-            </button>
-
-            <ErrorBoundary fallback={null}>
-              <ColumnSelectorModal
-                isOpen={showColumnModal}
-                onClose={() => setShowColumnModal(false)}
-                columns={leadTableColumns}
-                visibleColumns={leadTableVisibleKeys}
-                onApply={(newVisKeys, newOrderedCols) => {
-                  const newVis = {};
-                  table.getAllLeafColumns().forEach(col => {
-                    newVis[col.id] = newVisKeys.includes(col.id);
-                  });
-                  setColumnVisibility(newVis);
-                  
-                  const newOrderIds = newOrderedCols.map(c => c.key).filter(k => k !== 'select' && k !== 'actions');
-                  setColumnOrder(newOrderIds);
-                  if (typeof window !== 'undefined') {
-                    localStorage.setItem('leadTableColumnVisibility', JSON.stringify(newVis));
-                    localStorage.setItem('leadTableColumnOrder', JSON.stringify(newOrderIds));
-                  }
-                }}
-                onReset={() => {
-                  const allColIds = columns.map(c => c.id || c.accessorKey).filter(Boolean);
-                  setColumnOrder(allColIds);
-                  const allVisible = {};
-                  table.getAllLeafColumns().forEach(col => { allVisible[col.id] = true; });
-                  setColumnVisibility(allVisible);
-                  setColumnSizing({});
-                  if (typeof window !== 'undefined') {
-                    localStorage.removeItem('leadTableColumnVisibility');
-                    localStorage.removeItem('leadTableColumnOrder');
-                    localStorage.removeItem('crm_lead_table_column_sizing');
-                  }
-                }}
-              />
-            </ErrorBoundary>
-          </div>
-
-          {/* Filter 🌪️ Icon Button with MultiColumnFilterModal (Image 2) */}
-          <div className="lead:relative lead:shrink-0">
-            {(() => {
-              const activeRuleCount = Object.keys(filterRules).filter(k => filterRules[k]?.value && filterRules[k].value.trim() !== '').length;
-              return (
-                <>
+            }
+            actions={
+              <>
+                <div className="lead:relative lead:shrink-0">
                   <button
+                    type="button"
+                    onClick={() => { setShowColumnModal(!showColumnModal); setShowFilterModal(false); }}
+                    className="lead-data-control"
+                    aria-label="Column settings"
+                    aria-pressed={showColumnModal}
+                    title="Column Settings (Show/Hide & Push/Keep Reordering)"
+                  >
+                    <Settings size={17} />
+                  </button>
+                  {!isMobile && columnModalNode}
+                </div>
+
+                <div className="lead:relative lead:shrink-0">
+                  <button
+                    type="button"
                     onClick={() => { setShowFilterModal(!showFilterModal); setShowColumnModal(false); }}
                     className="lead-data-control lead:relative"
                     aria-label={activeRuleCount > 0 ? `Advanced filters, ${activeRuleCount} active` : 'Advanced filters'}
@@ -4215,59 +4239,47 @@ export default function LeadTable({
                       </span>
                     )}
                   </button>
+                  {!isMobile && filterModalNode}
+                </div>
 
-                  <ErrorBoundary fallback={null}>
-                    <MultiColumnFilterModal
-                      isOpen={showFilterModal}
-                      onClose={() => setShowFilterModal(false)}
-                      columns={filterableRuleColumns}
-                      filterRules={filterRules}
-                      conditionType={filterConditionType}
-                      onApply={(newRules, newCond) => {
-                        setFilterRules(newRules);
-                        setFilterConditionType(newCond);
-                      }}
-                      onResetAll={() => {
-                        setFilterRules({});
-                      }}
-                      getUniqueValues={getUniqueValues}
-                    />
-                  </ErrorBoundary>
-                </>
-              );
-            })()}
-          </div>
+                {canImport && (
+                  <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isImporting} className="lead-data-control">
+                    {isImporting ? '⏳ Importing...' : '⬆️ Import CSV'}
+                  </button>
+                )}
 
-          {/* Independent Import & Export Buttons */}
-          {(userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_import_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.import) && (
-            <>
-              <input 
-                type="file" 
-                accept=".csv" 
-                className="hidden"
-                ref={fileInputRef} 
-                onChange={handleFileUpload} 
-              />
-              <button onClick={() => fileInputRef.current?.click()} disabled={isImporting} className="lead-data-control">
-                {isImporting ? '⏳ Importing...' : (isMobile ? '⬆️ Import' : '⬆️ Import CSV')}
-              </button>
-            </>
-          )}
-
-          {(userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_export_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.export) && (
-            <button onClick={exportToCSV} className="lead-data-control">
-              {isMobile ? '📥 Export' : '📥 Export CSV'}
-            </button>
-          )}
-
-          {canWrite !== false && (
-            <button onClick={() => setIsModalOpen(true)} className="lead-data-control lead-data-primary">
-              + Add Lead
-            </button>
-          )}
-          <TableViewToggle view={viewMode} onChange={setViewMode} />
-        </div>
-      </div>
+                {canExport && (
+                  <button type="button" onClick={exportToCSV} className="lead-data-control">
+                    📥 Export CSV
+                  </button>
+                )}
+              </>
+            }
+            mobileMoreItems={mobileMoreItems}
+            viewToggle={<TableViewToggle view={viewMode} onChange={setViewMode} />}
+            primaryAction={canWrite !== false ? {
+              label: 'Add Lead',
+              mobileLabel: 'Add',
+              onClick: () => setIsModalOpen(true),
+            } : null}
+            modals={
+              <>
+                {canImport && (
+                  <input
+                    type="file"
+                    accept=".csv"
+                    className="hidden"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                  />
+                )}
+                {isMobile && columnModalNode}
+                {isMobile && filterModalNode}
+              </>
+            }
+          />
+        );
+      })()}
 
       {/* Stage & Follow-up Quick Filter Chips */}
       {(() => {

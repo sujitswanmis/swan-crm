@@ -5,13 +5,16 @@ import vm from 'node:vm';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import * as branchAccess from '../src/utils/branchAccess.js';
+import * as permissions from '../src/utils/permissionUtils.js';
 import * as attendanceUtils from '../src/utils/attendanceUtils.js';
+import * as gpsDisciplinePolicy from '../src/utils/gpsDisciplinePolicy.js';
 
 const require = createRequire(import.meta.url);
 const swc = require('next/dist/build/swc');
 await swc.loadBindings();
 const sources = {};
-for (const file of ['src/app/actions/attendance.js', 'src/components/Attendance/AttendanceModule.jsx']) {
+for (const file of ['src/app/actions/attendance.js', 'src/components/Attendance/AttendanceModule.jsx', 'src/lib/attendanceGpsDiscipline.js', 'src/app/api/cron/attendance-gps-discipline/route.js']) {
   sources[file] = (await swc.transform(fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), {
     filename: file,
     jsc: { parser: { syntax: 'ecmascript', jsx: file.endsWith('.jsx') }, transform: { react: { runtime: 'classic' } } },
@@ -45,6 +48,13 @@ function loadCompiled(file, mocks, globals = {}) {
   return loaded.exports;
 }
 
+function gpsHarness(notifications = {}) {
+  return loadCompiled('src/lib/attendanceGpsDiscipline.js', {
+    'server-only': {}, '@/utils/attendanceUtils': attendanceUtils,
+    '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy, '@/utils/fcmPushSender': notifications
+  });
+}
+
 function serverHarness(options = {}) {
   const state = {
     rows: [], now: '2026-10-26T06:30:00.000Z', supported: OPTIONAL,
@@ -65,6 +75,7 @@ function serverHarness(options = {}) {
       gte(key, value) { filters.push([key, 'gte', value]); return this; },
       lte(key, value) { filters.push([key, 'lte', value]); return this; },
       order() { return this; },
+      limit() { return this; },
       maybeSingle() { single = true; return this; },
       upsert(row, config) { operation = 'upsert'; payload = copy(row); settings = config; return this; },
       update(row) { operation = 'update'; payload = copy(row); return this; },
@@ -79,6 +90,7 @@ function serverHarness(options = {}) {
             return (row[key] ?? null) === value;
           });
           if (operation === 'select') {
+            if (single && state.todayReadError) throw state.todayReadError;
             if (state.readError) return { data: null, error: state.readError };
             const found = state.rows.filter(matches);
             return { data: copy(single ? found[0] || null : found), error: null };
@@ -113,13 +125,18 @@ function serverHarness(options = {}) {
     return query;
   } };
   const actions = loadCompiled('src/app/actions/attendance.js', {
+    '@/lib/attendanceGpsDiscipline': gpsHarness(),
+    '@/utils/branchAccess': branchAccess,
+    'next/headers': { headers: async () => new Headers() },
+    '@/utils/permissionUtils': permissions,
     '@supabase/supabase-js': { createClient: () => db },
-    '@/utils/supabase/server': {}, '@/utils/reportingHierarchy': {}, './audit': { logAuditAction: async () => {} },
+    '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'employee', email: EMAIL } } }) } }) }, '@/utils/reportingHierarchy': {}, './audit': { logAuditAction: async () => {} },
     '@/utils/attendanceUtils': {
       ...attendanceUtils, getTodayDateString: () => dayOf(state.now),
       getIstDateParts: date => attendanceUtils.getIstDateParts(date || state.now)
     },
     '@/utils/geoAttendance': { calculateDistanceMeters: () => 0 },
+    '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy,
     'fs/promises': {
       readFile: async file => JSON.stringify(file.endsWith('attendance_data.json') ? state.local : {}),
       mkdir: async () => {},
@@ -176,8 +193,41 @@ test('database write failures never return success or save a local-only punch', 
 test('read outages remain errors and block uncertain mutations', async () => {
   const h = serverHarness({ readError: { code: '503', message: 'Unavailable' } });
   assert.equal((await h.getTodayAttendance(EMAIL, '', TENANT)).success, false);
+  const punchIn = await h.punchIn(input);
+  const punchOut = await h.punchOut(input);
+  assert.deepEqual({
+    punchInSuccess: punchIn.success, punchOutSuccess: punchOut.success, writes: h.state.writes.length
+  }, { punchInSuccess: false, punchOutSuccess: false, writes: 0 });
+  assert.match(punchIn.error, /dobara/i);
+  assert.match(punchOut.error, /dobara/i);
+  h.state.readError = null;
+  assert.equal((await h.punchIn(input)).success, true);
+  assert.equal(h.state.rows.length, 1);
+  assert.equal(h.state.writes.length, 1);
+});
+
+test('failed daily verification blocks punch-out even with a cached punch until a successful retry', async () => {
+  const original = sample();
+  const h = serverHarness({
+    todayReadError: new Error('Timeout'), rows: [copy(original)],
+    local: { records: [copy(original)], requests: [] }
+  });
+  const denied = await h.punchOut(input);
+  assert.equal(denied.success, false);
+  assert.match(denied.error, /dobara/i);
+  assert.equal(h.state.writes.length, 0);
+  assert.deepEqual(h.state.rows, [original]);
+  assert.deepEqual(h.state.local.records, [original]);
+  h.state.todayReadError = null;
+  assert.equal((await h.punchOut(input)).success, true);
+  assert.equal(h.state.writes.length, 1);
+  assert.equal(h.state.rows[0].in_time, original.in_time);
+  assert.equal(h.state.rows[0].out_time, h.state.now);
+});
+
+test('an ambiguous daily result cannot be treated as an empty punch record', async () => {
+  const h = serverHarness({ readError: { code: 'PGRST116', details: 'Results contain 2 rows' } });
   assert.equal((await h.punchIn(input)).success, false);
-  assert.equal((await h.punchOut(input)).success, false);
   assert.equal(h.state.writes.length, 0);
 });
 
@@ -235,7 +285,7 @@ function stationHarness(options = {}) {
     now: '2026-10-26T06:30:00.000Z', cloud: null, online: true,
     storage: new Map(), queue: [], queueAvailable: true, ...options
   };
-  let props = { userEmail: EMAIL, userName: 'Employee', tenantId: TENANT };
+  let props = { userRole: 'agent', moduleAccess: { attendance: true }, userEmail: EMAIL, userName: 'Employee', tenantId: TENANT };
   const slots = [], effects = [], listeners = new Map(), intervals = new Map();
   let cursor = 0, dirty = true, tree, pendingEffects = [], timerId = 0;
   const same = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
@@ -260,6 +310,7 @@ function stationHarness(options = {}) {
       return slots[index].value;
     },
     useCallback(fn, deps) { return react.useMemo(() => fn, deps); },
+    useLayoutEffect(fn, deps) { react.useEffect(fn, deps); },
     useEffect(fn, deps) {
       const index = cursor++;
       if (!effects[index] || !same(effects[index].deps, deps)) {
@@ -293,11 +344,26 @@ function stationHarness(options = {}) {
   }, { get: (target, key) => target[key] || (async () => ({ success: false })) });
   const component = loadCompiled('src/components/Attendance/AttendanceModule.jsx', {
     react, 'lucide-react': new Proxy({}, { get: (_, key) => key }),
-    '@/components/common/MobileTableView': () => null, '@/components/common/DateRangePicker': () => null,
+    '@/components/common/MobileTableView': Object.assign(({ children }) => children, {
+      TableViewToggle: () => null, useTableViewPreference: () => ['table', () => {}]
+    }),
+    '@/components/common/StandardTablePagination': 'StandardTablePagination',
+    './AttendanceWorkspace.module.css': {},
+    '@/components/common/UniversalFilterBar': 'UniversalFilterBar',
+    '@/components/common/UniversalBranchSelect': 'UniversalBranchSelect',
+    '@/components/common/PunchGpsDiagnosticModal': 'PunchGpsDiagnosticModal',
+    '@/utils/branchAccess': branchAccess,
+    '@/utils/permissionUtils': permissions,
+    '@/utils/supabase/client': {},
+    '@/utils/attendanceLocalCache': require('../src/utils/attendanceLocalCache.js'),
+    '@/utils/notificationDeepLink': { subscribeModuleDeepLink: () => () => {} },
+    './LiveFieldTrackingMap': 'LiveFieldTrackingMap',
+    '@/components/common/DateRangePicker': () => null,
     '@/app/actions/attendance': actions,
     '@/utils/attendanceUtils': { ...attendanceUtils, getTodayDateString: () => dayOf(state.now) },
     '@/app/actions/tenantBranches': { getTenantBranches: async () => [] },
     '@/utils/geoAttendance': { getCurrentGPSLocation: async () => ({ success: false }) },
+    '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy,
     '@/utils/offlineSync': {
       canPerformOfflineAction: () => ({ allowed: true }),
       enqueueOfflineAction: async (...args) => {
@@ -309,6 +375,7 @@ function stationHarness(options = {}) {
     '@/utils/tableColumnResize': { useTableColumnResize: (_, widths) => ({ colWidths: widths, getTotalTableWidth: () => 1000 }), ColumnResizer: () => null }
   }, {
     Date: TestDate,
+    document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
     navigator: { get onLine() { return state.online; } },
     window: {
       addEventListener: (event, callback) => {

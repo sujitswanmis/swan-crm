@@ -1,8 +1,18 @@
 // Dedicated read-only audit cache. Never upgrades or touches the operational
 // lead/offline database or its write queue.
 import { summarizeWhatsappMessageLogs } from './whatsappMessageAnalytics.js';
+import {
+  encryptLocalRecord,
+  decryptLocalRecord,
+  encryptLocalRecordsBatch,
+  decryptLocalRecordsBatch,
+  readSessionFastCache,
+  writeSessionFastCache,
+} from './localDbCrypto.js';
 
 const DATABASE = 'crm_whatsapp_api_logs_v1';
+const ROW_KEEP_KEYS = ['cacheKey', 'scope'];
+const META_KEEP_KEYS = ['savedAt', 'syncedThrough', 'updatedAt'];
 const FAST_PREFIX = 'crm_whatsapp_api_logs:';
 const CACHE_FORMAT = 4;
 const memory = new Map();
@@ -37,7 +47,7 @@ export function readFastWhatsappMessageLogs(scope) {
   if (!scope || typeof window === 'undefined') return null;
   if (memory.has(scope)) return memory.get(scope);
   try {
-    const entry = JSON.parse(window.localStorage.getItem(whatsappMessageLogsStorageKey(scope)) || 'null');
+    const entry = JSON.parse(readSessionFastCache(whatsappMessageLogsStorageKey(scope)) || 'null');
     if (!entry || !Array.isArray(entry.rows)) return null;
     // A small web-storage preview is never sufficient for delta-only syncing.
     return remember(scope, { ...entry, complete: false, syncedThrough: null });
@@ -85,7 +95,7 @@ export async function readWhatsappMessageLogsLocally(scope) {
   try {
     const db = await database();
     if (!db) return readFastWhatsappMessageLogs(scope);
-    const entry = await new Promise(resolve => {
+    const raw = await new Promise(resolve => {
       const tx = db.transaction(['rows', 'metadata'], 'readonly');
       const metadata = tx.objectStore('metadata').get(scope);
       const rows = tx.objectStore('rows').index('scope').getAll(scope);
@@ -94,11 +104,19 @@ export async function readWhatsappMessageLogsLocally(scope) {
         clearTimeout(timer);
         const meta = metadata.result;
         if (!meta) { resolve(null); return; }
-        const values = (rows.result || []).map(item => item.row);
-        resolve({ ...meta, rows: mergeWhatsappMessageLogs([], values), complete: meta.complete === true && values.length === meta.rowCount });
+        resolve({ rawMeta: meta, rawRows: rows.result || [] });
       };
       tx.onerror = tx.onabort = () => { clearTimeout(timer); resolve(null); };
     });
+    let entry = null;
+    if (raw) {
+      const meta = await decryptLocalRecord(raw.rawMeta, DATABASE);
+      if (meta) {
+        const decryptedRows = await decryptLocalRecordsBatch(raw.rawRows, DATABASE);
+        const values = decryptedRows.map(item => item?.row).filter(Boolean);
+        entry = { ...meta, rows: mergeWhatsappMessageLogs([], values), complete: meta.complete === true && values.length === meta.rowCount };
+      }
+    }
     const current = memory.get(scope);
     if (!entry || (current?.savedAt > entry.savedAt)) return current || entry;
     return remember(scope, entry);
@@ -120,16 +138,23 @@ export async function upsertWhatsappMessageLogsLocally(scope, incoming, entry) {
   remember(scope, value);
   try {
     const db = await database();
-    if (db) await new Promise(resolve => {
-      const tx = db.transaction(['rows', 'metadata'], 'readwrite');
-      const store = tx.objectStore('rows');
-      // Only changed/new audit rows are written, even during a delta refresh.
-      incoming.forEach(row => store.put({ cacheKey: JSON.stringify([scope, row.id]), scope, row }));
+    if (db) {
+      const rowRecords = incoming.map(row => ({ cacheKey: JSON.stringify([scope, row.id]), scope, row }));
       const { rows: _rows, ...meta } = value;
-      tx.objectStore('metadata').put(meta, scope);
-      const timer = setTimeout(resolve, 2000);
-      tx.oncomplete = tx.onerror = tx.onabort = () => { clearTimeout(timer); resolve(); };
-    });
-    window.localStorage.setItem(whatsappMessageLogsStorageKey(scope), JSON.stringify({ ...value, rows: value.rows.slice(0, 100), complete: false, syncedThrough: null }));
+      const encryptedMeta = await encryptLocalRecord(meta, META_KEEP_KEYS, DATABASE);
+      const encryptedRows = await encryptLocalRecordsBatch(rowRecords, ROW_KEEP_KEYS, DATABASE);
+      if (encryptedMeta && (rowRecords.length === 0 || encryptedRows.length === rowRecords.length)) {
+        await new Promise(resolve => {
+          const tx = db.transaction(['rows', 'metadata'], 'readwrite');
+          const store = tx.objectStore('rows');
+          // Only changed/new audit rows are written, even during a delta refresh.
+          encryptedRows.forEach(record => store.put(record));
+          tx.objectStore('metadata').put(encryptedMeta, scope);
+          const timer = setTimeout(resolve, 2000);
+          tx.oncomplete = tx.onerror = tx.onabort = () => { clearTimeout(timer); resolve(); };
+        });
+      }
+    }
+    writeSessionFastCache(whatsappMessageLogsStorageKey(scope), JSON.stringify({ ...value, rows: value.rows.slice(0, 100), complete: false, syncedThrough: null }));
   } catch { /* Private browsing or full storage must not block viewing logs. */ }
 }

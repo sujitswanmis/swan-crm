@@ -158,6 +158,60 @@ async function tryNativePluginLocation(timeoutMs = 6000) {
   return null;
 }
 
+async function raceFirstGpsSuccess(promises = []) {
+  const list = promises.filter(Boolean);
+  if (list.length === 0) return null;
+  if (list.length === 1) return list[0];
+
+  return new Promise((resolve) => {
+    let remaining = list.length;
+    let settled = false;
+    let deniedResult = null;
+    let lastResult = null;
+
+    for (const p of list) {
+      Promise.resolve(p)
+        .then((res) => {
+          if (settled) return;
+          if (res?.success) {
+            settled = true;
+            resolve(res);
+            return;
+          }
+          if (res?.isPermissionDenied || res?.errorCode === 1) {
+            deniedResult = deniedResult || res;
+          }
+          if (res != null) lastResult = res;
+        })
+        .catch(() => {})
+        .finally(() => {
+          remaining -= 1;
+          if (!settled && remaining <= 0) {
+            settled = true;
+            resolve(deniedResult || lastResult);
+          }
+        });
+    }
+  });
+}
+
+/**
+ * Fast parallel GPS pre-warm: on native Capacitor apps, races native FusedLocation
+ * against Web Geolocation so coordinates lock in ~50-300ms instead of timing out indoors.
+ */
+export async function getFastPreWarmGPS(timeoutMs = 1500) {
+  const webPromise = getCurrentGPSLocation({
+    timeout: timeoutMs,
+    enableHighAccuracy: false,
+    maximumAge: 300000
+  });
+  const plugin = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.FieldTracker : null;
+  if (plugin && typeof plugin.getCurrentLocation === 'function') {
+    return raceFirstGpsSuccess([tryNativePluginLocation(timeoutMs), webPromise]);
+  }
+  return webPromise;
+}
+
 /**
  * Gets GPS coordinates from mobile / browser hardware
  * Defaults to enableHighAccuracy: false and 5-min maximumAge for lightning-fast (10-50ms) web response
@@ -375,7 +429,31 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
   } catch {}
 
   if (policy === 'LIVE_TRACKING') {
-    const nativeDiag = await readNativeFieldTrackerDiagnostics(4000);
+    // Check in-memory/localStorage warm GPS fix synchronously before waiting on hardware
+    const cLat = cachedCoords?.lat;
+    const cLng = cachedCoords?.lng;
+    const cAge = cachedCoords?.ageMs;
+    const hasFreshArgCoord =
+      isValidRealCoordPair(cLat, cLng) &&
+      (cAge == null || Number(cAge) < 120000);
+    const freshSaved = hasFreshArgCoord ? null : readLastRealGpsFix(120000);
+    const hasWarmFix = hasFreshArgCoord || Boolean(freshSaved);
+    const lastKnownFix = readLastRealGpsFix(Infinity);
+
+    // Start native diagnostic check (2s max) AND parallel GPS race simultaneously when no warm fix exists
+    const nativeDiagPromise = readNativeFieldTrackerDiagnostics(2000);
+    const isNativePluginAvailable =
+      typeof window !== 'undefined' &&
+      typeof window.Capacitor?.Plugins?.FieldTracker?.getCurrentLocation === 'function';
+    const fastGpsRacePromise = hasWarmFix
+      ? null
+      : raceFirstGpsSuccess([
+          getCurrentGPSLocation({ timeout: 3000, enableHighAccuracy: false, maximumAge: 180000 }),
+          ...(isNativePluginAvailable ? [tryNativePluginLocation(3000)] : [])
+        ]);
+
+    // CRITICAL SECURITY GUARD: Always honor native GPS OFF / missing background permission first
+    const nativeDiag = await nativeDiagPromise;
     const diagnostics = {
       isNative: nativeDiag.isNative,
       gpsProviderEnabled: nativeDiag.gpsProviderEnabled ?? null,
@@ -384,7 +462,6 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
       locationMode: nativeDiag.locationMode || (webPermState === 'granted' ? 'granted' : 'unknown'),
       webPermState
     };
-    const lastKnownFix = readLastRealGpsFix(Infinity);
 
     if (nativeDiag.isNative && nativeDiag.available) {
       if (nativeDiag.gpsProviderEnabled === false) {
@@ -409,14 +486,8 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
       }
     }
 
-    // Step 2: 0ms warm real GPS fix (< 2 min old)
-    const cLat = cachedCoords?.lat;
-    const cLng = cachedCoords?.lng;
-    const cAge = cachedCoords?.ageMs;
-    if (
-      isValidRealCoordPair(cLat, cLng) &&
-      (cAge == null || Number(cAge) < 120000)
-    ) {
+    // Step 2: 0ms warm real GPS fix (< 2 min old) once diagnostics pass
+    if (hasFreshArgCoord) {
       saveLastRealGpsFix({ lat: cLat, lng: cLng, accuracy: cachedCoords?.accuracy ?? null, timestamp: Date.now() - Number(cAge || 0) });
       return {
         ok: true,
@@ -430,7 +501,6 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
       };
     }
 
-    const freshSaved = readLastRealGpsFix(120000);
     if (freshSaved) {
       return {
         ok: true,
@@ -444,13 +514,13 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
       };
     }
 
-    // Step 3: Fast indoor network/fused GPS fix first (6s) — locks in <1s indoors
+    // Step 3: Await already-running parallel fast GPS race (Web network + Native FusedLocation)
     let gps = null;
     try {
-      gps = await getCurrentGPSLocation({ timeout: 6000, enableHighAccuracy: false, maximumAge: 180000 });
-      // Step 4: Retry high-accuracy satellite fix (8s) only if Step 3 timed out / failed without denial
+      gps = await fastGpsRacePromise;
+      // Step 4: Single high-accuracy satellite fallback (5s) only if fast parallel race timed out without denial
       if (!gps?.success && !(gps?.isPermissionDenied || gps?.errorCode === 1)) {
-        gps = await getCurrentGPSLocation({ timeout: 8000, enableHighAccuracy: true, maximumAge: 180000 });
+        gps = await getCurrentGPSLocation({ timeout: 5000, enableHighAccuracy: true, maximumAge: 180000 });
       }
     } catch {}
 
@@ -479,24 +549,7 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
       };
     }
 
-    // Step 5: Optional native Android LocationManager fallback (available in APK v13.2+)
-    if (nativeDiag.isNative) {
-      const nativeGps = await tryNativePluginLocation(6000);
-      if (nativeGps?.success) {
-        return {
-          ok: true,
-          location: formatGpsLocationLabel(nativeGps.latitude, nativeGps.longitude),
-          method: 'GPS_PUNCH',
-          latitude: nativeGps.latitude,
-          longitude: nativeGps.longitude,
-          accuracy: nativeGps.accuracy,
-          isFallback: false,
-          diagnostics
-        };
-      }
-    }
-
-    // Step 6: 10-min verified real GPS rescue ONLY when native confirms GPS ON + Allow all the time
+    // Step 5: 10-min verified real GPS rescue ONLY when native confirms GPS ON + Allow all the time
     const hardwareHealthy =
       nativeDiag.isNative &&
       nativeDiag.available &&
@@ -517,7 +570,7 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
       };
     }
 
-    // Step 7: Honest failure reason (never falsely blame permissions on indoor signal timeout!)
+    // Step 6: Honest failure reason (never falsely blame permissions on indoor signal timeout!)
     if (gps?.isPositionUnavailable) {
       return {
         ok: false,
@@ -560,7 +613,13 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
   }
 
   try {
-    const gps = await getCurrentGPSLocation({ timeout: 3000, enableHighAccuracy: false, maximumAge: 300000 });
+    const isNativePluginAvailable =
+      typeof window !== 'undefined' &&
+      typeof window.Capacitor?.Plugins?.FieldTracker?.getCurrentLocation === 'function';
+    const gps = await raceFirstGpsSuccess([
+      getCurrentGPSLocation({ timeout: 1200, enableHighAccuracy: false, maximumAge: 300000 }),
+      ...(isNativePluginAvailable ? [tryNativePluginLocation(1200)] : [])
+    ]);
     if (gps?.success) {
       return {
         ok: true,

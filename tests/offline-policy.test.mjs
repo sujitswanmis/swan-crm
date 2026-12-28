@@ -74,6 +74,7 @@ function serviceWorkerHarness() {
       if (!cacheMaps.has(name)) cacheMaps.set(name, new Map());
       const entries = cacheMaps.get(name);
       return {
+        async keys() { return Array.from(entries.keys(), url => new Request(url)); },
         async match(request) { return entries.get(cacheKey(request))?.clone(); },
         async put(request, response) { entries.set(cacheKey(request), response.clone()); }
       };
@@ -186,6 +187,8 @@ test('attendance force sync scopes punch-out to its tenant', async () => {
   let filter;
   let updated;
   const action = vm.runInNewContext(`${source.slice(start).replace('export async function forceSyncOfflineItem', 'async function forceSyncOfflineItem')}\nforceSyncOfflineItem`, {
+    requireAdminUser: async () => ({ tenantId: 'tenant-a' }),
+    resolveScopedTenantId(actor, requested) { assert.equal(requested, actor.tenantId); return actor.tenantId; },
     getAdminClient: () => ({ from(table) {
       assert.equal(table, 'attendance_records');
       return {
@@ -252,6 +255,8 @@ test('forceSyncOfflineItem rejects unsupported entity types instead of falsely s
   const source = fs.readFileSync(new URL('../src/app/actions/offlineForceSync.js', import.meta.url), 'utf8');
   const start = source.indexOf('const VALID_LEAD_DB_COLUMNS');
   const action = vm.runInNewContext(`${source.slice(start).replace('export async function forceSyncOfflineItem', 'async function forceSyncOfflineItem')}\nforceSyncOfflineItem`, {
+    requireAdminUser: async () => ({ tenantId: 'tenant-a' }),
+    resolveScopedTenantId(actor, requested) { assert.equal(requested, actor.tenantId); return actor.tenantId; },
     getAdminClient: () => ({ from() { return {}; } }),
     console: { error() {} }
   });

@@ -20,6 +20,7 @@ const compile = (path, suffix = '') => swc.transformSync(source(path) + suffix, 
   module: { type: 'commonjs' }
 }).code;
 const code = {
+  guard: compile('src/lib/serverAuthGuard.js'),
   team: compile('src/app/actions/team.js'),
   quota: compile('src/utils/telephonyConfig.js'),
   start: compile('src/app/api/plivo/start-call/route.js'),
@@ -62,6 +63,7 @@ function fixture(options = {}) {
       limit(value) { maxRows = value; return this; },
       insert(value) { operation = 'insert'; payload = value; return this; },
       update(value) { operation = 'update'; payload = value; return this; },
+      abortSignal() { return this; },
       single() { singular = true; return this; }, maybeSingle() { singular = true; return this; },
       then(resolve, reject) {
         return Promise.resolve().then(() => {
@@ -91,6 +93,10 @@ function fixture(options = {}) {
   } };
   const config = { authId: 'test-account', authToken: 'test-token', fromNumber: DEFAULT_PHONE, callingSeatLimit: 300 };
   const dependencies = {
+    'server-only': {}, 'node:async_hooks': require('node:async_hooks'),
+    'node:dns/promises': require('node:dns/promises'), 'node:net': require('node:net'),
+    'next/headers': { headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) },
+    'node:crypto': require('node:crypto'), '@/lib/adminEmailOtpInternal': {}, '@/lib/saasSeatLimits': {},
     'next/server': require('next/server'),
     '@supabase/supabase-js': { createClient: () => db },
     '@/utils/supabase/server': { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: options.noUser ? null : { id: options.userId || 'admin' } } }) } }) },
@@ -121,6 +127,9 @@ function fixture(options = {}) {
         assert.match(String(url), /^https:\/\/api\.plivo\.com\/v1\/Account\/test-account\/(Number|Endpoint)\//);
         log.fetches.push(String(url));
         if (String(url).includes('/Endpoint/')) {
+          if (String(url).endsWith('/Endpoint/174793004058391/')) {
+            return { ok: true, json: async () => ({ username: 'a', sip_uri: 'sip:a@example.test', sip_registered: true }) };
+          }
           const index = log.fetches.filter(value => value.includes('/Endpoint/')).length - 1;
           return { ok: !options.endpointFailure, json: async () => options.endpointPages?.[index] || {
             objects: [{ endpoint_id: '174793004058391', username: 'sip-a' }], meta: { next: null }
@@ -133,6 +142,7 @@ function fixture(options = {}) {
     });
     return exports;
   }
+  dependencies['@/lib/serverAuthGuard'] = load(code.guard);
   return { tables, log, dependencies, load, team: load(code.team), quota: () => load(code.quota), config };
 }
 
@@ -254,6 +264,7 @@ test('revoked agents cannot obtain SIP credentials or create outbound sessions',
 test('new caller ID reaches both outbound legs; clearing it uses workspace default despite a legacy code', async () => {
   for (const value of [PHONE, null]) {
     const app = fixture({ userId: 'employee-a' });
+    app.tables.call_agents[0].plivo_endpoint_key = '174793004058391';
     app.tables.call_agents[0].agent_code = '+918012345678';
     app.tables.call_agents[0].outgoing_caller_id = value;
     const result = await app.load(code.start).POST({ json: async () => ({ customerNumber: '9876543210', callingMode: 'browser_webrtc', roomName: 'room_test' }) });
@@ -266,6 +277,7 @@ test('new caller ID reaches both outbound legs; clearing it uses workspace defau
 
 test('pending migration retains working legacy caller IDs on both outbound legs', async () => {
   const app = fixture({ userId: 'employee-a', legacySchema: true });
+  app.tables.call_agents[0].plivo_endpoint_key = '174793004058391';
   app.tables.call_agents[0].agent_code = PHONE;
   const result = await app.load(code.start).POST({ json: async () => ({ customerNumber: '9876543210', callingMode: 'browser_webrtc', roomName: 'room_legacy' }) });
   assert.equal(result.status, 200);
@@ -297,6 +309,20 @@ function uiHarness(options = {}) {
   app.dependencies['@/components/common/MobileTableView'] = Object.assign(({ children }) => children, {
     useTableViewPreference: () => hooks.useState('table'), TableViewToggle: () => null
   });
+  app.dependencies['@/components/common/StandardTablePagination'] = app.load(compile('src/components/common/StandardTablePagination.jsx'));
+  app.dependencies['@/components/common/DateRangePicker'] = Object.assign(() => null, { computeDateRange: () => ({ start: '', end: '' }) });
+  app.dependencies['@/components/common/UniversalFilterBar'] = Object.assign(
+    ({ searchValue = '', onSearchChange, searchPlaceholder, searchAriaLabel, filters, moreFilters, actions, viewToggle, primaryAction, chips, modals }) =>
+      React.createElement('div', { 'data-universal-filter-bar': '' },
+        onSearchChange ? React.createElement('input', { type: 'text', value: searchValue, placeholder: searchPlaceholder, 'aria-label': searchAriaLabel, onChange: e => onSearchChange(e.target.value) }) : null,
+        filters, moreFilters, actions, viewToggle,
+        primaryAction && typeof primaryAction === 'object' && !React.isValidElement(primaryAction)
+          ? React.createElement('button', { type: 'button', disabled: primaryAction.disabled, onClick: primaryAction.onClick }, primaryAction.label)
+          : primaryAction,
+        chips, modals),
+    { UFB_SELECT_CLASS: 'ufb-select', UFB_BTN_CLASS: 'ufb-btn', __isUfbMock: true }
+  );
+  app.dependencies['./CallAdminAgents.module.css'] = { viewport: 'viewport' };
   app.dependencies['./CallCenterPagination'] = app.load(compile('src/components/CallCenter/CallCenterPagination.jsx'));
   app.dependencies['./callCenterViewCache'] = {};
   app.dependencies['../PremiumProgressLoader'] = { PremiumProgressLoader: () => null };
@@ -318,9 +344,10 @@ function uiHarness(options = {}) {
 function nodes(tree, predicate) {
   if (Array.isArray(tree)) return tree.flatMap(child => nodes(child, predicate));
   if (!React.isValidElement(tree)) return [];
+  if (tree.type?.__isUfbMock) return nodes(tree.type(tree.props), predicate);
   return [...(predicate(tree) ? [tree] : []), ...React.Children.toArray(tree.props.children).flatMap(child => nodes(child, predicate))];
 }
-const text = tree => !React.isValidElement(tree) ? String(tree ?? '') : React.Children.toArray(tree.props.children).map(text).join(' ');
+const text = tree => !React.isValidElement(tree) ? String(tree ?? '') : tree.type?.__isUfbMock ? text(tree.type(tree.props)) : React.Children.toArray(tree.props.children).map(text).join(' ');
 
 test('agent table searches employee ID, email, SIP and caller ID without rendering system settings', () => {
   const app = uiHarness();
@@ -339,14 +366,20 @@ test('agent table searches employee ID, email, SIP and caller ID without renderi
 test('table header stays in a bounded scroll region and retains every column resizer', () => {
   const tree = uiHarness().render();
   const region = nodes(tree, node => node.props.id === 'calladmin-agents-scroll')[0];
-  assert.equal(region.props.style.overflow, 'auto');
-  assert.equal(region.props.style.maxHeight, 'calc(100vh - 310px)');
-  assert.equal(region.props.style.minHeight, '380px');
+  assert.equal(region.props.className, 'viewport');
+  const viewport = source('src/components/CallCenter/CallAdminAgents.module.css').match(/\.viewport\s*\{([^}]+)\}/)[1];
+  assert.match(viewport, /overflow:\s*auto;/);
+  assert.match(viewport, /max-height:\s*85dvh;/);
+  assert.match(viewport, /min-height:\s*min\(92px, 25dvh\);/);
   const header = nodes(region, node => node.type === 'thead')[0];
   assert.equal(header.props.style.position, 'sticky');
   assert.equal(header.props.style.top, 0);
   assert.equal(nodes(header, node => node.type === 'th').length, 7);
-  assert.equal(nodes(header, node => node.props.colKey !== undefined).length, 7);
+  const columns = nodes(header, node => node.type === 'th');
+  for (const [index, column] of columns.entries()) {
+    assert.equal(nodes(column, node => node.props.colKey !== undefined).length, index === columns.length - 1 ? 0 : 1);
+  }
+  assert.equal(columns.at(-1).props.style.width, undefined, 'last column fills remaining space');
   for (const th of nodes(header, node => node.type === 'th')) {
     assert.equal(th.props.style.position, 'sticky');
     assert.equal(th.props.style.zIndex, 10);

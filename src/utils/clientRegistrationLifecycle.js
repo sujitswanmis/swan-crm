@@ -1,3 +1,10 @@
+import {
+  encryptLocalValue,
+  decryptLocalValue,
+  readSessionFastCache,
+  writeSessionFastCache
+} from './localDbCrypto.js';
+
 export const REGISTRATION_TABS = [
   { id: 'form', label: 'New Lead Registration', path: '/registration' },
   { id: 'drafts', label: 'Saved Drafts', path: '/registration/drafts' },
@@ -37,7 +44,7 @@ export function getRegistrationSnapshot(scope) {
   if (memory.has(scope)) return memory.get(scope);
   try {
     if (typeof window !== 'undefined') {
-      const cached = JSON.parse(localStorage.getItem(cacheKey(scope)) || 'null');
+      const cached = JSON.parse(readSessionFastCache(cacheKey(scope)) || 'null');
       if (cached && Array.isArray(cached.rows)) return cached;
     }
   } catch { /* Storage may be unavailable; the view remains usable online. */ }
@@ -61,23 +68,28 @@ export async function readRegistrationCache(scope) {
   try {
     const db = await openRegistrationCache();
     if (!db) return fast;
-    return await new Promise(resolve => {
+    const raw = await new Promise(resolve => {
       const request = db.transaction('snapshots').objectStore('snapshots').get(scope);
-      request.onsuccess = () => { db.close(); resolve(request.result || fast); };
-      request.onerror = () => { db.close(); resolve(fast); };
+      request.onsuccess = () => { db.close(); resolve(request.result ?? null); };
+      request.onerror = () => { db.close(); resolve(null); };
     });
+    if (raw === null || raw === undefined) return fast;
+    const decrypted = await decryptLocalValue(raw, 'crm_registration_lifecycle');
+    return decrypted || fast;
   } catch { return fast; }
 }
 
 export async function saveRegistrationCache(scope, snapshot) {
   memory.set(scope, snapshot);
-  try { localStorage.setItem(cacheKey(scope), JSON.stringify(snapshot)); } catch { /* IndexedDB retains the full snapshot. */ }
+  try { writeSessionFastCache(cacheKey(scope), snapshot); } catch { /* IndexedDB retains the full snapshot. */ }
   try {
+    const encrypted = await encryptLocalValue(snapshot, 'crm_registration_lifecycle');
+    if (!encrypted) return;
     const db = await openRegistrationCache();
     if (!db) return;
     await new Promise(resolve => {
       const tx = db.transaction('snapshots', 'readwrite');
-      tx.objectStore('snapshots').put(snapshot, scope);
+      tx.objectStore('snapshots').put(encrypted, scope);
       tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); resolve(); };
     });
   } catch { /* Cache failure must not block registration. */ }

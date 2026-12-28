@@ -2,11 +2,18 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import MobileTableView from '@/components/common/MobileTableView';
 import styles from '@/components/Sales/SalesWorkspace.module.css';
 import SalesDataTable from '@/components/Sales/SalesDataTable';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { getImportBatches, getImportBatchDetails } from '@/app/actions/dataImport';
+import {
+  encryptLocalValue,
+  decryptLocalValue,
+  readSessionFastCache,
+  writeSessionFastCache
+} from '@/utils/localDbCrypto';
 import {
   History,
   FileSpreadsheet,
@@ -157,9 +164,9 @@ export function getBulkUploadSnapshot(scopeKey = 'default') {
   if (memoryCache.has(scopeKey)) {
     return memoryCache.get(scopeKey);
   }
-  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+  if (typeof window !== 'undefined') {
     try {
-      const raw = localStorage.getItem(`${CACHE_PREFIX}${scopeKey}`);
+      const raw = readSessionFastCache(`${CACHE_PREFIX}${scopeKey}`);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.rows)) {
@@ -180,26 +187,27 @@ export async function readBulkUploadCache(scopeKey = 'default') {
   const db = await openHistoryDb();
   if (!db) return fast;
 
-  return new Promise((resolve) => {
+  const raw = await new Promise((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE, 'readonly');
       const store = tx.objectStore(IDB_STORE);
       const req = store.get(scopeKey);
-      req.onsuccess = () => {
-        const stored = req.result;
-        if (stored && Array.isArray(stored.rows) && stored.rows.length > 0) {
-          const snap = { rows: stored.rows, cursor: stored.cursor || fast.cursor || null };
-          memoryCache.set(scopeKey, snap);
-          resolve(snap);
-        } else {
-          resolve(fast);
-        }
-      };
-      req.onerror = () => resolve(fast);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => resolve(null);
+      tx.onabort = () => resolve(null);
     } catch {
-      resolve(fast);
+      resolve(null);
     }
   });
+
+  if (raw === null || raw === undefined) return fast;
+  const stored = await decryptLocalValue(raw, 'crm_bulk_upload_history');
+  if (stored && Array.isArray(stored.rows) && stored.rows.length > 0) {
+    const snap = { rows: stored.rows, cursor: stored.cursor || fast.cursor || null };
+    memoryCache.set(scopeKey, snap);
+    return snap;
+  }
+  return fast;
 }
 
 export async function mergeAndSaveBulkUploadCache(scopeKey = 'default', incomingRows = []) {
@@ -222,24 +230,25 @@ export async function mergeAndSaveBulkUploadCache(scopeKey = 'default', incoming
   const fullSnap = { rows: merged, cursor: maxCursor };
   memoryCache.set(scopeKey, fullSnap);
 
-  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+  if (typeof window !== 'undefined') {
     try {
       const compactSnap = {
         rows: merged.slice(0, 150).map(buildCompactBatch).filter(Boolean),
         cursor: maxCursor
       };
-      localStorage.setItem(`${CACHE_PREFIX}${scopeKey}`, JSON.stringify(compactSnap));
+      writeSessionFastCache(`${CACHE_PREFIX}${scopeKey}`, compactSnap);
     } catch {
       // Ignore quota exceeded
     }
   }
 
+  const encrypted = await encryptLocalValue(fullSnap, 'crm_bulk_upload_history');
   const db = await openHistoryDb();
-  if (db) {
+  if (db && encrypted) {
     try {
       await new Promise((resolve) => {
         const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(fullSnap, scopeKey);
+        tx.objectStore(IDB_STORE).put(encrypted, scopeKey);
         tx.oncomplete = () => resolve();
         tx.onerror = () => resolve();
       });
@@ -641,26 +650,41 @@ export default function BulkUploadHistoryView({
   const totalTableWidth = columns.reduce((sum, [key]) => sum + (resizing.colWidths[key] || DEFAULT_WIDTHS[key]), 0);
 
   return (
-    <div className="flex flex-col min-w-0 gap-4">
-      {/* Header Bar */}
-      <div className={styles.toolbar}>
-        <div>
-          <h3 className="m-0 flex items-center gap-2 text-[1.15rem] text-ink">
-            <History size={20} className="text-accent" /> Bulk Upload History &amp; Audit Logs
-          </h3>
-          <p className="m-0 mt-1 text-[0.84rem] text-muted">
-            Track every uploaded CSV/Excel file — kisne, kab (IST), kaun si file upload ki, kitne Drafts/Leads bane, aur kitne duplicates ya errors aaye.
-          </p>
+    <div className="flex flex-col min-w-0 gap-2">
+      {/* Bar 1: Ultra-compact single-line KPI + Action Bar (matched to Complaint Management) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center flex-wrap gap-2 min-w-0">
+          <div className="hidden md:flex items-center gap-1.5 shrink-0">
+            <div className="w-6 h-6 rounded-md bg-accent/12 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0">
+              <History size={13} />
+            </div>
+            <span className="text-[13px] font-bold text-ink whitespace-nowrap">Upload History</span>
+          </div>
+
+          <div className="md:pl-2 md:border-0 md:border-l md:border-solid md:border-line flex items-center flex-nowrap overflow-x-auto no-scrollbar max-w-full md:flex-wrap gap-1.5 text-[12px] md:text-[11.5px] tabular-nums w-full md:w-auto">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-raised border border-solid border-line text-muted font-semibold whitespace-nowrap shrink-0">
+              Files: <strong className="text-ink tabular-nums">{kpis.files.toLocaleString()}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 font-semibold whitespace-nowrap shrink-0">
+              Rows: <strong className="tabular-nums">{kpis.totalRows.toLocaleString()}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0" title={`Drafts: ${kpis.drafts} | Registered: ${kpis.registered}`}>
+              Imported: <strong className="tabular-nums">{kpis.imported.toLocaleString()}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap shrink-0" title={`Duplicates: ${kpis.duplicates} | Failed: ${kpis.failed}`}>
+              Dup/Err: <strong className="tabular-nums">{(kpis.duplicates + kpis.failed).toLocaleString()}</strong>
+            </span>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0 md:ml-auto">
           <button
             type="button"
             onClick={() => syncBatches(true)}
             disabled={loading}
-            className={`crm-saas-btn-secondary flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[0.84rem] font-semibold ${loading ? 'cursor-wait opacity-75' : 'cursor-pointer'}`}
+            className={`px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition ${loading ? 'cursor-wait opacity-75' : 'cursor-pointer'}`}
           >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             {loading ? 'Syncing...' : 'Refresh'}
           </button>
 
@@ -668,139 +692,125 @@ export default function BulkUploadHistoryView({
             <button
               type="button"
               onClick={onBackToForm}
-              className="crm-saas-btn-primary flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-[0.84rem] font-semibold"
+              className="border-0 px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white inline-flex items-center gap-1 cursor-pointer text-xs font-semibold shadow-xs transition whitespace-nowrap"
             >
-              <ArrowLeft size={14} /> Back to New Lead Form
+              <ArrowLeft size={13} /> Back to Form
             </button>
           )}
         </div>
       </div>
 
-      {/* KPI Summary Cards */}
-      <div className={`grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 ${styles.metrics}`}>
-        <div className="crm-saas-card px-4 py-3.5">
-          <div className="text-[0.76rem] font-semibold text-muted">Total Files Uploaded</div>
-          <div className="mt-1 text-[1.45rem] font-extrabold text-ink tabular-nums">
-            {kpis.files.toLocaleString()}
-          </div>
-        </div>
-        <div className="crm-saas-card px-4 py-3.5">
-          <div className="text-[0.76rem] font-semibold text-muted">Total Rows Processed</div>
-          <div className="mt-1 text-[1.45rem] font-extrabold text-blue-600 dark:text-blue-400 tabular-nums">
-            {kpis.totalRows.toLocaleString()}
-          </div>
-        </div>
-        <div className="rounded-2xl border border-solid border-emerald-500/35 bg-emerald-500/10 px-4 py-3.5">
-          <div className="text-[0.76rem] font-semibold text-emerald-700 dark:text-emerald-300">Successfully Imported</div>
-          <div className="mt-1 text-[1.45rem] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
-            {kpis.imported.toLocaleString()}
-          </div>
-          <div className="mt-0.5 text-[0.72rem] text-emerald-700/90 dark:text-emerald-300/90 tabular-nums">
-            Drafts: <strong>{kpis.drafts.toLocaleString()}</strong> | Registered: <strong>{kpis.registered.toLocaleString()}</strong>
-          </div>
-        </div>
-        <div className="rounded-2xl border border-solid border-amber-500/35 bg-amber-500/10 px-4 py-3.5">
-          <div className="text-[0.76rem] font-semibold text-amber-800 dark:text-amber-300">Duplicates &amp; Failed</div>
-          <div className="mt-1 text-[1.45rem] font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
-            {(kpis.duplicates + kpis.failed).toLocaleString()}
-          </div>
-          <div className="mt-0.5 text-[0.72rem] text-amber-800/90 dark:text-amber-300/90 tabular-nums">
-            Duplicates: <strong>{kpis.duplicates.toLocaleString()}</strong> | Failed: <strong className={kpis.failed > 0 ? 'text-red-600 dark:text-red-400' : ''}>{kpis.failed.toLocaleString()}</strong>
-          </div>
-        </div>
-      </div>
+      {/* Filters Toolbar (UniversalFilterBar) */}
+      <UniversalFilterBar
+        className="mb-0"
+        searchValue={search}
+        onSearchChange={(val) => { setSearch(val); setPage(1); }}
+        searchPlaceholder="Search file name, batch ID, uploader, lead ref..."
+        searchAriaLabel="Search bulk upload history"
+        filterSheetTitle="Upload History Filters"
+        activeFilterCount={
+          (serverCanViewAll && scopeFilter !== 'all' ? 1 : 0) +
+          (serverCanViewAll && uploaderFilter !== 'all' ? 1 : 0) +
+          (statusFilter !== 'all' ? 1 : 0) +
+          (datePeriod !== 'all' ? 1 : 0)
+        }
+        onReset={() => {
+          setSearch('');
+          if (serverCanViewAll) {
+            setScopeFilter('all');
+            setUploaderFilter('all');
+          }
+          setStatusFilter('all');
+          setDatePeriod('all');
+          setCustomFrom('');
+          setCustomTo('');
+          setPage(1);
+        }}
+        filters={
+          <>
+            {serverCanViewAll && (
+              <div className="crm-saas-pill-track inline-flex items-center gap-0.5 bg-raised p-0.5 rounded-lg border border-solid border-line">
+                <button
+                  type="button"
+                  onClick={() => { setScopeFilter('all'); setPage(1); }}
+                  className={`cursor-pointer rounded-md border-0 px-2.5 py-1 text-xs transition-colors whitespace-nowrap ${
+                    scopeFilter === 'all' ? 'bg-accent font-bold text-white shadow-sm' : 'bg-transparent font-medium text-muted hover:text-ink'
+                  }`}
+                >
+                  All Uploads
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setScopeFilter('my'); setPage(1); }}
+                  className={`cursor-pointer rounded-md border-0 px-2.5 py-1 text-xs transition-colors whitespace-nowrap ${
+                    scopeFilter === 'my' ? 'bg-accent font-bold text-white shadow-sm' : 'bg-transparent font-medium text-muted hover:text-ink'
+                  }`}
+                >
+                  My Uploads
+                </button>
+              </div>
+            )}
 
-      {/* Filters Toolbar */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-solid border-line bg-raised p-3">
-        <div className="relative flex min-w-[210px] flex-[1_1_240px] items-center">
-          <Search size={14} className="pointer-events-none absolute left-2.5 text-muted" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search file name, batch ID, uploader, lead ref..."
-            className="crm-saas-input w-full rounded-lg py-1.5 pl-8 pr-2.5 text-[0.84rem]"
-          />
-        </div>
+            {serverCanViewAll && uniqueUploaders.length > 0 && (
+              <select
+                aria-label="Filter by uploader"
+                value={uploaderFilter}
+                onChange={(e) => { setUploaderFilter(e.target.value); setPage(1); }}
+                className={UFB_SELECT_CLASS}
+              >
+                <option value="all">All Uploaders</option>
+                {uniqueUploaders.map(name => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            )}
 
-        {serverCanViewAll && (
-          <div className="crm-saas-pill-track rounded-lg">
-            <button
-              type="button"
-              onClick={() => { setScopeFilter('all'); setPage(1); }}
-              className={`cursor-pointer rounded-md border-0 px-2.5 py-1 text-[0.78rem] transition-colors ${
-                scopeFilter === 'all' ? 'bg-accent font-bold text-white shadow-sm' : 'bg-transparent font-medium text-muted hover:text-ink'
-              }`}
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+              className={UFB_SELECT_CLASS}
             >
-              All Uploads
-            </button>
-            <button
-              type="button"
-              onClick={() => { setScopeFilter('my'); setPage(1); }}
-              className={`cursor-pointer rounded-md border-0 px-2.5 py-1 text-[0.78rem] transition-colors ${
-                scopeFilter === 'my' ? 'bg-accent font-bold text-white shadow-sm' : 'bg-transparent font-medium text-muted hover:text-ink'
-              }`}
+              <option value="all">All Status</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="PARTIAL">Partial</option>
+              <option value="DUPLICATES_SKIPPED">All Duplicates</option>
+              <option value="FAILED">Failed</option>
+            </select>
+
+            <select
+              aria-label="Filter by date"
+              value={datePeriod}
+              onChange={(e) => { setDatePeriod(e.target.value); setPage(1); }}
+              className={UFB_SELECT_CLASS}
             >
-              My Uploads
-            </button>
-          </div>
-        )}
+              <option value="all">All Dates (IST)</option>
+              <option value="today">Today (IST)</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="month">This Month</option>
+              <option value="custom">Custom Range</option>
+            </select>
 
-        {serverCanViewAll && uniqueUploaders.length > 0 && (
-          <select
-            value={uploaderFilter}
-            onChange={(e) => { setUploaderFilter(e.target.value); setPage(1); }}
-            className="crm-saas-input rounded-lg px-2.5 py-1.5 text-[0.82rem]"
-          >
-            <option value="all">All Uploaders</option>
-            {uniqueUploaders.map(name => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-        )}
-
-        <select
-          value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="crm-saas-input rounded-lg px-2.5 py-1.5 text-[0.82rem]"
-        >
-          <option value="all">All Status</option>
-          <option value="COMPLETED">Completed</option>
-          <option value="PARTIAL">Partial</option>
-          <option value="DUPLICATES_SKIPPED">All Duplicates</option>
-          <option value="FAILED">Failed</option>
-        </select>
-
-        <select
-          value={datePeriod}
-          onChange={(e) => { setDatePeriod(e.target.value); setPage(1); }}
-          className="crm-saas-input rounded-lg px-2.5 py-1.5 text-[0.82rem]"
-        >
-          <option value="all">All Dates (IST)</option>
-          <option value="today">Today (IST)</option>
-          <option value="7d">Last 7 Days</option>
-          <option value="month">This Month</option>
-          <option value="custom">Custom Range</option>
-        </select>
-
-        {datePeriod === 'custom' && (
-          <div className="flex items-center gap-1.5">
-            <input
-              type="date"
-              value={customFrom}
-              onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
-              className="crm-saas-input rounded-lg px-2 py-1.5 text-[0.8rem] tabular-nums"
-            />
-            <span className="text-[0.78rem] text-muted">to</span>
-            <input
-              type="date"
-              value={customTo}
-              onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
-              className="crm-saas-input rounded-lg px-2 py-1.5 text-[0.8rem] tabular-nums"
-            />
-          </div>
-        )}
-      </div>
+            {datePeriod === 'custom' && (
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
+                  className={`${UFB_SELECT_CLASS} flex-1 min-w-[130px] tabular-nums`}
+                />
+                <span className="text-[12px] text-muted shrink-0">to</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
+                  className={`${UFB_SELECT_CLASS} flex-1 min-w-[130px] tabular-nums`}
+                />
+              </div>
+            )}
+          </>
+        }
+      />
 
       {errorMsg && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-solid border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-[0.84rem] text-red-700 dark:text-red-300">

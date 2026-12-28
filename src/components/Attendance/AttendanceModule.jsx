@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import {
   getTodayAttendance,
   punchIn,
@@ -41,9 +42,17 @@ import {
   getTeamLeaveReport,
   getTenantAttendancePolicy,
   saveTenantAttendancePolicy,
+  saveGpsDisciplinePolicy,
+  getGpsDisciplineSettings,
+  enforceMyGpsDisciplineAutoPunchOut,
   directCorrectAttendanceRecord,
   getAttendanceDeltaDigest
 } from '@/app/actions/attendance';
+import {
+  DEFAULT_GPS_DISCIPLINE_POLICY,
+  normalizeGpsDisciplinePolicy,
+  formatCountdownMMSS
+} from '@/utils/gpsDisciplinePolicy';
 import { 
   formatMinutesToHours, 
   getTodayDateString,
@@ -53,7 +62,7 @@ import {
   SHIFT_RULES
 } from '@/utils/attendanceUtils';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
-import { getCurrentGPSLocation, calculateDistanceMeters, resolveAttendancePunchGps } from '@/utils/geoAttendance';
+import { getCurrentGPSLocation, getFastPreWarmGPS, calculateDistanceMeters, resolveAttendancePunchGps } from '@/utils/geoAttendance';
 import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
 import { enqueueOfflineAction, canPerformOfflineAction } from '@/utils/offlineSync';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
@@ -87,30 +96,32 @@ const ALL_ATTENDANCE_TABS = [
 ];
 
 const ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS = {
-  emp_code: 128,
-  emp_name: 160,
-  date: 120,
-  email: 180,
-  department: 130,
-  in_time: 110,
-  out_time: 110,
-  duration: 110,
-  status: 140,
-  regularization: 130,
-  actions: 120
+  emp_code: 120,
+  emp_name: 155,
+  date: 112,
+  email: 162,
+  department: 122,
+  in_time: 102,
+  out_time: 102,
+  duration: 100,
+  status: 132,
+  gps: 122,
+  regularization: 112,
+  actions: 118
 };
 
 const ATTENDANCE_TEAM_MIN_COL_WIDTHS = {
-  emp_code: 108,
-  emp_name: 110,
-  date: 90,
-  email: 120,
-  department: 90,
-  in_time: 80,
-  out_time: 80,
-  duration: 80,
-  status: 100,
-  regularization: 90,
+  emp_code: 100,
+  emp_name: 108,
+  date: 88,
+  email: 115,
+  department: 88,
+  in_time: 78,
+  out_time: 78,
+  duration: 78,
+  status: 96,
+  gps: 96,
+  regularization: 86,
   actions: 90
 };
 
@@ -302,13 +313,13 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
     }
     return '—';
   };
-  return <div className="crm-saas-card card p-2.5 sm:p-5 border border-solid border-line rounded-2xl bg-view-surface">
-    <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-      <div>
-        <h3 className="m-0 text-base font-bold text-ink">{teamView ? 'Team Leave Applications' : 'My Leave Applications'}</h3>
-        <p className="hidden md:block m-0 mt-1 text-xs text-muted">Track and manage submitted leave applications and approval statuses</p>
-      </div>
-      {((!hideRefresh && onRefresh) || !hideViewToggle) && (
+  return <div className="crm-saas-card card p-2.5 sm:p-3 border border-solid border-line rounded-2xl bg-view-surface">
+    {(!hideRefresh || !hideViewToggle) && (
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
+        <div>
+          <h3 className="m-0 text-base font-bold text-ink">{teamView ? 'Team Leave Applications' : 'My Leave Applications'}</h3>
+          <p className="hidden md:block m-0 mt-1 text-xs text-muted">Track and manage submitted leave applications and approval statuses</p>
+        </div>
         <div className="flex items-center gap-2 flex-wrap ml-auto">
           {!hideRefresh && onRefresh && (
             <button type="button" className="crm-saas-btn-secondary btn-action-secondary inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-solid border-line cursor-pointer text-[13px] font-semibold" onClick={onRefresh} disabled={loading || processing}>
@@ -319,17 +330,35 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
             <TableViewToggle view={leaveViewMode} onChange={setLeaveViewMode} style={{ marginLeft: 0 }} />
           )}
         </div>
-      )}
-    </div>
-    {!teamView && <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-3 sm:mb-4 bg-canvas px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border border-solid border-line">
-      <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px]">
-        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-        <input aria-label="Search my leave applications" placeholder="Search type, dates, reason or HOD remarks…" value={search} onChange={event => setSearch(event.target.value)} className="crm-saas-input w-full py-2 pr-3 pl-9 border border-solid border-line rounded-lg bg-surface text-ink text-[13px]" />
       </div>
-      <select aria-label="Leave application status" value={status} onChange={event => setStatus(event.target.value)} className="crm-saas-input w-full sm:w-auto px-3 py-2 border border-solid border-line rounded-lg bg-surface text-ink text-[13px] font-semibold">
-        <option value="ALL">All Statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option>
-      </select>
-    </div>}
+    )}
+    {!teamView && (
+      <UniversalFilterBar
+        variant="embedded"
+        className="mb-2.5"
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search type, dates, reason or HOD remarks…"
+        searchAriaLabel="Search my leave applications"
+        filterSheetTitle="Leave Application Filters"
+        activeFilterCount={status !== 'ALL' ? 1 : 0}
+        onReset={() => { setSearch(''); setStatus('ALL'); }}
+        filters={
+          <select
+            aria-label="Leave application status"
+            value={status}
+            onChange={event => setStatus(event.target.value)}
+            className={UFB_SELECT_CLASS}
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        }
+      />
+    )}
     {error && <div role="alert" className="p-3 mb-3 text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-solid border-amber-500/25 rounded-lg text-xs font-medium">{error}</div>}
     <div className={attendanceStyles.viewport}>
       <MobileTableView tableId={tableId} view={leaveViewMode} hideToggle={true}>
@@ -701,7 +730,7 @@ export default function AttendanceModule({
     }
   }, [activeTab, selectedShiftPolicyCompany, selectedShiftPolicyBranch, initialCompany, attCacheScopeKey]);
 
-  // Sync Geofence Settings with Loaded Policy
+  // Sync Geofence & GPS Discipline Settings with Loaded Policy
   useEffect(() => {
     if (tenantShiftPolicy) {
       setGeofenceSettings({
@@ -712,6 +741,69 @@ export default function AttendanceModule({
       });
     }
   }, [tenantShiftPolicy]);
+
+  // GPS policy has independent persistence and must not be reset by an older shift cache.
+  const [gpsDisciplineSettings, setGpsDisciplineSettings] = useState(DEFAULT_GPS_DISCIPLINE_POLICY);
+  const [gpsExemptEmailsText, setGpsExemptEmailsText] = useState('');
+  const [savingGpsDiscipline, setSavingGpsDiscipline] = useState(false);
+  const [gpsDisciplineToast, setGpsDisciplineToast] = useState(null);
+  const gpsPolicyRequest = useRef(0);
+  const [gpsSettingsScope, setGpsSettingsScope] = useState('');
+  const gpsScope = JSON.stringify([selectedShiftPolicyCompany, selectedShiftPolicyBranch]);
+  useEffect(() => {
+    if (activeTab !== 'shift_rules' || !(isAdmin || isMasterAdmin)) return;
+    let cancelled = false;
+    gpsPolicyRequest.current++;
+    const tenant = getCompanyTenantId(selectedShiftPolicyCompany);
+    void getGpsDisciplineSettings(tenant, selectedShiftPolicyBranch).then(res => {
+      if (cancelled) return;
+      if (!res?.success) throw new Error(res?.error || 'GPS policy unavailable');
+      setGpsDisciplineToast(null);
+      setGpsDisciplineSettings(res.policy);
+      setGpsExemptEmailsText(res.policy.exempt_emails.join(', '));
+      setGpsSettingsScope(gpsScope);
+    }).catch(() => {
+      if (cancelled) return;
+      setGpsSettingsScope('');
+      setGpsDisciplineToast({ type: 'error', message: 'GPS policy load nahi hui. Database setup aur access check karein.' });
+    });
+    return () => { cancelled = true; };
+  }, [activeTab, gpsScope, selectedShiftPolicyCompany, selectedShiftPolicyBranch, isAdmin, isMasterAdmin]);
+
+  // Save GPS Discipline Policy (Shift Rules tab)
+  const handleSaveGpsDisciplinePolicy = async () => {
+    if (gpsSettingsScope !== gpsScope || savingGpsDiscipline) return;
+    const request = gpsPolicyRequest.current;
+    setSavingGpsDiscipline(true);
+    setGpsDisciplineToast(null);
+    try {
+      const targetTenantId = getCompanyTenantId(selectedShiftPolicyCompany);
+      const res = await saveGpsDisciplinePolicy(
+        targetTenantId,
+        selectedShiftPolicyCompany,
+        {
+          ...gpsDisciplineSettings,
+          exempt_emails: gpsDisciplineSettings.exempt_emails
+        },
+        userName || 'Admin',
+        selectedShiftPolicyBranch
+      );
+      if (request !== gpsPolicyRequest.current) return;
+      if (res?.success) {
+        if (res.gps_discipline_policy) {
+          setGpsDisciplineSettings(normalizeGpsDisciplinePolicy(res.gps_discipline_policy));
+        }
+        setGpsDisciplineToast({ type: 'success', message: 'GPS discipline settings saved.' });
+        setTimeout(() => setGpsDisciplineToast(null), 4000);
+      } else {
+        setGpsDisciplineToast({ type: 'error', message: res?.error || 'Could not save GPS Discipline Policy' });
+      }
+    } catch (err) {
+      setGpsDisciplineToast({ type: 'error', message: err?.message || 'Error saving GPS Discipline Policy' });
+    } finally {
+      setSavingGpsDiscipline(false);
+    }
+  };
 
   // Save Geofence Policy
   const handleSaveGeofencePolicy = async () => {
@@ -1103,6 +1195,7 @@ export default function AttendanceModule({
   const [loadingToday, setLoadingToday] = useState(() => !todayRecordRef.current);
   const [punchingIn, setPunchingIn] = useState(false);
   const [punchingOut, setPunchingOut] = useState(false);
+  const [punchStage, setPunchStage] = useState(''); // '' | 'gps' | 'saving'
   const [punchMessage, setPunchMessage] = useState(null);
   const [punchError, setPunchError] = useState(null);
 
@@ -1110,6 +1203,10 @@ export default function AttendanceModule({
   const [punchConfirm, setPunchConfirm] = useState(null); // null | 'IN' | 'OUT'
   const [showLiveTrackingPermissionModal, setShowLiveTrackingPermissionModal] = useState(false);
   const [gpsDiagnosticModal, setGpsDiagnosticModal] = useState(null);
+  const [gpsDisciplineState, setGpsDisciplineState] = useState(null);
+  const [gpsTickNowMs, setGpsTickNowMs] = useState(() => Date.now());
+  const gpsDisciplineSyncedAtRef = useRef(0);
+  const gpsRefreshRef = useRef(null);
 
   const checkFieldTrackerBackgroundPermission = useCallback(async () => {
     try {
@@ -1265,7 +1362,9 @@ export default function AttendanceModule({
           gpsCacheRef.current = { location: null, timestamp: 0, isFallback: false };
           return { success: false, isPermissionDenied: true, errorCode: 1 };
         }
-        const gps = await getCurrentGPSLocation({ timeout: 1500, enableHighAccuracy: false, maximumAge: 300000 });
+        const gps = typeof getFastPreWarmGPS === 'function'
+          ? await getFastPreWarmGPS(1500)
+          : await getCurrentGPSLocation({ timeout: 1500, enableHighAccuracy: false, maximumAge: 300000 });
         if (gps && gps.success) {
           const locStr = `GPS (${gps.latitude.toFixed(4)}, ${gps.longitude.toFixed(4)})`;
           gpsCacheRef.current = { location: locStr, timestamp: Date.now(), isFallback: false };
@@ -2379,6 +2478,60 @@ export default function AttendanceModule({
       if (isCurrent()) setLoadingToday(false);
     }
   }, [userEmail, userId, effectiveTenantId, userCompany, effectiveBranchAccess?.primaryBranchName, attendanceScope, updateTodayRecord]);
+
+  // Device changes don't update the attendance digest. Only poll a visible field punch.
+  useEffect(() => {
+    if (activeTab !== 'my_attendance' || moduleAccess?.tracking_policy !== 'LIVE_TRACKING' ||
+        !todayRecord?.id || !todayRecord?.in_time || todayRecord.out_time || todayRecord._offlinePending) return;
+    let disposed = false;
+    let busy = false;
+    let dueTimer;
+    const refresh = async () => {
+      if (busy || disposed || document.visibilityState === 'hidden') return;
+      if (!navigator.onLine) { setGpsDisciplineState(null); return; }
+      busy = true;
+      clearTimeout(dueTimer);
+      try {
+        const response = await enforceMyGpsDisciplineAutoPunchOut({ attendanceId: todayRecord.id });
+        if (disposed || !navigator.onLine) return;
+        const state = response?.success ? response.gpsDiscipline : null;
+        const synced = Date.now();
+        gpsDisciplineSyncedAtRef.current = synced;
+        setGpsTickNowMs(synced);
+        setGpsDisciplineState(state ? { ...state, attendanceId: todayRecord.id } : null);
+        if (response?.closed) await fetchTodayAttendance(true, true);
+        if (state?.policy?.auto_punch_out_enabled && state.remainingSeconds > 0 && state.remainingSeconds < 25) {
+          dueTimer = setTimeout(refresh, state.remainingSeconds * 1000);
+        }
+      } catch {
+        if (!disposed) setGpsDisciplineState(null);
+      } finally { busy = false; }
+    };
+    const offline = () => setGpsDisciplineState(null);
+    gpsRefreshRef.current = refresh;
+    void refresh();
+    const interval = setInterval(refresh, 25000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('offline', offline);
+    return () => {
+      disposed = true;
+      setGpsDisciplineState(null);
+      gpsRefreshRef.current = null;
+      clearTimeout(dueTimer);
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('offline', offline);
+    };
+  }, [activeTab, attendanceScope, moduleAccess?.tracking_policy, todayRecord?.id, todayRecord?.in_time,
+    todayRecord?.out_time, todayRecord?._offlinePending, fetchTodayAttendance]);
+
+  useEffect(() => {
+    if (!gpsDisciplineState?.currentlyOff) return;
+    const timer = setInterval(() => setGpsTickNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [gpsDisciplineState?.currentlyOff]);
 
   useEffect(() => {
     // Only re-verify pending offline punches on focus/online; normal delta sync handles other changes
@@ -3617,10 +3770,12 @@ export default function AttendanceModule({
         return;
       }
       // Resolve Attendance & Field GPS Policy (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
+      setPunchStage('gps');
       const gpsResult = overrideCoords?.location
         ? { ok: true, location: overrideCoords.location }
         : await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
       if (!gpsResult.ok) {
+        setPunchStage('');
         setPunchingIn(false);
         setLoadingToday(false);
         setPunchError(gpsResult.error);
@@ -3629,6 +3784,7 @@ export default function AttendanceModule({
       }
       punchLocation = gpsResult.location;
 
+      setPunchStage('saving');
       const res = await punchIn({
         email: userEmail,
         userId,
@@ -3682,6 +3838,7 @@ export default function AttendanceModule({
       }
     } finally {
       if (punchInFlightRef.current === scope) punchInFlightRef.current = false;
+      setPunchStage('');
       setPunchingIn(false);
       if (isCurrent()) {
         if (accepted) {
@@ -3725,10 +3882,12 @@ export default function AttendanceModule({
         return;
       }
       // Resolve Attendance & Field GPS Policy (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
+      setPunchStage('gps');
       const gpsResultOut = overrideCoords?.location
         ? { ok: true, location: overrideCoords.location }
         : await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
       if (!gpsResultOut.ok) {
+        setPunchStage('');
         setPunchingOut(false);
         setLoadingToday(false);
         setPunchError(gpsResultOut.error);
@@ -3736,6 +3895,7 @@ export default function AttendanceModule({
         return;
       }
       punchLocation = gpsResultOut.location;
+      setPunchStage('saving');
       const res = await punchOut({
         email: userEmail,
         userId,
@@ -3787,6 +3947,7 @@ export default function AttendanceModule({
       }
     } finally {
       if (punchInFlightRef.current === scope) punchInFlightRef.current = false;
+      setPunchStage('');
       setPunchingOut(false);
       if (isCurrent()) {
         if (accepted) {
@@ -4960,589 +5121,678 @@ export default function AttendanceModule({
         </div>
       )}
 
-      {/* Bar 1: Single Slim Command Header (Task Planner 2-Bar Blueprint) */}
-      <div className="crm-saas-card px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <div className={attendanceStyles.headerIcon}>
-              <Clock size={15} />
-            </div>
-            <h1 className="text-[15px] font-bold m-0 leading-tight text-ink whitespace-nowrap">Smart Attendance</h1>
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25 whitespace-nowrap">
-              🏢 {resolvedWorkspaceCompany || userCompany || 'New Swan Group'} ({resolvedTenantCode})
-            </span>
-            <button
-              type="button"
-              onClick={(e) => void runAttendanceDeltaSync({ forceFull: Boolean(e.shiftKey), silent: false })}
-              title={
-                attSyncStatus === 'offline'
-                  ? 'Offline Mode: Serving Attendance from Local DB (IndexedDB)'
-                  : attSyncStatus === 'syncing'
-                    ? 'Delta Sync in progress: Checking changed attendance records...'
-                    : `Local DB (IndexedDB) Active${attLastSyncedAt ? ` • Last synced: ${formatTimeIST(attLastSyncedAt)} IST` : ''}\nClick: Instant Delta Sync • Shift+Click: Full Resync`
-              }
-              className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border border-solid cursor-pointer transition-colors whitespace-nowrap ${
-                attSyncStatus === 'syncing'
-                  ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25'
-                  : attSyncStatus === 'offline'
-                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
-                    : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-              }`}
-            >
-              {attSyncStatus === 'syncing' ? (
-                <>
-                  <RefreshCw size={11} className="animate-spin" />
-                  <span>Syncing…</span>
-                </>
-              ) : attSyncStatus === 'offline' ? (
-                <>
-                  <Database size={11} />
-                  <span>Offline</span>
-                </>
-              ) : (
-                <>
-                  <Database size={11} />
-                  <span>Local DB</span>
-                </>
-              )}
-            </button>
-          </div>
+      {/* Unified Slim Bar 1 (Desktop) + Compact Mobile Header & 9-Tab Strip */}
+      {(() => {
+        let layoutConfig = null;
+        if (activeTab === 'monthly_logs') layoutConfig = { view: monthlyViewMode, onChange: setMonthlyViewMode };
+        else if (activeTab === 'regularization') layoutConfig = { view: regularizationViewMode, onChange: setRegularizationViewMode };
+        else if (activeTab === 'my_leaves') layoutConfig = { view: myLeaveViewMode, onChange: setMyLeaveViewMode };
+        else if (activeTab === 'hod_approvals') {
+          layoutConfig = hodApprovalSubTab === 'leaves'
+            ? { view: hodLeaveViewMode, onChange: setHodLeaveViewMode }
+            : { view: hodViewMode, onChange: setHodViewMode };
+        }
+        else if (activeTab === 'team_report') layoutConfig = { view: teamViewMode, onChange: setTeamViewMode };
+        else if (activeTab === 'shift_rules') layoutConfig = { view: shiftViewMode, onChange: setShiftViewMode };
+        else if (activeTab === 'leave_policy') layoutConfig = { view: leavePolicyViewMode, onChange: setLeavePolicyViewMode };
+        else if (activeTab === 'geofencing' && geofenceSettings.geofence_locations.length > 0) {
+          layoutConfig = { view: geofenceViewMode, onChange: setGeofenceViewMode };
+        }
 
-          {/* Unified Top-Right Contextual Primary CTA + Refresh + Layout Toggle */}
-          {(() => {
-            let layoutConfig = null;
-            if (activeTab === 'monthly_logs') layoutConfig = { view: monthlyViewMode, onChange: setMonthlyViewMode };
-            else if (activeTab === 'regularization') layoutConfig = { view: regularizationViewMode, onChange: setRegularizationViewMode };
-            else if (activeTab === 'my_leaves') layoutConfig = { view: myLeaveViewMode, onChange: setMyLeaveViewMode };
-            else if (activeTab === 'hod_approvals') {
-              layoutConfig = hodApprovalSubTab === 'leaves'
-                ? { view: hodLeaveViewMode, onChange: setHodLeaveViewMode }
-                : { view: hodViewMode, onChange: setHodViewMode };
+        const isRefreshing =
+          activeTab === 'my_attendance' ? (loadingToday || attSyncStatus === 'syncing')
+          : activeTab === 'monthly_logs' ? loadingHistory
+          : activeTab === 'regularization' ? loadingMyRequests
+          : activeTab === 'my_leaves' ? (myLeaveState.loading || loadingLeaveBalance)
+          : activeTab === 'hod_approvals' ? (hodApprovalSubTab === 'leaves' ? loadingHodLeaves : loadingHodRequests)
+          : activeTab === 'team_report' ? (teamReportView === 'DAILY' ? loadingTeamMaster : (teamReportView === 'LEAVE_LEDGER' ? loadingLeaveReport : loadingMonthlyMatrix))
+          : activeTab === 'shift_rules' ? loadingShiftPolicy
+          : activeTab === 'leave_policy' ? (loadingAllLeavePolicies || loadingCompanyLeavePolicy)
+          : loadingShiftPolicy;
+
+        const handleTopRefresh = () => {
+          if (activeTab === 'my_attendance') {
+            void fetchTodayAttendance(true, false);
+            void runAttendanceDeltaSync({ forceFull: false, silent: false });
+          } else if (activeTab === 'monthly_logs') {
+            void fetchHistory(false, true);
+          } else if (activeTab === 'regularization') {
+            void fetchMyRequests(false, true);
+          } else if (activeTab === 'my_leaves') {
+            void fetchMyLeaves(false, true);
+            void fetchLeaveBalance(false, true);
+          } else if (activeTab === 'hod_approvals') {
+            if (hodApprovalSubTab === 'leaves') void fetchHodLeaves(false, true);
+            else void fetchHodRequests(true, false, true);
+          } else if (activeTab === 'team_report') {
+            if (teamReportView === 'DAILY') void fetchTeamMaster(true);
+            else if (teamReportView === 'LEAVE_LEDGER') void fetchTeamLeaveReport(true);
+            else void fetchTeamMonthlyMatrix(true);
+          } else if (activeTab === 'shift_rules' || activeTab === 'geofencing') {
+            void fetchTenantShiftPolicy(selectedShiftPolicyCompany, selectedShiftPolicyBranch, true);
+          } else if (activeTab === 'leave_policy') {
+            void fetchAllTenantLeavePolicies();
+            void fetchLeavePolicyForCompany(selectedLeaveCompany, selectedLeaveBranch);
+          }
+        };
+
+        const syncStatusButton = (
+          <button
+            type="button"
+            onClick={(e) => void runAttendanceDeltaSync({ forceFull: Boolean(e.shiftKey), silent: false })}
+            title={
+              attSyncStatus === 'offline'
+                ? 'Offline Mode: Serving Attendance from Local DB (IndexedDB)'
+                : attSyncStatus === 'syncing'
+                  ? 'Delta Sync in progress: Checking changed attendance records...'
+                  : `Local DB (IndexedDB) Active${attLastSyncedAt ? ` • Last synced: ${formatTimeIST(attLastSyncedAt)} IST` : ''}\nClick: Instant Delta Sync • Shift+Click: Full Resync`
             }
-            else if (activeTab === 'team_report') layoutConfig = { view: teamViewMode, onChange: setTeamViewMode };
-            else if (activeTab === 'shift_rules') layoutConfig = { view: shiftViewMode, onChange: setShiftViewMode };
-            else if (activeTab === 'leave_policy') layoutConfig = { view: leavePolicyViewMode, onChange: setLeavePolicyViewMode };
-            else if (activeTab === 'geofencing' && geofenceSettings.geofence_locations.length > 0) {
-              layoutConfig = { view: geofenceViewMode, onChange: setGeofenceViewMode };
-            }
+            className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border border-solid cursor-pointer transition-colors whitespace-nowrap ${
+              attSyncStatus === 'syncing'
+                ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25'
+                : attSyncStatus === 'offline'
+                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+            }`}
+          >
+            {attSyncStatus === 'syncing' ? (
+              <>
+                <RefreshCw size={11} className="animate-spin" />
+                <span>Syncing…</span>
+              </>
+            ) : attSyncStatus === 'offline' ? (
+              <>
+                <Database size={11} />
+                <span>Offline</span>
+              </>
+            ) : (
+              <>
+                <Database size={11} />
+                <span>Local DB</span>
+              </>
+            )}
+          </button>
+        );
 
-            const isRefreshing =
-              activeTab === 'my_attendance' ? (loadingToday || attSyncStatus === 'syncing')
-              : activeTab === 'monthly_logs' ? loadingHistory
-              : activeTab === 'regularization' ? loadingMyRequests
-              : activeTab === 'my_leaves' ? (myLeaveState.loading || loadingLeaveBalance)
-              : activeTab === 'hod_approvals' ? (hodApprovalSubTab === 'leaves' ? loadingHodLeaves : loadingHodRequests)
-              : activeTab === 'team_report' ? (teamReportView === 'DAILY' ? loadingTeamMaster : (teamReportView === 'LEAVE_LEDGER' ? loadingLeaveReport : loadingMonthlyMatrix))
-              : activeTab === 'shift_rules' ? loadingShiftPolicy
-              : activeTab === 'leave_policy' ? (loadingAllLeavePolicies || loadingCompanyLeavePolicy)
-              : loadingShiftPolicy;
-
-            const handleTopRefresh = () => {
-              if (activeTab === 'my_attendance') {
-                void fetchTodayAttendance(true, false);
-                void runAttendanceDeltaSync({ forceFull: false, silent: false });
-              } else if (activeTab === 'monthly_logs') {
-                void fetchHistory(false, true);
-              } else if (activeTab === 'regularization') {
-                void fetchMyRequests(false, true);
-              } else if (activeTab === 'my_leaves') {
-                void fetchMyLeaves(false, true);
-                void fetchLeaveBalance(false, true);
-              } else if (activeTab === 'hod_approvals') {
-                if (hodApprovalSubTab === 'leaves') void fetchHodLeaves(false, true);
-                else void fetchHodRequests(true, false, true);
-              } else if (activeTab === 'team_report') {
-                if (teamReportView === 'DAILY') void fetchTeamMaster(true);
-                else if (teamReportView === 'LEAVE_LEDGER') void fetchTeamLeaveReport(true);
-                else void fetchTeamMonthlyMatrix(true);
-              } else if (activeTab === 'shift_rules' || activeTab === 'geofencing') {
-                void fetchTenantShiftPolicy(selectedShiftPolicyCompany, selectedShiftPolicyBranch, true);
-              } else if (activeTab === 'leave_policy') {
-                void fetchAllTenantLeavePolicies();
-                void fetchLeavePolicyForCompany(selectedLeaveCompany, selectedLeaveBranch);
-              }
-            };
-
-            return (
-              <div className="flex items-center gap-1.5 ml-auto shrink-0 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleTopRefresh}
-                  disabled={isRefreshing}
-                  title="Refresh active attendance tab with live server data"
-                  className="crm-saas-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-line text-xs font-semibold shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} /> Refresh
-                </button>
-                {layoutConfig && (
-                  <TableViewToggle view={layoutConfig.view} onChange={layoutConfig.onChange} style={{ marginLeft: 0 }} />
-                )}
-                {activeTab === 'my_leaves' && visibleTabs.some(t => t.id === 'my_leaves') && (
-                  <button
-                    type="button"
-                    onClick={() => setShowApplyLeaveModal(true)}
-                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
-                  >
-                    <Calendar size={13} /> Apply Leave
-                  </button>
-                )}
-                {activeTab === 'regularization' && visibleTabs.some(t => t.id === 'regularization') && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenRegularizeForDate(getTodayDateString())}
-                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
-                  >
-                    <Send size={13} /> Missing Punch
-                  </button>
-                )}
-                {activeTab === 'hod_approvals' && hodApprovalSubTab === 'leaves' && visibleTabs.some(t => t.id === 'hod_approvals') && (
-                  <button
-                    type="button"
-                    onClick={() => setCplGrantModal({ show: true, email: '', empName: '', days: 1.0, reason: '', workDate: getTodayDateString(), validityDays: 60 })}
-                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
-                  >
-                    <Award size={13} /> Grant CPL
-                  </button>
-                )}
-                {activeTab === 'shift_rules' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'shift_rules') && (
-                  <button
-                    type="button"
-                    onClick={handleOpenShiftConfig}
-                    className="crm-saas-btn-primary inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs"
-                    title="Configure Shift Timings & Quotas"
-                  >
-                    <Settings size={13} /> Configure Shifts
-                  </button>
-                )}
-                {activeTab === 'leave_policy' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'leave_policy') && (
-                  <button
-                    type="button"
-                    disabled={savingLeavePolicy}
-                    onClick={handleSaveLeavePolicy}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors"
-                    title="Save Company Leave Policy"
-                  >
-                    <ShieldCheck size={13} /> {savingLeavePolicy ? 'Saving...' : 'Save Policy'}
-                  </button>
-                )}
-                {activeTab === 'geofencing' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'geofencing') && (
-                  <button
-                    type="button"
-                    disabled={savingGeofence}
-                    onClick={handleSaveGeofencePolicy}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors"
-                    title="Save Geofence Policy"
-                  >
-                    <ShieldCheck size={13} /> {savingGeofence ? 'Saving...' : 'Save Geofence'}
-                  </button>
-                )}
-              </div>
-            );
-          })()}
-        </div>
-      </div>
-
-      {/* Bar 2: Row 1 = Tabs ONLY (zero scrollbar), Row 2 = Contextual Search & Filters */}
-      <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
-        <div className={`${attendanceStyles.tabs} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-md:[&>button]:flex-none!`}>
-          {visibleTabs.some(t => t.id === 'my_attendance') && (
-            <button
-              type="button"
-              onClick={() => handleTabSelect('my_attendance')} aria-pressed={activeTab === 'my_attendance'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'my_attendance' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <Clock size={13} /> Punch
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'monthly_logs') && (
-            <button
-              type="button"
-              aria-pressed={activeTab === 'monthly_logs'}
-              onClick={() => {
-                handleTabSelect('monthly_logs');
-                fetchHistory();
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'monthly_logs' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <Calendar size={13} /> Monthly
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'regularization') && (
-            <button
-              type="button"
-              onClick={() => handleTabSelect('regularization')} aria-pressed={activeTab === 'regularization'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'regularization' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <FileText size={13} /> Missing Punch
-              {myRequests.length > 0 && (
-                <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
-                  activeTab === 'regularization' ? 'bg-white/25 text-white' : 'bg-line text-muted'
-                }`}>
-                  {myRequests.length}
-                </span>
-              )}
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'my_leaves') && (
-            <button
-              type="button"
-              aria-pressed={activeTab === 'my_leaves'}
-              onClick={() => {
-                handleTabSelect('my_leaves');
-                fetchMyLeaves();
-                fetchLeaveBalance();
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'my_leaves' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <Calendar size={13} /> My Leaves
-              {myLeaves.filter(l => l.status === 'PENDING').length > 0 && (
-                <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
-                  activeTab === 'my_leaves' ? 'bg-white/25 text-white' : 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
-                }`}>
-                  {myLeaves.filter(l => l.status === 'PENDING').length}
-                </span>
-              )}
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'hod_approvals') && (
-            <button
-              type="button"
-              onClick={() => handleTabSelect('hod_approvals')} aria-pressed={activeTab === 'hod_approvals'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'hod_approvals' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <ShieldCheck size={13} /> Approvals
-              {hodPendingCount > 0 && (
-                <span className="text-[10.5px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-bold tabular-nums leading-none">
-                  {hodPendingCount}
-                </span>
-              )}
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'team_report') && (
-            <button
-              type="button"
-              onClick={() => handleTabSelect('team_report')} aria-pressed={activeTab === 'team_report'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'team_report' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <Users size={13} /> Team Report
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'shift_rules') && (
-            <button
-              type="button"
-              onClick={() => handleTabSelect('shift_rules')} aria-pressed={activeTab === 'shift_rules'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'shift_rules' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <BookOpen size={13} /> Shift Rules
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'leave_policy') && (
-            <button
-              type="button"
-              onClick={() => handleTabSelect('leave_policy')} aria-pressed={activeTab === 'leave_policy'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'leave_policy' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <Award size={13} /> Leave Policy
-            </button>
-          )}
-
-          {visibleTabs.some(t => t.id === 'geofencing') && (
-            <button
-              type="button"
-              onClick={() => handleTabSelect('geofencing')} aria-pressed={activeTab === 'geofencing'}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
-                activeTab === 'geofencing' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
-              }`}
-            >
-              <MapPin size={13} /> Geofencing
-            </button>
-          )}
-        </div>
-
-        {/* Row 2: Contextual Controls (Monthly) */}
-        {activeTab === 'monthly_logs' && visibleTabs.some(t => t.id === 'monthly_logs') && (
-          <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 pt-1.5 border-0 border-t border-solid border-line">
-            <div className="flex items-center gap-1.5 flex-wrap text-[11.5px] tabular-nums">
-              <span className="font-semibold text-ink mr-1">My Monthly Log:</span>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">Present: {historySummary.totalPresent || 0}</span>
-              <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-700 dark:text-red-300 font-semibold">Absent: {historySummary.totalAbsent || 0}</span>
-              <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 font-semibold">Late: {historySummary.totalLate || 0}</span>
-              <span className="px-2 py-0.5 rounded-md bg-accent/10 text-accent font-semibold">Hours: {historySummary.totalHoursFormatted || '0h'}</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <select
-                className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
-                value={historyMonth}
-                onChange={(e) => setHistoryMonth(parseInt(e.target.value, 10))}
+        const primaryCta = (
+          <>
+            {activeTab === 'my_leaves' && visibleTabs.some(t => t.id === 'my_leaves') && (
+              <button
+                type="button"
+                onClick={() => setShowApplyLeaveModal(true)}
+                className="crm-saas-btn-primary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs whitespace-nowrap"
               >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                  <option key={m} value={m}>
-                    {new Date(2000, m - 1, 1).toLocaleString('en-US', { month: 'long' })}
-                  </option>
-                ))}
-              </select>
-              <select
-                className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
-                value={historyYear}
-                onChange={(e) => setHistoryYear(parseInt(e.target.value, 10))}
+                <Calendar size={13} /> Apply Leave
+              </button>
+            )}
+            {activeTab === 'regularization' && visibleTabs.some(t => t.id === 'regularization') && (
+              <button
+                type="button"
+                onClick={() => handleOpenRegularizeForDate(getTodayDateString())}
+                className="crm-saas-btn-primary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs whitespace-nowrap"
               >
-                {[historyYear - 1, historyYear, historyYear + 1].map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-            </div>
+                <Send size={13} /> Missing Punch
+              </button>
+            )}
+            {activeTab === 'hod_approvals' && hodApprovalSubTab === 'leaves' && visibleTabs.some(t => t.id === 'hod_approvals') && (
+              <button
+                type="button"
+                onClick={() => setCplGrantModal({ show: true, email: '', empName: '', days: 1.0, reason: '', workDate: getTodayDateString(), validityDays: 60 })}
+                className="crm-saas-btn-primary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs whitespace-nowrap"
+              >
+                <Award size={13} /> Grant CPL
+              </button>
+            )}
+            {activeTab === 'shift_rules' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'shift_rules') && (
+              <button
+                type="button"
+                onClick={handleOpenShiftConfig}
+                className="crm-saas-btn-primary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 text-white text-xs font-semibold cursor-pointer shadow-xs whitespace-nowrap"
+                title="Configure Shift Timings & Quotas"
+              >
+                <Settings size={13} /> Configure Shifts
+              </button>
+            )}
+            {activeTab === 'leave_policy' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'leave_policy') && (
+              <button
+                type="button"
+                disabled={savingLeavePolicy}
+                onClick={handleSaveLeavePolicy}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors whitespace-nowrap"
+                title="Save Company Leave Policy"
+              >
+                <ShieldCheck size={13} /> {savingLeavePolicy ? 'Saving...' : 'Save Policy'}
+              </button>
+            )}
+            {activeTab === 'geofencing' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'geofencing') && (
+              <button
+                type="button"
+                disabled={savingGeofence}
+                onClick={handleSaveGeofencePolicy}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors whitespace-nowrap"
+                title="Save Geofence Policy"
+              >
+                <ShieldCheck size={13} /> {savingGeofence ? 'Saving...' : 'Save Geofence'}
+              </button>
+            )}
+          </>
+        );
+
+        const renderRightControls = (compact = false) => (
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            {!compact && syncStatusButton}
+            <button
+              type="button"
+              onClick={handleTopRefresh}
+              disabled={isRefreshing}
+              title="Refresh active attendance tab with live server data"
+              className="crm-saas-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-line text-xs font-semibold shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
+            >
+              <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} /> Refresh
+            </button>
+            {layoutConfig && !compact && (
+              <TableViewToggle view={layoutConfig.view} onChange={layoutConfig.onChange} style={{ marginLeft: 0 }} />
+            )}
+            {primaryCta}
           </div>
-        )}
+        );
 
-        {/* Row 2: Contextual Controls (HOD Approvals — Search FIRST → Switcher & Status Pills Right) */}
-        {activeTab === 'hod_approvals' && visibleTabs.some(t => t.id === 'hod_approvals') && (
-          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
-            <div className="relative flex items-center flex-1 min-w-[200px] max-w-[300px]">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-              <input
-                className="crm-saas-input w-full py-1 pr-2.5 pl-7 rounded-lg border border-solid border-line bg-canvas text-ink text-xs outline-none"
-                type="text"
-                placeholder={hodApprovalSubTab === 'regularization' ? 'Search employee, date, reason...' : 'Search employee, leave type, reason...'}
-                value={hodApprovalSubTab === 'regularization' ? hodSearchQuery : hodLeaveSearch}
-                onChange={(e) => hodApprovalSubTab === 'regularization' ? setHodSearchQuery(e.target.value) : setHodLeaveSearch(e.target.value)}
-              />
+        const hasInlineControlsBar =
+          (activeTab === 'monthly_logs' && visibleTabs.some(t => t.id === 'monthly_logs')) ||
+          (activeTab === 'hod_approvals' && visibleTabs.some(t => t.id === 'hod_approvals')) ||
+          (activeTab === 'team_report' && visibleTabs.some(t => t.id === 'team_report')) ||
+          (activeTab === 'shift_rules' && visibleTabs.some(t => t.id === 'shift_rules')) ||
+          (activeTab === 'leave_policy' && visibleTabs.some(t => t.id === 'leave_policy')) ||
+          (activeTab === 'geofencing' && visibleTabs.some(t => t.id === 'geofencing'));
+
+        return (
+          <>
+            {/* Mobile-only compact status + refresh + primary CTA */}
+            <div className="md:hidden crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {syncStatusButton}
+              </div>
+              {renderRightControls(true)}
             </div>
 
-            <div className="flex items-center flex-wrap gap-1.5 shrink-0">
-              <div className={`${attendanceStyles.reportTabs} inline-flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-w-full items-center gap-1 bg-canvas p-0.5 rounded-lg border border-solid border-line`}>
-                <button
-                  type="button"
-                  aria-pressed={hodApprovalSubTab === 'regularization'}
-                  onClick={() => setHodApprovalSubTab('regularization')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer whitespace-nowrap transition-all ${
-                    hodApprovalSubTab === 'regularization' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
-                  }`}
-                >
-                  <Clock size={12} />
-                  <span>Punch Reg</span>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums leading-none ${
-                    hodApprovalSubTab === 'regularization' ? 'bg-white/25 text-white' : 'bg-line text-muted'
-                  }`}>
-                    {hodCounts.pending}
+            {/* Mobile-only horizontal scrollable 9-tab strip (hidden on desktop where sidebar/dock provides tabs) */}
+            <div className="md:hidden crm-saas-card px-2 py-1.5">
+              <div className={`${attendanceStyles.tabs} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-md:[&>button]:flex-none!`}>
+                {visibleTabs.some(t => t.id === 'my_attendance') && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('my_attendance')} aria-pressed={activeTab === 'my_attendance'}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'my_attendance' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <Clock size={13} /> Punch
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'monthly_logs') && (
+                  <button
+                    type="button"
+                    aria-pressed={activeTab === 'monthly_logs'}
+                    onClick={() => {
+                      handleTabSelect('monthly_logs');
+                      fetchHistory();
+                    }}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'monthly_logs' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <Calendar size={13} /> Monthly
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'regularization') && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('regularization')} aria-pressed={activeTab === 'regularization'}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'regularization' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <FileText size={13} /> Missing Punch
+                    {myRequests.length > 0 && (
+                      <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full tabular-nums leading-none ${
+                        activeTab === 'regularization' ? 'bg-white/25 text-white' : 'bg-line text-muted'
+                      }`}>
+                        {myRequests.length}
+                      </span>
+                    )}
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'my_leaves') && (
+                  <button
+                    type="button"
+                    aria-pressed={activeTab === 'my_leaves'}
+                    onClick={() => {
+                      handleTabSelect('my_leaves');
+                      fetchMyLeaves();
+                      fetchLeaveBalance();
+                    }}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'my_leaves' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <Calendar size={13} /> My Leaves
+                    {myLeaves.filter(l => l.status === 'PENDING').length > 0 && (
+                      <span className={`text-[10.5px] px-1.5 py-0.5 rounded-full font-bold tabular-nums leading-none ${
+                        activeTab === 'my_leaves' ? 'bg-white/25 text-white' : 'bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                      }`}>
+                        {myLeaves.filter(l => l.status === 'PENDING').length}
+                      </span>
+                    )}
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'hod_approvals') && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('hod_approvals')} aria-pressed={activeTab === 'hod_approvals'}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'hod_approvals' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <ShieldCheck size={13} /> Approvals
+                    {hodPendingCount > 0 && (
+                      <span className="text-[10.5px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-bold tabular-nums leading-none">
+                        {hodPendingCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'team_report') && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('team_report')} aria-pressed={activeTab === 'team_report'}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'team_report' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <Users size={13} /> Team Report
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'shift_rules') && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('shift_rules')} aria-pressed={activeTab === 'shift_rules'}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'shift_rules' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <BookOpen size={13} /> Shift Rules
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'leave_policy') && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('leave_policy')} aria-pressed={activeTab === 'leave_policy'}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'leave_policy' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <Award size={13} /> Leave Policy
+                  </button>
+                )}
+
+                {visibleTabs.some(t => t.id === 'geofencing') && (
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('geofencing')} aria-pressed={activeTab === 'geofencing'}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 cursor-pointer text-xs whitespace-nowrap transition-all ${
+                      activeTab === 'geofencing' ? 'font-semibold bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'font-medium bg-transparent text-muted'
+                    }`}
+                  >
+                    <MapPin size={13} /> Geofencing
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Unified Slim Bar 1 (Complaint Management 2-bar blueprint) */}
+            <div className={`${hasInlineControlsBar ? 'flex' : 'hidden md:flex'} crm-saas-card px-2.5 py-1.5 flex-wrap items-center justify-between gap-2`}>
+              <div data-panel-toolbar="" className="flex items-center gap-2 flex-wrap min-w-0 flex-1">
+                {/* Team Report: 4 sub-report switcher pills */}
+                {activeTab === 'team_report' && visibleTabs.some(t => t.id === 'team_report') && (
+                  <div className={`${attendanceStyles.reportTabs} flex md:inline-flex w-full md:w-auto flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5`}>
+                    <button
+                      type="button"
+                      aria-pressed={teamReportView === 'DAILY'}
+                      onClick={() => syncTeamReportViewURL('DAILY')}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all whitespace-nowrap ${
+                        teamReportView === 'DAILY' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                      }`}
+                    >
+                      <Clock size={13} /> Daily Log
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={teamReportView === 'MONTHLY_MATRIX'}
+                      onClick={() => {
+                        syncTeamReportViewURL('MONTHLY_MATRIX');
+                        if (teamStartDate) {
+                          const [y, m] = teamStartDate.split('-').map(Number);
+                          if (y && m) {
+                            setMatrixYear(y);
+                            setMatrixMonth(m);
+                          }
+                        }
+                        fetchTeamMonthlyMatrix();
+                      }}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all whitespace-nowrap ${
+                        teamReportView === 'MONTHLY_MATRIX' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                      }`}
+                    >
+                      <Calendar size={13} /> Monthly Matrix
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={teamReportView === 'MONTHLY_TIMESHEET'}
+                      onClick={() => {
+                        syncTeamReportViewURL('MONTHLY_TIMESHEET');
+                        if (teamStartDate) {
+                          const [y, m] = teamStartDate.split('-').map(Number);
+                          if (y && m) {
+                            setMatrixYear(y);
+                            setMatrixMonth(m);
+                          }
+                        }
+                        fetchTeamMonthlyMatrix();
+                      }}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all whitespace-nowrap ${
+                        teamReportView === 'MONTHLY_TIMESHEET' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                      }`}
+                    >
+                      <Clock size={13} /> Timesheet
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={teamReportView === 'LEAVE_LEDGER'}
+                      onClick={() => {
+                        syncTeamReportViewURL('LEAVE_LEDGER');
+                        fetchTeamLeaveReport();
+                      }}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all whitespace-nowrap ${
+                        teamReportView === 'LEAVE_LEDGER' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                      }`}
+                    >
+                      <Award size={13} /> Leave Ledger
+                    </button>
+                  </div>
+                )}
+
+                {/* Monthly Logs: inline summary pills + Month/Year selects */}
+                {activeTab === 'monthly_logs' && visibleTabs.some(t => t.id === 'monthly_logs') && (
+                  <div className="flex items-center justify-between md:justify-start flex-wrap gap-1.5 w-full md:w-auto">
+                    <div className="flex items-center gap-1 flex-wrap text-[11px] tabular-nums">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold whitespace-nowrap">Present: {historySummary.totalPresent || 0}</span>
+                      <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-700 dark:text-red-300 font-semibold whitespace-nowrap">Absent: {historySummary.totalAbsent || 0}</span>
+                      <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 font-semibold whitespace-nowrap">Late: {historySummary.totalLate || 0}</span>
+                      <span className="px-2 py-0.5 rounded-md bg-accent/10 text-accent font-semibold whitespace-nowrap">Hours: {historySummary.totalHoursFormatted || '0h'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <select
+                        className="crm-saas-input px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                        value={historyMonth}
+                        onChange={(e) => setHistoryMonth(parseInt(e.target.value, 10))}
+                      >
+                        {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                          <option key={m} value={m}>
+                            {new Date(2000, m - 1, 1).toLocaleString('en-US', { month: 'long' })}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        className="crm-saas-input px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                        value={historyYear}
+                        onChange={(e) => setHistoryYear(parseInt(e.target.value, 10))}
+                      >
+                        {[historyYear - 1, historyYear, historyYear + 1].map(y => (
+                          <option key={y} value={y}>{y}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* HOD Approvals: compact search + sub-switcher + status pills */}
+                {activeTab === 'hod_approvals' && visibleTabs.some(t => t.id === 'hod_approvals') && (
+                  <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
+                    <div className="relative flex items-center flex-1 md:flex-none min-w-[160px] md:w-48 lg:w-56">
+                      <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                      <input
+                        className="crm-saas-input w-full py-1 pr-2.5 pl-7 rounded-lg border border-solid border-line bg-canvas text-ink text-xs outline-none"
+                        type="text"
+                        placeholder={hodApprovalSubTab === 'regularization' ? 'Search employee, date, reason...' : 'Search employee, leave type, reason...'}
+                        value={hodApprovalSubTab === 'regularization' ? hodSearchQuery : hodLeaveSearch}
+                        onChange={(e) => hodApprovalSubTab === 'regularization' ? setHodSearchQuery(e.target.value) : setHodLeaveSearch(e.target.value)}
+                      />
+                    </div>
+                    <div className={`${attendanceStyles.reportTabs} inline-flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-w-full items-center gap-0.5 bg-canvas p-0.5 rounded-lg border border-solid border-line`}>
+                      <button
+                        type="button"
+                        aria-pressed={hodApprovalSubTab === 'regularization'}
+                        onClick={() => setHodApprovalSubTab('regularization')}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer whitespace-nowrap transition-all ${
+                          hodApprovalSubTab === 'regularization' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                        }`}
+                      >
+                        <Clock size={12} />
+                        <span>Punch Reg</span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums leading-none ${
+                          hodApprovalSubTab === 'regularization' ? 'bg-white/25 text-white' : 'bg-line text-muted'
+                        }`}>
+                          {hodCounts.pending}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={hodApprovalSubTab === 'leaves'}
+                        onClick={() => setHodApprovalSubTab('leaves')}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer whitespace-nowrap transition-all ${
+                          hodApprovalSubTab === 'leaves' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
+                        }`}
+                      >
+                        <Calendar size={12} />
+                        <span>Leaves</span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums leading-none ${
+                          hodApprovalSubTab === 'leaves' ? 'bg-white/25 text-white' : 'bg-line text-muted'
+                        }`}>
+                          {hodLeaveCounts.pending}
+                        </span>
+                      </button>
+                    </div>
+                    {hodApprovalSubTab === 'regularization' ? (
+                      <div className="flex items-center bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5 flex-wrap">
+                        <button type="button" onClick={() => { setHodStatusFilter('PENDING'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodStatusFilter === 'PENDING' ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-transparent text-muted hover:text-ink'}`}>Pending ({hodCounts.pending})</button>
+                        <button type="button" onClick={() => { setHodStatusFilter('APPROVED'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodStatusFilter === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-transparent text-muted hover:text-ink'}`}>Approved ({hodCounts.approved})</button>
+                        <button type="button" onClick={() => { setHodStatusFilter('REJECTED'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodStatusFilter === 'REJECTED' ? 'bg-red-500/20 text-red-800 dark:text-red-300' : 'bg-transparent text-muted hover:text-ink'}`}>Rejected ({hodCounts.rejected})</button>
+                        <button type="button" onClick={() => { setHodStatusFilter('ALL'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodStatusFilter === 'ALL' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'}`}>All ({hodCounts.all})</button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5 flex-wrap">
+                        <button type="button" onClick={() => setHodLeaveFilter('PENDING')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodLeaveFilter === 'PENDING' ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-transparent text-muted hover:text-ink'}`}>Pending ({hodLeaveCounts.pending})</button>
+                        <button type="button" onClick={() => setHodLeaveFilter('APPROVED')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodLeaveFilter === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-transparent text-muted hover:text-ink'}`}>Approved ({hodLeaveCounts.approved})</button>
+                        <button type="button" onClick={() => setHodLeaveFilter('REJECTED')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodLeaveFilter === 'REJECTED' ? 'bg-red-500/20 text-red-800 dark:text-red-300' : 'bg-transparent text-muted hover:text-ink'}`}>Rejected ({hodLeaveCounts.rejected})</button>
+                        <button type="button" onClick={() => setHodLeaveFilter('ALL')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11px] cursor-pointer transition-all tabular-nums whitespace-nowrap ${hodLeaveFilter === 'ALL' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'}`}>All ({hodLeaveCounts.all})</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Shift Rules: Company + Branch + Active Policy badge */}
+                {activeTab === 'shift_rules' && visibleTabs.some(t => t.id === 'shift_rules') && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {isMasterAdmin ? (
+                      <div className="flex items-center gap-1.5">
+                        <Building size={13} className="text-muted" />
+                        <select
+                          className="crm-saas-input px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                          value={selectedShiftPolicyCompany}
+                          onChange={(e) => {
+                            setSelectedShiftPolicyCompany(e.target.value);
+                            setSelectedShiftPolicyBranch('All Branches');
+                            setActiveShiftIndex(0);
+                          }}
+                          title="Select Company / Tenant"
+                        >
+                          <option value="New Swan Group">New Swan Group</option>
+                          <option value="SuPuja Creations">SuPuja Creations</option>
+                          <option value="Testing New Swan Group">Testing New Swan Group</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink whitespace-nowrap">
+                        <Building size={13} className="text-accent" />
+                        <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 min-w-[165px]">
+                      <MapPin size={13} className="text-muted shrink-0" />
+                      <UniversalBranchSelect
+                        mode="filter"
+                        valueField="name"
+                        compact
+                        value={selectedShiftPolicyBranch}
+                        onChange={(val) => {
+                          setSelectedShiftPolicyBranch(val);
+                          setActiveShiftIndex(0);
+                        }}
+                        branches={scopedPolicyBranches}
+                        allValue="All Branches"
+                        allLabel="All Branches (Default)"
+                        hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
+                        title="SELECT BRANCH / PLANT"
+                        portalZIndex={110050}
+                      />
+                    </div>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30 whitespace-nowrap">
+                      ✅ Active Policy {tenantShiftPolicy?.policy_version || 'v2.4'}
+                    </span>
+                  </div>
+                )}
+
+                {/* Leave Policy: Company + Branch + Active badge */}
+                {activeTab === 'leave_policy' && visibleTabs.some(t => t.id === 'leave_policy') && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {isMasterAdmin ? (
+                      <div className="flex items-center gap-1.5">
+                        <Building size={13} className="text-muted" />
+                        <select
+                          className="crm-saas-input px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                          value={selectedLeaveCompany}
+                          onChange={(e) => {
+                            setSelectedLeaveCompany(e.target.value);
+                            setSelectedLeaveBranch('All Branches');
+                          }}
+                          title="Select Company / Tenant"
+                        >
+                          <option value="New Swan Group">New Swan Group</option>
+                          <option value="SuPuja Creations">SuPuja Creations</option>
+                          <option value="Testing New Swan Group">Testing New Swan Group</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink whitespace-nowrap">
+                        <Building size={13} className="text-emerald-500" />
+                        <span>{resolvedWorkspaceCompany || selectedLeaveCompany} ({resolvedTenantCode})</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 min-w-[165px]">
+                      <MapPin size={13} className="text-muted shrink-0" />
+                      <UniversalBranchSelect
+                        mode="filter"
+                        valueField="name"
+                        compact
+                        value={selectedLeaveBranch}
+                        onChange={(val) => setSelectedLeaveBranch(val)}
+                        branches={availableLeaveBranches}
+                        allValue="All Branches"
+                        allLabel="All Branches (Default)"
+                        title="SELECT BRANCH / PLANT"
+                        portalZIndex={110050}
+                      />
+                    </div>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30 whitespace-nowrap">
+                      🌴 Active for {selectedLeaveCompany}
+                    </span>
+                  </div>
+                )}
+
+                {/* Geofencing: Company + Branch + Active badge */}
+                {activeTab === 'geofencing' && visibleTabs.some(t => t.id === 'geofencing') && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {isMasterAdmin ? (
+                      <div className="flex items-center gap-1.5">
+                        <Building size={13} className="text-muted" />
+                        <select
+                          className="crm-saas-input px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
+                          value={selectedShiftPolicyCompany}
+                          onChange={(e) => {
+                            setSelectedShiftPolicyCompany(e.target.value);
+                            handleSelectGeofenceBranch('All Branches');
+                          }}
+                          title="Select Company / Tenant"
+                        >
+                          <option value="New Swan Group">New Swan Group</option>
+                          <option value="SuPuja Creations">SuPuja Creations</option>
+                          <option value="Testing New Swan Group">Testing New Swan Group</option>
+                        </select>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink whitespace-nowrap">
+                        <Building size={13} className="text-sky-500" />
+                        <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-1.5 min-w-[165px]">
+                      <MapPin size={13} className="text-muted shrink-0" />
+                      <UniversalBranchSelect
+                        mode="filter"
+                        valueField="name"
+                        compact
+                        value={selectedShiftPolicyBranch}
+                        onChange={(val) => handleSelectGeofenceBranch(val)}
+                        branches={scopedPolicyBranches}
+                        allValue="All Branches"
+                        allLabel="All Branches (Default)"
+                        hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
+                        title="SELECT BRANCH / PLANT"
+                        portalZIndex={110050}
+                      />
+                    </div>
+                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold border border-solid whitespace-nowrap ${
+                      geofenceSettings.enable_geofence
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                        : 'bg-view-raised text-muted border-view-border'
+                    }`}>
+                      {geofenceSettings.enable_geofence ? '🟢 Geofencing Active' : '⚪ Geofencing Disabled'}
+                    </span>
+                  </div>
+                )}
+
+                {/* Other tabs (Punch / Missing Punch / My Leaves): compact workspace code pill */}
+                {!hasInlineControlsBar && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-solid border-blue-500/25 whitespace-nowrap">
+                    🏢 {resolvedWorkspaceCompany || userCompany || 'New Swan Group'} ({resolvedTenantCode})
                   </span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={hodApprovalSubTab === 'leaves'}
-                  onClick={() => setHodApprovalSubTab('leaves')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer whitespace-nowrap transition-all ${
-                    hodApprovalSubTab === 'leaves' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
-                  }`}
-                >
-                  <Calendar size={12} />
-                  <span>Leaves</span>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums leading-none ${
-                    hodApprovalSubTab === 'leaves' ? 'bg-white/25 text-white' : 'bg-line text-muted'
-                  }`}>
-                    {hodLeaveCounts.pending}
-                  </span>
-                </button>
+                )}
               </div>
 
-              {hodApprovalSubTab === 'regularization' ? (
-                <div className="flex items-center bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5 flex-wrap">
-                  <button type="button" onClick={() => { setHodStatusFilter('PENDING'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'PENDING' ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-transparent text-muted hover:text-ink'}`}>Pending ({hodCounts.pending})</button>
-                  <button type="button" onClick={() => { setHodStatusFilter('APPROVED'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-transparent text-muted hover:text-ink'}`}>Approved ({hodCounts.approved})</button>
-                  <button type="button" onClick={() => { setHodStatusFilter('REJECTED'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'REJECTED' ? 'bg-red-500/20 text-red-800 dark:text-red-300' : 'bg-transparent text-muted hover:text-ink'}`}>Rejected ({hodCounts.rejected})</button>
-                  <button type="button" onClick={() => { setHodStatusFilter('ALL'); setSelectedHodRequests(new Set()); }} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodStatusFilter === 'ALL' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'}`}>All ({hodCounts.all})</button>
-                </div>
-              ) : (
-                <div className="flex items-center bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5 flex-wrap">
-                  <button type="button" onClick={() => setHodLeaveFilter('PENDING')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'PENDING' ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-transparent text-muted hover:text-ink'}`}>Pending ({hodLeaveCounts.pending})</button>
-                  <button type="button" onClick={() => setHodLeaveFilter('APPROVED')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-300' : 'bg-transparent text-muted hover:text-ink'}`}>Approved ({hodLeaveCounts.approved})</button>
-                  <button type="button" onClick={() => setHodLeaveFilter('REJECTED')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'REJECTED' ? 'bg-red-500/20 text-red-800 dark:text-red-300' : 'bg-transparent text-muted hover:text-ink'}`}>Rejected ({hodLeaveCounts.rejected})</button>
-                  <button type="button" onClick={() => setHodLeaveFilter('ALL')} className={`px-2 py-1 rounded-md border-0 font-semibold text-[11.5px] cursor-pointer transition-all tabular-nums ${hodLeaveFilter === 'ALL' ? 'bg-accent text-white' : 'bg-transparent text-muted hover:text-ink'}`}>All ({hodLeaveCounts.all})</button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Row 2: Contextual Controls (Shift Rules) */}
-        {activeTab === 'shift_rules' && visibleTabs.some(t => t.id === 'shift_rules') && (
-          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
-            <div className="flex items-center gap-2 flex-wrap">
-              {isMasterAdmin ? (
-                <div className="flex items-center gap-1.5">
-                  <Building size={13} className="text-muted" />
-                  <select
-                    className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
-                    value={selectedShiftPolicyCompany}
-                    onChange={(e) => {
-                      setSelectedShiftPolicyCompany(e.target.value);
-                      setSelectedShiftPolicyBranch('All Branches');
-                      setActiveShiftIndex(0);
-                    }}
-                    title="Select Company / Tenant"
-                  >
-                    <option value="New Swan Group">New Swan Group</option>
-                    <option value="SuPuja Creations">SuPuja Creations</option>
-                    <option value="Testing New Swan Group">Testing New Swan Group</option>
-                  </select>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink">
-                  <Building size={13} className="text-accent" />
-                  <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
-                </div>
-              )}
-              <div className="flex items-center gap-1.5 min-w-[180px]">
-                <MapPin size={13} className="text-muted shrink-0" />
-                <UniversalBranchSelect
-                  mode="filter"
-                  valueField="name"
-                  compact
-                  value={selectedShiftPolicyBranch}
-                  onChange={(val) => {
-                    setSelectedShiftPolicyBranch(val);
-                    setActiveShiftIndex(0);
-                  }}
-                  branches={scopedPolicyBranches}
-                  allValue="All Branches"
-                  allLabel="All Branches (Default)"
-                  hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
-                  title="SELECT BRANCH / PLANT"
-                  portalZIndex={110050}
-                />
+              <div className="hidden md:flex items-center gap-1.5 ml-auto shrink-0">
+                {renderRightControls(false)}
               </div>
             </div>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30">
-              ✅ Active Policy {tenantShiftPolicy?.policy_version || 'v2.4'}
-            </span>
-          </div>
-        )}
-
-        {/* Row 2: Contextual Controls (Leave Policy) */}
-        {activeTab === 'leave_policy' && visibleTabs.some(t => t.id === 'leave_policy') && (
-          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
-            <div className="flex items-center gap-2 flex-wrap">
-              {isMasterAdmin ? (
-                <div className="flex items-center gap-1.5">
-                  <Building size={13} className="text-muted" />
-                  <select
-                    className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
-                    value={selectedLeaveCompany}
-                    onChange={(e) => {
-                      setSelectedLeaveCompany(e.target.value);
-                      setSelectedLeaveBranch('All Branches');
-                    }}
-                    title="Select Company / Tenant"
-                  >
-                    <option value="New Swan Group">New Swan Group</option>
-                    <option value="SuPuja Creations">SuPuja Creations</option>
-                    <option value="Testing New Swan Group">Testing New Swan Group</option>
-                  </select>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink">
-                  <Building size={13} className="text-emerald-500" />
-                  <span>{resolvedWorkspaceCompany || selectedLeaveCompany} ({resolvedTenantCode})</span>
-                </div>
-              )}
-              <div className="flex items-center gap-1.5 min-w-[180px]">
-                <MapPin size={13} className="text-muted shrink-0" />
-                <UniversalBranchSelect
-                  mode="filter"
-                  valueField="name"
-                  compact
-                  value={selectedLeaveBranch}
-                  onChange={(val) => setSelectedLeaveBranch(val)}
-                  branches={availableLeaveBranches}
-                  allValue="All Branches"
-                  allLabel="All Branches (Default)"
-                  title="SELECT BRANCH / PLANT"
-                  portalZIndex={110050}
-                />
-              </div>
-            </div>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold border border-solid border-emerald-500/30">
-              🌴 Active for {selectedLeaveCompany}
-            </span>
-          </div>
-        )}
-
-        {/* Row 2: Contextual Controls (Geofencing) */}
-        {activeTab === 'geofencing' && visibleTabs.some(t => t.id === 'geofencing') && (
-          <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-0 border-t border-solid border-line">
-            <div className="flex items-center gap-2 flex-wrap">
-              {isMasterAdmin ? (
-                <div className="flex items-center gap-1.5">
-                  <Building size={13} className="text-muted" />
-                  <select
-                    className="crm-saas-input px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
-                    value={selectedShiftPolicyCompany}
-                    onChange={(e) => {
-                      setSelectedShiftPolicyCompany(e.target.value);
-                      handleSelectGeofenceBranch('All Branches');
-                    }}
-                    title="Select Company / Tenant"
-                  >
-                    <option value="New Swan Group">New Swan Group</option>
-                    <option value="SuPuja Creations">SuPuja Creations</option>
-                    <option value="Testing New Swan Group">Testing New Swan Group</option>
-                  </select>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink">
-                  <Building size={13} className="text-sky-500" />
-                  <span>{resolvedWorkspaceCompany || selectedShiftPolicyCompany} ({resolvedTenantCode})</span>
-                </div>
-              )}
-              <div className="flex items-center gap-1.5 min-w-[180px]">
-                <MapPin size={13} className="text-muted shrink-0" />
-                <UniversalBranchSelect
-                  mode="filter"
-                  valueField="name"
-                  compact
-                  value={selectedShiftPolicyBranch}
-                  onChange={(val) => handleSelectGeofenceBranch(val)}
-                  branches={scopedPolicyBranches}
-                  allValue="All Branches"
-                  allLabel="All Branches (Default)"
-                  hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
-                  title="SELECT BRANCH / PLANT"
-                  portalZIndex={110050}
-                />
-              </div>
-            </div>
-            <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold border border-solid ${
-              geofenceSettings.enable_geofence
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                : 'bg-view-raised text-muted border-view-border'
-            }`}>
-              {geofenceSettings.enable_geofence ? '🟢 Geofencing Active' : '⚪ Geofencing Disabled'}
-            </span>
-          </div>
-        )}
-      </div>
+          </>
+        );
+      })()}
 
       {/* Access Denied Fallback if requested tab is not permitted */}
       {!visibleTabs.some(t => t.id === activeTab) && (
@@ -5569,6 +5819,112 @@ export default function AttendanceModule({
       {/* ========================================================================================= */}
       {activeTab === 'my_attendance' && visibleTabs.some(t => t.id === 'my_attendance') && (
         <div className="flex flex-col gap-2.5">
+          {/* Live GPS Discipline 4-Alert Ladder Countdown Timer Banner (LIVE_TRACKING active punch only) */}
+          {(() => {
+            if (todayRecord?.out_time && todayRecord.out_method === 'AUTO_GPS_OFF') {
+              return (
+                <div role="alert" className="crm-saas-card px-3.5 py-2.5 rounded-xl border border-solid border-red-500/40 bg-red-500/10 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ShieldAlert size={20} className="text-red-600 dark:text-red-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-extrabold text-red-700 dark:text-red-300">
+                        ⛔ Auto Punch-Out Ho Gaya (GPS OFF)
+                      </div>
+                      <div className="text-[11.5px] text-red-700/90 dark:text-red-300/90">
+                        Duty ke dauran GPS band rehne par system ne automatic punch-out kar diya hai. Genuine karan hone par Missing Punch / Regularization submit karein.
+                      </div>
+                    </div>
+                  </div>
+                  {visibleTabs.some(t => t.id === 'regularization') && (
+                    <button
+                      type="button"
+                      onClick={() => handleTabSelect('regularization')}
+                      className="px-3 py-1.5 rounded-lg border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      Apply Regularization
+                    </button>
+                  )}
+                </div>
+              );
+            }
+
+            if (moduleAccess?.tracking_policy !== 'LIVE_TRACKING' || !gpsDisciplineState?.currentlyOff || todayRecord?.out_time ||
+                gpsDisciplineState.attendanceId !== todayRecord?.id) return null;
+            const pol = normalizeGpsDisciplinePolicy(gpsDisciplineState.policy);
+            const autoEnabled = pol.auto_punch_out_enabled;
+
+            const elapsedSinceSync = gpsDisciplineSyncedAtRef.current > 0
+              ? Math.max(0, Math.floor((gpsTickNowMs - gpsDisciplineSyncedAtRef.current) / 1000))
+              : 0;
+            if (gpsDisciplineState.serverNowMs + elapsedSinceSync * 1000 > gpsDisciplineState.validUntil) return null;
+            const liveOffSeconds = (Number(gpsDisciplineState.effectiveOffSeconds) || 0) + elapsedSinceSync;
+            const liveOffMins = Math.floor(liveOffSeconds / 60);
+            const autoOutSecs = pol.auto_punch_out_minutes * 60;
+            const liveRemainingSecs = Math.max(0, autoOutSecs - liveOffSeconds);
+            const isFinal5m = autoEnabled && liveOffMins >= pol.alert_4_minutes;
+            const liveStageLabel = liveOffMins >= pol.alert_4_minutes
+              ? 'Alert 4/4 • Final warning'
+              : liveOffMins >= pol.alert_3_minutes || (gpsDisciplineState.offCount || 0) >= pol.max_off_count
+                ? 'Alert 3/4 • GPS warning'
+                : liveOffMins >= pol.alert_2_minutes
+                  ? 'Alert 2/4 • Second Warning'
+                  : liveOffMins >= pol.alert_1_minutes
+                    ? 'Alert 1/4 • First Warning'
+                    : 'GPS OFF Detected';
+
+            return (
+              <div
+                role="alert"
+                className={`crm-saas-card px-3.5 py-2.5 rounded-xl border-2 border-solid flex flex-wrap items-center justify-between gap-3 ${
+                  isFinal5m
+                    ? 'border-red-600 bg-red-600/15 animate-pulse'
+                    : 'border-amber-500/70 bg-amber-500/12'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ShieldAlert size={22} className={isFinal5m ? 'text-red-600 dark:text-red-400 shrink-0' : 'text-amber-600 dark:text-amber-400 shrink-0'} />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase tracking-wide ${
+                        isFinal5m ? 'bg-red-600 text-white' : 'bg-amber-600 text-white'
+                      }`}>
+                        {liveStageLabel}
+                      </span>
+                      <span className="text-[11.5px] font-semibold text-ink tabular-nums">
+                        GPS OFF: {liveOffMins}m • Count: {gpsDisciplineState.offCount || 1}x
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted mt-0.5">
+                      {!autoEnabled ? 'Location ON karein aur app ki permission check karein. Ye sirf reminder hai.'
+                        : liveRemainingSecs === 0 ? 'Latest GPS status verify ho raha hai…'
+                        : isFinal5m
+                        ? 'Turant phone ka GPS ON karein, warna timer 00:00 hote hi Auto Punch-Out ho jayega!'
+                        : `Auto Punch-Out se bachne ke liye ${pol.auto_punch_out_minutes} min poore hone se pehle GPS ON karein.`}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+                  {autoEnabled && <div className={`px-3 py-1 rounded-lg font-mono text-lg font-black tabular-nums border border-solid ${
+                    isFinal5m
+                      ? 'bg-red-600 text-white border-red-700'
+                      : 'bg-surface text-amber-700 dark:text-amber-300 border-amber-500/40'
+                  }`} title="Remaining time before Auto Punch-Out">
+                    {formatCountdownMMSS(liveRemainingSecs)}
+                  </div>}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      preWarmGPSLocation();
+                      void gpsRefreshRef.current?.();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-0 bg-accent text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                  >
+                    <RefreshCw size={13} /> Recheck GPS
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
           
           {/* Top Live Punch Terminal Card */}
           <div className={`crm-saas-card ${attendanceStyles.terminal}`}>
@@ -5660,7 +6016,7 @@ export default function AttendanceModule({
                   <div className="flex items-center gap-1.5 font-bold text-[15px]">
                     <CheckCircle2 size={18} />
                     {punchingIn 
-                      ? 'Punching...' 
+                      ? (punchStage === 'gps' ? 'Punching... (GPS)' : 'Punching... (Saving)') 
                       : (allowMultiPunch && todayRecord?.in_time && todayRecord?.out_time 
                           ? `🔄 Punch In (Start P${todayPunchSessions.length + 1})` 
                           : (todayRecord?.in_time ? `✓ Punched In (P${todayPunchSessions.length || 1})` : 'Punch In (P1)'))}
@@ -5688,7 +6044,7 @@ export default function AttendanceModule({
                   <div className="flex items-center gap-1.5 font-bold text-[15px]">
                     <XCircle size={18} />
                     {punchingOut 
-                      ? 'Punching...' 
+                      ? (punchStage === 'gps' ? 'Punching... (GPS)' : 'Punching... (Saving)') 
                       : (todayRecord?.out_time 
                           ? (allowMultiPunch ? `⏸️ On Break (P${todayPunchSessions.length} Logged)` : '✓ Shift Completed') 
                           : (allowMultiPunch ? `Punch Out (End P${todayPunchSessions.length || 1})` : 'Punch Out'))}
@@ -6035,59 +6391,59 @@ export default function AttendanceModule({
       {/* ========================================================================================= */}
       {activeTab === 'my_leaves' && visibleTabs.some(t => t.id === 'my_leaves') && (
         <div className="flex flex-col gap-2.5">
-          {/* Leave Balance Summary KPI Cards */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-2.5 lux-stagger">
-            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-emerald-600 rounded-xl p-3">
-              <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+          {/* Leave Balance Summary KPI Cards (compact uniform row) */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 lux-stagger">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-emerald-600 rounded-xl p-2.5 sm:p-3">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
                 <span className="text-xs font-bold text-muted">Casual Leave (CL)</span>
-                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-1.5 py-0.5 rounded">Paid</span>
+                <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-1.5 py-0.5 rounded">Paid</span>
               </div>
-              <div className="text-2xl font-extrabold text-ink tabular-nums">
-                {leaveBalance?.cl?.remaining ?? 12} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cl?.quota ?? 12} days left</span>
-              </div>
-              <div className="text-[11px] text-muted mt-1.5 tabular-nums">
-                Availed: {leaveBalance?.cl?.availed ?? 0} days
+              <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
+                <div className="text-lg sm:text-xl font-extrabold text-ink">
+                  {leaveBalance?.cl?.remaining ?? 12} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cl?.quota ?? 12} days left</span>
+                </div>
+                <span className="text-[11px] text-muted">Availed: {leaveBalance?.cl?.availed ?? 0}d</span>
               </div>
             </div>
 
-            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-blue-600 rounded-2xl p-4">
-              <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-blue-600 rounded-xl p-2.5 sm:p-3">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
                 <span className="text-xs font-bold text-muted">Sick Leave (SL)</span>
-                <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-500/12 px-1.5 py-0.5 rounded">Paid</span>
+                <span className="text-[10.5px] font-bold text-blue-700 dark:text-blue-300 bg-blue-500/12 px-1.5 py-0.5 rounded">Paid</span>
               </div>
-              <div className="text-2xl font-extrabold text-ink tabular-nums">
-                {leaveBalance?.sl?.remaining ?? 7} <span className="text-xs font-medium text-muted">/ {leaveBalance?.sl?.quota ?? 7} days left</span>
-              </div>
-              <div className="text-[11px] text-muted mt-1.5 tabular-nums">
-                Availed: {leaveBalance?.sl?.availed ?? 0} days
+              <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
+                <div className="text-lg sm:text-xl font-extrabold text-ink">
+                  {leaveBalance?.sl?.remaining ?? 7} <span className="text-xs font-medium text-muted">/ {leaveBalance?.sl?.quota ?? 7} days left</span>
+                </div>
+                <span className="text-[11px] text-muted">Availed: {leaveBalance?.sl?.availed ?? 0}d</span>
               </div>
             </div>
 
             {leaveBalance?.el && (
-              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-amber-600 rounded-2xl p-4">
-                <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-amber-600 rounded-xl p-2.5 sm:p-3">
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
                   <span className="text-xs font-bold text-muted">Earned Leave (EL)</span>
-                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded">Privilege</span>
+                  <span className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded">Privilege</span>
                 </div>
-                <div className="text-2xl font-extrabold text-ink tabular-nums">
-                  {leaveBalance?.el?.remaining ?? 15} <span className="text-xs font-medium text-muted">/ {leaveBalance?.el?.quota ?? 15} days left</span>
-                </div>
-                <div className="text-[11px] text-muted mt-1.5 tabular-nums">
-                  Availed: {leaveBalance?.el?.availed ?? 0} days
+                <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
+                  <div className="text-lg sm:text-xl font-extrabold text-ink">
+                    {leaveBalance?.el?.remaining ?? 15} <span className="text-xs font-medium text-muted">/ {leaveBalance?.el?.quota ?? 15} days left</span>
+                  </div>
+                  <span className="text-[11px] text-muted">Availed: {leaveBalance?.el?.availed ?? 0}d</span>
                 </div>
               </div>
             )}
 
-            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-indigo-600 rounded-2xl p-4">
-              <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5">
+            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-indigo-600 rounded-xl p-2.5 sm:p-3">
+              <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
                 <span className="text-xs font-bold text-muted">Compensatory Off (CPL)</span>
-                <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 px-1.5 py-0.5 rounded">Comp-Off</span>
+                <span className="text-[10.5px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 px-1.5 py-0.5 rounded">Comp-Off</span>
               </div>
-              <div className="text-2xl font-extrabold text-ink tabular-nums">
-                {leaveBalance?.cpl?.balance ?? 0} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cpl?.earned ?? 0} days earned</span>
-              </div>
-              <div className="text-[11px] text-muted mt-1.5 tabular-nums">
-                Availed: {leaveBalance?.cpl?.availed ?? 0} days
+              <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
+                <div className="text-lg sm:text-xl font-extrabold text-ink">
+                  {leaveBalance?.cpl?.balance ?? 0} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cpl?.earned ?? 0} days earned</span>
+                </div>
+                <span className="text-[11px] text-muted">Availed: {leaveBalance?.cpl?.availed ?? 0}d</span>
               </div>
             </div>
           </div>
@@ -6421,14 +6777,14 @@ export default function AttendanceModule({
           )}
 
           {/* Pending Requests Cards / Table */}
-          <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
-            <AttendanceGrid id="approvals" widths={{ select: 54, applied: 165, employee: 240, date: 165, type: 140, proposed: 180, reason: 240, status: 145, decision: 238 }}
+          <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
+            <AttendanceGrid id="approvals" widths={{ select: 42, applied: 132, employee: 196, date: 118, type: 118, proposed: 134, reason: 205, status: 126, decision: 196 }}
               rows={filteredHodRequests} filters={[hodSearchQuery, hodStatusFilter]}>
               {(grid, mapRows) => (
               <MobileTableView id="Attendance/AttendanceModule-3" view={hodViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
                   <tr className="bg-canvas border-b border-solid border-line text-muted">
-                    <th className="py-3 px-2.5 text-center" style={grid.column('select')}>
+                    <th className="py-2.5 px-2 text-center" style={grid.column('select')}>
                       <input
                         type="checkbox"
                         checked={
@@ -6440,14 +6796,14 @@ export default function AttendanceModule({
                         className="cursor-pointer w-[15px] h-[15px] accent-blue-600"
                       />
                     {grid.handle('select')}</th>
-                    <th className="py-3 px-4 font-semibold" style={grid.column('applied')}>Applied On (IST){grid.handle('applied')}</th>
-                    <th className="py-3 px-4 font-semibold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
-                    <th className="py-3 px-4 font-semibold" style={grid.column('date')}>Date of Missing Punch{grid.handle('date')}</th>
-                    <th className="py-3 px-4 font-semibold" style={grid.column('type')}>Missing Type{grid.handle('type')}</th>
-                    <th className="py-3 px-4 font-semibold" style={grid.column('proposed')}>Proposed In / Out Times{grid.handle('proposed')}</th>
-                    <th className="py-3 px-4 font-semibold" style={grid.column('reason')}>Reason & Explanation{grid.handle('reason')}</th>
-                    <th className="py-3 px-4 font-semibold" style={grid.column('status')}>Status{grid.handle('status')}</th>
-                    <th className="py-3 px-4 font-semibold text-right" style={grid.column('decision')}>HOD Action / Decision</th>
+                    <th className="py-2.5 px-2.5 font-semibold" style={grid.column('applied')}>Applied On (IST){grid.handle('applied')}</th>
+                    <th className="py-2.5 px-2.5 font-semibold" style={grid.column('employee')}>Employee{grid.handle('employee')}</th>
+                    <th className="py-2.5 px-2.5 font-semibold" style={grid.column('date')}>Date of Missing Punch{grid.handle('date')}</th>
+                    <th className="py-2.5 px-2.5 font-semibold" style={grid.column('type')}>Missing Type{grid.handle('type')}</th>
+                    <th className="py-2.5 px-2.5 font-semibold" style={grid.column('proposed')}>Proposed In / Out Times{grid.handle('proposed')}</th>
+                    <th className="py-2.5 px-2.5 font-semibold" style={grid.column('reason')}>Reason & Explanation{grid.handle('reason')}</th>
+                    <th className="py-2.5 px-2.5 font-semibold" style={grid.column('status')}>Status{grid.handle('status')}</th>
+                    <th className="py-2.5 px-2.5 font-semibold text-right" style={grid.column('decision')}>HOD Action / Decision</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -6476,23 +6832,23 @@ export default function AttendanceModule({
                               <span className="text-muted text-xs">—</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-xs text-muted tabular-nums">
+                          <td className="py-2.5 px-2.5 text-xs text-muted tabular-nums">
                             <div className="font-semibold text-ink">{formatDateIST(r.created_at)}</div>
                             <div className="text-[11px]">{formatTimeIST(r.created_at)} IST</div>
                           </td>
-                          <td className="py-3 px-4 min-w-0">
-                            <div className="font-semibold text-ink truncate max-w-[210px]" title={r.emp_name}>{r.emp_name}</div>
-                            <div className="text-xs text-muted truncate max-w-[210px]" title={`${r.email} • ${r.department || 'General'}`}>{r.email} • {r.department || 'General'}</div>
+                          <td className="py-2.5 px-2.5 min-w-0">
+                            <div className="font-semibold text-ink truncate" title={r.emp_name}>{r.emp_name}</div>
+                            <div className="text-xs text-muted truncate" title={`${r.email} • ${r.department || 'General'}`}>{r.email} • {r.department || 'General'}</div>
                           </td>
-                          <td className="py-3 px-4 font-semibold text-ink tabular-nums">
+                          <td className="py-2.5 px-2.5 font-semibold text-ink tabular-nums">
                             {r.attendance_date}
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-2.5">
                             <span className="text-xs px-2 py-0.5 rounded bg-canvas border border-solid border-line font-semibold text-ink">
                               {r.request_type === 'MISSED_IN' ? 'Missed In Time' : (r.request_type === 'MISSED_OUT' ? 'Missed Out Time' : 'Missed Both')}
                             </span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-2.5">
                             <div className="flex flex-col gap-0.5 text-xs tabular-nums">
                               {r.request_type !== 'MISSED_OUT' && (
                                 <div><strong className="text-emerald-600 dark:text-emerald-400">In:</strong> {reqInFormatted}</div>
@@ -6502,49 +6858,49 @@ export default function AttendanceModule({
                               )}
                             </div>
                           </td>
-                          <td className="py-3 px-4 max-w-[240px]">
+                          <td className="py-2.5 px-2.5">
                             <div className="font-semibold text-ink text-xs">{r.reason_type}</div>
                             <div className="text-xs text-muted mt-0.5 leading-snug">
                               "{r.reason_details}"
                             </div>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-2.5">
                             {r.status === 'PENDING' && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/25">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/25">
                                 <Clock size={12} /> Pending Review
                               </span>
                             )}
                             {r.status === 'APPROVED' && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-solid border-emerald-500/25">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-solid border-emerald-500/25">
                                 <CheckCircle2 size={12} /> Approved
                               </span>
                             )}
                             {r.status === 'REJECTED' && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-500/15 text-red-800 dark:text-red-300 border border-solid border-red-500/25">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-500/15 text-red-800 dark:text-red-300 border border-solid border-red-500/25">
                                 <XCircle size={12} /> Rejected
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-2.5 px-2.5 text-right">
                             {r.status === 'PENDING' ? (
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   disabled={processingAction}
                                   onClick={() => handleSingleApprove(r)}
-                                  className="flex items-center gap-1 px-3 py-1.5 rounded-md border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors whitespace-nowrap"
                                   title="Instant 1-Click Approve & Update Attendance"
                                 >
-                                  <Check size={14} /> Approve
+                                  <Check size={13} /> Approve
                                 </button>
                                 <button
                                   type="button"
                                   disabled={processingAction}
                                   onClick={() => setActionModal({ type: 'REJECT', request: r })}
-                                  className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-solid border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-solid border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors whitespace-nowrap"
                                   title="Reject request with reason"
                                 >
-                                  <X size={14} /> Reject
+                                  <X size={13} /> Reject
                                 </button>
                               </div>
                             ) : r.status === 'APPROVED' ? (
@@ -6605,366 +6961,304 @@ export default function AttendanceModule({
       {/* TAB 4: TEAM MASTER ATTENDANCE REPORT (FOR HOD / ADMIN) */}
       {/* ========================================================================================= */}
       {activeTab === 'team_report' && visibleTabs.some(t => t.id === 'team_report') && (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           
-          {/* Compact Master View Switcher & Filter Strip */}
-          <div className="crm-saas-card px-3 py-2 bg-view-surface rounded-xl border border-solid border-line flex flex-col gap-2">
-            <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2">
-              <div className={`${attendanceStyles.reportTabs} flex md:inline-flex w-full md:w-auto flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! bg-canvas p-0.5 rounded-lg border border-solid border-line gap-0.5`}>
-                <button
-                  type="button"
-                  aria-pressed={teamReportView === 'DAILY'}
-                  onClick={() => syncTeamReportViewURL('DAILY')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
-                    teamReportView === 'DAILY' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
-                  }`}
-                >
-                  <Clock size={13} /> Daily Log
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={teamReportView === 'MONTHLY_MATRIX'}
-                  onClick={() => {
-                    syncTeamReportViewURL('MONTHLY_MATRIX');
-                    if (teamStartDate) {
-                      const [y, m] = teamStartDate.split('-').map(Number);
-                      if (y && m) {
-                        setMatrixYear(y);
-                        setMatrixMonth(m);
-                      }
-                    }
-                    fetchTeamMonthlyMatrix();
-                  }}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
-                    teamReportView === 'MONTHLY_MATRIX' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
-                  }`}
-                >
-                  <Calendar size={13} /> Monthly Matrix
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={teamReportView === 'MONTHLY_TIMESHEET'}
-                  onClick={() => {
-                    syncTeamReportViewURL('MONTHLY_TIMESHEET');
-                    if (teamStartDate) {
-                      const [y, m] = teamStartDate.split('-').map(Number);
-                      if (y && m) {
-                        setMatrixYear(y);
-                        setMatrixMonth(m);
-                      }
-                    }
-                    fetchTeamMonthlyMatrix();
-                  }}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
-                    teamReportView === 'MONTHLY_TIMESHEET' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
-                  }`}
-                >
-                  <Clock size={13} /> Timesheet
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={teamReportView === 'LEAVE_LEDGER'}
-                  onClick={() => {
-                    syncTeamReportViewURL('LEAVE_LEDGER');
-                    fetchTeamLeaveReport();
-                  }}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-md border-0 font-semibold text-xs cursor-pointer transition-all ${
-                    teamReportView === 'LEAVE_LEDGER' ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs' : 'bg-transparent text-muted hover:text-ink'
-                  }`}
-                >
-                  <Award size={13} /> Leave Ledger
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Controls (Daily / Matrix / Timesheet only — Search FIRST) */}
-            {teamReportView !== 'LEAVE_LEDGER' && (
-              <div data-panel-toolbar="" className="flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-line pt-2">
-              <div className="flex flex-wrap items-center gap-2 flex-[1_1_auto] min-w-0">
-                <div className="relative w-full sm:w-auto">
-                  <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                  <input
-                    className="crm-saas-input py-1.5 pr-2.5 pl-7 rounded-lg border border-solid border-line bg-canvas text-ink text-xs outline-none w-full sm:w-[165px]"
-                    type="text"
-                    placeholder="Search Emp ID, name..."
-                    value={teamSearchQuery}
-                    onChange={(e) => setTeamSearchQuery(e.target.value)}
-                  />
-                </div>
-
-                {teamReportView === 'DAILY' ? (
-                  /* Quick Date Presets DateRangePicker */
-                  <DateRangePicker
-                    preset={teamDatePreset}
-                    startDate={teamStartDate}
-                    endDate={teamEndDate}
-                    allowAllTime={true}
-                    title="Select Attendance Date Range"
-                    onChange={({ preset, startDate, endDate }) => {
-                      setTeamDatePreset(preset);
-                      setTeamStartDate(startDate);
-                      setTeamEndDate(endDate);
-                    }}
-                  />
-                ) : (
-                  /* Month & Year pickers for Monthly Matrix View */
+          {/* Bar 2: Single-line UniversalFilterBar (sub-report pills moved to Bar 1) */}
+          {teamReportView !== 'LEAVE_LEDGER' && (
+            <div className="crm-saas-card p-2 bg-view-surface rounded-xl border border-solid border-line">
+              <UniversalFilterBar
+                variant="embedded"
+                searchValue={teamSearchQuery}
+                onSearchChange={setTeamSearchQuery}
+                searchPlaceholder="Search Emp ID, name..."
+                searchAriaLabel="Search employees"
+                filterSheetTitle="Attendance Report Filters"
+                moreMenuTitle="Attendance Actions"
+                activeFilterCount={
+                  (teamMasterDepartment !== 'All' ? 1 : 0) +
+                  (attendanceFilterMode !== 'ALL' ? 1 : 0) +
+                  (teamReportView === 'DAILY' && teamDatePreset !== 'today' ? 1 : 0) +
+                  (teamReportView === 'MONTHLY_TIMESHEET' && timesheetEmployeeFilter !== 'ALL' ? 1 : 0) +
+                  (teamReportView !== 'DAILY' && matrixPeriodType !== 'FULL_MONTH' ? 1 : 0) +
+                  (teamReportView !== 'DAILY' && adjustLeavesInReport === false ? 1 : 0)
+                }
+                onReset={() => {
+                  setTeamSearchQuery('');
+                  setTeamMasterDepartment('All');
+                  setAttendanceFilterMode('ALL');
+                  if (teamReportView === 'DAILY') {
+                    setTeamDatePreset('today');
+                  }
+                  if (teamReportView === 'MONTHLY_TIMESHEET') setTimesheetEmployeeFilter('ALL');
+                  if (teamReportView !== 'DAILY') {
+                    setMatrixPeriodType('FULL_MONTH');
+                    setAdjustLeavesInReport(true);
+                  }
+                }}
+                filters={
                   <>
-                    <select
-                      className="crm-saas-input flex-1 sm:flex-none min-w-0 max-w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
-                      value={matrixMonth}
-                      onChange={(e) => setMatrixMonth(parseInt(e.target.value, 10))}
-                    >
-                      {[
-                        { num: 1, name: 'January' },
-                        { num: 2, name: 'February' },
-                        { num: 3, name: 'March' },
-                        { num: 4, name: 'April' },
-                        { num: 5, name: 'May' },
-                        { num: 6, name: 'June' },
-                        { num: 7, name: 'July' },
-                        { num: 8, name: 'August' },
-                        { num: 9, name: 'September' },
-                        { num: 10, name: 'October' },
-                        { num: 11, name: 'November' },
-                        { num: 12, name: 'December' }
-                      ].map(m => (
-                        <option key={m.num} value={m.num}>{m.name}</option>
-                      ))}
-                    </select>
+                    {teamReportView === 'DAILY' ? (
+                      <DateRangePicker
+                        preset={teamDatePreset}
+                        startDate={teamStartDate}
+                        endDate={teamEndDate}
+                        allowAllTime={true}
+                        title="Select Attendance Date Range"
+                        onChange={({ preset, startDate, endDate }) => {
+                          setTeamDatePreset(preset);
+                          setTeamStartDate(startDate);
+                          setTeamEndDate(endDate);
+                        }}
+                      />
+                    ) : (
+                      <>
+                        <select
+                          aria-label="Month"
+                          className={UFB_SELECT_CLASS}
+                          value={matrixMonth}
+                          onChange={(e) => setMatrixMonth(parseInt(e.target.value, 10))}
+                        >
+                          {[
+                            { num: 1, name: 'January' },
+                            { num: 2, name: 'February' },
+                            { num: 3, name: 'March' },
+                            { num: 4, name: 'April' },
+                            { num: 5, name: 'May' },
+                            { num: 6, name: 'June' },
+                            { num: 7, name: 'July' },
+                            { num: 8, name: 'August' },
+                            { num: 9, name: 'September' },
+                            { num: 10, name: 'October' },
+                            { num: 11, name: 'November' },
+                            { num: 12, name: 'December' }
+                          ].map(m => (
+                            <option key={m.num} value={m.num}>{m.name}</option>
+                          ))}
+                        </select>
 
-                    <select
-                      className="crm-saas-input flex-1 sm:flex-none min-w-0 max-w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
-                      value={matrixYear}
-                      onChange={(e) => setMatrixYear(parseInt(e.target.value, 10))}
-                    >
-                      {[2024, 2025, 2026, 2027].map(y => (
-                        <option key={y} value={y}>{y}</option>
-                      ))}
-                    </select>
-
-                    {/* Calculation Period Selector: 1-15, Full Month, 16-End, 1-Today, Custom */}
-                    <select
-                      value={matrixPeriodType}
-                      onChange={(e) => setMatrixPeriodType(e.target.value)}
-                      className={`w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
-                        matrixPeriodType !== 'FULL_MONTH'
-                          ? 'border-accent bg-accent/10 text-accent font-bold'
-                          : 'border-line bg-canvas text-ink font-medium'
-                      }`}
-                      title="Attendance Calculation Period: 1 to 15th, Full Month, 16th to End, or Custom Day Range"
-                    >
-                      <option value="FULL_MONTH">📅 Full Month (1st - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
-                      <option value="FIRST_HALF">📅 1st to 15th (1-15 Cycle)</option>
-                      <option value="SECOND_HALF">📅 16th to End (16 - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
-                      <option value="TILL_TODAY">📅 1st to Today (1 - {new Date().getDate()}th)</option>
-                      <option value="CUSTOM_DAYS">⚙️ Custom Days (Range)</option>
-                    </select>
-
-                    {matrixPeriodType === 'CUSTOM_DAYS' && (
-                      <div className="inline-flex items-center gap-1.5 bg-canvas px-2 py-1 rounded-lg border border-solid border-line text-xs">
-                        <span className="text-muted">Day</span>
-                        <input
-                          className="crm-saas-input w-11 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
-                          type="number"
-                          min="1"
-                          max={new Date(matrixYear, matrixMonth, 0).getDate()}
-                          value={matrixCustomStartDay}
-                          onChange={(e) => setMatrixCustomStartDay(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                        />
-                        <span className="text-muted">to</span>
-                        <input
-                          className="crm-saas-input w-11 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
-                          type="number"
-                          min="1"
-                          max={new Date(matrixYear, matrixMonth, 0).getDate()}
-                          value={matrixCustomEndDay}
-                          onChange={(e) => setMatrixCustomEndDay(Math.min(new Date(matrixYear, matrixMonth, 0).getDate(), parseInt(e.target.value, 10) || 15))}
-                        />
-                      </div>
+                        <select
+                          aria-label="Year"
+                          className={UFB_SELECT_CLASS}
+                          value={matrixYear}
+                          onChange={(e) => setMatrixYear(parseInt(e.target.value, 10))}
+                        >
+                          {[2024, 2025, 2026, 2027].map(y => (
+                            <option key={y} value={y}>{y}</option>
+                          ))}
+                        </select>
+                      </>
                     )}
 
-                    {/* Leave Adjustment in Salary Toggle Button */}
-                    <button
-                      type="button"
-                      onClick={() => setAdjustLeavesInReport(!adjustLeavesInReport)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-solid text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                        adjustLeavesInReport
-                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
-                          : 'border-line bg-canvas text-muted hover:text-ink'
-                      }`}
-                      title="Toggle whether approved employee leaves count as Paid working days in Salary"
-                    >
-                      <Calendar size={13} />
-                      <span>Leaves: <strong>{adjustLeavesInReport ? '🟢 Paid Adjusted' : '⚪ Raw'}</strong></span>
-                    </button>
-                  </>
-                )}
-
-                {/* Department Filter */}
-                <select
-                  className="crm-saas-input w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
-                  value={teamMasterDepartment}
-                  onChange={(e) => setTeamMasterDepartment(e.target.value)}
-                >
-                  {availableDepartments.map(dept => (
-                    <option key={dept} value={dept}>
-                      {dept === 'All' ? 'All Departments' : dept}
-                    </option>
-                  ))}
-                </select>
-
-                {/* 1st Filter: Attendance Punch Status */}
-                {teamReportView !== 'LEAVE_LEDGER' && (
-                  <select
-                    value={attendanceFilterMode}
-                    onChange={(e) => setAttendanceFilterMode(e.target.value)}
-                    className={`w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
-                      attendanceFilterMode === 'ACTIVE_PUNCH_ONLY'
-                        ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 font-bold'
-                        : attendanceFilterMode === 'NO_PUNCH_ONLY'
-                          ? 'border-red-500/40 bg-red-500/12 text-red-800 dark:text-red-300 font-bold'
-                          : 'border-line bg-canvas text-ink font-medium'
-                    }`}
-                    title="1st Filter: Attendance Status (All Employees, Only Punched, or Zero Punch)"
-                  >
-                    <option value="ALL">
-                      📊 Attendance: All Status ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? (monthlyMatrixData?.rows?.length || 0) : (teamMasterData?.records?.length || 0)})
-                    </option>
-                    <option value="ACTIVE_PUNCH_ONLY">
-                      🟢 Attendance Lagane Wale ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? matrixPunchCounts.active : dailyPunchCounts.active})
-                    </option>
-                    <option value="NO_PUNCH_ONLY">
-                      ⚪ Bina Attendance Wale ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? matrixPunchCounts.inactive : dailyPunchCounts.inactive})
-                    </option>
-                  </select>
-                )}
-
-                {/* 2nd Filter: Employee Search & Selection */}
-                {teamReportView === 'MONTHLY_TIMESHEET' && (
-                  <div className="inline-flex items-center gap-1.5 w-full sm:w-auto max-w-full min-w-0">
                     <select
-                      value={timesheetEmployeeFilter}
-                      onChange={(e) => {
-                        setTimesheetEmployeeFilter(e.target.value);
-                      }}
-                      className={`w-full sm:w-auto max-w-full sm:max-w-[220px] min-w-0 px-3 py-2 rounded-lg border border-solid text-[13px] outline-none cursor-pointer ${
-                        timesheetEmployeeFilter !== 'ALL'
-                          ? 'border-accent bg-accent/10 text-accent font-bold'
-                          : 'border-line bg-canvas text-ink font-medium'
-                      }`}
-                      title="2nd Filter: Specific Employee Selection (Choose staff to focus timesheet)"
+                      aria-label="Department filter"
+                      className={UFB_SELECT_CLASS}
+                      value={teamMasterDepartment}
+                      onChange={(e) => setTeamMasterDepartment(e.target.value)}
                     >
-                      <option value="ALL">👤 Employee: All Staff ({filteredMatrixRows.length})</option>
-                      {filteredMatrixRows.map(emp => (
-                        <option key={emp.email || emp.emp_id} value={emp.email || emp.emp_id}>
-                          {emp.emp_id ? `${emp.emp_id} - ${emp.emp_name}` : emp.emp_name}
+                      {availableDepartments.map(dept => (
+                        <option key={dept} value={dept}>
+                          {dept === 'All' ? 'All Departments' : dept}
                         </option>
                       ))}
                     </select>
-                    {timesheetEmployeeFilter !== 'ALL' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTimesheetEmployeeFilter('ALL');
-                        }}
-                        className="crm-saas-btn-secondary px-2 py-1.5 rounded-md border border-solid border-line text-xs font-semibold cursor-pointer flex items-center gap-1"
-                        title="Clear employee filter"
-                      >
-                        ✕ Clear
-                      </button>
+                  </>
+                }
+                moreFilters={
+                  <>
+                    {teamReportView !== 'DAILY' && (
+                      <>
+                        <select
+                          value={matrixPeriodType}
+                          onChange={(e) => setMatrixPeriodType(e.target.value)}
+                          className={`${UFB_SELECT_CLASS} w-full ${
+                            matrixPeriodType !== 'FULL_MONTH'
+                              ? 'border-accent bg-accent/10 text-accent font-bold'
+                              : ''
+                          }`}
+                          title="Attendance Calculation Period: 1 to 15th, Full Month, 16th to End, or Custom Day Range"
+                        >
+                          <option value="FULL_MONTH">📅 Full Month (1st - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
+                          <option value="FIRST_HALF">📅 1st to 15th (1-15 Cycle)</option>
+                          <option value="SECOND_HALF">📅 16th to End (16 - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
+                          <option value="TILL_TODAY">📅 1st to Today (1 - {new Date().getDate()}th)</option>
+                          <option value="CUSTOM_DAYS">⚙️ Custom Days (Range)</option>
+                        </select>
+
+                        {matrixPeriodType === 'CUSTOM_DAYS' && (
+                          <div className="inline-flex items-center gap-1.5 bg-canvas px-2 py-1.5 rounded-lg border border-solid border-line text-xs">
+                            <span className="text-muted">Day</span>
+                            <input
+                              className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
+                              type="number"
+                              min="1"
+                              max={new Date(matrixYear, matrixMonth, 0).getDate()}
+                              value={matrixCustomStartDay}
+                              onChange={(e) => setMatrixCustomStartDay(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                            />
+                            <span className="text-muted">to</span>
+                            <input
+                              className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
+                              type="number"
+                              min="1"
+                              max={new Date(matrixYear, matrixMonth, 0).getDate()}
+                              value={matrixCustomEndDay}
+                              onChange={(e) => setMatrixCustomEndDay(Math.min(new Date(matrixYear, matrixMonth, 0).getDate(), parseInt(e.target.value, 10) || 15))}
+                            />
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setAdjustLeavesInReport(!adjustLeavesInReport)}
+                          className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-solid text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                            adjustLeavesInReport
+                              ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                              : 'border-line bg-canvas text-muted hover:text-ink'
+                          }`}
+                          title="Toggle whether approved employee leaves count as Paid working days in Salary"
+                        >
+                          <Calendar size={13} />
+                          <span>Leaves: <strong>{adjustLeavesInReport ? '🟢 Paid Adjusted' : '⚪ Raw'}</strong></span>
+                        </button>
+                      </>
                     )}
-                  </div>
-                )}
-              </div>
 
-              {/* Action Buttons: Always anchored cleanly on the right (Refresh & Layout Toggle are unified at top header) */}
-              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:ml-auto sm:shrink-0 justify-start sm:justify-end">
-                <button
-                  type="button"
-                  onClick={
-                    teamReportView === 'DAILY' 
-                      ? handleExportCSV 
-                      : (teamReportView === 'MONTHLY_TIMESHEET' 
-                        ? handleExportMonthlyTimesheetCSV 
-                        : handleExportMonthlyMatrixCSV)
-                  }
-                  className="flex-1 sm:flex-none min-w-[140px] sm:min-w-0 max-w-full flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-xs transition-colors"
-                >
-                  <Download size={14} className="shrink-0" /> {
-                    teamReportView === 'DAILY' 
-                      ? (teamStartDate !== teamEndDate ? 'Export Range CSV' : 'Export Daily CSV') 
-                      : (teamReportView === 'MONTHLY_TIMESHEET' 
-                        ? 'Export Timesheet CSV' 
-                        : 'Export Monthly Excel / CSV')
-                  }
-                </button>
+                    <select
+                      value={attendanceFilterMode}
+                      onChange={(e) => setAttendanceFilterMode(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full ${
+                        attendanceFilterMode === 'ACTIVE_PUNCH_ONLY'
+                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 font-bold'
+                          : attendanceFilterMode === 'NO_PUNCH_ONLY'
+                            ? 'border-red-500/40 bg-red-500/12 text-red-800 dark:text-red-300 font-bold'
+                            : ''
+                      }`}
+                      title="1st Filter: Attendance Status (All Employees, Only Punched, or Zero Punch)"
+                    >
+                      <option value="ALL">
+                        📊 Attendance: All Status ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? (monthlyMatrixData?.rows?.length || 0) : (teamMasterData?.records?.length || 0)})
+                      </option>
+                      <option value="ACTIVE_PUNCH_ONLY">
+                        🟢 Attendance Lagane Wale ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? matrixPunchCounts.active : dailyPunchCounts.active})
+                      </option>
+                      <option value="NO_PUNCH_ONLY">
+                        ⚪ Bina Attendance Wale ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? matrixPunchCounts.inactive : dailyPunchCounts.inactive})
+                      </option>
+                    </select>
 
-                {(isAdmin || isHodOrManager) && (
+                    {teamReportView === 'MONTHLY_TIMESHEET' && (
+                      <select
+                        value={timesheetEmployeeFilter}
+                        onChange={(e) => setTimesheetEmployeeFilter(e.target.value)}
+                        className={`${UFB_SELECT_CLASS} w-full ${
+                          timesheetEmployeeFilter !== 'ALL' ? 'border-accent bg-accent/10 text-accent font-bold' : ''
+                        }`}
+                        title="2nd Filter: Specific Employee Selection (Choose staff to focus timesheet)"
+                      >
+                        <option value="ALL">👤 Employee: All Staff ({filteredMatrixRows.length})</option>
+                        {filteredMatrixRows.map(emp => (
+                          <option key={emp.email || emp.emp_id} value={emp.email || emp.emp_id}>
+                            {emp.emp_id ? `${emp.emp_id} - ${emp.emp_name}` : emp.emp_name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </>
+                }
+                actions={
                   <button
                     type="button"
-                    onClick={() => handleOpenDirectCorrectionModal(null)}
-                    className="flex-1 sm:flex-none min-w-[140px] sm:min-w-0 max-w-full flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg border border-solid border-accent bg-accent/10 hover:bg-accent/15 text-accent text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors"
-                    title="Add Manual Attendance / Direct Correction for Any Employee"
+                    onClick={
+                      teamReportView === 'DAILY'
+                        ? handleExportCSV
+                        : (teamReportView === 'MONTHLY_TIMESHEET'
+                          ? handleExportMonthlyTimesheetCSV
+                          : handleExportMonthlyMatrixCSV)
+                    }
+                    className="h-9 flex items-center justify-center gap-1.5 px-3 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-xs transition-colors whitespace-nowrap"
                   >
-                    <Plus size={14} className="shrink-0" /> Add Manual Attendance
+                    <Download size={14} className="shrink-0" /> {
+                      teamReportView === 'DAILY'
+                        ? (teamStartDate !== teamEndDate ? 'Export Range CSV' : 'Export Daily CSV')
+                        : (teamReportView === 'MONTHLY_TIMESHEET'
+                          ? 'Export Timesheet CSV'
+                          : 'Export Monthly Excel / CSV')
+                    }
                   </button>
-                )}
-              </div>
-              </div>
-            )}
-          </div>
+                }
+                mobileMoreItems={[
+                  {
+                    key: 'export_attendance',
+                    label: teamReportView === 'DAILY'
+                      ? (teamStartDate !== teamEndDate ? 'Export Range CSV' : 'Export Daily CSV')
+                      : (teamReportView === 'MONTHLY_TIMESHEET' ? 'Export Timesheet CSV' : 'Export Monthly Excel / CSV'),
+                    icon: Download,
+                    onClick: teamReportView === 'DAILY'
+                      ? handleExportCSV
+                      : (teamReportView === 'MONTHLY_TIMESHEET' ? handleExportMonthlyTimesheetCSV : handleExportMonthlyMatrixCSV)
+                  }
+                ]}
+                primaryAction={(isAdmin || isHodOrManager) ? {
+                  label: 'Add Manual Attendance',
+                  mobileLabel: 'Manual',
+                  onClick: () => handleOpenDirectCorrectionModal(null),
+                  title: 'Add Manual Attendance / Direct Correction for Any Employee'
+                } : null}
+              />
+            </div>
+          )}
 
           {/* ========================================================================= */}
           {/* VIEW 1: DAILY / RANGE VIEW */}
           {/* ========================================================================= */}
           {teamReportView === 'DAILY' && (
             <>
-              {/* Summary KPIs */}
-              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 md:gap-3 lux-stagger">
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
-                    {teamStartDate !== teamEndDate ? 'TOTAL RECORDS' : 'TOTAL EMPLOYEES'}
+              {/* Summary KPIs (Slim 1-line pill strip) */}
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-9 gap-1.5 lux-stagger">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
+                    {teamStartDate !== teamEndDate ? 'Records' : 'Total'}
                   </span>
-                  <span className="text-base md:text-xl font-extrabold text-ink tabular-nums shrink-0">
+                  <span className="text-sm md:text-[15px] font-extrabold text-ink tabular-nums shrink-0">
                     {teamStartDate !== teamEndDate ? teamFilteredSummary.totalRecords : teamFilteredSummary.totalEmployees}
                   </span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">PRESENT</span>
-                  <span className="text-base md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">{teamFilteredSummary.totalPresent}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Present</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">{teamFilteredSummary.totalPresent}</span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">LATE IN</span>
-                  <span className="text-base md:text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">{teamFilteredSummary.totalLate}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Late In</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">{teamFilteredSummary.totalLate}</span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">HALF DAY</span>
-                  <span className="text-base md:text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">{teamFilteredSummary.totalHalfDay}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Half Day</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">{teamFilteredSummary.totalHalfDay}</span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">ABSENT</span>
-                  <span className="text-base md:text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">{teamFilteredSummary.totalAbsent}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Absent</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">{teamFilteredSummary.totalAbsent}</span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">WEEK OFF</span>
-                  <span className="text-base md:text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums shrink-0">{teamFilteredSummary.totalWeekOff}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Week Off</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-purple-600 dark:text-purple-400 tabular-nums shrink-0">{teamFilteredSummary.totalWeekOff}</span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">REGULARIZED</span>
-                  <span className="text-base md:text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums shrink-0">{teamFilteredSummary.totalRegularized}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Reg</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums shrink-0">{teamFilteredSummary.totalRegularized}</span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">LWP</span>
-                  <span className="text-base md:text-xl font-extrabold text-yellow-600 dark:text-yellow-400 tabular-nums shrink-0">{teamFilteredSummary.totalLwp || 0}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">LWP</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-yellow-600 dark:text-yellow-400 tabular-nums shrink-0">{teamFilteredSummary.totalLwp || 0}</span>
                 </div>
-                <div className="col-span-2 md:col-span-1 crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">CPL</span>
-                  <span className="text-base md:text-xl font-extrabold text-teal-600 dark:text-teal-400 tabular-nums shrink-0">{teamFilteredSummary.totalCpl || 0}</span>
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">CPL</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-teal-600 dark:text-teal-400 tabular-nums shrink-0">{teamFilteredSummary.totalCpl || 0}</span>
                 </div>
               </div>
 
               {/* Master Team Attendance Table */}
-              <div className="crm-saas-card p-2 sm:p-5 bg-view-surface rounded-2xl border border-solid border-line">
+              <div className="crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
                 <AttendancePage
                   rows={filteredTeamRecords} filters={[teamSearchQuery, teamMasterDepartment, teamStartDate, teamEndDate, attendanceFilterMode]}>
                   {mapRows => (
@@ -7027,6 +7321,12 @@ export default function AttendanceModule({
                           </div>
                           <ColumnResizer colKey="status" isResizing={teamResizingCol === 'status'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
+                        <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.gps}px` }}>
+                          <div className="flex items-center justify-between pr-2">
+                            <span className="whitespace-nowrap leading-snug text-xs">GPS</span>
+                          </div>
+                          <ColumnResizer colKey="gps" isResizing={teamResizingCol === 'gps'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
+                        </th>
                         <th className="min-w-[105px] py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: !(isAdmin || isHodOrManager) ? undefined : `${teamColWidths.regularization}px` }}>
                           <div className="flex items-center justify-between pr-2">
                             <span className="whitespace-normal break-words leading-snug text-xs">Regularization</span>
@@ -7045,7 +7345,7 @@ export default function AttendanceModule({
                     <tbody>
                       {filteredTeamRecords.length === 0 ? (
                         <tr>
-                          <td colSpan={(teamStartDate !== teamEndDate ? 10 : 9) + ((isAdmin || isHodOrManager) ? 1 : 0)} className="p-10 text-center text-muted">
+                          <td colSpan={(teamStartDate !== teamEndDate ? 11 : 10) + ((isAdmin || isHodOrManager) ? 1 : 0)} className="p-10 text-center text-muted">
                             No records found for {teamStartDate === teamEndDate ? teamStartDate : `${teamStartDate} to ${teamEndDate}`}.
                           </td>
                         </tr>
@@ -7087,6 +7387,50 @@ export default function AttendanceModule({
                                 {renderShortLeaveBadge(r)}
                               </div>
                             </td>
+                            <td className="py-3 px-2.5 box-border align-top whitespace-nowrap" style={{ width: `${teamColWidths.gps}px` }}>
+                              {(() => {
+                                const gs = r.gps_discipline_status;
+                                const offMins = Number(r.gps_off_minutes) || 0;
+                                const offCnt = Number(r.gps_off_count) || 0;
+                                if (!gs || gs === 'OFFICE' || gs === 'DISABLED') {
+                                  return <span className="text-muted text-xs">—</span>;
+                                }
+                                if (gs === 'EXEMPT') {
+                                  return <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-canvas text-muted border border-solid border-line">Exempt</span>;
+                                }
+                                if (gs === 'AUTO_PUNCHED_OUT') {
+                                  return (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-600 text-white" title={`Auto Punch-Out: GPS OFF ${offMins}m (${offCnt}x)`}>
+                                      ⛔ Auto-Out ({offMins}m)
+                                    </span>
+                                  );
+                                }
+                                if (gs === 'FINAL_TIMER' || gs === 'APPROVAL_REQUIRED') {
+                                  return (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-500/15 text-red-700 dark:text-red-300 border border-solid border-red-500/30" title={`GPS Violation: ${offMins}m OFF (${offCnt}x)`}>
+                                      🔴 {offMins}m ({offCnt}x)
+                                    </span>
+                                  );
+                                }
+                                if (gs === 'WARNING') {
+                                  return (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/30" title={`GPS Warning: ${offMins}m OFF (${offCnt}x)`}>
+                                      🟡 {offMins}m ({offCnt}x)
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <div className="flex flex-col gap-0.5 items-start">
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25">
+                                      🟢 Verified
+                                    </span>
+                                    {r.gps_has_offline && (
+                                      <span className="text-[10px] text-muted">Net Offline</span>
+                                    )}
+                                  </div>
+                                );
+                              })()}
+                            </td>
                             <td className="py-3 px-4 text-xs text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.regularization}px` }} title={r.is_regularized ? 'Yes (HOD Approved)' : 'No'}>
                               {r.is_regularized ? 'Yes (HOD Approved)' : 'No'}
                             </td>
@@ -7115,87 +7459,89 @@ export default function AttendanceModule({
 
           {/* VIEW 3: TEAM LEAVE BALANCES & AUDIT LEDGER REPORT */}
           {teamReportView === 'LEAVE_LEDGER' && (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2.5">
               {leaveReportError && <div role="alert" className="p-3 text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-solid border-amber-500/25 rounded-lg text-xs font-medium">{leaveReportError}</div>}
-              {/* KPI Summary Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-4 lux-stagger">
-                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line">
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Employees</div>
-                  <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 md:mt-1 tabular-nums">
-                    {teamLeaveReportData?.kpis?.totalEmployees ?? 0}
-                  </div>
-                </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-emerald-600">
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Leaves Availed</div>
-                  <div className="text-lg md:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 md:mt-1 tabular-nums">
-                    {teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} <span className="text-xs font-medium text-muted">days</span>
-                  </div>
-                </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-amber-500">
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Pending Approvals</div>
-                  <div className="text-lg md:text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5 md:mt-1 tabular-nums">
-                    {teamLeaveReportData?.kpis?.pendingApprovals ?? 0}
-                  </div>
-                </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-4 bg-view-surface rounded-2xl border border-solid border-line border-l-4 border-l-indigo-600">
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Active CPL Pool</div>
-                  <div className="text-lg md:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5 md:mt-1 tabular-nums">
-                    {teamLeaveReportData?.kpis?.activeCplPool ?? 0} <span className="text-xs font-medium text-muted">days</span>
-                  </div>
-                </div>
+
+              {/* Bar 2: Global Universal Search & Filter Bar (Leave Ledger) */}
+              <div className="crm-saas-card p-2 bg-view-surface rounded-xl border border-solid border-line">
+                <UniversalFilterBar
+                  variant="embedded"
+                  searchValue={leaveReportSearch}
+                  onSearchChange={setLeaveReportSearch}
+                  searchPlaceholder="Search employee or code..."
+                  searchAriaLabel="Search leave ledger"
+                  filterSheetTitle="Leave Ledger Filters"
+                  moreMenuTitle="Export Leave Reports"
+                  activeFilterCount={leaveReportDept !== 'All' ? 1 : 0}
+                  onReset={() => { setLeaveReportSearch(''); setLeaveReportDept('All'); }}
+                  filters={
+                    <select
+                      aria-label="Leave ledger department"
+                      className={UFB_SELECT_CLASS}
+                      value={leaveReportDept}
+                      onChange={(e) => setLeaveReportDept(e.target.value)}
+                    >
+                      <option value="All">All Departments</option>
+                      {availableDepartments.map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                  }
+                  actions={
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleExportLeaveRosterCSV}
+                        className="h-9 flex items-center gap-1.5 px-3 rounded-lg border border-solid border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
+                      >
+                        <Download size={14} /> Export Balances CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportLeaveHistoryCSV}
+                        className="h-9 flex items-center gap-1.5 px-3 rounded-lg border border-solid border-violet-500/35 bg-violet-500/12 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
+                      >
+                        <Download size={14} /> Export Audit Log CSV
+                      </button>
+                    </>
+                  }
+                  mobileMoreItems={[
+                    { key: 'export_balances', label: 'Export Balances CSV', icon: Download, onClick: handleExportLeaveRosterCSV },
+                    { key: 'export_audit', label: 'Export Audit Log CSV', icon: Download, onClick: handleExportLeaveHistoryCSV }
+                  ]}
+                />
               </div>
 
-              {/* Action & Export Bar */}
-              <div data-panel-toolbar="" className="crm-saas-card px-3 py-2.5 md:px-5 md:py-4 bg-view-surface rounded-2xl border border-solid border-line flex flex-wrap items-center justify-between gap-2 md:gap-3">
-                <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                  {/* Department Filter */}
-                  <select
-                    className="crm-saas-input w-full sm:w-auto max-w-full min-w-0 px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none"
-                    value={leaveReportDept}
-                    onChange={(e) => {
-                      setLeaveReportDept(e.target.value);
-                    }}
-                  >
-                    <option value="All">All Departments</option>
-                    {availableDepartments.map(d => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-
-                  {/* Search Input */}
-                  <div className="relative w-full sm:w-auto">
-                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                    <input
-                      className="crm-saas-input py-2 pr-3 pl-8 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] outline-none w-full sm:w-[200px]"
-                      type="text"
-                      placeholder="Search employee or code..."
-                      value={leaveReportSearch}
-                      onChange={(e) => setLeaveReportSearch(e.target.value)}
-                    />
-                  </div>
+              {/* KPI Summary Pills (Slim 1-line strip) */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 lux-stagger">
+                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Total Employees</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-ink tabular-nums shrink-0">
+                    {teamLeaveReportData?.kpis?.totalEmployees ?? 0}
+                  </span>
                 </div>
-
-                {/* CSV Export Actions (always right-aligned; Refresh & Layout Toggle are unified at top header) */}
-                <div className="flex items-center gap-2 flex-wrap ml-auto shrink-0 justify-end">
-                  <button
-                    type="button"
-                    onClick={handleExportLeaveRosterCSV}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-xs cursor-pointer transition-colors"
-                  >
-                    <Download size={14} /> 📥 Export Balances CSV
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExportLeaveHistoryCSV}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-violet-500/35 bg-violet-500/12 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-bold text-xs cursor-pointer transition-colors"
-                  >
-                    <Download size={14} /> 📥 Export Audit Log CSV
-                  </button>
+                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line border-l-4 border-l-emerald-600 flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Leaves Availed</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                    {teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} <span className="text-[11px] font-medium text-muted">d</span>
+                  </span>
+                </div>
+                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line border-l-4 border-l-amber-500 flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Pending Approvals</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">
+                    {teamLeaveReportData?.kpis?.pendingApprovals ?? 0}
+                  </span>
+                </div>
+                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line border-l-4 border-l-indigo-600 flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Active CPL Pool</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums shrink-0">
+                    {teamLeaveReportData?.kpis?.activeCplPool ?? 0} <span className="text-[11px] font-medium text-muted">d</span>
+                  </span>
                 </div>
               </div>
 
               {/* Table 1: All-Employee Leave Balance Ledger */}
-              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+              <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
                 <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 mb-4">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Users size={18} className="text-accent" />
@@ -7316,7 +7662,7 @@ export default function AttendanceModule({
               </div>
 
               {/* Table 2: Leave Applications Transaction Audit Log */}
-              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+              <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
                 <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 mb-4">
                   <div className="flex items-center gap-2">
                     <Calendar size={18} className="text-purple-600 dark:text-purple-400" />
@@ -7419,53 +7765,53 @@ export default function AttendanceModule({
           {/* ========================================================================= */}
           {teamReportView === 'MONTHLY_MATRIX' && (
             <>
-              {/* Monthly Matrix Summary KPIs */}
-              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 md:gap-3 lux-stagger">
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
-                    {attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'ATTENDANCE LAGANE WALE' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'BINA ATTENDANCE WALE' : 'TOTAL EMPLOYEES')}
+              {/* Monthly Matrix Summary KPIs (Slim 1-line pill strip) */}
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-5 gap-1.5 lux-stagger">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
+                    {attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'Punched' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'Zero Punch' : 'Employees')}
                   </span>
-                  <span className={`text-base md:text-xl font-extrabold tabular-nums shrink-0 ${attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'text-emerald-600 dark:text-emerald-400' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'text-red-600 dark:text-red-400' : 'text-ink')}`}>
+                  <span className={`text-sm md:text-[15px] font-extrabold tabular-nums shrink-0 ${attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'text-emerald-600 dark:text-emerald-400' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'text-red-600 dark:text-red-400' : 'text-ink')}`}>
                     {filteredMatrixRows.length}
                     {attendanceFilterMode !== 'ALL' && (
-                      <span className="text-[13px] font-semibold text-muted ml-1.5">
+                      <span className="text-[11px] font-semibold text-muted ml-1">
                         / {monthlyMatrixData?.summary?.totalEmployees || monthlyMatrixData?.rows?.length || 0}
                       </span>
                     )}
                   </span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
                     {monthlyMatrixData?.periodDays && monthlyMatrixData.periodDays !== monthlyMatrixData.daysInMonth 
-                      ? `DAYS IN PERIOD (${monthlyMatrixData.startDay || 1}-${monthlyMatrixData.endDay || 15})`
-                      : 'DAYS IN MONTH'}
+                      ? `Period (${monthlyMatrixData.startDay || 1}-${monthlyMatrixData.endDay || 15})`
+                      : 'Days'}
                   </span>
-                  <span className="text-base md:text-xl font-extrabold text-accent tabular-nums shrink-0">
+                  <span className="text-sm md:text-[15px] font-extrabold text-accent tabular-nums shrink-0">
                     {monthlyMatrixData?.periodDays || monthlyMatrixData?.daysInMonth || new Date(matrixYear, matrixMonth, 0).getDate()}
                   </span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">WORKING DAYS</span>
-                  <span className="text-base md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Working</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                     {(monthlyMatrixData?.monthDates || []).filter(d => !d.isSunday && !d.isHoliday).length}
                   </span>
                 </div>
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">SUNDAYS / OFF DAYS</span>
-                  <span className="text-base md:text-xl font-extrabold text-muted tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Sundays</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-muted tabular-nums shrink-0">
                     {(monthlyMatrixData?.monthDates || []).filter(d => d.isSunday).length}
                   </span>
                 </div>
-                <div className="col-span-2 md:col-span-1 crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">OFFICIAL HOLIDAYS</span>
-                  <span className="text-base md:text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Holidays</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
                     {monthlyMatrixData?.summary?.totalHolidaysCount ?? (monthlyMatrixData?.monthDates || []).filter(d => d.isHoliday).length}
                   </span>
                 </div>
               </div>
 
               {/* Legend Bar & Sunday Policy Explanation */}
-              <div className="crm-saas-card flex flex-col gap-2.5 px-3 py-2 md:px-4 md:py-3.5 bg-surface rounded-xl border border-solid border-line text-xs">
+              <div className="crm-saas-card flex flex-col gap-1.5 px-3 py-2 bg-surface rounded-xl border border-solid border-line text-xs">
                 <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2.5 md:gap-3">
                   <span className="font-bold text-muted">Status Key:</span>
                   <span className="inline-flex items-center gap-1">
@@ -7493,7 +7839,7 @@ export default function AttendanceModule({
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">H-P</span> Holiday Work
                   </span>
                 </div>
-                <div className="hidden md:flex flex-wrap items-center gap-4 pt-2 border-t border-dashed border-line text-muted text-[11px]">
+                <div className="hidden md:flex flex-wrap items-center gap-4 pt-1.5 border-t border-dashed border-line text-muted text-[11px]">
                   <span className="font-bold text-accent inline-flex items-center gap-1">
                     <span className="material-symbols-outlined text-[15px]">policy</span> Sunday Rules Active:
                   </span>
@@ -7503,7 +7849,7 @@ export default function AttendanceModule({
               </div>
 
               {/* Monthly Master Matrix Grid Table */}
-              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+              <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
                 <AttendanceGrid id="matrix" widths={{ employee: 128, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 56])), p: 65, a: 65, hd: 65, sl: 65, h: 65, wo: 65, l: 65, payable: 115, hours: 100 }}
                   rows={filteredMatrixRows} filters={[teamSearchQuery, teamMasterDepartment, attendanceFilterMode, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay]}>
                   {(grid, mapRows) => (
@@ -7684,65 +8030,62 @@ export default function AttendanceModule({
           {/* ========================================================================= */}
           {teamReportView === 'MONTHLY_TIMESHEET' && (
             <>
-              {/* Summary KPIs */}
-              <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2 md:gap-3 lux-stagger">
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">TOTAL EMPLOYEES</span>
-                  <span className="text-base md:text-xl font-extrabold text-ink tabular-nums shrink-0">
+              {/* Summary KPIs (Slim 1-line pill strip) */}
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-7 gap-1.5 lux-stagger">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Employees</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-ink tabular-nums shrink-0" title={`${timesheetSummary.totalEntries} Day Entries`}>
                     {timesheetSummary.totalEmployees}
-                  </span>
-                  <span className="hidden md:block text-[11px] text-muted tabular-nums">
-                    ({timesheetSummary.totalEntries} Day Entries)
                   </span>
                 </div>
 
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">
-                    {monthlyMatrixData?.periodDays ? `DAYS IN PERIOD (${monthlyMatrixData?.startDay || 1}-${monthlyMatrixData?.endDay || 15})` : 'DAYS IN MONTH'}
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
+                    {monthlyMatrixData?.periodDays ? `Period (${monthlyMatrixData?.startDay || 1}-${monthlyMatrixData?.endDay || 15})` : 'Days'}
                   </span>
-                  <span className="text-base md:text-xl font-extrabold text-accent tabular-nums shrink-0">
+                  <span className="text-sm md:text-[15px] font-extrabold text-accent tabular-nums shrink-0">
                     {timesheetSummary.periodDays}
                   </span>
                 </div>
 
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">TOTAL WORKING HOURS</span>
-                  <span className="text-base md:text-xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Hours</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-blue-600 dark:text-blue-400 tabular-nums shrink-0">
                     {timesheetSummary.totalHoursFormatted}
                   </span>
                 </div>
 
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">PRESENT DAYS</span>
-                  <span className="text-base md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Present</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                     {timesheetSummary.presentCount}
                   </span>
                 </div>
 
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">HALF DAY / SL</span>
-                  <span className="text-base md:text-xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">HD / SL</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">
                     {timesheetSummary.halfDayCount}
                   </span>
                 </div>
 
-                <div className="crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">WEEK OFF / HOLIDAY</span>
-                  <span className="text-base md:text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">WO / H</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
                     {timesheetSummary.weekOffCount + timesheetSummary.holidayCount}
                   </span>
                 </div>
 
-                <div className="col-span-2 md:col-span-1 crm-saas-card py-2 px-2.5 md:p-3.5 rounded-xl bg-surface border border-solid border-line flex items-center justify-between gap-1.5 md:block text-left md:text-center">
-                  <span className="text-xs md:text-[11px] text-muted md:block font-semibold tracking-wide">ABSENT</span>
-                  <span className="text-base md:text-xl font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">
+                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
+                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Absent</span>
+                  <span className="text-sm md:text-[15px] font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">
                     {timesheetSummary.absentCount}
                   </span>
                 </div>
               </div>
 
               {/* Status Guide & Instructions */}
-              <div className="crm-saas-card bg-surface rounded-xl px-3 py-2 md:px-4 md:py-3 border border-solid border-line flex flex-col gap-2 text-xs">
+              <div className="crm-saas-card bg-surface rounded-xl px-3 py-2 border border-solid border-line flex flex-col gap-1.5 text-xs">
                 <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2.5 md:gap-3.5">
                   <span className="font-bold text-ink">Timesheet Key:</span>
                   <span className="inline-flex items-center gap-1">
@@ -7771,7 +8114,7 @@ export default function AttendanceModule({
               </div>
 
               {/* Columnar Monthly Timesheet Grid Table Card */}
-              <div className="crm-saas-card p-5 bg-view-surface rounded-2xl border border-solid border-line">
+              <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
                 <div data-panel-toolbar="" className="flex items-center justify-between mb-3.5 flex-wrap gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Clock size={18} className="text-accent" />
@@ -8354,6 +8697,103 @@ export default function AttendanceModule({
                )}
             </AttendanceGrid>
           </div>
+
+          {/* GPS Discipline & Auto Punch-Out Policy (Admin/Master Admin) */}
+          {(isAdmin || isMasterAdmin) && (
+            <div className="crm-saas-card p-3 sm:p-4 bg-view-surface rounded-2xl border border-solid border-line flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-solid border-line pb-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldAlert size={18} className="text-red-500 shrink-0" />
+                  <div>
+                    <h3 className="text-sm sm:text-[15px] font-bold m-0 text-ink">GPS Discipline &amp; Auto Punch-Out Policy</h3>
+                    <p className="text-[11.5px] text-muted m-0">
+                      Sirf <strong>Live Tracking (Field Force)</strong> staff par duty hours me lagu hoga. <strong>GPS ON + Internet OFF</strong> par koi alert ya auto punch-out nahi hoga.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink cursor-pointer px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(gpsDisciplineSettings?.enabled)}
+                      onChange={(e) => setGpsDisciplineSettings(prev => ({ ...prev, enabled: e.target.checked }))}
+                    />
+                    Policy {gpsDisciplineSettings?.enabled ? 'ON' : 'OFF'}
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink cursor-pointer px-2.5 py-1 rounded-lg border border-solid border-line bg-canvas">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(gpsDisciplineSettings?.auto_punch_out_enabled)}
+                      onChange={(e) => setGpsDisciplineSettings(prev => ({ ...prev, auto_punch_out_enabled: e.target.checked }))}
+                    />
+                    Auto Punch-Out {gpsDisciplineSettings?.auto_punch_out_enabled ? 'ON' : 'OFF'}
+                  </label>
+                  <button
+                    type="button"
+                    disabled={savingGpsDiscipline || gpsSettingsScope !== gpsScope}
+                    onClick={handleSaveGpsDisciplinePolicy}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <ShieldCheck size={13} /> {savingGpsDiscipline ? 'Saving...' : 'Save GPS Policy'}
+                  </button>
+                </div>
+              </div>
+
+              {gpsDisciplineToast && (
+                <div className={`px-3 py-2 rounded-lg text-xs font-semibold border border-solid ${
+                  gpsDisciplineToast.type === 'success'
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-red-500/12 text-red-700 dark:text-red-300 border-red-500/30'
+                }`}>
+                  {gpsDisciplineToast.message}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {[
+                  { key: 'alert_1_minutes', label: 'Alert 1/4 (Min)', min: 1 },
+                  { key: 'alert_2_minutes', label: 'Alert 2/4 (Min)', min: 2 },
+                  { key: 'alert_3_minutes', label: 'Alert 3/4 + HOD (Min)', min: 3 },
+                  { key: 'alert_4_minutes', label: 'Alert 4/4 Final Timer (Min)', min: 4 },
+                  { key: 'auto_punch_out_minutes', label: 'Auto Punch-Out (Min)', min: 5 },
+                  { key: 'max_off_count', label: 'Max OFF Count (HOD)', min: 1 }
+                ].map(field => (
+                  <div key={field.key} className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">{field.label}</label>
+                    <input
+                      type="number"
+                      min={field.min}
+                      max={field.key === 'max_off_count' ? 50 : 360}
+                      className="crm-saas-input w-full px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-bold tabular-nums"
+                      value={gpsDisciplineSettings?.[field.key] ?? DEFAULT_GPS_DISCIPLINE_POLICY[field.key]}
+                      onChange={(e) => setGpsDisciplineSettings(prev => ({
+                        ...prev,
+                        [field.key]: Math.max(field.min, Number(e.target.value) || field.min)
+                      }))}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-semibold text-muted">Exempt Employees (comma-separated emails — optional)</label>
+                <input
+                  type="text"
+                  className="crm-saas-input w-full px-2.5 py-1.5 rounded-lg border border-solid border-line bg-canvas text-ink text-xs"
+                  placeholder="e.g. director@company.com, specialcase@company.com"
+                  value={gpsExemptEmailsText}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setGpsExemptEmailsText(raw);
+                    setGpsDisciplineSettings(prev => ({
+                      ...prev,
+                      exempt_emails: raw.split(/[\n,;]+/).map(s => s.trim().toLowerCase()).filter(Boolean)
+                    }));
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Policy Notes / Guidelines */}
           <div className="hidden md:block crm-saas-card card px-6 py-5 bg-blue-500/6 border border-solid border-blue-500/20 rounded-2xl">

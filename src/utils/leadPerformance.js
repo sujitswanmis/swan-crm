@@ -1,3 +1,5 @@
+import { decryptLocalRecordsBatch } from './localDbCrypto.js';
+
 export function isMobileLeadDevice() {
   if (typeof window === 'undefined') return false;
   try {
@@ -51,7 +53,9 @@ export async function readLeadCacheInPages(db, storeName, {
     if (!page.length) return items;
     const nextKey = page[page.length - 1]?.id;
     if (nextKey === undefined || nextKey === lastKey) throw new Error('IndexedDB pagination did not advance');
-    for (const row of page) {
+    // Decrypt outside the IDB transaction (Golden IDB Rule); keep pagination on raw page[last].id
+    const decryptedPage = await decryptLocalRecordsBatch(page, 'supuja_crm_offline_db:leads');
+    for (const row of decryptedPage) {
       const candidates = String(row?.id || '').startsWith('__bucket_') ? row.leads || [] : [row];
       for (const lead of candidates) {
         if (lead?.id && !String(lead.id).startsWith('__') && (!scope || lead.__cacheScope === scope) &&

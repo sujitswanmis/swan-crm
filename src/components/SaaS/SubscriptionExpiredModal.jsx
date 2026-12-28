@@ -29,7 +29,12 @@ export default function SubscriptionExpiredModal({
 
   const expiryMs = subscription?.valid_until ? new Date(subscription.valid_until).getTime() : NaN;
   const isLiveExpired = nowMs !== null && !Number.isNaN(expiryMs) && expiryMs <= nowMs;
-  const effectiveExpired = Boolean(subscription?.is_expired || isLiveExpired);
+  const isSuspended = Boolean(
+    subscription?.is_suspended ||
+    ['SUSPENDED', 'ARCHIVED', 'CANCELLED'].includes(String(subscription?.status || '').toUpperCase()) ||
+    ['SUSPENDED', 'ARCHIVED', 'CANCELLED'].includes(String(subscription?.tenant_status || '').toUpperCase())
+  );
+  const effectiveExpired = Boolean(subscription?.is_expired || isSuspended || isLiveExpired);
 
   if (
     isMasterAdmin ||
@@ -57,7 +62,11 @@ export default function SubscriptionExpiredModal({
         <div className="flex items-center gap-2">
           <ShieldAlert size={16} className="shrink-0" />
           <span>
-            <strong className="tabular-nums">Subscription Expired ({validUntilFormatted}):</strong> Only Billing &amp; Proforma Invoice access is open until payment confirmation.
+            {isSuspended ? (
+              <><strong>Workspace Suspended:</strong> Only Billing &amp; Proforma Invoice access is open until access is restored.</>
+            ) : (
+              <><strong className="tabular-nums">Subscription Expired ({validUntilFormatted}):</strong> Only Billing &amp; Proforma Invoice access is open until payment confirmation.</>
+            )}
           </span>
         </div>
         <button
@@ -83,13 +92,21 @@ export default function SubscriptionExpiredModal({
         </div>
 
         <h2 className="text-2xl font-bold text-ink mb-3 m-0">
-          Subscription Expired
+          {isSuspended ? 'Workspace Suspended' : 'Subscription Expired'}
         </h2>
         <p className="text-muted text-sm leading-relaxed mb-6 mt-0">
-          {tenantLabel ? (
-            <>The Workplace subscription for <strong className="text-ink">{tenantLabel}</strong></>
-          ) : 'Your Workplace subscription'}{' '}
-          expired on <strong className="text-ink">{validUntilFormatted}</strong>. Your data is 100% safe and secure.{' '}
+          {isSuspended ? (
+            <>
+              The workspace for <strong className="text-ink">{tenantLabel || 'your organization'}</strong> is currently suspended. Your data is 100% safe and secure.{' '}
+            </>
+          ) : (
+            <>
+              {tenantLabel ? (
+                <>The Workplace subscription for <strong className="text-ink">{tenantLabel}</strong></>
+              ) : 'Your Workplace subscription'}{' '}
+              expired on <strong className="text-ink">{validUntilFormatted}</strong>. Your data is 100% safe and secure.{' '}
+            </>
+          )}
           {canManageBilling
             ? 'Please open Billing & Proforma Invoice to renew your plan and restore access.'
             : 'Please contact your Workspace Administrator to renew your plan and restore access.'}

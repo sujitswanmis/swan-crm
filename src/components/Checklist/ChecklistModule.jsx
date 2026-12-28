@@ -3,6 +3,7 @@
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import tileStyles from '@/components/common/MobileTableView.module.css';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   CheckCircle2, AlertCircle, Clock, Calendar, CheckSquare, Plus,
@@ -1930,59 +1931,22 @@ export default function ChecklistModule({
         </div>
       )}
 
-      {/* Header Banner */}
-      <div
-        style={{
-          background: 'var(--crm-config-banner-background, linear-gradient(135deg, #1e293b 0%, #0f172a 100%))',
-          color: 'var(--crm-config-banner-text, #ffffff)',
-          borderColor: 'var(--crm-config-banner-badge-border, transparent)',
-          boxShadow: 'var(--crm-config-banner-shadow, 0 4px 14px rgba(15,23,42,0.1))'
-        }}
-        className="border border-solid px-3 py-2.5 sm:px-5 sm:py-4 rounded-xl sm:rounded-2xl flex flex-wrap justify-between items-center gap-2.5 sm:gap-4"
-      >
-        <div className="flex-1 min-w-0 sm:min-w-[240px]">
-          <div className="flex items-center gap-2.5 mb-1 flex-wrap">
-            <div
-              style={{
-                background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
-                borderColor: 'var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.35))'
-              }}
-              className="w-8 h-8 rounded-xl border border-solid flex items-center justify-center shrink-0"
-            >
-              <CheckSquare size={17} />
+      {/* Bar 1: Ultra-compact single-line header + actions (matched to Complaint Management) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center flex-wrap gap-2 min-w-0">
+          <div className="hidden md:flex items-center gap-1.5 shrink-0">
+            <div className="w-6 h-6 rounded-md bg-accent/12 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0">
+              <CheckSquare size={13} />
             </div>
-            <h1 className="text-base md:text-xl font-bold m-0 leading-tight tracking-tight">Smart Checklist Management</h1>
-            <span
-              style={{
-                background: 'var(--crm-config-banner-badge-bg, rgba(59, 130, 246, 0.2))',
-                color: 'var(--crm-config-banner-badge-text, #93c5fd)',
-                borderColor: 'var(--crm-config-banner-badge-border, rgba(59, 130, 246, 0.4))'
-              }}
-              className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-solid inline-flex items-center gap-1 whitespace-nowrap max-w-full overflow-hidden text-ellipsis"
-            >
-              <Building size={12} className="shrink-0" />
-              <span>Workspace: {userCompany || 'Default'}</span>
-            </span>
+            <span className="text-[13px] font-bold text-ink whitespace-nowrap">Smart Checklist</span>
           </div>
-          <p style={{ color: 'var(--crm-config-banner-muted, rgba(255,255,255,0.82))' }} className="hidden md:block mt-0.5 mb-0 text-xs sm:text-[13px] leading-snug">
-            Daily, Weekly, 15-Day, Monthly, Quarterly, 6-Month, &amp; 1-Year Recurring Operations Engine
-          </p>
+          <span className="md:ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 text-[11.5px] font-semibold whitespace-nowrap max-w-full overflow-hidden text-ellipsis">
+            <Building size={11} className="shrink-0" />
+            <span>{userCompany || 'Default'}</span>
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isManager && (
-            <button
-              type="button"
-              onClick={handleOpenNewTemplate}
-              style={{
-                background: 'var(--crm-theme-accent, #4f46e5)',
-                color: 'var(--crm-theme-on-accent, #ffffff)'
-              }}
-              className="border-0 px-4 py-2 rounded-xl inline-flex items-center gap-1.5 font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer shadow-xs hover:opacity-95 active:scale-[0.99] transition-all"
-            >
-              <Plus size={15} /> <span>Create Template</span>
-            </button>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0 md:ml-auto">
           <button
             type="button"
             onClick={() => {
@@ -1998,62 +1962,68 @@ export default function ChecklistModule({
                 loadCompliance();
               }
             }}
-            style={{
-              background: 'var(--crm-theme-raised, rgba(255,255,255,0.14))',
-              color: 'var(--crm-config-banner-text, #ffffff)',
-              borderColor: 'var(--crm-theme-border, rgba(255,255,255,0.22))'
-            }}
-            className="border border-solid px-3.5 py-2 rounded-xl cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 hover:opacity-90 transition-all"
+            className="px-2.5 py-1 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-ink cursor-pointer inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap shrink-0 transition"
           >
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> <span>Refresh</span>
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> <span>Refresh</span>
           </button>
+          {isManager && (
+            <button
+              type="button"
+              onClick={handleOpenNewTemplate}
+              style={{
+                background: 'var(--crm-theme-accent, #4f46e5)',
+                color: 'var(--crm-theme-on-accent, #ffffff)'
+              }}
+              className="border-0 px-3 py-1 rounded-lg inline-flex items-center gap-1 font-semibold text-xs whitespace-nowrap shrink-0 cursor-pointer shadow-xs hover:opacity-95 transition"
+            >
+              <Plus size={13} /> <span>Create Template</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Frequency Pill Bar (for My Checklists, Templates, Compliance) */}
+      {/* Slim Single-Row Frequency Pill Track (for My Checklists, Templates, Compliance) */}
       {activeTab !== 'dashboard' && (
-        <div className="crm-saas-card px-2.5 py-2 md:px-3.5 md:py-2.5 flex gap-1.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center">
-          <span className="hidden md:inline text-[11px] font-bold uppercase tracking-wider text-muted mr-1.5 shrink-0">
-            Schedule Frequencies
-          </span>
+        <div className="crm-saas-card px-2 py-1.5">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 md:gap-0.5 bg-raised p-[3px] rounded-xl border border-solid border-line">
+            <button
+              type="button"
+              aria-pressed={selectedFrequency === 'ALL'}
+              onClick={() => setSelectedFrequency('ALL')}
+              className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-2 py-1 rounded-lg border-0 text-xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap transition ${
+                selectedFrequency === 'ALL'
+                  ? 'bg-[var(--spc-view-action,var(--accent-color))] text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                  : 'bg-transparent text-muted hover:text-ink hover:bg-surface'
+              }`}
+            >
+              <span>All</span>
+            </button>
 
-          {/* ALL CHECKLISTS PILL TAB */}
-          <button
-            type="button"
-            onClick={() => setSelectedFrequency('ALL')}
-            className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
-              selectedFrequency === 'ALL'
-                ? 'bg-accent text-white border-accent shadow-xs'
-                : 'bg-raised text-ink border-line hover:bg-surface'
-            }`}
-          >
-            <span>📋</span>
-            <span>All Checklists</span>
-          </button>
-
-          {FREQUENCIES_CONFIG.map(freq => {
-            const isSelected = selectedFrequency === freq.id;
-            return (
-              <button
-                key={freq.id}
-                type="button"
-                onClick={() => setSelectedFrequency(freq.id)}
-                className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 border border-solid transition-all ${
-                  isSelected
-                    ? 'text-white shadow-xs'
-                    : 'bg-raised text-ink border-line hover:bg-surface'
-                }`}
-                style={isSelected ? {
-                  backgroundColor: freq.badgeColor,
-                  borderColor: freq.badgeColor,
-                  boxShadow: `0 2px 6px ${freq.badgeColor}38`
-                } : undefined}
-              >
-                <span>{freq.icon}</span>
-                <span>{freq.label}</span>
-              </button>
-            );
-          })}
+            {FREQUENCIES_CONFIG.map(freq => {
+              const isSelected = selectedFrequency === freq.id;
+              return (
+                <button
+                  key={freq.id}
+                  type="button"
+                  title={freq.label}
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedFrequency(freq.id)}
+                  className={`shrink-0 md:flex-1 justify-center px-2.5 md:px-2 py-1 rounded-lg text-xs cursor-pointer inline-flex items-center gap-1 border border-solid whitespace-nowrap transition ${
+                    isSelected
+                      ? 'text-white font-bold shadow-xs'
+                      : 'border-transparent bg-transparent text-muted hover:text-ink hover:bg-surface font-medium'
+                  }`}
+                  style={isSelected ? {
+                    backgroundColor: freq.badgeColor,
+                    borderColor: freq.badgeColor
+                  } : undefined}
+                >
+                  <span>{freq.icon}</span>
+                  <span>{freq.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -2514,41 +2484,41 @@ export default function ChecklistModule({
                     </p>
                   </div>
 
-                  {/* Search and score filter */}
-                  <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
-                    <div className="relative flex items-center w-full sm:w-auto">
-                      <Search size={14} className="absolute left-3 text-muted pointer-events-none" />
-                      <input
-                        type="text"
-                        placeholder="Search employee..."
-                        value={dashboardSearchEmployee}
-                        onChange={(e) => setDashboardSearchEmployee(e.target.value)}
-                        className="crm-saas-input pl-8 pr-3 py-1.5 text-xs w-full sm:w-48 md:w-56"
-                      />
-                    </div>
-
-                    <div className="crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full">
-                      {[
-                        { id: 'ALL', label: 'All Staff' },
-                        { id: 'HIGH', label: '⭐ >90%' },
-                        { id: 'MEDIUM', label: '⚠️ 70-90%' },
-                        { id: 'LOW', label: '🚨 <70%' }
-                      ].map(f => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setDashboardLeaderboardScoreFilter(f.id)}
-                          className={`shrink-0 whitespace-nowrap border-0 rounded-lg px-2.5 py-1 text-xs md:text-[11px] font-semibold cursor-pointer transition-all ${
-                            dashboardLeaderboardScoreFilter === f.id
-                              ? 'bg-surface text-ink shadow-xs'
-                              : 'bg-transparent text-muted hover:text-ink'
-                          }`}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  {/* Global Universal Search & Filter Bar (Leaderboard) */}
+                  <UniversalFilterBar
+                    variant="embedded"
+                    className="w-full"
+                    searchValue={dashboardSearchEmployee}
+                    onSearchChange={setDashboardSearchEmployee}
+                    searchPlaceholder="Search employee..."
+                    searchAriaLabel="Search employee compliance leaderboard"
+                    filterSheetTitle="Score Filters"
+                    activeFilterCount={dashboardLeaderboardScoreFilter !== 'ALL' ? 1 : 0}
+                    onReset={() => { setDashboardSearchEmployee(''); setDashboardLeaderboardScoreFilter('ALL'); }}
+                    filters={
+                      <div className="crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full">
+                        {[
+                          { id: 'ALL', label: 'All Staff' },
+                          { id: 'HIGH', label: '⭐ >90%' },
+                          { id: 'MEDIUM', label: '⚠️ 70-90%' },
+                          { id: 'LOW', label: '🚨 <70%' }
+                        ].map(f => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setDashboardLeaderboardScoreFilter(f.id)}
+                            className={`shrink-0 whitespace-nowrap border-0 rounded-lg px-2.5 py-1 text-xs md:text-[11px] font-semibold cursor-pointer transition-all ${
+                              dashboardLeaderboardScoreFilter === f.id
+                                ? 'bg-surface text-ink shadow-xs'
+                                : 'bg-transparent text-muted hover:text-ink'
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                    }
+                  />
                 </div>
 
                 {analyticsData.leaderboard.length === 0 ? (
@@ -2656,20 +2626,11 @@ export default function ChecklistModule({
           {/* 1. TOP SECTION: CHECKLIST DASHBOARD & DATE NAVIGATOR                      */}
           {/* ========================================================================= */}
           <div className="crm-saas-card p-3 md:p-5 flex flex-col gap-2.5 md:gap-3.5">
-            {/* Row 1: Title + Quick Date Navigation Bar */}
-            <div className="flex justify-between items-center flex-wrap gap-3">
-              <div className="flex items-start gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-accent/10 border border-solid border-accent/25 text-accent flex items-center justify-center shrink-0 text-base">
-                  📊
-                </div>
-                <div className="min-w-0">
-                  <h2 className="m-0 text-[15px] md:text-lg font-bold text-ink tracking-tight">
-                    Checklist Execution Dashboard
-                  </h2>
-                  <p className="hidden md:block mt-0.5 mb-0 text-xs text-muted">
-                    Live time-window schedule monitoring &amp; daily compliance rate for {userName}
-                  </p>
-                </div>
+            {/* Row 1: Compact Date Navigation Bar (duplicate title removed — already in top breadcrumb) */}
+            <div className="flex justify-between items-center flex-wrap gap-2">
+              <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-muted">
+                <span>Execution Window</span>
+                <span className="text-ink font-bold">· {userName}</span>
               </div>
 
               {/* Date Navigator Controls */}
@@ -3524,59 +3485,42 @@ export default function ChecklistModule({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                {/* Search Bar for Templates */}
-                <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[220px] sm:max-w-[340px]">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search templates, dept, employee..."
-                    value={templateSearchQuery}
+              <UniversalFilterBar
+                variant="embedded"
+                className="w-full"
+                searchValue={templateSearchQuery}
+                onSearchChange={(val) => {
+                  setTemplateSearchQuery(val);
+                  setTemplatePage(1);
+                }}
+                searchPlaceholder="Search templates, dept, employee..."
+                searchAriaLabel="Search checklist templates"
+                filterSheetTitle="Template Filters"
+                activeFilterCount={templateStatusFilter !== 'ALL' ? 1 : 0}
+                onReset={() => { setTemplateSearchQuery(''); setTemplateStatusFilter('ALL'); setTemplatePage(1); }}
+                filters={
+                  <select
+                    aria-label="Template status filter"
+                    value={templateStatusFilter}
                     onChange={(e) => {
-                      setTemplateSearchQuery(e.target.value);
+                      setTemplateStatusFilter(e.target.value);
                       setTemplatePage(1);
                     }}
-                    className="crm-saas-input pl-8 pr-8 py-2 text-xs w-full"
-                  />
-                  {templateSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTemplateSearchQuery('');
-                        setTemplatePage(1);
-                      }}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 border-0 bg-transparent cursor-pointer text-muted hover:text-ink p-0 flex items-center"
-                      title="Clear search"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-
-                <select
-                  value={templateStatusFilter}
-                  onChange={(e) => {
-                    setTemplateStatusFilter(e.target.value);
-                    setTemplatePage(1);
-                  }}
-                  className="crm-saas-input w-full sm:w-auto min-w-0 px-3 py-2 text-xs font-semibold cursor-pointer"
-                >
-                  <option value="ALL">All Statuses ({templates.length})</option>
-                  <option value="ACTIVE">🟢 Active ({activeCount})</option>
-                  <option value="INACTIVE">🔴 Inactive ({inactiveCount})</option>
-                  <option value="DRAFT">📝 Draft ({draftCount})</option>
-                </select>
-
-                <button
-                  type="button"
-                  onClick={handleOpenNewTemplate}
-                  className="crm-saas-btn-primary px-3.5 py-2 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5"
-                >
-                  <Plus size={15} /> Add New Template
-                </button>
-
-                <TableViewToggle view={templateTableView} onChange={setTemplateTableView} />
-              </div>
+                    className={`${UFB_SELECT_CLASS} font-semibold`}
+                  >
+                    <option value="ALL">All Statuses ({templates.length})</option>
+                    <option value="ACTIVE">🟢 Active ({activeCount})</option>
+                    <option value="INACTIVE">🔴 Inactive ({inactiveCount})</option>
+                    <option value="DRAFT">📝 Draft ({draftCount})</option>
+                  </select>
+                }
+                viewToggle={<TableViewToggle view={templateTableView} onChange={setTemplateTableView} />}
+                primaryAction={{
+                  label: 'Add New Template',
+                  mobileLabel: 'New',
+                  onClick: handleOpenNewTemplate
+                }}
+              />
             </div>
 
             <div className="crm-saas-card overflow-auto max-h-[calc(100vh-305px)] min-h-[280px] relative">
@@ -4040,69 +3984,61 @@ export default function ChecklistModule({
                 </div>
               </div>
 
-              {/* Row 2: Search, Status Filter, Timing Filter & KPI Badges */}
-              <div className="flex items-center justify-between flex-wrap gap-2.5 border-0 border-t border-solid border-line pt-3">
-                <div className="flex items-center gap-2 flex-wrap flex-auto">
-                  {/* Search Bar */}
-                  <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[220px] sm:max-w-[320px] sm:flex-1">
-                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-                    <input
-                      type="text"
-                      placeholder="Search employee, checklist, dept..."
-                      value={complianceSearchQuery}
+              {/* Row 2: Global Universal Search & Filter Bar (Compliance Submissions) */}
+              <UniversalFilterBar
+                variant="embedded"
+                className="border-0 border-t border-solid border-line pt-1"
+                searchValue={complianceSearchQuery}
+                onSearchChange={(val) => {
+                  setComplianceSearchQuery(val);
+                  setCompliancePage(1);
+                }}
+                searchPlaceholder="Search employee, checklist, dept..."
+                searchAriaLabel="Search compliance submissions"
+                filterSheetTitle="Submission Filters"
+                activeFilterCount={(complianceStatusFilter !== 'ALL' ? 1 : 0) + (complianceTimingFilter !== 'ALL' ? 1 : 0)}
+                onReset={() => {
+                  setComplianceSearchQuery('');
+                  setComplianceStatusFilter('ALL');
+                  setComplianceTimingFilter('ALL');
+                  setCompliancePage(1);
+                }}
+                filters={
+                  <>
+                    <select
+                      aria-label="Compliance status"
+                      value={complianceStatusFilter}
                       onChange={(e) => {
-                        setComplianceSearchQuery(e.target.value);
+                        setComplianceStatusFilter(e.target.value);
                         setCompliancePage(1);
                       }}
-                      className="crm-saas-input w-full pl-8 pr-8 py-1.5 text-xs"
-                    />
-                    {complianceSearchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setComplianceSearchQuery('');
-                          setCompliancePage(1);
-                        }}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-muted hover:text-ink p-0 flex items-center"
-                      >
-                        <X size={13} />
-                      </button>
-                    )}
-                  </div>
+                      className={`${UFB_SELECT_CLASS} font-semibold`}
+                    >
+                      <option value="ALL">All Status</option>
+                      <option value="PENDING">⏳ Pending Review</option>
+                      <option value="APPROVED">✅ Approved</option>
+                      <option value="REJECTED">❌ Rejected</option>
+                    </select>
 
-                  {/* Status & Timing Dropdowns */}
-                  <select
-                    value={complianceStatusFilter}
-                    onChange={(e) => {
-                      setComplianceStatusFilter(e.target.value);
-                      setCompliancePage(1);
-                    }}
-                    className="crm-saas-input w-full sm:w-auto min-w-0 px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    <option value="ALL">All Status</option>
-                    <option value="PENDING">⏳ Pending Review</option>
-                    <option value="APPROVED">✅ Approved</option>
-                    <option value="REJECTED">❌ Rejected</option>
-                  </select>
-
-                  <select
-                    value={complianceTimingFilter}
-                    onChange={(e) => {
-                      setComplianceTimingFilter(e.target.value);
-                      setCompliancePage(1);
-                    }}
-                    className="crm-saas-input w-full sm:w-auto min-w-0 px-3 py-1.5 text-xs font-semibold cursor-pointer"
-                  >
-                    <option value="ALL">All Timings</option>
-                    <option value="ON_TIME">✓ On Time Only</option>
-                    <option value="DELAYED">⚠️ Delayed Only</option>
-                  </select>
-                </div>
-
-                {/* KPI Summary Badges */}
-                <div className="flex items-center gap-1.5 flex-wrap text-xs font-semibold text-muted tabular-nums">
-                  <span className="bg-raised border border-solid border-line px-2.5 py-1 rounded-lg">
-                    Total: <strong className="text-ink">{totalSubmissions}</strong>
+                    <select
+                      aria-label="Compliance timing"
+                      value={complianceTimingFilter}
+                      onChange={(e) => {
+                        setComplianceTimingFilter(e.target.value);
+                        setCompliancePage(1);
+                      }}
+                      className={`${UFB_SELECT_CLASS} font-semibold`}
+                    >
+                      <option value="ALL">All Timings</option>
+                      <option value="ON_TIME">✓ On Time Only</option>
+                      <option value="DELAYED">⚠️ Delayed Only</option>
+                    </select>
+                  </>
+                }
+                actions={
+                  <div className="flex items-center gap-1.5 flex-wrap text-xs font-semibold text-muted tabular-nums">
+                    <span className="bg-raised border border-solid border-line px-2.5 py-1 rounded-lg">
+                      Total: <strong className="text-ink">{totalSubmissions}</strong>
                   </span>
                   <span className="bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25 px-2.5 py-1 rounded-lg">
                     ⏳ Pending: <strong>{pendingCount}</strong>
@@ -4115,11 +4051,10 @@ export default function ChecklistModule({
                       ⚠️ Delayed: <strong>{delayedCount}</strong>
                     </span>
                   )}
-
-                  {/* Layout View Toggle (Table / Tiles) */}
-                  <TableViewToggle view={complianceTableView} onChange={setComplianceTableView} style={{ marginLeft: '0.25rem' }} />
                 </div>
-              </div>
+                }
+                viewToggle={<TableViewToggle view={complianceTableView} onChange={setComplianceTableView} style={{ marginLeft: 0 }} />}
+              />
             </div>
 
             {/* Submissions Table */}

@@ -11,9 +11,12 @@
  * - L2: IndexedDB `crm_ai_workspace_cache` v1 (0-spinner instant paint on reload / reopen)
  */
 
+import { encryptLocalRecord, decryptLocalRecord } from './localDbCrypto.js';
+
 const DB_NAME = 'crm_ai_workspace_cache';
 const DB_VERSION = 1;
 const STORE_NAME = 'snapshots';
+const KEEP_KEYS = ['key', 'updatedAt', 'cursor'];
 export const AI_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 const memoryCache = new Map();
@@ -56,20 +59,20 @@ export async function readAiCache(key) {
   if (mem) return mem;
   const db = await openAiCacheDb();
   if (!db) return null;
-  return new Promise((resolve) => {
+  const raw = await new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(key);
-      req.onsuccess = () => {
-        const record = req.result || null;
-        if (record) memoryCache.set(key, record);
-        resolve(record);
-      };
+      req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => resolve(null);
     } catch {
       resolve(null);
     }
   });
+  if (!raw) return null;
+  const record = await decryptLocalRecord(raw, DB_NAME);
+  if (record) memoryCache.set(key, record);
+  return record || null;
 }
 
 export async function writeAiCache(key, data, meta = {}) {
@@ -84,10 +87,12 @@ export async function writeAiCache(key, data, meta = {}) {
   memoryCache.set(key, record);
   const db = await openAiCacheDb();
   if (!db) return record;
+  const encrypted = await encryptLocalRecord(record, KEEP_KEYS, DB_NAME);
+  if (!encrypted) return record;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(record);
+      tx.objectStore(STORE_NAME).put(encrypted);
       tx.oncomplete = () => resolve(record);
       tx.onerror = () => resolve(record);
     } catch {

@@ -1,9 +1,18 @@
 'use client';
 
+import {
+  decryptLocalRecord,
+  encryptLocalRecord,
+  readSessionFastCache,
+  writeSessionFastCache
+} from './localDbCrypto.js';
+
 const IDB_NAME = 'spc_field_tasks_local_db';
 const IDB_VERSION = 1;
 const STORE_TASKS = 'tasks_scopes';
 const STORE_META = 'meta_scopes';
+const FIELD_TASKS_AAD = 'spc_field_tasks_local_db';
+const FIELD_TASKS_KEEP_KEYS = ['scopeKey', 'syncedAt', 'updatedAt'];
 
 const FAST_TASKS_PREFIX = 'spc_ftm_fast_tasks_v1_';
 const FAST_META_PREFIX = 'spc_ftm_fast_meta_v1_';
@@ -82,7 +91,7 @@ async function idbGet(storeName, key) {
   try {
     const db = await openFieldTasksDB();
     if (!db) return null;
-    return await new Promise((resolve) => {
+    const raw = await new Promise((resolve) => {
       try {
         const tx = db.transaction(storeName, 'readonly');
         const req = tx.objectStore(storeName).get(key);
@@ -92,19 +101,23 @@ async function idbGet(storeName, key) {
         resolve(null);
       }
     });
+    if (!raw) return null;
+    return await decryptLocalRecord(raw, FIELD_TASKS_AAD);
   } catch {
     return null;
   }
 }
 
 async function idbPut(storeName, record) {
+  const encrypted = await encryptLocalRecord(record, FIELD_TASKS_KEEP_KEYS, FIELD_TASKS_AAD);
+  if (!encrypted) return false;
   try {
     const db = await openFieldTasksDB();
     if (!db) return false;
     return await new Promise((resolve) => {
       try {
         const tx = db.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).put(record);
+        tx.objectStore(storeName).put(encrypted);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
         tx.onabort = () => resolve(false);
@@ -118,12 +131,12 @@ async function idbPut(storeName, record) {
 }
 
 /**
- * Synchronous localStorage fast snapshot read for 0ms initial hydration.
+ * Synchronous sessionStorage fast snapshot read for 0ms initial hydration.
  */
 export function getFastFieldTasksSnapshot(scopeKey) {
   if (typeof window === 'undefined' || !scopeKey) return null;
   try {
-    const raw = window.localStorage.getItem(`${FAST_TASKS_PREFIX}${scopeKey}`);
+    const raw = readSessionFastCache(`${FAST_TASKS_PREFIX}${scopeKey}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.tasks)) return null;
@@ -145,7 +158,7 @@ export function saveFastFieldTasksSnapshot(scopeKey, { tasks = [], syncedAt = nu
       syncedAt: syncedAt || new Date().toISOString(),
       savedAt: Date.now(),
     };
-    window.localStorage.setItem(`${FAST_TASKS_PREFIX}${scopeKey}`, JSON.stringify(payload));
+    writeSessionFastCache(`${FAST_TASKS_PREFIX}${scopeKey}`, JSON.stringify(payload));
   } catch {
     // Non-fatal if browser storage quota is exceeded or disabled
   }
@@ -154,7 +167,7 @@ export function saveFastFieldTasksSnapshot(scopeKey, { tasks = [], syncedAt = nu
 export function getFastFieldTaskMetaSnapshot(metaScopeKey) {
   if (typeof window === 'undefined' || !metaScopeKey) return null;
   try {
-    const raw = window.localStorage.getItem(`${FAST_META_PREFIX}${metaScopeKey}`);
+    const raw = readSessionFastCache(`${FAST_META_PREFIX}${metaScopeKey}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
@@ -187,7 +200,7 @@ export function saveFastFieldTaskMetaSnapshot(metaScopeKey, { forms = [], teamMe
       teamMembers: slimMembers,
       syncedAt: syncedAt || new Date().toISOString(),
     };
-    window.localStorage.setItem(`${FAST_META_PREFIX}${metaScopeKey}`, JSON.stringify(payload));
+    writeSessionFastCache(`${FAST_META_PREFIX}${metaScopeKey}`, JSON.stringify(payload));
   } catch {
     // Non-fatal
   }

@@ -2,6 +2,7 @@
 
 import MobileTableView, { useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
@@ -496,121 +497,110 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
         </div>
       )}
 
-      {/* Unified Left-to-Right Toolbar: Search + Date + Branch + All Toggle (Left) | Session Rules (Right) */}
-      <div className="crm-saas-card px-2.5 py-2 md:px-3 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[300px]">
-          <Search size={13.5} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="Search employee, code, dept, role..."
-            className="crm-saas-input w-full h-8 py-0 border border-solid border-line bg-canvas pl-8 pr-7 text-[13px] md:text-[12px] text-ink outline-none focus:border-accent"
-          />
-          {searchQuery && (
+      {/* Global Universal Search & Filter Bar */}
+      <UniversalFilterBar
+        className="mb-3"
+        searchValue={searchQuery}
+        onSearchChange={val => {
+          setSearchQuery(val);
+          setCurrentPage(1);
+        }}
+        searchPlaceholder="Search employee, code, dept, role..."
+        searchAriaLabel="Search active sessions"
+        filterSheetTitle="Session Filters"
+        moreMenuTitle="Session Actions"
+        activeFilterCount={(selectedBranch !== 'All' ? 1 : 0) + (statusFilter !== 'All' ? 1 : 0)}
+        onReset={() => {
+          setSelectedBranch('All');
+          setSearchQuery('');
+          setStatusFilter('All');
+          setCurrentPage(1);
+        }}
+        filters={
+          <>
+            <DateRangePicker
+              preset={datePreset}
+              startDate={selectedStartDate}
+              endDate={selectedEndDate}
+              allowAllTime={false}
+              title="Select Date Preset (IST)"
+              onChange={({ preset, startDate, endDate }) => {
+                setDatePreset(preset);
+                setSelectedStartDate(startDate);
+                setSelectedEndDate(endDate);
+                setCurrentPage(1);
+              }}
+            />
+
+            <div className="w-full sm:w-[175px] min-w-0">
+              <UniversalBranchSelect
+                mode="filter"
+                valueField="name"
+                compact
+                value={selectedBranch}
+                onChange={val => {
+                  setSelectedBranch(val);
+                  setCurrentPage(1);
+                }}
+                branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
+                allValue="All"
+                allLabel={`All Branches (${evaluatedEmployees.length})`}
+                title="FILTER BY BRANCH / PLANT"
+                portalZIndex={110050}
+              />
+            </div>
+
             <button
               type="button"
               data-flat="true"
               onClick={() => {
-                setSearchQuery('');
+                setStatusFilter('All');
                 setCurrentPage(1);
               }}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-0 flex items-center"
+              className={`h-9 inline-flex items-center gap-1.5 rounded-lg border border-solid px-2.5 text-[12px] font-semibold cursor-pointer transition whitespace-nowrap ${
+                statusFilter === 'All'
+                  ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
+                  : 'border-line bg-canvas/70 text-ink hover:border-line-strong'
+              }`}
+              title="Show All Employees"
             >
-              <X size={13} />
+              <Users size={13} className="shrink-0" />
+              <span>All Employees</span>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                statusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface border border-solid border-line text-muted'
+              }`}>
+                {counts.All}
+              </span>
             </button>
-          )}
-        </div>
-
-        <DateRangePicker
-          preset={datePreset}
-          startDate={selectedStartDate}
-          endDate={selectedEndDate}
-          allowAllTime={false}
-          title="Select Date Preset (IST)"
-          onChange={({ preset, startDate, endDate }) => {
-            setDatePreset(preset);
-            setSelectedStartDate(startDate);
-            setSelectedEndDate(endDate);
-            setCurrentPage(1);
-          }}
-        />
-
-        <div className="w-full sm:w-[175px] min-w-0">
-          <UniversalBranchSelect
-            mode="filter"
-            valueField="name"
-            compact
-            value={selectedBranch}
-            onChange={val => {
-              setSelectedBranch(val);
-              setCurrentPage(1);
-            }}
-            branches={branchOptions.map(b => ({ name: b.name, count: b.count }))}
-            allValue="All"
-            allLabel={`All Branches (${evaluatedEmployees.length})`}
-            title="FILTER BY BRANCH / PLANT"
-            portalZIndex={110050}
-          />
-        </div>
-
-        <button
-          type="button"
-          data-flat="true"
-          onClick={() => {
-            setStatusFilter('All');
-            setCurrentPage(1);
-          }}
-          className={`h-8 inline-flex items-center gap-1.5 rounded-lg border border-solid px-2.5 text-[12px] font-semibold cursor-pointer transition whitespace-nowrap ${
-            statusFilter === 'All'
-              ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
-              : 'border-line bg-canvas/70 text-ink hover:border-line-strong'
-          }`}
-          title="Show All Employees"
-        >
-          <Users size={13} className="shrink-0" />
-          <span>All Employees</span>
-          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-            statusFilter === 'All' ? 'bg-white/25 text-white' : 'bg-surface border border-solid border-line text-muted'
-          }`}>
-            {counts.All}
-          </span>
-        </button>
-
-        {(selectedBranch !== 'All' || searchQuery.trim() !== '') && (
+          </>
+        }
+        actions={
           <button
             type="button"
             data-flat="true"
             onClick={() => {
-              setSelectedBranch('All');
-              setSearchQuery('');
-              setCurrentPage(1);
+              window.history.pushState(null, '', '/settings/sessions');
+              window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'sessions' }));
             }}
-            className="h-8 inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/45 bg-red-500/12 px-2.5 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition"
+            className="h-9 px-3 rounded-lg border border-solid border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0 whitespace-nowrap"
+            title="Configure Inactivity Timeout, Auto-Logout &amp; Custom Break Rules"
           >
-            <RotateCcw size={12} />
-            <span>Reset</span>
+            <Sliders size={13} />
+            <span>Session &amp; Break Rules</span>
           </button>
-        )}
-
-        <button
-          type="button"
-          data-flat="true"
-          onClick={() => {
-            window.history.pushState(null, '', '/settings/sessions');
-            window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'sessions' }));
-          }}
-          className="h-8 px-2.5 sm:ml-auto rounded-lg border border-solid border-accent/30 bg-accent/10 text-accent hover:bg-accent/15 text-[12px] font-semibold cursor-pointer inline-flex items-center gap-1.5 transition shrink-0"
-          title="Configure Inactivity Timeout, Auto-Logout &amp; Custom Break Rules"
-        >
-          <Sliders size={13} />
-          <span>Session &amp; Break Rules</span>
-        </button>
-      </div>
+        }
+        mobileMoreItems={[
+          {
+            key: 'session_rules',
+            label: 'Session & Break Rules',
+            icon: Sliders,
+            onClick: () => {
+              window.history.pushState(null, '', '/settings/sessions');
+              window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: 'sessions' }));
+            }
+          }
+        ]}
+      />
 
       {/* Main Single-Row Per Employee Table */}
       <div className="crm-saas-card overflow-hidden">

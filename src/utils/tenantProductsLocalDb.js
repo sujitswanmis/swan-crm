@@ -10,9 +10,12 @@
  * - Hard-delete reconciliation: HEAD count check -> ID-only diff when remote count drops
  */
 
+import { decryptLocalRecord, encryptLocalRecord } from './localDbCrypto.js';
+
 const DB_NAME = 'crm_tenant_products_cache';
 const DB_VERSION = 1;
 const STORE_NAME = 'snapshots';
+const PRODUCTS_KEEP_KEYS = ['savedAt', 'syncedAt', 'updatedAt', 'lastSyncedAt'];
 const CLOCK_SKEW_TOLERANCE_MS = 5 * 60 * 1000;
 const DEFAULT_SYNC_COOLDOWN_MS = 60 * 1000;
 const PRODUCT_SELECT_COLS = 'id, name, sku, category, sub_category, is_active, company, tenant_id, updated_at';
@@ -123,18 +126,14 @@ function openDb() {
 async function readFromIdb(cacheKey) {
   const db = await openDb();
   if (!db) return null;
-  return new Promise((resolve) => {
+  const raw = await new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(cacheKey);
       req.onsuccess = () => {
         const val = req.result;
         db.close();
-        if (val && Array.isArray(val.products)) {
-          resolve(val);
-        } else {
-          resolve(null);
-        }
+        resolve(val || null);
       };
       req.onerror = () => { db.close(); resolve(null); };
       tx.onabort = () => { db.close(); resolve(null); };
@@ -143,15 +142,20 @@ async function readFromIdb(cacheKey) {
       resolve(null);
     }
   });
+  if (!raw) return null;
+  const decrypted = await decryptLocalRecord(raw, DB_NAME);
+  return decrypted && Array.isArray(decrypted.products) ? decrypted : null;
 }
 
 async function writeToIdb(cacheKey, snapshot) {
+  const encrypted = await encryptLocalRecord(snapshot, PRODUCTS_KEEP_KEYS, DB_NAME);
+  if (!encrypted) return false;
   const db = await openDb();
   if (!db) return false;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(snapshot, cacheKey);
+      tx.objectStore(STORE_NAME).put(encrypted, cacheKey);
       tx.oncomplete = () => { db.close(); resolve(true); };
       tx.onerror = () => { db.close(); resolve(false); };
       tx.onabort = () => { db.close(); resolve(false); };

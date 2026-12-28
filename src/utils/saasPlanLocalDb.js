@@ -1,25 +1,37 @@
 import { enqueueOfflineAction, getPendingQueue, removeQueueItem, syncPendingQueue } from './offlineSync';
 import { createClient } from './supabase/client';
 import { savePlanCatalog } from '@/app/actions/saasPlans';
+import { encryptLocalValue, decryptLocalValue } from './localDbCrypto.js';
 
+const DB_NAME = 'spc-master-plans';
 const ENTITY = 'saas_plan_catalog';
 const keyFor = actor => 'spc:master:plans:' + actor;
 export const changeEvent = 'spc:catalog-changed';
 
-function localStore(key, value) {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open('spc-master-plans', 1);
+async function localStore(key, value) {
+  let payload;
+  if (value !== undefined) {
+    payload = await encryptLocalValue(value, DB_NAME);
+    if (value !== null && payload === null) return null;
+  }
+  const raw = await new Promise((resolve, reject) => {
+    const open = indexedDB.open(DB_NAME, 1);
     open.onupgradeneeded = () => open.result.createObjectStore('catalog');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
       const tx = db.transaction('catalog', value === undefined ? 'readonly' : 'readwrite');
       const store = tx.objectStore('catalog');
-      const request = value === undefined ? store.get(key) : store.put(value, key);
+      const request = value === undefined ? store.get(key) : store.put(payload, key);
       tx.oncomplete = () => { db.close(); resolve(request.result); };
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
   });
+  if (value === undefined) {
+    if (raw === null || raw === undefined) return raw;
+    return decryptLocalValue(raw, DB_NAME);
+  }
+  return raw;
 }
 
 export async function cachedCatalog() {

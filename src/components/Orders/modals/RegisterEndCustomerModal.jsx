@@ -12,7 +12,8 @@ import { getTenantProducts } from '@/app/actions/tenantProducts';
 import { getStatesCentral, getDistrictsCentral } from '@/app/actions/centralLocationMaster';
 import { getPartyList } from '@/app/actions/partyMaster';
 import SearchableProductSelect from '@/components/common/SearchableProductSelect';
-import { createEndCustomer } from '@/app/actions/endCustomers';
+import { createEndCustomer, updateEndCustomer } from '@/app/actions/endCustomers';
+import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { calculateWarrantyStatus } from '@/utils/warrantyUtils';
 import { END_CUSTOMER_COMPANIES, endCustomerDealerCompany, filterEndCustomerDealers, partyCode } from '@/utils/endCustomerTransfer';
 import { formatBranchStandard } from '@/utils/branchAccess';
@@ -81,62 +82,149 @@ async function compressFileUnder100Kb(file) {
   });
 }
 
+const buildDefaultFormData = () => ({
+  // 1. Basic Identity & Contact
+  our_company: '',
+  full_name: '',
+  mobile_1: '',
+  mobile_2: '',
+  alternate_mobile_1: '',
+  alternate_mobile_2: '',
+  email_1: '',
+  alternate_email_1: '',
+  state_name: 'Punjab',
+  district_name: 'Ludhiana',
+  pin_code: '',
+  landmark: '',
+  block_area_name: '',
+  full_address: '',
+
+  // 2. Dealer Mapping & Product
+  linked_party_id: '',
+  linked_party_code: '',
+  linked_party_name: '',
+  dealer_city_district: '',
+  purchase_invoice_no: '',
+  purchase_date: new Date().toISOString().split('T')[0],
+  invoice_document_url: '',
+  invoice_file_name: '',
+  invoice_size_kb: null,
+
+  // Product & Chassis
+  product_id: '',
+  product_name: '',
+  warranty_months: 12,
+  chassis_serial_number: '',
+  chassis_plate_photo_url: '',
+  chassis_file_name: '',
+  chassis_size_kb: null
+});
+
 export default function RegisterEndCustomerModal({
   salesStyles,
   isOpen,
   onClose,
   onSuccess,
   parties = [],
-  tenantId = 'TNT00002'
+  tenantId = 'TNT00002',
+  userName = '',
+  initialCustomer = null,
+  submitLabel = null,
+  onCustomSubmit = null
 }) {
-  const [formData, setFormData] = useState({
-    // 1. Basic Identity & Contact
-    our_company: '',
-    full_name: '',
-    mobile_1: '',
-    mobile_2: '',
-    alternate_mobile_1: '',
-    alternate_mobile_2: '',
-    email_1: '',
-    alternate_email_1: '',
-    state_name: 'Punjab',
-    district_name: 'Ludhiana',
-    pin_code: '',
-    landmark: '',
-    block_area_name: '',
-    full_address: '',
-
-    // 2. Dealer Mapping & Product
-    linked_party_id: '',
-    linked_party_code: '',
-    linked_party_name: '',
-    dealer_city_district: '',
-    purchase_invoice_no: '',
-    purchase_date: new Date().toISOString().split('T')[0],
-    invoice_document_url: '',
-    invoice_file_name: '',
-    invoice_size_kb: null,
-
-    // Product & Chassis
-    product_id: '',
-    product_name: '',
-    warranty_months: 12,
-    chassis_serial_number: '',
-    chassis_plate_photo_url: '',
-    chassis_file_name: '',
-    chassis_size_kb: null
-  });
+  const isEditMode = Boolean(initialCustomer?.id) && !onCustomSubmit;
+  const [formData, setFormData] = useState(buildDefaultFormData);
 
   const [dealerSearch, setDealerSearch] = useState('');
   const dealerInputRef = useRef(null);
+  const dealerContainerRef = useRef(null);
   const [showDealerDropdown, setShowDealerDropdown] = useState(false);
   const [liveParties, setLiveParties] = useState(parties || []);
+  const [tenantBranches, setTenantBranches] = useState([]);
   const [dealerDisplayLimit, setDealerDisplayLimit] = useState(100);
   const [availableProducts, setAvailableProducts] = useState(PRODUCT_GROUPS);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [uploadingChassis, setUploadingChassis] = useState(false);
+
+  // Reset or pre-fill form whenever modal opens or initialCustomer changes
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setErrorMsg('');
+    setShowDealerDropdown(false);
+    setDealerDisplayLimit(100);
+    if (initialCustomer?.id) {
+      const defaults = buildDefaultFormData();
+      setFormData({
+        ...defaults,
+        our_company: initialCustomer.our_company || '',
+        full_name: initialCustomer.full_name || '',
+        mobile_1: initialCustomer.mobile_1 || '',
+        mobile_2: initialCustomer.mobile_2 || '',
+        alternate_mobile_1: initialCustomer.alternate_mobile_1 || '',
+        alternate_mobile_2: initialCustomer.alternate_mobile_2 || '',
+        email_1: initialCustomer.email_1 || '',
+        alternate_email_1: initialCustomer.alternate_email_1 || '',
+        state_name: initialCustomer.state_name || defaults.state_name,
+        district_name: initialCustomer.district_name || '',
+        pin_code: initialCustomer.pin_code || '',
+        landmark: initialCustomer.landmark || '',
+        block_area_name: initialCustomer.block_area_name || '',
+        full_address: initialCustomer.full_address || '',
+        linked_party_id: initialCustomer.linked_party_id || '',
+        linked_party_code: initialCustomer.linked_party_code || '',
+        linked_party_name: initialCustomer.linked_party_name || '',
+        dealer_city_district: initialCustomer.dealer_city_district || '',
+        purchase_invoice_no: initialCustomer.purchase_invoice_no || '',
+        purchase_date: initialCustomer.purchase_date || '',
+        invoice_document_url: initialCustomer.invoice_document_url || '',
+        product_id: initialCustomer.product_id || '',
+        product_name: initialCustomer.product_name || '',
+        warranty_months: Number(initialCustomer.warranty_months) || 12,
+        chassis_serial_number: initialCustomer.chassis_serial_number || '',
+        chassis_plate_photo_url: initialCustomer.chassis_plate_photo_url || ''
+      });
+      const dName = initialCustomer.linked_party_name || '';
+      const dCode = initialCustomer.linked_party_code || '';
+      setDealerSearch(dName ? (dCode ? `${dName} [${dCode}]` : dName) : '');
+    } else {
+      setFormData(buildDefaultFormData());
+      setDealerSearch('');
+    }
+  }, [isOpen, initialCustomer]);
+
+  // Load live tenant branches for multi-tenant branch dropdown support
+  React.useEffect(() => {
+    if (!isOpen) return;
+    let isMounted = true;
+    async function loadBranches() {
+      try {
+        const res = await getTenantBranches(tenantId || 'TNT00002');
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.branches) ? res.branches : []);
+        if (isMounted) {
+          setTenantBranches(list.filter(b => b && b.is_active !== false));
+        }
+      } catch (err) {
+        console.warn('Failed to load tenant branches in RegisterEndCustomerModal:', err);
+        if (isMounted) setTenantBranches([]);
+      }
+    }
+    loadBranches();
+    return () => { isMounted = false; };
+  }, [isOpen, tenantId]);
+
+  // Close dealer dropdown when clicking outside
+  React.useEffect(() => {
+    if (!showDealerDropdown) return;
+    const handleClickOutside = (e) => {
+      if (dealerContainerRef.current && !dealerContainerRef.current.contains(e.target)) {
+        setShowDealerDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showDealerDropdown]);
 
   // Sync parties prop when updated by parent
   React.useEffect(() => {
@@ -262,7 +350,11 @@ export default function RegisterEndCustomerModal({
 
   // Live filtered dealers across ALL channel partners (No hardcoded 50 cap!)
   const allMatchingDealers = useMemo(() => {
-    const source = filterEndCustomerDealers((liveParties && liveParties.length > 0) ? liveParties : parties, formData.our_company);
+    const rawParties = (liveParties && liveParties.length > 0) ? liveParties : parties;
+    const isSwanBranch = END_CUSTOMER_COMPANIES.includes(String(formData.our_company || '').trim().toUpperCase());
+    const source = isSwanBranch
+      ? filterEndCustomerDealers(rawParties, formData.our_company)
+      : (formData.our_company ? rawParties : []);
     if (!dealerSearch || !dealerSearch.trim()) return source;
     const q = dealerSearch.toLowerCase().trim();
     return source.filter(p => {
@@ -329,7 +421,8 @@ export default function RegisterEndCustomerModal({
   };
 
   const handleSelectDealer = (party) => {
-    if (!formData.our_company || endCustomerDealerCompany(party) !== formData.our_company) return;
+    const isSwanBranch = END_CUSTOMER_COMPANIES.includes(String(formData.our_company || '').trim().toUpperCase());
+    if (!formData.our_company || (isSwanBranch && endCustomerDealerCompany(party) !== formData.our_company)) return;
     const code = partyCode(party);
     const name = party.firm_name || party.legal_name || 'Dealer';
     const location = [party.city_name, party.district_name].filter(Boolean).join(', ');
@@ -421,7 +514,12 @@ export default function RegisterEndCustomerModal({
     e.preventDefault();
     setErrorMsg('');
 
-    if (!END_CUSTOMER_COMPANIES.includes(formData.our_company)) {
+    const selectedCompany = String(formData.our_company || '').trim();
+    const validBranch = END_CUSTOMER_COMPANIES.includes(selectedCompany) || tenantBranches.some(b =>
+      b && [b.branch_code, b.custom_code, b.legacy_code, b.branch_name, b.name, b.id]
+        .some(v => v && String(v).trim().toUpperCase() === selectedCompany.toUpperCase())
+    );
+    if (!selectedCompany || !validBranch) {
       setErrorMsg('Please select Company / Branch Name.');
       return;
     }
@@ -433,26 +531,47 @@ export default function RegisterEndCustomerModal({
       setErrorMsg('Valid 10-digit Primary Mobile Number (Mobile 1) is required.');
       return;
     }
+    const wMonths = Number(formData.warranty_months);
+    if (!Number.isInteger(wMonths) || wMonths < 1 || wMonths > 120) {
+      setErrorMsg('Warranty Months must be a whole number between 1 and 120.');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const res = await createEndCustomer(formData, tenantId);
+      const payload = { ...formData, warranty_months: wMonths, performed_by: userName || '' };
+      if (onCustomSubmit) {
+        const res = await onCustomSubmit(payload);
+        if (res?.success) {
+          if (onSuccess) onSuccess(res.customer || payload);
+          onClose();
+        } else {
+          setErrorMsg(res?.error || 'Could not approve submission.');
+        }
+        return;
+      }
+      const res = isEditMode
+        ? await updateEndCustomer(initialCustomer.id, payload, tenantId)
+        : await createEndCustomer(payload, tenantId);
       if (res.success && res.customer) {
         if (onSuccess) onSuccess(res.customer);
         onClose();
       } else {
-        setErrorMsg(res.error || 'Failed to register end customer.');
+        setErrorMsg(res.error || (isEditMode ? 'Failed to update end customer.' : 'Failed to register end customer.'));
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Unexpected error creating customer.');
+      setErrorMsg(err.message || 'Unexpected error saving customer.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className={salesStyles?.backdrop || 'crm-saas-modal-backdrop z-[9999]'}>
-      <div className={salesStyles ? `crm-saas-modal ${salesStyles.dialog} w-full max-w-[850px] max-h-[92vh] flex flex-col overflow-hidden` : 'crm-saas-modal w-full max-w-[850px] max-h-[92vh] flex flex-col overflow-hidden'}>
+    <div className={salesStyles?.backdrop ? `crm-saas-modal-backdrop z-[9999] p-3 sm:p-5 ${salesStyles.backdrop}` : 'crm-saas-modal-backdrop z-[9999] p-3 sm:p-5'}>
+      <div
+        className={salesStyles ? `crm-saas-modal ${salesStyles.dialog} w-full max-w-[850px] max-h-[92vh] flex flex-col overflow-hidden` : 'crm-saas-modal w-full max-w-[850px] max-h-[92vh] flex flex-col overflow-hidden'}
+        style={{ maxWidth: 'min(850px, 100%)' }}
+      >
         {/* Header */}
         <div className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-center bg-raised">
           <div className="flex items-center gap-2.5">
@@ -461,10 +580,10 @@ export default function RegisterEndCustomerModal({
             </div>
             <div>
               <h3 className="m-0 text-[1.05rem] font-extrabold text-ink">
-                Register New End Customer (Consumer)
+                {onCustomSubmit ? 'Edit & Approve Party Sale' : isEditMode ? 'Edit End Customer (Consumer)' : 'Register New End Customer (Consumer)'}
               </h3>
               <p className="m-0 text-[0.74rem] text-muted">
-                Retail machine buyer registration &amp; parent dealer mapping
+                {onCustomSubmit ? 'Review, fix any detail, and approve into End Customer Master' : isEditMode ? 'Update customer profile, dealer mapping, and warranty details' : 'Retail machine buyer registration & parent dealer mapping'}
               </p>
             </div>
           </div>
@@ -500,6 +619,7 @@ export default function RegisterEndCustomerModal({
                   required
                   value={formData.our_company}
                   onChange={handleCompanyChange}
+                  branches={tenantBranches}
                   placeholder="Select Company"
                   triggerStyle={{
                     padding: '0.5rem 0.65rem',
@@ -702,7 +822,7 @@ export default function RegisterEndCustomerModal({
 
             <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
               {/* Linked Dealer Search */}
-              <div className="relative col-span-full">
+              <div ref={dealerContainerRef} className="relative col-span-full">
                 <label htmlFor="linked-dealer-input" className="block text-[0.74rem] font-semibold text-muted mb-1">
                   Linked Dealer / Distributor (Party Master search)
                 </label>
@@ -827,7 +947,7 @@ export default function RegisterEndCustomerModal({
 
               <div>
                 <label className="block text-[0.74rem] font-semibold text-muted mb-1">
-                  Product Model (Searchable Product Master) <span className="text-red-500">*</span>
+                  Product Model (Searchable Product Master)
                 </label>
                 <SearchableProductSelect
                   products={availableProducts}
@@ -835,6 +955,20 @@ export default function RegisterEndCustomerModal({
                   onChange={handleSelectProduct}
                   placeholder="Click to search model name, SKU, or category..."
                   showPrice={false}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[0.74rem] font-semibold text-muted mb-1">
+                  Warranty Months (1–120)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={formData.warranty_months}
+                  onChange={e => setFormData({ ...formData, warranty_months: e.target.value })}
+                  className="crm-saas-input w-full px-2.5 py-2 border border-solid border-line-strong text-[0.82rem] tabular-nums"
                 />
               </div>
 
@@ -932,7 +1066,9 @@ export default function RegisterEndCustomerModal({
               disabled={submitting}
               className={`crm-saas-btn-primary border-0 px-5 py-2 text-[0.84rem] flex items-center gap-1.5 ${submitting ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}
             >
-              {submitting ? 'Registering Customer...' : 'Save & Select for Ticket'}
+              {submitting
+                ? (isEditMode ? 'Updating Customer...' : 'Registering Customer...')
+                : (submitLabel || (isEditMode ? 'Update End Customer' : 'Register End Customer'))}
             </button>
           </div>
         </form>

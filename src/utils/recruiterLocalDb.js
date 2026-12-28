@@ -3,9 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyRecruiterMutation, autoAssignUnclaimedPositions, readRecruiterSync } from '@/app/actions/recruitment';
 import { canPerformOfflineAction, enqueueOfflineAction, syncPendingQueue } from '@/utils/offlineSync';
+import {
+  decryptLocalRecord,
+  decryptLocalRecordsBatch,
+  encryptLocalRecord,
+  encryptLocalRecordsBatch,
+  readSessionFastCache,
+  writeSessionFastCache
+} from './localDbCrypto.js';
 
 export const RECRUITER_SYNC_EVENT = 'crm_recruiter_sync';
 const DATABASE = 'supuja_recruiter_cache';
+const RECRUITER_RECORD_KEEP_KEYS = ['scope', 'entity', 'id', 'updated_at'];
+const RECRUITER_SYNC_KEEP_KEYS = ['scope', 'syncedAt', 'cursor', 'updatedAt'];
 const PREVIEW_LIMIT = 200;
 const EMPTY_LISTS = { positions: [], candidates: [], notes: [] };
 const synchronized = new Map();
@@ -63,7 +73,7 @@ function snapshotKey(scope) {
 
 export function readRecruiterPreview(scope) {
   if (!scope) return null;
-  try { return JSON.parse(sessionStorage.getItem(snapshotKey(scope)) || 'null'); }
+  try { return JSON.parse(readSessionFastCache(snapshotKey(scope)) || 'null'); }
   catch { return null; }
 }
 
@@ -78,7 +88,7 @@ function savePreview(scope, rows) {
       for (const entity of Object.keys(preview)) preview[entity] = preview[entity].slice(0, 30);
       serialized = JSON.stringify(preview);
     }
-    if (serialized.length <= 400000) sessionStorage.setItem(snapshotKey(scope), serialized);
+    if (serialized.length <= 400000) writeSessionFastCache(snapshotKey(scope), serialized);
   } catch { /* IndexedDB remains the source for the complete cache. */ }
 }
 
@@ -106,18 +116,80 @@ export function mergeRecruiterRows(current, changes) {
   ]));
 }
 
+function sameBytes(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ua = a instanceof Uint8Array ? a : new Uint8Array(a);
+  const ub = b instanceof Uint8Array ? b : new Uint8Array(b);
+  if (ua.byteLength !== ub.byteLength) return false;
+  for (let i = 0; i < ua.byteLength; i++) {
+    if (ua[i] !== ub[i]) return false;
+  }
+  return true;
+}
+
+function sameRawMeta(a, b) {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    a.cursor === b.cursor &&
+    a.token === b.token &&
+    a.__enc === b.__enc &&
+    a.__kid === b.__kid &&
+    sameBytes(a.__iv, b.__iv)
+  );
+}
+
 async function readCache(scope) {
   const db = await openCache();
   const tx = db.transaction(['records', 'sync']);
-  const [meta, rows] = await Promise.all([
+  const [rawMeta, rawRows] = await Promise.all([
     result(tx.objectStore('sync').get(scope)),
     result(tx.objectStore('records').index('scope').getAll(scope))
+  ]);
+  const [meta, rows] = await Promise.all([
+    rawMeta ? decryptLocalRecord(rawMeta, DATABASE) : Promise.resolve(undefined),
+    decryptLocalRecordsBatch(Array.isArray(rawRows) ? rawRows : [], DATABASE)
   ]);
   return { meta, rows: mergeRecruiterRows(null, rows.map(({ entity, id, row }) => ({ entity, id, row }))) };
 }
 
 async function persist(scope, previous, meta, changes, rows, replace) {
   const db = await openCache();
+
+  // Read & decrypt current sync metadata outside the readwrite tx for atomic CAS without leaking token
+  const checkTx = db.transaction('sync', 'readonly');
+  const rawMetaBefore = await result(checkTx.objectStore('sync').get(scope));
+  const currentMeta = rawMetaBefore ? await decryptLocalRecord(rawMetaBefore, DATABASE) : undefined;
+  if (currentMeta?.cursor !== previous?.cursor || currentMeta?.token !== previous?.token) {
+    return false;
+  }
+
+  // Encrypt all payloads BEFORE opening the readwrite transaction (avoids TransactionInactiveError)
+  const encryptedMeta = await encryptLocalRecord({ scope, ...meta }, RECRUITER_SYNC_KEEP_KEYS, DATABASE);
+  if (!encryptedMeta) return false;
+
+  let encryptedRowsToPut = [];
+  let deleteKeys = [];
+  if (replace) {
+    const plainRecords = [];
+    for (const [entity, items] of Object.entries(rows)) {
+      for (const row of items) {
+        plainRecords.push({ scope, entity, id: row.id, row });
+      }
+    }
+    encryptedRowsToPut = await encryptLocalRecordsBatch(plainRecords, RECRUITER_RECORD_KEEP_KEYS, DATABASE);
+    if (encryptedRowsToPut.length !== plainRecords.length) return false;
+  } else {
+    const plainUpserts = [];
+    for (const { entity, id, row } of changes) {
+      if (row) plainUpserts.push({ scope, entity, id, row });
+      else deleteKeys.push([scope, entity, id]);
+    }
+    encryptedRowsToPut = await encryptLocalRecordsBatch(plainUpserts, RECRUITER_RECORD_KEEP_KEYS, DATABASE);
+    if (encryptedRowsToPut.length !== plainUpserts.length) return false;
+  }
+
   const tx = db.transaction(['records', 'sync'], 'readwrite');
   const complete = committed(tx);
   const status = tx.objectStore('sync');
@@ -125,7 +197,7 @@ async function persist(scope, previous, meta, changes, rows, replace) {
   let accepted = false;
   const check = status.get(scope);
   check.onsuccess = () => {
-    if (check.result?.cursor !== previous?.cursor || check.result?.token !== previous?.token) return;
+    if (!sameRawMeta(check.result, rawMetaBefore)) return;
     accepted = true;
     if (replace) {
       const cursor = records.index('scope').openKeyCursor(scope);
@@ -135,18 +207,14 @@ async function persist(scope, previous, meta, changes, rows, replace) {
           records.delete(entry.primaryKey);
           entry.continue();
         } else {
-          for (const [entity, items] of Object.entries(rows)) {
-            for (const row of items) records.put({ scope, entity, id: row.id, row });
-          }
+          for (const rec of encryptedRowsToPut) records.put(rec);
         }
       };
     } else {
-      for (const { entity, id, row } of changes) {
-        if (row) records.put({ scope, entity, id, row });
-        else records.delete([scope, entity, id]);
-      }
+      for (const rec of encryptedRowsToPut) records.put(rec);
+      for (const key of deleteKeys) records.delete(key);
     }
-    status.put({ scope, ...meta });
+    status.put(encryptedMeta);
   };
   await complete;
   return accepted;
