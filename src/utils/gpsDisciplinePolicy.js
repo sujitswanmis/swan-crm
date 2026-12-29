@@ -7,6 +7,9 @@ export const DEFAULT_GPS_DISCIPLINE_POLICY = {
   auto_punch_out_minutes: 30, // 30:00 complete -> Automatic Punch-Out
   max_off_count: 3,           // 3+ GPS OFF toggles triggers HOD escalation & review
   auto_punch_out_enabled: false,
+  tracking_missing_enabled: true,
+  local_alerts_enabled: true,
+  device_check_enabled: true,
   exempt_emails: []           // Lowercased employee emails exempted from enforcement
 };
 
@@ -78,6 +81,9 @@ export function normalizeGpsDisciplinePolicy(raw = null) {
     auto_punch_out_minutes,
     max_off_count,
     auto_punch_out_enabled,
+    tracking_missing_enabled: src.tracking_missing_enabled !== false,
+    local_alerts_enabled: src.local_alerts_enabled !== false,
+    device_check_enabled: src.device_check_enabled !== false,
     exempt_emails: normalizeExemptEmails(src.exempt_emails)
   };
 }
@@ -198,9 +204,10 @@ export function computeDutyGpsOffStats({
         (deviceHealth?.gps_provider_enabled === false || deviceHealth?.location_mode === 'denied');
       if (currentlyOff) {
         offStartedAtIso = new Date(opened).toISOString();
-        continuousOffSeconds = Math.floor((now - opened) / 1000);
+        continuousOffSeconds = Math.floor((last - opened) / 1000);
       }
-      close(currentlyOff ? now : last);
+      // Only a device observation can extend the interval. The UI clock is advisory.
+      close(last);
     }
   }
   const totalOffSeconds = Math.floor(totalMs / 1000);
@@ -338,6 +345,15 @@ export function evaluateGpsDiscipline({
     hasMockGps,
     policy: normPolicy
   };
+}
+
+// The estimated countdown is display-only. Stages, report totals and deductions
+// always use the duration confirmed by the most recent device observation.
+export function gpsCountdownSeconds(state, elapsedMs = 0) {
+  const serverTime = state.serverNowMs + Math.max(0, elapsedMs);
+  if (!state.currentlyOff || serverTime > state.validUntil) return null;
+  const sinceObservation = Math.max(0, serverTime - (state.confirmedAt ?? state.serverNowMs));
+  return Math.max(0, state.remainingSeconds - Math.floor(sinceObservation / 1000));
 }
 
 export function formatCountdownMMSS(totalSeconds) {

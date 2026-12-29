@@ -37,7 +37,7 @@ import {
   isPlatformEntryAllowed
 } from '@/utils/permissionUtils';
 import {
-  enforceGps, gpsActive, gpsBranch, gpsPages, gpsSampleEvent, gpsTenant, gpsTracking,
+  enforceGps, gpsActive, gpsBranch, gpsPages, gpsRows, gpsSampleEvent, gpsTenant, gpsTracking,
   matchesGpsEmployee, readGpsPolicies, selectGpsPolicy
 } from '@/lib/attendanceGpsDiscipline';
 import fs from 'fs/promises';
@@ -5784,4 +5784,120 @@ export async function enforceMyGpsDisciplineAutoPunchOut({ attendanceId } = {}) 
   } catch {
     return { success: false, error: 'GPS confirmation unavailable.' };
   }
+}
+
+// Scoped independently from cached attendance lists. Never trust browser-supplied
+// employee, tenant, department or permission values for evidence or reviews.
+async function trackingAccess(ids) {
+  if (!Array.isArray(ids) || !ids.length || ids.length > 60 || !ids.every(isValidUuid)) throw new Error('Invalid scope');
+  const { db, actor } = await gpsSession();
+  const tenant = gpsTenant(actor);
+  if (!isValidUuid(tenant)) throw new Error('Missing workspace');
+  const rows = await gpsPages(() => db.from('attendance_records')
+    .select('id,tenant_id,user_id,email,attendance_date,branch_name,in_time,out_time,gps_duty_sessions,remarks')
+    .eq('tenant_id', tenant).in('id', ids).order('id'));
+  const rights = actor.module_access?.attendance;
+  const admin = checkIsMasterAdmin(actor.module_access, actor.role, actor.email) || String(actor.role).toLowerCase() === 'admin';
+  const report = rights?.sub_items?.team_report ?? rights?.tabs?.team_report;
+  const team = new Set();
+  if (!admin && rows.some(r => r.user_id !== actor.user_id) &&
+      rights?.view !== false && rights?.tabs?.team_report !== false && report !== false && report?.view !== false &&
+      (rights?.full === true || (rights?.view === true && (report === true || report?.view === true)))) {
+    const ctx = await getHodReportContext();
+    if (ctx.success) ctx.team.forEach(u => team.add(u.user_id));
+  }
+  const { getUserBranchAccess } = await import('@/utils/branchAccess');
+  const scope = getUserBranchAccess(actor, tenant);
+  const scoped = rows.filter(r => r.user_id && r.in_time && (r.user_id === actor.user_id ||
+    ((admin || team.has(r.user_id)) && (scope.isAllBranches || scope.allowedBranchNames?.includes(r.branch_name)))));
+  const otherIds = [...new Set(scoped.map(r => r.user_id).filter(id => id !== actor.user_id))];
+  const profiles = otherIds.length ? await gpsRows(db.from('user_roles')
+    .select('user_id,email,tenant_id,tracking_policy,module_access,is_approved,emp_status,role')
+    .eq('tenant_id',tenant).in('user_id',otherIds)) : [];
+  const allowed = scoped.filter(r => matchesGpsEmployee(r, r.user_id === actor.user_id
+    ? actor : profiles.find(p => p.user_id === r.user_id)));
+  return { db, actor, tenant, allowed, approve: admin || rights?.approve === true || rights?.full === true };
+}
+
+export async function getAttendanceTrackingReport(ids) {
+  try {
+    const { db, actor, tenant, allowed, approve } = await trackingAccess(ids);
+    if (!allowed.length) return { success: false };
+    const { loadTrackingFacts } = await import('@/lib/attendanceTrackingIntegrity');
+    const keys = allowed.map(r => r.id);
+    const userIds = [...new Set(allowed.map(r => r.user_id))];
+    const [facts, events, devices, changes, alerts] = await Promise.all([
+      loadTrackingFacts(db, keys),
+      gpsPages(() => db.from('attendance_tracking_events').select('attendance_id,kind,stage,occurred_at,details,event_key')
+        .eq('tenant_id', tenant).in('attendance_id', keys).order('occurred_at', { ascending: false }).order('event_key')),
+      gpsPages(() => db.from('employee_device_health')
+        .select('user_id,last_checked_at,location_mode,service_running,network_type,internet_validated,gps_provider_enabled,battery_pct,notifications_enabled,company')
+        .eq('tenant_id', tenant).in('user_id', userIds).order('last_checked_at',{ascending:false}).order('id')),
+      ids.length !== 1 ? [] : gpsPages(() => db.from('employee_telemetry_events')
+        .select('event_type,recorded_at,company').eq('user_id',userIds[0]).gte('recorded_at',allowed[0].in_time)
+        .lte('recorded_at',allowed[0].out_time || new Date().toISOString()).order('recorded_at').order('id')),
+      ids.length !== 1 ? [] : gpsPages(() => db.from('notification_dispatch_logs')
+        .select('event_key,sent_count,failed_count,dispatched_at').eq('user_id',userIds[0])
+        .like('event_key','gps_discipline:' + keys[0] + ':stage%').order('event_key'))
+    ]);
+    const now = Date.now();
+    const records = allowed.map(row => {
+      const fact = facts.get(row.id);
+      const history = events.filter(e => e.attendance_id === row.id);
+      const phone = devices.find(d => d.user_id === row.user_id);
+      const session = dutyWindows(row,now).at(-1);
+      const last = Math.max(Date.parse(fact?.last_fix) || 0, session?.start || 0);
+      const current = !row.out_time && row.attendance_date === getTodayDateString() && !!session && !!fact;
+      const fresh = current && Date.parse(phone?.last_checked_at) >= Math.max(session.start,now - 100000);
+      const incidents = history.filter(e => e.kind === 'REVIEW_REQUIRED' ||
+        (e.stage === 5 && ['DEVICE_SILENT','LOCATION_MISSING'].includes(e.kind)));
+      const incident = incidents.find(item => !history.some(e => e.details?.incident === item.event_key &&
+        ['APPROVED','REJECTED'].includes(e.kind))) || incidents[0];
+      const review = incident && history.find(e => e.details?.incident === incident.event_key &&
+        ['APPROVED','REJECTED'].includes(e.kind));
+      const self = row.user_id === actor.user_id;
+      const timeline = ids.length === 1 ? [
+        ...history.map(e => ({ at:e.occurred_at, kind:e.kind, stage:e.stage, note:e.details?.note,
+          reason:e.details?.reason, recipient:e.details?.recipient, sent:e.details?.sent, failed:e.details?.failed })),
+        ...changes.filter(e => e.company === phone?.company && dutyWindows(row,now).some(w =>
+          Date.parse(e.recorded_at) >= w.start && Date.parse(e.recorded_at) <= w.end))
+          .map(e => ({ at:e.recorded_at, kind:e.event_type })),
+        ...alerts.map(e => ({ at:e.dispatched_at, kind:'GPS_PUSH', sent:e.sent_count, failed:e.failed_count,
+          stage:Number(e.event_key.split(':stage')[1]?.[0]) }))
+      ].sort((a,b) => Date.parse(b.at)-Date.parse(a.at)) : [];
+      return { id:row.id, lastFix:fact?.last_fix, desktop:fact?.last_desktop, mock:fact?.last_mock,
+        gap:current ? Math.floor((now-last)/60000) : null,
+        phoneAt:current ? phone?.last_checked_at : null, gps:fresh ? phone.gps_provider_enabled : null,
+        service:fresh ? phone.service_running : null, network:fresh ? (phone.internet_validated === false ? 'Offline' : phone.network_type) : null,
+        battery:fresh ? phone.battery_pct : null, permission:fresh ? phone.location_mode : null,
+        notifications:fresh ? phone.notifications_enabled : null,
+        review:review?.kind || (incident ? 'PENDING' : null), incident:incident?.event_key,
+        reviewReason:incident?.details?.reason || incident?.kind, reviewAt:incident?.occurred_at,
+        stage:current ? history.find(e => ['LOCATION_MISSING','DEVICE_SILENT'].includes(e.kind) &&
+          Date.parse(e.occurred_at) >= last)?.stage || 0 : 0,
+        self, canApprove:approve && !self, timeline };
+    });
+    return { success:true, records };
+  } catch { return { success:false }; }
+}
+
+export async function reviewTrackingIncident(id, incident, decision, comment) {
+  try {
+    const { db, actor, tenant, allowed, approve } = await trackingAccess([id]);
+    const row = allowed[0];
+    const self = actor.user_id === row?.user_id;
+    const note = String(comment || '').trim().slice(0,500);
+    if (!row || !note || !(self ? decision === 'EXPLANATION' :
+        approve && ['APPROVED','REJECTED'].includes(decision))) return { success:false };
+    const check = await db.from('attendance_tracking_events').select('kind,stage')
+      .eq('tenant_id',tenant).eq('attendance_id',id).eq('event_key',incident).maybeSingle();
+    if (check.error || check.data?.stage !== 5 ||
+        !['REVIEW_REQUIRED','DEVICE_SILENT','LOCATION_MISSING'].includes(check.data.kind)) return { success:false };
+    const key = (self ? 'explanation:' : 'decision:') + incident;
+    const { error } = await db.from('attendance_tracking_events').insert({
+      tenant_id:tenant, attendance_id:id, user_id:row.user_id, event_key:key,
+      occurred_at:new Date().toISOString(), kind:decision, details:{ actor:actor.user_id, incident, note }
+    });
+    return { success:!error };
+  } catch { return { success:false }; }
 }

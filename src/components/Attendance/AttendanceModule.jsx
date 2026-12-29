@@ -28,6 +28,8 @@ import {
   bulkApproveRegularizationRequests,
   bulkRejectRegularizationRequests,
   getTeamAttendanceMaster,
+  getAttendanceTrackingReport,
+  reviewTrackingIncident,
   getTeamMonthlyMatrix,
   getEmployeeLeaveBalance,
   applyEmployeeLeave,
@@ -51,6 +53,7 @@ import {
 import {
   DEFAULT_GPS_DISCIPLINE_POLICY,
   normalizeGpsDisciplinePolicy,
+  gpsCountdownSeconds,
   formatCountdownMMSS
 } from '@/utils/gpsDisciplinePolicy';
 import { 
@@ -383,6 +386,89 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
       style={{ marginTop: '1rem', borderRadius: '10px' }}
     />
   </div>;
+}
+
+const trackingTime = value => value ? new Date(value).toLocaleTimeString('en-IN',
+  { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }) : '—';
+const trackingFlag = value => value == null ? 'Unknown' : value ? 'On' : 'Off';
+
+function TrackingDetails({ row, onClose }) {
+  const dialog = useRef(null);
+  const [result, setResult] = useState(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    dialog.current?.showModal();
+    getAttendanceTrackingReport([row.id]).then(data => {
+      if (active) setResult(data?.records?.[0] || false);
+    }).catch(() => { if (active) setResult(false); });
+    return () => { active = false; };
+  }, [row.id]);
+  const submit = async decision => {
+    if (!note.trim() || busy) return;
+    setBusy(true);
+    try {
+      const res = await reviewTrackingIncident(row.id, result.incident, decision, note);
+      if (!res?.success) throw new Error();
+      onClose();
+    } catch { setError('Could not save. Check access or refresh the review.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <dialog ref={dialog} onCancel={onClose} aria-label="Tracking history"
+      className="m-auto w-[94vw] max-w-xl max-h-[86dvh] overflow-auto rounded-2xl border border-solid border-line bg-view-surface text-ink p-5 backdrop:bg-black/50">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-bold text-base">Tracking • {row.emp_name || 'My attendance'}</h3>
+        <button type="button" className="text-accent font-bold cursor-pointer" onClick={onClose}>Close</button>
+      </div>
+      <p className="text-xs text-muted my-2">{row.attendance_date} · IST · Missing updates do not prove GPS was switched off.</p>
+      {!result ? <p role="status">{result === null ? 'Loading…' : 'Tracking details unavailable. Check access or database setup.'}</p> : (
+        <>
+          <dl className="grid grid-cols-2 gap-3 text-sm py-3">
+            {Object.entries({
+              'Last live location': trackingTime(result.lastFix), 'Location gap': result.gap == null ? '—' : result.gap + ' min',
+              'Last device update': trackingTime(result.phoneAt), 'Desktop activity': trackingTime(result.desktop),
+              'GPS switch': trackingFlag(result.gps), 'Internet': result.network || 'Unknown',
+              'Tracking service': trackingFlag(result.service), 'Notifications': trackingFlag(result.notifications),
+              'Location permission': result.permission || 'Unknown', 'Battery': result.battery == null ? 'Unknown' : result.battery + '%',
+              'Mock location flag': trackingTime(result.mock), 'Review': result.review ?
+                result.review + ' · ' + result.reviewReason.replaceAll('_', ' ') + ' · ' + trackingTime(result.reviewAt) : '—'
+            }).map(([label,value]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="font-semibold m-0">{value}</dd></div>)}
+          </dl>
+          {result.review === 'PENDING' && (result.canApprove || result.self) && (
+            <div className="my-3">
+              <textarea aria-label="Review note" className="crm-saas-input w-full p-2" maxLength={500} value={note}
+                placeholder={result.self ? 'Explain what happened' : 'Reason for review decision'} onChange={e => setNote(e.target.value)} />
+              <div className="flex gap-2">{(result.self ? ['EXPLANATION'] : ['APPROVED','REJECTED']).map(choice => (
+                <button key={choice} type="button" disabled={busy || !note.trim()} onClick={() => submit(choice)}
+                  className="rounded-lg bg-accent text-white px-3 py-2 text-xs disabled:opacity-50">
+                  {choice === 'APPROVED' ? 'Approve' : choice === 'REJECTED' ? 'Reject' : 'Send explanation'}
+                </button>))}</div>
+              <p className="text-xs text-muted">Review only. Working hours and pay stay unchanged.</p>
+              {error && <p role="alert">{error}</p>}
+            </div>
+          )}
+          <h4 className="text-sm font-bold my-2">Activity and warnings</h4>
+          {result.timeline.length === 0 && <p className="text-xs text-muted">No events recorded.</p>}
+          <ol className="p-0 m-0 list-none text-xs">
+            {result.timeline.map((event,i) => (
+              <li key={i} className="border-t border-line py-2 flex gap-3">
+                <time className="tabular-nums text-muted whitespace-nowrap">{trackingTime(event.at)}</time>
+                <div className="break-words min-w-0">{event.kind.replaceAll('_',' ')}
+                  {event.stage > 0 && (event.stage === 5 ? ' · Review' : ' · ' + event.stage + '/4')}
+                  {event.reason && ' · ' + event.reason}{event.recipient && ' · ' + event.recipient}
+                  {event.sent != null && ' · Push accepted ' + event.sent + ', failed ' + event.failed}
+                  {event.note && <p className="my-1">{event.note}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </dialog>
+  );
 }
 
 // Preserve absolute row indexes for edit, delete and selection handlers after paging.
@@ -2500,8 +2586,9 @@ export default function AttendanceModule({
         setGpsTickNowMs(synced);
         setGpsDisciplineState(state ? { ...state, attendanceId: todayRecord.id } : null);
         if (response?.closed) await fetchTodayAttendance(true, true);
-        if (state?.policy?.auto_punch_out_enabled && state.remainingSeconds > 0 && state.remainingSeconds < 25) {
-          dueTimer = setTimeout(refresh, state.remainingSeconds * 1000);
+        const dueIn = state?.policy?.auto_punch_out_enabled ? gpsCountdownSeconds(state) : null;
+        if (dueIn > 0 && dueIn < 25) {
+          dueTimer = setTimeout(refresh, dueIn * 1000);
         }
       } catch {
         if (!disposed) setGpsDisciplineState(null);
@@ -4389,6 +4476,37 @@ export default function AttendanceModule({
     });
   }, [teamMasterData.records, teamSearchQuery, attendanceFilterMode]);
 
+  const [trackingRow, setTrackingRow] = useState(null);
+  const [trackingSummary, setTrackingSummary] = useState({});
+  const [trackingRefresh, setTrackingRefresh] = useState(0);
+  const trackingScope = useMemo(() => activeTab === 'team_report' && teamReportView === 'DAILY'
+    ? filteredTeamRecords.filter(r => r.id && r.in_time && r.tracking_policy === 'LIVE_TRACKING').map(r => r.id).join(',')
+    : '', [activeTab, teamReportView, filteredTeamRecords]);
+  useEffect(() => {
+    if (!trackingScope) return;
+    let disposed = false, running = false;
+    const ids = trackingScope.split(',');
+    const reload = async () => {
+      if (running || document.visibilityState === 'hidden') return;
+      running = true;
+      const next = {};
+      try {
+        for (let i = 0; i < ids.length && !disposed; i += 60) {
+          const data = await getAttendanceTrackingReport(ids.slice(i, i + 60));
+          for (const item of data?.records || []) next[item.id] = item;
+        }
+      } catch { /* Keep attendance available even if tracking history is unavailable. */ }
+      finally {
+        if (!disposed) setTrackingSummary(next);
+        running = false;
+      }
+    };
+    void reload();
+    const timer = teamEndDate >= attendanceDate ? setInterval(reload, 60000) : null;
+    document.addEventListener('visibilitychange', reload);
+    return () => { disposed = true; clearInterval(timer); document.removeEventListener('visibilitychange', reload); };
+  }, [trackingScope, trackingRefresh, attendanceDate, teamEndDate]);
+
   // Dynamic KPI Summary for Team Attendance based on search and filters
   const teamFilteredSummary = useMemo(() => {
     const list = filteredTeamRecords || [];
@@ -5816,10 +5934,17 @@ export default function AttendanceModule({
 
       {/* ========================================================================================= */}
       {/* TAB 1: MY ATTENDANCE & PUNCH STATION */}
+      {trackingRow && <TrackingDetails row={trackingRow} onClose={() => {
+        setTrackingRow(null);
+        setTrackingRefresh(x => x + 1);
+      }} />}
       {/* ========================================================================================= */}
       {activeTab === 'my_attendance' && visibleTabs.some(t => t.id === 'my_attendance') && (
         <div className="flex flex-col gap-2.5">
           {/* Live GPS Discipline 4-Alert Ladder Countdown Timer Banner (LIVE_TRACKING active punch only) */}
+          {moduleAccess?.tracking_policy === 'LIVE_TRACKING' && todayRecord?.id && todayRecord.in_time &&
+            <button type="button" className="text-left text-xs text-accent font-semibold cursor-pointer py-1"
+              onClick={() => setTrackingRow(todayRecord)}>View tracking history &amp; explain a gap</button>}
           {(() => {
             if (todayRecord?.out_time && todayRecord.out_method === 'AUTO_GPS_OFF') {
               return (
@@ -5853,24 +5978,14 @@ export default function AttendanceModule({
             const pol = normalizeGpsDisciplinePolicy(gpsDisciplineState.policy);
             const autoEnabled = pol.auto_punch_out_enabled;
 
-            const elapsedSinceSync = gpsDisciplineSyncedAtRef.current > 0
-              ? Math.max(0, Math.floor((gpsTickNowMs - gpsDisciplineSyncedAtRef.current) / 1000))
-              : 0;
-            if (gpsDisciplineState.serverNowMs + elapsedSinceSync * 1000 > gpsDisciplineState.validUntil) return null;
-            const liveOffSeconds = (Number(gpsDisciplineState.effectiveOffSeconds) || 0) + elapsedSinceSync;
-            const liveOffMins = Math.floor(liveOffSeconds / 60);
-            const autoOutSecs = pol.auto_punch_out_minutes * 60;
-            const liveRemainingSecs = Math.max(0, autoOutSecs - liveOffSeconds);
-            const isFinal5m = autoEnabled && liveOffMins >= pol.alert_4_minutes;
-            const liveStageLabel = liveOffMins >= pol.alert_4_minutes
-              ? 'Alert 4/4 • Final warning'
-              : liveOffMins >= pol.alert_3_minutes || (gpsDisciplineState.offCount || 0) >= pol.max_off_count
-                ? 'Alert 3/4 • GPS warning'
-                : liveOffMins >= pol.alert_2_minutes
-                  ? 'Alert 2/4 • Second Warning'
-                  : liveOffMins >= pol.alert_1_minutes
-                    ? 'Alert 1/4 • First Warning'
-                    : 'GPS OFF Detected';
+            const liveRemainingSecs = gpsCountdownSeconds(gpsDisciplineState, gpsTickNowMs - gpsDisciplineSyncedAtRef.current);
+            if (liveRemainingSecs === null) return null;
+            const liveOffMins = gpsDisciplineState.effectiveOffMinutes;
+            const isFinal5m = autoEnabled && gpsDisciplineState.stage === 4;
+            const liveStageLabel = [
+              'GPS OFF Detected', 'Alert 1/4 • First Warning', 'Alert 2/4 • Second Warning',
+              'Alert 3/4 • GPS warning', 'Alert 4/4 • Final warning'
+            ][gpsDisciplineState.stage];
 
             return (
               <div
@@ -5898,7 +6013,7 @@ export default function AttendanceModule({
                       {!autoEnabled ? 'Location ON karein aur app ki permission check karein. Ye sirf reminder hai.'
                         : liveRemainingSecs === 0 ? 'Latest GPS status verify ho raha hai…'
                         : isFinal5m
-                        ? 'Turant phone ka GPS ON karein, warna timer 00:00 hote hi Auto Punch-Out ho jayega!'
+                        ? 'GPS ON karein. Limit confirm hone par Auto Punch-Out hoga.'
                         : `Auto Punch-Out se bachne ke liye ${pol.auto_punch_out_minutes} min poore hone se pehle GPS ON karein.`}
                     </div>
                   </div>
@@ -7323,7 +7438,7 @@ export default function AttendanceModule({
                         </th>
                         <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.gps}px` }}>
                           <div className="flex items-center justify-between pr-2">
-                            <span className="whitespace-nowrap leading-snug text-xs">GPS</span>
+                            <span className="whitespace-normal leading-snug text-xs">GPS / Tracking</span>
                           </div>
                           <ColumnResizer colKey="gps" isResizing={teamResizingCol === 'gps'} onResizeStart={handleTeamResizeStart} onReset={resetTeamColWidth} />
                         </th>
@@ -7392,6 +7507,20 @@ export default function AttendanceModule({
                                 const gs = r.gps_discipline_status;
                                 const offMins = Number(r.gps_off_minutes) || 0;
                                 const offCnt = Number(r.gps_off_count) || 0;
+                                const info = trackingSummary[r.id];
+                                if (info && gs !== 'EXEMPT' && gs !== 'DISABLED' && gs !== 'AUTO_PUNCHED_OUT') {
+                                  const review = info.review === 'PENDING';
+                                  return (
+                                    <div className="text-[11px] whitespace-normal flex flex-col gap-0.5">
+                                      <strong className={review || info.stage || offMins ? 'text-amber-600' : 'text-ink'}>
+                                        {review ? 'Review pending' : info.review || (info.gap == null ? (r.out_time ? 'Closed' : 'Unknown') : 'Gap ' + info.gap + 'm')}
+                                      </strong>
+                                      <span>GPS {trackingFlag(info.gps)} · {offMins}m ({offCnt}x)</span>
+                                      <span className="text-muted">{info.network || 'Net unknown'} · {trackingTime(info.lastFix)}</span>
+                                      {info.stage > 0 && <span>{info.stage === 5 ? 'Review' : 'Alert ' + info.stage + '/4'}</span>}
+                                    </div>
+                                  );
+                                }
                                 if (!gs || gs === 'OFFICE' || gs === 'DISABLED') {
                                   return <span className="text-muted text-xs">—</span>;
                                 }
@@ -7422,7 +7551,7 @@ export default function AttendanceModule({
                                 return (
                                   <div className="flex flex-col gap-0.5 items-start">
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25">
-                                      🟢 Verified
+                                      GPS OFF {offMins}m · Net unknown
                                     </span>
                                     {r.gps_has_offline && (
                                       <span className="text-[10px] text-muted">Net Offline</span>
@@ -7430,6 +7559,9 @@ export default function AttendanceModule({
                                   </div>
                                 );
                               })()}
+                              {r.in_time && r.id && r.tracking_policy === 'LIVE_TRACKING' &&
+                                <button type="button" className="block cursor-pointer text-accent text-[11px] font-semibold mt-1"
+                                  onClick={() => setTrackingRow(r)}>View history</button>}
                             </td>
                             <td className="py-3 px-4 text-xs text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.regularization}px` }} title={r.is_regularized ? 'Yes (HOD Approved)' : 'No'}>
                               {r.is_regularized ? 'Yes (HOD Approved)' : 'No'}
@@ -8739,6 +8871,19 @@ export default function AttendanceModule({
                 </div>
               </div>
 
+              <div className="flex flex-wrap gap-3 text-xs">
+                {Object.entries({ tracking_missing_enabled: 'Missing location & device alerts',
+                  local_alerts_enabled: 'Android offline reminders', device_check_enabled: 'Review device changes'
+                }).map(([key,label]) => (
+                  <label key={key} className="inline-flex items-center gap-1.5">
+                    <input type="checkbox" checked={gpsDisciplineSettings[key] === true}
+                      disabled={savingGpsDiscipline || gpsSettingsScope !== gpsScope}
+                      onChange={e => setGpsDisciplineSettings(prev => ({ ...prev, [key]: e.target.checked }))} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted">Missing updates use the same alert times. The final limit opens a review without deducting time.</p>
               {gpsDisciplineToast && (
                 <div className={`px-3 py-2 rounded-lg text-xs font-semibold border border-solid ${
                   gpsDisciplineToast.type === 'success'

@@ -8,12 +8,12 @@
 
 export const DEFAULT_ANDROID_RELEASE_POLICY = {
   platform: 'android',
-  latest_version_code: 1302,
-  latest_version_name: 'v13.2 (2.5.1824)',
+  latest_version_code: 1303,
+  latest_version_name: 'v13.3 (2.5.1953)',
   min_supported_version_code: 1301,
-  download_url: 'https://app.supujacreations.com/apps/spcworkspacev13.2.apk',
+  download_url: 'https://app.supujacreations.com/apps/spcworkspacev13.3.apk',
   release_notes:
-    'v13.2: Google FusedLocation + Passive tracking (Xiaomi/Doze fix), strict 45s freshness with real sample timestamps, Wi-Fi/Mobile Data + 0-4 signal bars, battery/charging/power-saver heartbeat, native getCurrentLocation, openExternalUrl, OEM Autostart & Notification settings bridges, safe Android 14/15 boot recovery, non-destructive SQLite upgrade, monochrome tracking icon, FCM token rotation sync, and release WebView hardening.'
+    'v13.3: Smart Attendance anti-cheating protection — monotonic elapsedRealtime GPS/Missing/Offline monitor, offline SQLite alert outbox & local notification fallback, per-record server ACK (ackVersion 1) preventing unconfirmed ping loss, strict hardware fix timestamp & mock GPS tracking, and safe reboot recovery.'
 };
 
 export const DEFAULT_WINDOWS_RELEASE_POLICY = {

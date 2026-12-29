@@ -667,6 +667,7 @@ public class FieldTrackerPlugin extends Plugin {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences(FieldTrackingService.PREFS_NAME, Context.MODE_PRIVATE);
         SharedPreferences.Editor ed = prefs.edit().putBoolean("enabled", false);
+        try { AttendanceAlertDbHelper.stop(ctx); } catch (Exception ignored) {}
         if (clearCredentials) {
             ed.remove("token").remove("userId").remove("branchCode");
         }

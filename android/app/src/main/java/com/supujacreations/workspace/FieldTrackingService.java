@@ -492,9 +492,8 @@ public class FieldTrackingService extends Service {
 
             // Use the real hardware sample time when valid (prevents stamping delayed fixes at current clock).
             long rawFixMs = location.getTime();
-            long sampleMs = (rawFixMs > 0L && rawFixMs <= now + 10000L && (now - rawFixMs <= 300000L))
-                ? rawFixMs
-                : now;
+            if (rawFixMs <= 0L || rawFixMs > now + 10000L || now - rawFixMs > 300000L) return;
+            long sampleMs = rawFixMs;
 
             float movedMeters = 0f;
             if (hasLastSaved) {
@@ -584,6 +583,9 @@ public class FieldTrackingService extends Service {
             obj.put("recorded_at", recordedAtIso);
 
             dbHelper.insertPing(obj.toString(), recordedMs, !onlineAtCapture);
+            try {
+                AttendanceAlertDbHelper.fix(this, userId, loc.getElapsedRealtimeNanos() / 1000000L, isMock);
+            } catch (Exception ignored) {}
             if (onlineAtCapture) {
                 scheduleFlush(0L);
             }
@@ -675,31 +677,30 @@ public class FieldTrackingService extends Service {
             String targetUrl = endpointUrl.replaceAll("/+$", "") + "/api/field-force/telemetry";
 
             while (isNetworkAvailable()) {
-                List<OfflinePingDbHelper.QueuedPing> batch = dbHelper.fetchBatch(40);
+                String owner = prefs.getString("userId", "");
+                if (!token.equals(prefs.getString("token", "")) || owner.isEmpty()) break;
+                List<OfflinePingDbHelper.QueuedPing> batch = dbHelper.fetchForUser(40, owner);
                 if (batch.isEmpty()) break;
 
                 JSONArray pingsArray = new JSONArray();
-                List<Long> idsToDelete = new ArrayList<>();
+                List<Long> submitted = new ArrayList<>();
                 long nowMs = System.currentTimeMillis();
 
                 for (OfflinePingDbHelper.QueuedPing item : batch) {
                     try {
                         JSONObject pingJson = new JSONObject(item.payloadJson);
+                        pingJson.put("queueId", item.id);
                         boolean delayed = item.isOfflineSynced || (nowMs - item.recordedAtMs > 30000L);
                         pingJson.put("is_offline_synced", delayed);
                         pingsArray.put(pingJson);
-                        idsToDelete.add(item.id);
-                    } catch (Exception parseErr) {
-                        idsToDelete.add(item.id);
-                    }
+                        submitted.add(item.id);
+                    } catch (Exception parseErr) { /* Leave unconfirmed records in SQLite. */ }
                 }
 
-                if (pingsArray.length() == 0) {
-                    dbHelper.deleteByIds(idsToDelete);
-                    continue;
-                }
+                if (pingsArray.length() == 0) break;
 
                 JSONObject requestBody = new JSONObject();
+                requestBody.put("ackVersion", 1);
                 requestBody.put("token", token);
                 requestBody.put("pings", pingsArray);
                 JSONObject deviceStatus = null;
@@ -735,11 +736,15 @@ public class FieldTrackingService extends Service {
                         }
                         JSONObject resp = new JSONObject(sb.toString());
                         if (includeStatus && resp.optBoolean("statusAccepted", false)) markStatusAccepted(deviceStatus);
-                        if (resp.optBoolean("success", true)) {
-                            dbHelper.deleteByIds(idsToDelete);
-                        } else {
-                            break;
+                        JSONArray accepted = resp.optJSONArray("acceptedIds");
+                        if (!resp.optBoolean("success", false) || accepted == null) break;
+                        List<Long> confirmed = new ArrayList<>();
+                        for (int i = 0; i < accepted.length(); i++) {
+                            long id = accepted.optLong(i, -1L);
+                            if (submitted.contains(id)) confirmed.add(id);
                         }
+                        if (confirmed.isEmpty()) break;
+                        dbHelper.deleteByIds(confirmed);
                     } else {
                         break;
                     }

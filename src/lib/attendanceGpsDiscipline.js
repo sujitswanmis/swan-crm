@@ -88,14 +88,8 @@ export async function evaluateDuty(db, row, policy, health, saveSample = false) 
     deviceHealth: health, nowMs: now });
   if (!stats.currentlyOff) return null;
   const evaluation = evaluateGpsDiscipline({ trackingPolicy: 'LIVE_TRACKING', email: row.email, policy, stats });
-  // Elapsed time after the last heartbeat may animate a countdown, never authorize a deduction.
-  const confirmedSeconds = stats.totalOffSeconds - Math.ceil((now - Date.parse(health.last_checked_at)) / 1000);
-  if (evaluation.shouldAutoPunchOut && confirmedSeconds < evaluation.autoOutSeconds) {
-    evaluation.shouldAutoPunchOut = false;
-    evaluation.statusCode = 'AWAITING_CONFIRMATION';
-    evaluation.stage = 4;
-  }
-  return { ...evaluation, serverNowMs: now, validUntil: Date.parse(health.last_checked_at) + GPS_CONFIRMATION_MS };
+  const confirmedAt = Date.parse(health.last_checked_at);
+  return { ...evaluation, serverNowMs: now, confirmedAt, validUntil: confirmedAt + GPS_CONFIRMATION_MS };
 }
 
 export function gpsRecipientIds(profiles, employee, stage) {

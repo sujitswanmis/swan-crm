@@ -7,6 +7,7 @@ import {
   evaluateGpsDiscipline,
   buildGpsDisciplineAlertCopy,
   autoOutMinutes, dutyWindows, nextDutySession,
+  gpsCountdownSeconds,
   formatCountdownMMSS
 } from '../src/utils/gpsDisciplinePolicy.js';
 
@@ -287,4 +288,38 @@ test('reminder-only messages and configurable countdown', () => {
   const copy = buildGpsDisciplineAlertCopy({ stage: 4, remainingSeconds: 223 });
   assert.match(copy.employee.title, /03:43/);
   assert.match(copy.manager.body, /03:43/);
+});
+
+test('alert thresholds use confirmed milliseconds even when the server clock is ahead', () => {
+  for (const [minute, stage] of [[3, 1], [10, 2], [15, 3], [25, 4], [30, 5]]) {
+    for (const delta of [-1, 0, 1]) {
+      const confirmedAt = msAfter(minute) + delta;
+      const stats = computeDutyGpsOffStats({
+        events: samples(0, minute - 1), inTimeMs: BASE_IN_MS, nowMs: confirmedAt + 60500,
+        deviceHealth: { ...offHealth(minute), last_checked_at: new Date(confirmedAt).toISOString() }
+      });
+      const result = evaluateGpsDiscipline({ trackingPolicy: 'LIVE_TRACKING', policy: enforced, stats });
+      assert.equal(result.stage, delta < 0 ? stage - 1 : stage);
+      assert.equal(result.shouldAutoPunchOut, minute === 30 && delta >= 0);
+      assert.equal(result.continuousOffSeconds, Math.floor((confirmedAt - BASE_IN_MS) / 1000));
+      assert.equal(result.effectiveOffMinutes, minute - Number(delta < 0));
+    }
+  }
+});
+
+test('fractional OFF intervals are added before rounding and an expired countdown cannot advance the stage', () => {
+  const events = [['GPS_OFF', 0], ['GPS_ON', 59500], ['GPS_OFF', 60000]]
+    .map(([event_type, offset]) => ({ event_type, recorded_at: BASE_IN_MS + offset }));
+  const confirmedAt = BASE_IN_MS + 120500;
+  const stats = computeDutyGpsOffStats({ events, inTimeMs: BASE_IN_MS, nowMs: confirmedAt + 60000,
+    deviceHealth: { ...offHealth(2), last_checked_at: confirmedAt } });
+  assert.equal(stats.totalOffSeconds, 120);
+  const state = { ...evaluateGpsDiscipline({ trackingPolicy: 'LIVE_TRACKING', policy: enforced, stats }),
+    confirmedAt, serverNowMs: confirmedAt + 60000, validUntil: confirmedAt + 100000 };
+  assert.equal(gpsCountdownSeconds(state), 27 * 60);
+  assert.equal(gpsCountdownSeconds(state, 40001), null);
+  assert.equal(state.stage, 0);
+  const final = { ...state, stage: 4, remainingSeconds: 60 };
+  assert.equal(gpsCountdownSeconds(final), 0);
+  assert.equal(final.shouldAutoPunchOut, false);
 });

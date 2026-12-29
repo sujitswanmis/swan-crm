@@ -74,14 +74,28 @@ export async function POST(request) {
       try { statusAccepted = (await reportFieldDeviceHeartbeat(token, body.deviceStatus))?.success === true; }
       catch { statusAccepted = false; }
     }
+    let integrity;
+    if (body.integrity) {
+      try {
+        const { syncIntegrity } = await import('@/lib/attendanceTrackingIntegrity');
+        integrity = await syncIntegrity(getAdminClient(), claims.uid, body.integrity);
+      }
+      catch (error) { console.warn('[tracking] Offline events pending', error?.message); }
+    }
     const rawPings = Array.isArray(body.pings) ? body.pings : [];
     if (rawPings.length === 0) {
-      return NextResponse.json({ success: true, count: 0, ...(statusAccepted !== undefined ? { statusAccepted } : {}) });
+      return NextResponse.json({ success: true, count: 0, integrity, ...(statusAccepted !== undefined ? { statusAccepted } : {}) });
     }
 
     // Verify whether the employee is currently on official duty (punched in today without punch-out)
-    const isOnDuty = await checkUserOnDuty(claims.uid);
+    const verified = body.ackVersion === 1;
+    const isOnDuty = !verified && await checkUserOnDuty(claims.uid);
     const nowMs = Date.now();
+    let windows = [];
+    if (verified) {
+      const { verifiedPingWindows } = await import('@/lib/attendanceTrackingIntegrity');
+      windows = await verifiedPingWindows(getAdminClient(), claims.uid, rawPings.slice(0,200), nowMs);
+    }
 
     // Bind every ping strictly to the authenticated token's userId and tenant metadata.
     // IMPORTANT: Buffered/offline pings (recorded earlier while tracking was active on duty, e.g. synced after Punch-Out
@@ -89,6 +103,11 @@ export async function POST(request) {
     const sanitizedPings = rawPings
       .slice(0, 200)
       .filter((p) => {
+        if (verified) {
+          const at = Date.parse(p?.recorded_at);
+          return p?.user_id === claims.uid && Number.isSafeInteger(p.queueId) &&
+            windows.some(w => at >= w.start && at <= w.end);
+        }
         if (isOnDuty) return true;
         const isBufferedOffline = Boolean(p?.is_offline_synced);
         const recMs = p?.recorded_at ? Date.parse(p.recorded_at) : NaN;
@@ -98,8 +117,8 @@ export async function POST(request) {
       .map((p) => ({
         ...p,
         user_id: claims.uid,
-        company: p?.company || claims.cmp || 'TNT00001',
-        branch_code: p?.branch_code ?? claims.br ?? null
+        company: body.ackVersion === 1 ? claims.cmp : p?.company || claims.cmp || 'TNT00001',
+        branch_code: body.ackVersion === 1 ? claims.br : p?.branch_code ?? claims.br ?? null
       }));
 
     if (sanitizedPings.length === 0) {
@@ -107,12 +126,21 @@ export async function POST(request) {
         success: true,
         count: 0,
         dutyStatus: 'OFF_DUTY',
+        ...(verified ? { acceptedIds: [] } : {}),
+        ...(integrity ? { integrity } : {}),
         message: 'Tracking inactive outside official punch-in duty hours',
         ...(statusAccepted !== undefined ? { statusAccepted } : {})
       });
     }
 
-    const result = await recordLocationPingBatch(sanitizedPings);
+    // A partial batch count cannot identify the persisted rows. Pre-filter new
+    // clients with the same coordinate/accuracy rules as recordLocationPingBatch.
+    const batch = body.ackVersion === 1 ? sanitizedPings.filter(p => {
+      const lat = Number(p.latitude), lng = Number(p.longitude);
+      return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (Math.abs(lat) >= 0.01 || Math.abs(lng) >= 0.01)
+        && Number(p.accuracy_meters ?? p.accuracy ?? 0) <= 300 && Number.isFinite(Date.parse(p.recorded_at));
+    }) : sanitizedPings;
+    const result = await recordLocationPingBatch(batch);
     if (!result?.success) {
       return NextResponse.json(
         { success: false, error: result?.error || 'Failed to persist telemetry batch' },
@@ -123,6 +151,8 @@ export async function POST(request) {
     return NextResponse.json({
       success: true,
       count: result.count || 0,
+      ...(body.ackVersion === 1 ? { acceptedIds: result.count === batch.length ? batch.map(p => p.queueId) : [] } : {}),
+      ...(integrity ? { integrity } : {}),
       ...(statusAccepted !== undefined ? { statusAccepted } : {}),
       skippedLowAccuracy: result.skippedLowAccuracy || 0
     });

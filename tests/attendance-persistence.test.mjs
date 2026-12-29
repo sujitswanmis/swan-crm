@@ -48,11 +48,11 @@ function loadCompiled(file, mocks, globals = {}) {
   return loaded.exports;
 }
 
-function gpsHarness(notifications = {}) {
+function gpsHarness(notifications = {}, clock = Date) {
   return loadCompiled('src/lib/attendanceGpsDiscipline.js', {
     'server-only': {}, '@/utils/attendanceUtils': attendanceUtils,
     '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy, '@/utils/fcmPushSender': notifications
-  });
+  }, { Date: clock });
 }
 
 function serverHarness(options = {}) {
@@ -549,4 +549,86 @@ test('late reads from a previous employee cannot overwrite the active employee',
   await h.flush();
   assert.ok(h.text.includes('(Not Started)'));
   assert.equal(h.button('Punch In').props.disabled, false);
+});
+
+// Invoke the actual server decision with both callers, a fixed clock and an
+// in-memory conditional update. No real database or notification transport.
+async function runDutyCheck(confirmedMinutes, ageMs, { recover = false, auto = true } = {}) {
+  const start = Date.parse('2026-10-26T05:30:00Z');
+  const iso = minute => new Date(start + minute * 60000).toISOString();
+  const now = start + confirmedMinutes * 60000 + ageMs;
+  class Clock extends Date {
+    static now() { return now; }
+    constructor(...args) { super(...(args.length ? args : [now])); }
+  }
+  const user = { user_id: 'employee', tenant_id: TENANT, email: EMAIL, is_approved: true, tracking_policy: 'LIVE_TRACKING' };
+  const row = sample({ user_id: user.user_id, updated_at: iso(-120) });
+  const phone = { user_id: user.user_id, tenant_id: TENANT, company: 'test', location_mode: 'all_the_time',
+    gps_provider_enabled: false, last_checked_at: iso(confirmedMinutes) };
+  const history = Array.from({ length: confirmedMinutes }, (_, i) => ({
+    recorded_at: iso(i), gps_enabled: false, location_mode: 'all_the_time'
+  }));
+  const writes = [], pushes = [];
+  const server = gpsHarness({
+    claimNotificationEventKey: async () => true, finalizeNotificationEventLog: async () => {},
+    sendFcmPushToUsers: async (ids, message) => { pushes.push(message.data.stage); return { sent: ids.length }; }
+  }, Clock);
+  let reads = 0;
+  const db = { from(table) {
+    let update;
+    const filters = [];
+    return {
+      select() { return this; }, order() { return this; }, limit() { return this; },
+      range() { return this; }, in() { return this; }, gte() { return this; },
+      eq(key, value) { filters.push([key, value]); return this; },
+      is(key, value) { filters.push([key, value]); return this; },
+      update(payload) { update = payload; return this; }, maybeSingle() { return this; },
+      upsert() { return Promise.resolve({ error: null }); },
+      then(resolve) {
+        if (table === 'attendance_gps_policies') return resolve({ data: [{ branch_name: '', policy: { enabled: true, auto_punch_out_enabled: auto } }] });
+        if (table === 'employee_device_health') return resolve({ data: [{ ...phone, gps_provider_enabled: recover && ++reads > 1 }] });
+        if (table === 'employee_telemetry_events') return resolve({ data: [] });
+        if (table === 'attendance_gps_samples') return resolve({ data: history });
+        assert.equal(table, 'attendance_records');
+        const current = { ...row, ...writes.at(-1) };
+        const matches = filters.every(([key, value]) => current[key] === value);
+        if (!update) return resolve({ data: matches ? [current] : [] });
+        if (matches) writes.push(update);
+        return resolve({ data: matches ? { ...row, ...update } : null });
+      }
+    };
+  } };
+  const run = cron => server.enforceGps(db, row, user, {}, { cron, profiles: [] });
+  const [result] = await Promise.all([run(true), run(false)]);
+  return { writes, pushes, result };
+}
+
+test('GPS alert waits for a confirmed third minute and is cancelled on recovery', async () => {
+  const early = await runDutyCheck(2, 60000);
+  assert.equal(early.result.view.stage, 0);
+  assert.deepEqual(early.pushes, []);
+  assert.deepEqual((await runDutyCheck(3, 500)).pushes, ['1']);
+  assert.deepEqual((await runDutyCheck(25, 500, { recover: true })).pushes, []);
+});
+
+test('GPS timer and cron close once on exactly 30 confirmed minutes, including subsecond request delay', async () => {
+  const pending = await runDutyCheck(29, 60000);
+  assert.equal(pending.writes.length, 0);
+  assert.equal(pending.result.view.stage, 4);
+  const due = await runDutyCheck(30, 500);
+  assert.equal(due.writes.length, 1);
+  assert.equal(due.writes[0].out_method, 'AUTO_GPS_OFF');
+  assert.equal(due.writes[0].gps_duty_sessions.deducted, 30);
+  assert.deepEqual(due.pushes, ['5']);
+  assert.equal((await runDutyCheck(30, 500, { auto: false })).writes.length, 0);
+});
+
+test('31 confirmed minutes plus one unconfirmed minute deducts only 31, stale samples never close duty', async () => {
+  const due = await runDutyCheck(31, 60000);
+  assert.equal(due.writes.length, 1);
+  assert.equal(due.writes[0].gps_duty_sessions.deducted, 31);
+  assert.equal(due.writes[0].total_working_minutes, 120 + 32 - 31);
+  const stale = await runDutyCheck(31, 100001);
+  assert.deepEqual(stale.writes, []);
+  assert.deepEqual(stale.pushes, []);
 });

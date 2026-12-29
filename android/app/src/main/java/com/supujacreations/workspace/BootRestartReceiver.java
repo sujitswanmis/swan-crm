@@ -36,6 +36,10 @@ public class BootRestartReceiver extends BroadcastReceiver {
             SharedPreferences prefs = context.getSharedPreferences(FieldTrackingService.PREFS_NAME, Context.MODE_PRIVATE);
             boolean enabled = prefs.getBoolean("enabled", false);
             String userId = prefs.getString("userId", "");
+            if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) && enabled && userId != null) {
+                context.getSharedPreferences("attendance_alerts", Context.MODE_PRIVATE).edit()
+                    .remove("policy").remove("fix:" + userId).putBoolean("boot:" + userId, true).apply();
+            }
             if (!enabled || userId == null || userId.trim().isEmpty()) {
                 return;
             }

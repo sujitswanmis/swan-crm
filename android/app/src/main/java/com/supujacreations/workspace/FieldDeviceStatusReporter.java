@@ -54,6 +54,8 @@ public final class FieldDeviceStatusReporter {
     private long lastSentMs;
     private String lastSignature = "";
     private String lastScope = "";
+    private AttendanceAlertDbHelper alerts;
+    private long lastIntegrityRequest;
 
     public static synchronized FieldDeviceStatusReporter get(Context context) {
         if (instance == null) instance = new FieldDeviceStatusReporter(context.getApplicationContext());
@@ -369,11 +371,19 @@ public final class FieldDeviceStatusReporter {
     private void sendStatus(boolean force) {
         HttpURLConnection connection = null;
         try {
-            if (!configured() || !networkAvailable()) return;
+            if (!configured()) return;
             String requestScope = scope();
             JSONObject status = snapshot();
-            if (!force && !statusDue(status)) return;
             SharedPreferences prefs = preferences();
+            String owner = prefs.getString("userId", "");
+            JSONObject integrity = null;
+            try {
+                if (alerts == null) alerts = new AttendanceAlertDbHelper(context);
+                integrity = alerts.collect(owner, status);
+            } catch (Exception ignored) { /* Attendance must never interrupt health reporting. */ }
+            if (!networkAvailable()) return;
+            long elapsed = android.os.SystemClock.elapsedRealtime();
+            if (!force && !statusDue(status) && elapsed - lastIntegrityRequest < HEARTBEAT_MS) return;
             String token = prefs.getString("token", "");
             String endpoint = prefs.getString("endpointUrl", "");
             // stopTracking/account changes must not schedule new diagnostic uploads for the old identity.
@@ -382,6 +392,7 @@ public final class FieldDeviceStatusReporter {
             body.put("token", token);
             body.put("pings", new JSONArray());
             body.put("deviceStatus", status);
+            if (integrity != null) body.put("integrity", integrity);
             connection = (HttpURLConnection) new URL(endpoint.replaceAll("/+$", "") + "/api/field-force/telemetry").openConnection();
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(10000);
@@ -399,7 +410,14 @@ public final class FieldDeviceStatusReporter {
                     String line;
                     while ((line = reader.readLine()) != null) response.append(line);
                 }
-                if (new JSONObject(response.toString()).optBoolean("statusAccepted", false) && requestScope.equals(scope())) markAccepted(status);
+                JSONObject result = new JSONObject(response.toString());
+                if (configured() && requestScope.equals(scope())) {
+                    if (result.optBoolean("statusAccepted", false)) markAccepted(status);
+                    if (alerts != null && result.has("integrity")) {
+                        alerts.accept(owner, result.optJSONObject("integrity"));
+                        lastIntegrityRequest = elapsed;
+                    }
+                }
             }
         } catch (Exception ignored) { /* Retry current state on resume, the next tick or a scheduled job. */ }
         finally { if (connection != null) connection.disconnect(); }

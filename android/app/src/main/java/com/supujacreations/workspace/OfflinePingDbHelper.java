@@ -13,7 +13,6 @@ public class OfflinePingDbHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "spc_field_tracking.db";
     private static final int DB_VERSION = 1;
     private static final String TABLE_PINGS = "offline_pings";
-    private static final int MAX_CACHED_PINGS = 10000;
 
     public static class QueuedPing {
         public final long id;
@@ -66,15 +65,30 @@ public class OfflinePingDbHelper extends SQLiteOpenHelper {
         values.put("is_offline_synced", isOfflineSynced ? 1 : 0);
         db.insert(TABLE_PINGS, null, values);
 
-        // Keep SQLite vault bounded on long multi-day offline runs
-        try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + TABLE_PINGS, null)) {
-            if (c.moveToFirst() && c.getLong(0) > MAX_CACHED_PINGS) {
-                db.execSQL(
-                    "DELETE FROM " + TABLE_PINGS + " WHERE id IN (" +
-                    "SELECT id FROM " + TABLE_PINGS + " ORDER BY id ASC LIMIT " + (c.getLong(0) - MAX_CACHED_PINGS) + ")"
-                );
+        // Retain pending rows until the server confirms their individual IDs.
+    }
+
+    private String cursorOwner;
+    private long afterId;
+
+    public synchronized List<QueuedPing> fetchForUser(int limit, String owner) {
+        List<QueuedPing> result = new ArrayList<>();
+        if (!owner.equals(cursorOwner)) afterId = 0;
+        cursorOwner = owner;
+        try (Cursor c = getReadableDatabase().rawQuery(
+            "SELECT id,payload_json,recorded_at_ms,is_offline_synced FROM " + TABLE_PINGS +
+            " WHERE id > ? ORDER BY id", new String[]{Long.toString(afterId)})) {
+            while (result.size() < limit && c.moveToNext()) {
+                try {
+                    org.json.JSONObject payload = new org.json.JSONObject(c.getString(1));
+                    if (!owner.equals(payload.optString("user_id")) || payload.optDouble("accuracy_meters", 0) > 300) continue;
+                    result.add(new QueuedPing(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3) == 1));
+                } catch (org.json.JSONException ignored) {}
             }
-        } catch (Exception ignored) {}
+        }
+        // Retain unacknowledged rows, but let newer valid fixes pass on the next tick.
+        afterId = result.size() == limit ? result.get(result.size() - 1).id : 0;
+        return result;
     }
 
     public synchronized List<QueuedPing> fetchBatch(int limit) {
