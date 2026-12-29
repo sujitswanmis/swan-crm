@@ -17,6 +17,20 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const isUuid = (v) => Boolean(v && UUID_REGEX.test(String(v).trim()));
 const scopeKey = (value) => String(value || '').trim().toLowerCase();
 
+const NON_ACTIVE_STATUSES = new Set([
+  'inactive', 'in_active', 'resigned', 'terminated', 'trash', 'draft', 'deleted', 'hold', 'suspended'
+]);
+function isActiveManagedEmployee(u) {
+  if (!u?.user_id || !isUuid(u.user_id)) return false;
+  if (u.is_approved !== true) return false;
+  if (scopeKey(u.role) === 'customer') return false;
+  const empSt = scopeKey(u.emp_status || u.module_access?.emp_status || u.status || 'active');
+  if (NON_ACTIVE_STATUSES.has(empSt)) return false;
+  if (u.status && NON_ACTIVE_STATUSES.has(scopeKey(u.status))) return false;
+  if (u.module_access?.is_trash === true || u.module_access?.deleted === true) return false;
+  return true;
+}
+
 const EXTENDED_LOC_COLS =
   'user_id, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_mock_gps, is_offline_synced, recorded_at, network_type, signal_bars, signal_dbm, location_provider';
 const LEGACY_LOC_COLS =
@@ -186,7 +200,7 @@ export async function getFieldComplianceReport({
     ] = await Promise.all([
       admin
         .from('user_roles')
-        .select('user_id, tenant_id, emp_name, emp_code, emp_mobile, email, role, company, company_name, branch_code, branch_name, module_access, tracking_policy')
+        .select('user_id, tenant_id, emp_name, emp_code, emp_mobile, email, role, company, company_name, branch_code, branch_name, module_access, tracking_policy, is_approved, emp_status, status')
         .limit(1000),
       admin
         .from('attendance_records')
@@ -247,7 +261,7 @@ export async function getFieldComplianceReport({
     const eventsTableMissing = Boolean(eventsRes?.error && isMissingColumnOrTable(eventsRes.error));
     const allUsers = Array.isArray(usersRes?.data) ? usersRes.data : [];
     const allowedUsers = allUsers.filter((u) => {
-      if (!u?.user_id || !isUuid(u.user_id)) return false;
+      if (!isActiveManagedEmployee(u)) return false;
       if (!scopeAll) {
         if (tenantId && u.tenant_id) {
           if (scopeKey(u.tenant_id) !== tenantId) return false;
@@ -304,8 +318,7 @@ export async function getFieldComplianceReport({
           isLive ||
           pingsByUser.has(u.user_id) ||
           subsByUser.has(u.user_id) ||
-          tasksByUser.has(u.user_id) ||
-          healthByUser.has(u.user_id)
+          tasksByUser.has(u.user_id)
         );
       })
       .map((u) => u.user_id);
@@ -337,23 +350,35 @@ export async function getFieldComplianceReport({
         if (a.out_time && (!lastPunchOut || Date.parse(a.out_time) > Date.parse(lastPunchOut))) lastPunchOut = a.out_time;
       }
 
-      // Clean pings (remove gross outliers) for honest road km & speeds
+      // Clean pings (on-duty, non-mock, strict trackedOnly outlier/drift removal) for honest road km & speeds
       const validPings = rawPings.filter((p) => {
+        if (p.is_mock_gps) return false;
         const lat = Number(p.latitude);
         const lng = Number(p.longitude);
         const acc = p.accuracy_meters == null ? 0 : Number(p.accuracy_meters);
-        return Number.isFinite(lat) && Number.isFinite(lng) && acc <= 300;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
+        if (Math.abs(lat) <= 0.01 && Math.abs(lng) <= 0.01) return false;
+        if (acc > 300) return false;
+        if (dutyWindows.length > 0) {
+          const t = Date.parse(p.recorded_at);
+          if (!Number.isFinite(t) || !dutyWindows.some((w) => t >= w.start && t <= w.end)) return false;
+        }
+        return true;
       });
-      const normalizedForCleaner = validPings.map((p) => ({
+      const crispPings = validPings.filter((p) => p.accuracy_meters == null || Number(p.accuracy_meters) <= 100);
+      const sourcePings = crispPings.length > 0 ? crispPings : validPings;
+      const normalizedForCleaner = sourcePings.map((p) => ({
         ...p,
         lat: Number(p.latitude),
         lng: Number(p.longitude),
         time: p.recorded_at,
         speed: p.speed_kmh != null ? Number(p.speed_kmh) : 0,
+        accuracy_meters: p.accuracy_meters != null ? Number(p.accuracy_meters) : null,
+        location_provider: p.location_provider,
         isOffline: Boolean(p.is_offline_synced)
       }));
       const cleanedPings = normalizedForCleaner.length >= 3
-        ? stripNoisyGpsOutliers(normalizedForCleaner)
+        ? stripNoisyGpsOutliers(normalizedForCleaner, { rejectUnsupportedDetours: true, trackedOnly: true })
         : normalizedForCleaner;
 
       // Travel metrics, speed, moving/stationary, idle before/after movement, stops
@@ -402,6 +427,7 @@ export async function getFieldComplianceReport({
 
       for (let i = 0; i < cleanedPings.length; i++) {
         const p = cleanedPings[i];
+        if (p.suspectJump) continue;
         const t = Date.parse(p.recorded_at);
         const spd = Number(p.speed_kmh || 0);
         if (spd > topSpeedKmh) topSpeedKmh = spd;
@@ -414,11 +440,21 @@ export async function getFieldComplianceReport({
         }
         if (i > 0) {
           const prev = cleanedPings[i - 1];
+          if (prev.suspectJump) {
+            if (curStop) {
+              if (curStop.end - curStop.start >= 20 * 60000) stopsRaw.push(curStop);
+              curStop = null;
+            }
+            continue;
+          }
           const pt = Date.parse(prev.recorded_at);
           const dtMs = t - pt;
           const dist = haversineMeters(Number(prev.latitude), Number(prev.longitude), Number(p.latitude), Number(p.longitude));
-          if (dtMs > 0 && dtMs <= 10 * 60000) {
-            if (dist >= 15 && dist <= 5000) {
+          const isBlindGap = dtMs <= 0 || dtMs > 8 * 60000 || dist > 1000 || (dist >= 30 && dtMs > 5 * 60000);
+          if (!isBlindGap) {
+            const segSpeedKmh = (dist / (dtMs / 1000)) * 3.6;
+            const isStationary = dist < 28 && Math.max(Number(p.speed || 0), Number(prev.speed || 0)) < 3;
+            if (!isStationary && segSpeedKmh <= 130) {
               distanceMeters += dist;
               movingMins += dtMs / 60000;
               if (dist >= 40) {

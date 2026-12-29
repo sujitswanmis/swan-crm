@@ -1158,6 +1158,20 @@ async function resolveCanonicalBranchInfo(empRow = {}, companyHint = '', branche
   };
 }
 
+const NON_ACTIVE_EMP_STATUSES = new Set([
+  'inactive', 'in_active', 'resigned', 'terminated', 'trash', 'draft', 'deleted', 'hold', 'suspended'
+]);
+function isActiveFieldEmployee(u) {
+  if (!u) return false;
+  if (u.is_approved !== true) return false;
+  if (String(u.role || '').trim().toLowerCase() === 'customer') return false;
+  const empSt = String(u.emp_status || u.module_access?.emp_status || u.status || 'active').trim().toLowerCase();
+  if (NON_ACTIVE_EMP_STATUSES.has(empSt)) return false;
+  if (u.status && NON_ACTIVE_EMP_STATUSES.has(String(u.status).trim().toLowerCase())) return false;
+  if (u.module_access?.is_trash === true || u.module_access?.deleted === true) return false;
+  return true;
+}
+
 /**
  * All-India Radar & State Clustering Data (Aapke Screenshot 2 Jaisa)
  */
@@ -1193,7 +1207,7 @@ export async function getNationwideRadarData(company = 'TNT00001', branchCode = 
     // Fetch tenant's users so unit sub-companies (e.g. NSMLR under New Swan Group) & attendance match accurately
     let tenantUsersQuery = supabase
       .from('user_roles')
-      .select('id, user_id, emp_name, email, emp_mobile, emp_code, role, company, company_name, branch_code, branch_name, work_location_name, tenant_id, module_access');
+      .select('id, user_id, emp_name, email, emp_mobile, emp_code, role, company, company_name, branch_code, branch_name, work_location_name, tenant_id, module_access, is_approved, emp_status, status');
 
     const { data: allRoleRows } = await tenantUsersQuery;
     const tenantUserIds = new Set();
@@ -1211,7 +1225,7 @@ export async function getNationwideRadarData(company = 'TNT00001', branchCode = 
     };
 
     for (const u of allRoleRows || []) {
-      if (!belongsToResolvedTenant(u)) continue;
+      if (!belongsToResolvedTenant(u) || !isActiveFieldEmployee(u)) continue;
       if (u.id) {
         tenantUserIds.add(u.id);
         userDetailsMap.set(u.id, u);
@@ -1256,11 +1270,9 @@ export async function getNationwideRadarData(company = 'TNT00001', branchCode = 
       return [];
     }
 
-    // Scope pings to the active tenant without dropping branch sub-units like NSMLR/NSTLP or branch_code=null rows
+    // Scope pings strictly to active, approved employees in the selected tenant(s)
     const scopedPings = (rawPings || []).filter((p) => {
-      if (isAllCompanies) return true;
-      const pCmp = String(p.company || '').toLowerCase().trim();
-      return tenantUserIds.has(p.user_id) || (pCmp && aliasSet.has(pCmp));
+      return Boolean(p?.user_id && tenantUserIds.has(p.user_id));
     });
 
     // Keep latest accurate (<=300m or null) ping per user; fallback to any ping only if none accurate
@@ -1280,7 +1292,7 @@ export async function getNationwideRadarData(company = 'TNT00001', branchCode = 
 
     (activeAttendance || []).forEach((att) => {
       const uId = att.user_id;
-      if (!isAllCompanies && !tenantUserIds.has(uId) && matchInfo.tenantId && att.tenant_id !== matchInfo.tenantId) {
+      if (!uId || !tenantUserIds.has(uId)) {
         return;
       }
       if (uId && !userMap.has(uId) && att.in_location) {
@@ -1397,7 +1409,7 @@ export async function getDailyConveyanceVouchers(company = 'TNT00001', branchCod
     if (userIds.length > 0) {
       const { data: users } = await supabase
         .from('user_roles')
-        .select('id, user_id, emp_name, email, emp_mobile, role, company, branch_code, branch_name, vehicle_type, conveyance_rate_per_km')
+        .select('id, user_id, emp_name, email, emp_mobile, role, company, branch_code, branch_name, vehicle_type, conveyance_rate_per_km, is_approved, emp_status, status, module_access')
         .or(`id.in.(${userIds.join(',')}),user_id.in.(${userIds.join(',')})`);
       (users || []).forEach(u => {
         if (u.id) userDetailsMap.set(u.id, u);
@@ -1405,7 +1417,9 @@ export async function getDailyConveyanceVouchers(company = 'TNT00001', branchCod
       });
     }
 
-    let mapped = summaries.map(s => {
+    let mapped = summaries
+      .filter((s) => isActiveFieldEmployee(userDetailsMap.get(s.user_id)))
+      .map(s => {
       const u = userDetailsMap.get(s.user_id) || {};
       const resolvedVehicle = s.vehicle_type || u.vehicle_type || 'BIKE';
       return {
