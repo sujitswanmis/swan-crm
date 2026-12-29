@@ -857,6 +857,18 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
         </div>
       </header>
 
+      <div className={styles.execBanner}>
+        <div className={styles.execBannerMeta}>
+          <strong>{report.title}</strong>
+          <span>{report.description}</span>
+        </div>
+        <div className={styles.execBannerPills}>
+          <span>{viewingLabel}</span>
+          {current?.success && current.branchLabel && <span>{current.branchLabel}</span>}
+          {displayRange && <span>{displayRange}</span>}
+        </div>
+      </div>
+
       {!current ? (
         isTimedOut ? (
           <div className={styles.status + ' ' + styles.statusRow} role="alert">

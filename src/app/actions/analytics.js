@@ -1176,16 +1176,23 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
         }),
 
         safeTask('callCenter', async () => {
+          const { data: roleRows } = await supabase
+            .from('user_roles')
+            .select('user_id')
+            .eq('tenant_id', effectiveTenantId)
+            .limit(2000);
+          const tenantUserIds = (roleRows || []).map(r => r.user_id).filter(Boolean);
+          if (!tenantUserIds.length) return;
           const { data: agents } = await supabase
             .from('call_agents')
             .select('id')
-            .eq('tenant_id', effectiveTenantId)
-            .limit(500);
+            .in('user_id', tenantUserIds)
+            .limit(1000);
           const agentIds = (agents || []).map(a => a.id).filter(Boolean);
           if (!agentIds.length) return;
           let cQ = supabase
             .from('call_sessions')
-            .select('id, status, duration, created_at')
+            .select('id, status, talk_duration_sec, created_at')
             .in('agent_id', agentIds);
           if (rangeStartIso) cQ = cQ.gte('created_at', rangeStartIso);
           if (rangeEndIso) cQ = cQ.lte('created_at', rangeEndIso);
@@ -1195,7 +1202,7 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
           for (const s of (data || [])) {
             totalCalls++;
             const st = String(s.status || '').toLowerCase();
-            const dur = Number(s.duration) || 0;
+            const dur = Number(s.talk_duration_sec) || 0;
             totalSec += dur;
             if (dur > 0 || ['completed', 'answered', 'in-progress', 'connected'].some(k => st.includes(k))) {
               answered++;

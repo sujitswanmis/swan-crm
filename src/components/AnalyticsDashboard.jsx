@@ -2559,7 +2559,7 @@ export default function AnalyticsDashboard({
               <span>Live cross-module overview</span>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 lux-stagger">
-              <button type="button" onClick={() => onNavigateTab?.('callcenter')} className="an-exec-module-card" style={{ '--mod-accent': '#0284c7' }}>
+              <button type="button" onClick={() => onSubTabChange?.('call-center-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#0284c7' }}>
                 <div className="flex justify-between items-center w-full">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
                     <Headphones size={13} className="text-[var(--an-report-info)]" /> Call Center
@@ -2576,7 +2576,7 @@ export default function AnalyticsDashboard({
                 </div>
               </button>
 
-              <button type="button" onClick={() => onNavigateTab?.('field_force')} className="an-exec-module-card" style={{ '--mod-accent': '#0d9488' }}>
+              <button type="button" onClick={() => onSubTabChange?.('field-force-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#0d9488' }}>
                 <div className="flex justify-between items-center w-full">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
                     <Navigation size={13} className="text-[var(--an-report-success)]" /> Field Force
@@ -2592,7 +2592,7 @@ export default function AnalyticsDashboard({
                 </div>
               </button>
 
-              <button type="button" onClick={() => onNavigateTab?.('task_planner')} className="an-exec-module-card" style={{ '--mod-accent': '#7c3aed' }}>
+              <button type="button" onClick={() => onSubTabChange?.('task-planner-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#7c3aed' }}>
                 <div className="flex justify-between items-center w-full">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
                     <CalendarCheck size={13} className="text-[var(--an-report-violet)]" /> Task Planner
@@ -2608,7 +2608,7 @@ export default function AnalyticsDashboard({
                 </div>
               </button>
 
-              <button type="button" onClick={() => onNavigateTab?.('finance_gst')} className="an-exec-module-card" style={{ '--mod-accent': '#16a34a' }}>
+              <button type="button" onClick={() => onSubTabChange?.('finance-gst-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#16a34a' }}>
                 <div className="flex justify-between items-center w-full">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
                     <IndianRupee size={13} className="text-[var(--an-report-success)]" /> Finance &amp; GST
@@ -2624,7 +2624,7 @@ export default function AnalyticsDashboard({
                 </div>
               </button>
 
-              <button type="button" onClick={() => onNavigateTab?.('compliance_assets')} className="an-exec-module-card max-md:col-span-2" style={{ '--mod-accent': complianceAlerts > 0 ? '#d97706' : '#6366f1' }}>
+              <button type="button" onClick={() => onSubTabChange?.('compliance-assets-analytics')} className="an-exec-module-card max-md:col-span-2" style={{ '--mod-accent': complianceAlerts > 0 ? '#d97706' : '#6366f1' }}>
                 <div className="flex justify-between items-center w-full">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
                     <ShieldCheck size={13} className={complianceAlerts > 0 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-info)]'} /> Compliance &amp; Assets
@@ -2639,6 +2639,27 @@ export default function AnalyticsDashboard({
                   <span>{moduleSums.complianceAssets.totalAssets} Assets</span>
                 </div>
               </button>
+            </div>
+
+            {/* Quick-Jump Row for Additional Module Analytics Sub-Pages (20/20 Complete Coverage) */}
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)]">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--an-report-muted)] mr-1">More Reports</span>
+              {[
+                { id: 'ai-voice-analytics', label: 'AI Voice Call Center' },
+                { id: 'sales-targets-analytics', label: 'Sales Targets & Locations' },
+                { id: 'payroll-analytics', label: 'Payroll & Salary' },
+                { id: 'messaging-analytics', label: 'WhatsApp & Email Campaigns' },
+              ].map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSubTabChange?.(item.id)}
+                  className="an-exec-stage-chip"
+                >
+                  <span>{item.label}</span>
+                  <ArrowRight size={11} className="text-[var(--an-report-accent)]" />
+                </button>
+              ))}
             </div>
 
             {/* BAND 6: VISUAL REPORT (2:1 Interactive Stage Funnel + Employee Activity Leaderboard) */}
@@ -2812,6 +2833,55 @@ export default function AnalyticsDashboard({
               </div>
             </div>
           </div>
+
+          {/* Score Distribution Summary Hero Strip */}
+          {(() => {
+            const activeReps = filteredScorecard.filter(s => s.hasActiveWork);
+            const avgScore = activeReps.length > 0 ? Math.round(activeReps.reduce((a, b) => a + (b.totalScore || 0), 0) / activeReps.length) : 0;
+            const stars = filteredScorecard.filter(s => s.totalScore >= 80 && s.hasActiveWork).length;
+            const onTrack = filteredScorecard.filter(s => s.totalScore >= 60 && s.totalScore < 80 && s.hasActiveWork).length;
+            const needsAttn = filteredScorecard.filter(s => s.totalScore < 60 && s.hasActiveWork).length;
+            const ringR = 24;
+            const ringC = 2 * Math.PI * ringR;
+            const avgColor = avgScore >= 75 ? '#10b981' : avgScore >= 50 ? '#f59e0b' : '#ef4444';
+            return (
+              <div className="an-exec-hero">
+                <div className="an-exec-health-card">
+                  <div className="relative w-14 h-14 shrink-0 grid place-items-center">
+                    <svg className="w-14 h-14 -rotate-90" viewBox="0 0 60 60">
+                      <circle fill="none" stroke="var(--spc-view-border)" strokeWidth="6" cx="30" cy="30" r={ringR} />
+                      <circle fill="none" stroke={avgColor} strokeWidth="6" strokeLinecap="round" cx="30" cy="30" r={ringR} strokeDasharray={ringC} strokeDashoffset={ringC * (1 - avgScore / 100)} />
+                    </svg>
+                    <span className="absolute inset-0 grid place-items-center text-sm font-extrabold tabular-nums text-[var(--spc-view-text)]">{avgScore}%</span>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Team Avg Score</div>
+                    <div className="text-xs font-semibold text-[var(--spc-view-text)] mt-0.5">{activeReps.length} active of {filteredScorecard.length}</div>
+                  </div>
+                </div>
+                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-emerald-500">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Star Performers</span>
+                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-success)] leading-none">{stars}</div>
+                  <span className="text-[11px] text-[var(--an-report-muted)]">Score ≥ 80%</span>
+                </div>
+                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-blue-500">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">On Track</span>
+                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-info)] leading-none">{onTrack}</div>
+                  <span className="text-[11px] text-[var(--an-report-muted)]">Score 60% – 79%</span>
+                </div>
+                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-amber-500">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Needs Attention</span>
+                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-warning)] leading-none">{needsAttn}</div>
+                  <span className="text-[11px] text-[var(--an-report-muted)]">Active &lt; 60%</span>
+                </div>
+                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-slate-400">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Inactive / Pending</span>
+                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-muted)] leading-none">{Math.max(0, filteredScorecard.length - activeReps.length)}</div>
+                  <span className="text-[11px] text-[var(--an-report-muted)]">No logs in period</span>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Top 3 Podium Highlights (Strictly Verified Active Performers) */}
           {activePodiumWinners.length > 0 ? (
@@ -3102,6 +3172,39 @@ export default function AnalyticsDashboard({
             </div>
           </div>
 
+          {/* Completion & Priority Visual Split Bar */}
+          {(() => {
+            const hi = delegation.priorityBreakdown?.high || 0;
+            const med = delegation.priorityBreakdown?.medium || 0;
+            const lo = delegation.priorityBreakdown?.low || 0;
+            const pSum = Math.max(1, hi + med + lo);
+            const donePct = delegation.total > 0 ? Math.round((delegation.completed / delegation.total) * 100) : 0;
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col gap-2">
+                  <div className="flex justify-between items-center text-xs">
+                    <strong className="text-[var(--spc-view-text)] flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[var(--an-report-success)]" /> Completion Progress</strong>
+                    <span className="font-extrabold tabular-nums text-[var(--an-report-success)]">{donePct}%</span>
+                  </div>
+                  <div className="an-exec-seg-bar"><span style={{ width: `${donePct}%`, backgroundColor: '#10b981' }} /></div>
+                  <div className="text-[11px] text-[var(--an-report-muted)]">{delegation.completed} of {delegation.total} tasks completed</div>
+                </div>
+                <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col gap-2">
+                  <div className="flex justify-between items-center text-xs">
+                    <strong className="text-[var(--spc-view-text)] flex items-center gap-1.5"><Flame size={14} className="text-[var(--an-report-danger)]" /> Priority Mix</strong>
+                    <span className="text-[var(--an-report-muted)] tabular-nums">{hi} High · {med} Med · {lo} Low</span>
+                  </div>
+                  <div className="an-exec-seg-bar">
+                    <span style={{ width: `${(hi / pSum) * 100}%`, backgroundColor: '#ef4444' }} />
+                    <span style={{ width: `${(med / pSum) * 100}%`, backgroundColor: '#f59e0b' }} />
+                    <span style={{ width: `${(lo / pSum) * 100}%`, backgroundColor: '#10b981' }} />
+                  </div>
+                  <div className="text-[11px] text-[var(--an-report-muted)]">High = P1–P3 · Medium = P4 · Low = P5</div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Task List Table */}
           <div className="card an-card-hover p-0 overflow-hidden rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
             <div className="px-4.5 py-3 border-b border-[var(--border-light)] bg-[var(--th-bg)] flex justify-between items-center flex-wrap gap-2">
@@ -3217,6 +3320,37 @@ export default function AnalyticsDashboard({
                 {checklistAggregates.completedLate}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">Past deadline cutoff</div>
+            </div>
+          </div>
+
+          {/* Compliance Progress Visual Strip */}
+          <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="relative w-14 h-14 shrink-0 grid place-items-center">
+              <svg className="w-14 h-14 -rotate-90" viewBox="0 0 60 60">
+                <circle fill="none" stroke="var(--spc-view-border)" strokeWidth="6" cx="30" cy="30" r={24} />
+                <circle
+                  fill="none"
+                  stroke={checklistAggregates.compliance >= 75 ? '#10b981' : checklistAggregates.compliance >= 40 ? '#f59e0b' : '#ef4444'}
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  cx="30"
+                  cy="30"
+                  r={24}
+                  strokeDasharray={2 * Math.PI * 24}
+                  strokeDashoffset={(2 * Math.PI * 24) * (1 - checklistAggregates.compliance / 100)}
+                />
+              </svg>
+              <span className="absolute inset-0 grid place-items-center text-xs font-extrabold tabular-nums text-[var(--spc-view-text)]">{checklistAggregates.compliance}%</span>
+            </div>
+            <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+              <div className="flex justify-between items-center text-xs flex-wrap gap-1">
+                <strong className="text-[var(--spc-view-text)]">Overall Checklist Compliance</strong>
+                <span className="text-[var(--an-report-muted)] tabular-nums">{checklistAggregates.completedTotal} done / {checklistAggregates.assignedTotal} expected</span>
+              </div>
+              <div className="an-exec-seg-bar">
+                <span style={{ width: `${checklistAggregates.compliance}%`, backgroundColor: '#10b981' }} />
+                <span style={{ width: `${Math.max(0, 100 - checklistAggregates.compliance)}%`, backgroundColor: '#f59e0b', opacity: 0.4 }} />
+              </div>
             </div>
           </div>
 
@@ -3467,6 +3601,34 @@ export default function AnalyticsDashboard({
               </div>
             </div>
           </div>
+
+          {/* 4-Color Workforce Presence Segmented Bar */}
+          {(() => {
+            const tot = Math.max(1, attendanceStats.total);
+            const pPct = (attendanceStats.punched / tot) * 100;
+            const cPct = (attendanceStats.crmActiveOnly / tot) * 100;
+            const lPct = ((attendanceStats.onLeaveCount || 0) / tot) * 100;
+            const aPct = Math.max(0, 100 - pPct - cPct - lPct);
+            return (
+              <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col gap-2">
+                <div className="flex justify-between items-center text-xs flex-wrap gap-2">
+                  <strong className="text-[var(--spc-view-text)] flex items-center gap-1.5"><UserCheck size={14} className="text-[var(--an-report-info)]" /> Workforce Presence Breakdown</strong>
+                  <div className="flex flex-wrap gap-3 text-[11px] font-semibold">
+                    <span className="text-[var(--an-report-success)]">● {attendanceStats.punched} Punched ({Math.round(pPct)}%)</span>
+                    <span className="text-[var(--an-report-info)]">● {attendanceStats.crmActiveOnly} CRM Active ({Math.round(cPct)}%)</span>
+                    <span className="text-[var(--an-report-violet)]">● {attendanceStats.onLeaveCount || 0} Leave/Off ({Math.round(lPct)}%)</span>
+                    <span className="text-[var(--an-report-danger)]">● {attendanceStats.absent} Absent ({Math.round(aPct)}%)</span>
+                  </div>
+                </div>
+                <div className="an-exec-seg-bar" style={{ height: '10px' }}>
+                  <span style={{ width: `${pPct}%`, backgroundColor: '#10b981' }} />
+                  <span style={{ width: `${cPct}%`, backgroundColor: '#3b82f6' }} />
+                  <span style={{ width: `${lPct}%`, backgroundColor: '#8b5cf6' }} />
+                  <span style={{ width: `${aPct}%`, backgroundColor: '#ef4444', opacity: 0.45 }} />
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Attendance List Table */}
           <div className="card p-0 overflow-hidden rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
@@ -3729,7 +3891,14 @@ export default function AnalyticsDashboard({
                 <h3 className="m-0 text-sm font-bold text-[var(--text-primary)]">Sales Pipeline Stage Distribution</h3>
                 <span className="text-xs text-[var(--text-secondary)]">{filteredLeadsSync.length.toLocaleString('en-IN')} Leads in View</span>
               </div>
-              <AnalyticsStageChart data={stageData} height={260} />
+              <AnalyticsStageChart
+                data={stageData}
+                height={260}
+                colored
+                onBarClick={(bar) => {
+                  if (bar?.fullStage) onNavigateTab?.('leads', null, bar.fullStage);
+                }}
+              />
             </div>
 
             <div className="card an-card-hover p-5 flex flex-col gap-3.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
@@ -3794,6 +3963,9 @@ export default function AnalyticsDashboard({
                         <span className="text-[11px] font-bold text-[var(--text-secondary)] bg-[var(--bg-surface)] px-1.5 py-0.5 rounded border border-[var(--border-light)]">
                           {share}%
                         </span>
+                      </div>
+                      <div className="an-exec-leader-bar mt-1">
+                        <span style={{ width: `${Math.max(3, share)}%`, backgroundColor: 'var(--an-report-accent)' }} />
                       </div>
                     </div>
                   );
@@ -3997,6 +4169,35 @@ export default function AnalyticsDashboard({
               </div>
             </div>
           </div>
+
+          {/* Visual Hiring Funnel Progress Strip */}
+          {(() => {
+            const base = Math.max(1, scopedRecruitment.activePipeline || scopedRecruitment.totalCandidates || 1);
+            const steps = [
+              { label: 'Active Pipeline', count: scopedRecruitment.activePipeline, color: '#7c3aed' },
+              { label: 'In Interview', count: scopedRecruitment.activeInInterview, color: '#2563eb' },
+              { label: 'Shortlisted', count: scopedRecruitment.activeShortlisted, color: '#0891b2' },
+              { label: 'Offers & Joined', count: scopedRecruitment.activeHired, color: '#059669' },
+            ];
+            return (
+              <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {steps.map(step => {
+                  const pct = Math.min(100, Math.round(((step.count || 0) / base) * 100));
+                  return (
+                    <div key={step.label} className="flex flex-col gap-1.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-semibold text-[var(--an-report-muted)]">{step.label}</span>
+                        <strong className="tabular-nums" style={{ color: phaseInk(step.color) }}>{step.count || 0} ({pct}%)</strong>
+                      </div>
+                      <div className="an-exec-seg-bar">
+                        <span style={{ width: `${pct}%`, backgroundColor: step.color }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
 
           {/* Active Positions Table */}
           <div className="card p-0 overflow-hidden rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">

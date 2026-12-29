@@ -163,7 +163,16 @@ export const MODULES_CONFIG = [
       { id: 'party-master-dashboard', label: 'Party Master Dashboard' },
       { id: 'order-desk-calling', label: 'Order Desk Calling' },
       { id: 'order-pipeline', label: 'Order Pipeline' },
-      { id: 'complaint-dashboard', label: 'Complaint Dashboard' }
+      { id: 'complaint-dashboard', label: 'Complaint Dashboard' },
+      { id: 'call-center-analytics', label: 'Call Center & Telecalling' },
+      { id: 'ai-voice-analytics', label: 'AI Voice Call Center' },
+      { id: 'field-force-analytics', label: 'Field Force & Visits' },
+      { id: 'task-planner-analytics', label: 'Task Planner' },
+      { id: 'sales-targets-analytics', label: 'Sales Targets & Locations' },
+      { id: 'finance-gst-analytics', label: 'Billing & GST Book' },
+      { id: 'payroll-analytics', label: 'Payroll & Salary' },
+      { id: 'compliance-assets-analytics', label: 'Compliance & Assets' },
+      { id: 'messaging-analytics', label: 'WhatsApp & Email Campaigns' }
     ],
     subItems: [
       { id: 'overview', label: 'Executive Overview' },
@@ -176,7 +185,16 @@ export const MODULES_CONFIG = [
       { id: 'party-master-dashboard', label: '📊 Party Master Dashboard' },
       { id: 'order-desk-calling', label: '📞 Order Desk Calling' },
       { id: 'order-pipeline', label: '📦 Order Pipeline' },
-      { id: 'complaint-dashboard', label: '⚠️ Complaint Dashboard' }
+      { id: 'complaint-dashboard', label: '⚠️ Complaint Dashboard' },
+      { id: 'call-center-analytics', label: '🎧 Call Center & Telecalling' },
+      { id: 'ai-voice-analytics', label: '🤖 AI Voice Call Center' },
+      { id: 'field-force-analytics', label: '🧭 Field Force & Visits' },
+      { id: 'task-planner-analytics', label: '📅 Task Planner' },
+      { id: 'sales-targets-analytics', label: '🎯 Sales Targets & Locations' },
+      { id: 'finance-gst-analytics', label: '🧾 Billing & GST Book' },
+      { id: 'payroll-analytics', label: '💼 Payroll & Salary' },
+      { id: 'compliance-assets-analytics', label: '🛡️ Compliance & Assets' },
+      { id: 'messaging-analytics', label: '💬 WhatsApp & Email' }
     ],
     roleDisplayNote: 'All tabs use Analytics Dashboard access.'
   },

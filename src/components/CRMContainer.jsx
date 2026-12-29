@@ -84,6 +84,7 @@ const OfflineBlockScreen = dynamic(() => import('./Offline/OfflineBlockScreen'))
 const WorkspaceHome = dynamic(() => import('./Home/WorkspaceHome'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
 const AnalyticsDashboard = dynamic(() => import('@/components/AnalyticsDashboard'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
 const ChannelAnalyticsDashboard = dynamic(() => import('@/components/Analytics/ChannelAnalyticsDashboard'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
+const ModuleAnalyticsDashboard = dynamic(() => import('@/components/Analytics/ModuleAnalyticsDashboard'), { loading: () => <WorkspaceSkeleton variant="analytics" /> });
 const ClientRegistration = dynamic(() => import('@/components/ClientRegistration'), { loading: () => <WorkspaceSkeleton variant="form" /> });
 const CallCenterModule = dynamic(() => import('./CallCenter/CallCenterModule'), { loading: () => <WorkspaceSkeleton variant="callcenter" /> });
 const CallContactsModule = dynamic(() => import('./CallCenter/CallContactsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
@@ -732,6 +733,20 @@ const ANALYTICS_CHANNEL_PAGES = [
 
 const getAnalyticsChannelPage = id => ANALYTICS_CHANNEL_PAGES.find(page => page.id === id);
 
+const ANALYTICS_MODULE_PAGES = [
+  { id: 'call-center-analytics', moduleId: 'callcenter', label: 'Call Center & Telecalling', icon: '🎧' },
+  { id: 'ai-voice-analytics', moduleId: 'aicallcenter', label: 'AI Voice Call Center', icon: '🤖' },
+  { id: 'field-force-analytics', moduleId: 'field_force', label: 'Field Force & Visits', icon: '🧭' },
+  { id: 'task-planner-analytics', moduleId: 'task_planner', label: 'Task Planner', icon: '📅' },
+  { id: 'sales-targets-analytics', moduleId: 'sales_target_locations', label: 'Sales Targets & Locations', icon: '🎯' },
+  { id: 'finance-gst-analytics', moduleId: 'finance_gst', label: 'Billing & GST Book', icon: '🧾' },
+  { id: 'payroll-analytics', moduleId: 'payroll', label: 'Payroll & Salary', icon: '💼' },
+  { id: 'compliance-assets-analytics', moduleId: 'compliance_assets', label: 'Compliance & Assets', icon: '🛡️' },
+  { id: 'messaging-analytics', moduleId: 'whatsapp_official', label: 'WhatsApp & Email', icon: '💬' }
+];
+
+const getAnalyticsModulePage = id => ANALYTICS_MODULE_PAGES.find(page => page.id === id);
+
 export const MODULE_COLORS = {
   home: '#2563eb',
   saas_master: '#f59e0b',
@@ -1183,7 +1198,7 @@ export default function CRMContainer({
       if (sub === 'pipeline' || sub === 'leads-data') sub = 'lead-data';
       return sub;
     }
-    if (queryTab && ['overview', 'scorecard', 'delegation', 'checklist', 'attendance', 'recruiter', 'lead-data'].includes(queryTab)) return queryTab;
+    if (queryTab && (['overview', 'scorecard', 'delegation', 'checklist', 'attendance', 'recruiter', 'lead-data'].includes(queryTab) || getAnalyticsChannelPage(queryTab) || getAnalyticsModulePage(queryTab))) return queryTab;
     return 'overview';
   });
 
@@ -1979,7 +1994,7 @@ export default function CRMContainer({
         if (attTab) {
           setDashboardSubTab(attTab === 'pipeline' || attTab === 'leads-data' ? 'lead-data' : attTab);
         } else {
-          setDashboardSubTab(previous => getAnalyticsChannelPage(previous) ? 'overview' : previous);
+          setDashboardSubTab(previous => (getAnalyticsChannelPage(previous) || getAnalyticsModulePage(previous)) ? 'overview' : previous);
         }
       }
     }
@@ -5029,7 +5044,7 @@ export default function CRMContainer({
         let sub = params.get('subtab') || params.get('tab');
         if (sub === 'pipeline' || sub === 'leads-data') sub = 'lead-data';
         if (sub) setDashboardSubTab(sub);
-        else setDashboardSubTab(previous => getAnalyticsChannelPage(previous) ? 'overview' : previous);
+        else setDashboardSubTab(previous => (getAnalyticsChannelPage(previous) || getAnalyticsModulePage(previous)) ? 'overview' : previous);
         setAnalyticsMenuExpanded(true);
       } else if (tab === 'user_management_new') {
         const sub = (params.get('tab') || params.get('subtab') || '').toLowerCase();
@@ -5396,15 +5411,15 @@ export default function CRMContainer({
       if (activeTab !== 'dashboard') {
         setAnalyticsMenuExpanded(true);
       }
-      const targetSub = selectedAnalyticsChannelPage && !allowedAnalyticsChannelPages.includes(selectedAnalyticsChannelPage)
+      const targetSub = ((selectedAnalyticsChannelPage && !allowedAnalyticsChannelPages.includes(selectedAnalyticsChannelPage)) || (selectedAnalyticsModulePage && !allowedAnalyticsModulePages.includes(selectedAnalyticsModulePage)))
         ? 'overview'
         : dashboardSubTab || 'overview';
       let path = `/dashboard?tab=${targetSub}`;
       if (targetSub === 'overview') path = '/dashboard';
       else if (targetSub === 'scorecard') path = '/scorecard';
       else if (targetSub === 'lead-data') path = '/lead-data';
-      else if (selectedAnalyticsChannelPage) path = `/dashboard/${targetSub}`;
-      if (selectedAnalyticsChannelPage && targetSub === 'overview') setDashboardSubTab(targetSub);
+      else if (selectedAnalyticsChannelPage || selectedAnalyticsModulePage) path = `/dashboard/${targetSub}`;
+      if ((selectedAnalyticsChannelPage || selectedAnalyticsModulePage) && targetSub === 'overview') setDashboardSubTab(targetSub);
       window.history.pushState(null, '', path);
       if (window.innerWidth <= 768) setIsSidebarOpen(false);
       return;
@@ -6079,6 +6094,8 @@ export default function CRMContainer({
     const canonical = (subTabId === 'pipeline' || subTabId === 'leads-data') ? 'lead-data' : subTabId;
     const channelPage = getAnalyticsChannelPage(canonical);
     if (channelPage && !allowedAnalyticsChannelPages.includes(channelPage)) return;
+    const modulePage = getAnalyticsModulePage(canonical);
+    if (modulePage && !allowedAnalyticsModulePages.includes(modulePage)) return;
     setDashboardSubTab(canonical);
     if (activeTab !== 'dashboard') {
       setActiveTab('dashboard');
@@ -6088,7 +6105,7 @@ export default function CRMContainer({
     if (canonical === 'overview') newPath = '/dashboard';
     else if (canonical === 'scorecard') newPath = '/scorecard';
     else if (canonical === 'lead-data') newPath = '/lead-data';
-    else if (channelPage) newPath = `/dashboard/${canonical}`;
+    else if (channelPage || modulePage) newPath = `/dashboard/${canonical}`;
     window.history.pushState(null, '', newPath);
     
     if (window.innerWidth <= 768) {
@@ -7652,7 +7669,12 @@ export default function CRMContainer({
           (isTabPermitted(page.moduleId, moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey) &&
             getSubItemPermissions(moduleAccess, userRole, page.moduleId, page.moduleTab, ssrSafePlatformKey).view)))
     : [];
+  const allowedAnalyticsModulePages = isTabPermitted('dashboard', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail, ssrSafePlatformKey)
+    ? ANALYTICS_MODULE_PAGES.filter(page =>
+        getSubItemPermissions(moduleAccess, userRole, 'analytics', page.id, ssrSafePlatformKey).view)
+    : [];
   const selectedAnalyticsChannelPage = getAnalyticsChannelPage(dashboardSubTab);
+  const selectedAnalyticsModulePage = getAnalyticsModulePage(dashboardSubTab);
   const channelPlanPage = channelOpsSubTab === 'order_pipeline' ? orderPipelineStage :
     channelOpsSubTab === 'complaints' ? complaintStageFilter : channelOpsSubTab;
   const selectedPlanPages = {
@@ -7663,6 +7685,8 @@ export default function CRMContainer({
   const planPageBlocked = checkPaidPlan && !planAllows(activeTab, selectedPlanPages[activeTab]);
   const activeAnalyticsChannelPage = activeTab === 'dashboard' ? selectedAnalyticsChannelPage : undefined;
   const showAnalyticsChannelPage = allowedAnalyticsChannelPages.includes(activeAnalyticsChannelPage);
+  const activeAnalyticsModulePage = activeTab === 'dashboard' ? selectedAnalyticsModulePage : undefined;
+  const showAnalyticsModulePage = allowedAnalyticsModulePages.includes(activeAnalyticsModulePage);
   const heading = resolveShellHeading(activeTab, {
     analytics: dashboardSubTab, saas_master: saasSubTab, config_master: configMasterSubTab,
     calladmin: callAdminSubTab, aicallcenter: aiVoiceRoute?.tabId || aiVoiceSubpages[0]?.id,
@@ -8385,6 +8409,17 @@ export default function CRMContainer({
                       className="submenu-item"
                       data-active={activeAnalyticsChannelPage === page}
                       aria-current={activeAnalyticsChannelPage === page ? 'page' : undefined}
+                    >
+                      <span aria-hidden="true">{page.icon}</span>{' '}{page.label}
+                    </button>
+                  ))}
+                  {allowedAnalyticsModulePages.map(page => (
+                    <button
+                      key={page.id}
+                      onClick={() => handleAnalyticsSubTabChange(page.id)}
+                      className="submenu-item"
+                      data-active={activeAnalyticsModulePage === page}
+                      aria-current={activeAnalyticsModulePage === page ? 'page' : undefined}
                     >
                       <span aria-hidden="true">{page.icon}</span>{' '}{page.label}
                     </button>
@@ -12603,7 +12638,7 @@ export default function CRMContainer({
 
               {/* Dashboard */}
               <KeepAliveTab 
-                isActive={activeTab === 'dashboard' && !activeAnalyticsChannelPage}
+                isActive={activeTab === 'dashboard' && !activeAnalyticsChannelPage && !activeAnalyticsModulePage}
                 isVisited={planAllows('dashboard', dashboardSubTab) && isTabPermitted('dashboard', moduleAccess, userRole) && visitedTabs.has('dashboard')}
               >
                 <ErrorBoundary>
@@ -12617,7 +12652,7 @@ export default function CRMContainer({
                     moduleAccess={moduleAccess}
                     isSyncing={isSyncing}
                     syncLoadedCount={syncLoadedCount}
-                    initialSubTab={selectedAnalyticsChannelPage ? undefined : dashboardSubTab}
+                    initialSubTab={(selectedAnalyticsChannelPage || selectedAnalyticsModulePage) ? undefined : dashboardSubTab}
                     onSubTabChange={(tab) => handleAnalyticsSubTabChange(tab)}
                     tenantId={effectiveTenantId}
                     userCompany={userCompany}
@@ -12662,6 +12697,30 @@ export default function CRMContainer({
               )}
 
               {activeAnalyticsChannelPage && !showAnalyticsChannelPage && (
+                <div
+                  data-spc-module-theme
+                  role="status"
+                  className="m-4 p-5 bg-[var(--spc-view-surface)] border border-solid border-[var(--spc-view-border)] rounded-xl text-ink"
+                >
+                  You do not have access to this page.
+                </div>
+              )}
+
+              {showAnalyticsModulePage && (
+                <ErrorBoundary>
+                  <ModuleAnalyticsDashboard
+                    key={activeAnalyticsModulePage.id}
+                    page={activeAnalyticsModulePage.id}
+                    title={activeAnalyticsModulePage.label}
+                    tenantId={effectiveTenantId}
+                    userCompany={userCompany}
+                    branch={adminCompanyFilter}
+                    onOpenOperations={() => handleTabChange(activeAnalyticsModulePage.moduleId)}
+                  />
+                </ErrorBoundary>
+              )}
+
+              {activeAnalyticsModulePage && !showAnalyticsModulePage && (
                 <div
                   data-spc-module-theme
                   role="status"

@@ -386,7 +386,61 @@
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
-  padding: 0.5rem 0.7rem;
+  padding: 0.65rem 0.8rem;
+  border-top: 3px solid color-mix(in srgb, var(--report-accent) 70%, var(--report-line));
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.metric:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.1);
+}
+
+.execBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.8rem;
+  margin-bottom: 0.65rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--report-line);
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--report-surface) 93%, var(--report-accent) 7%);
+}
+
+.execBannerMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.execBannerMeta strong {
+  color: var(--report-text);
+  font-size: 0.88rem;
+  font-weight: 760;
+}
+
+.execBannerMeta span {
+  color: var(--report-muted);
+  font-size: 0.74rem;
+}
+
+.execBannerPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.execBannerPills span {
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--report-line);
+  background: var(--report-surface);
+  color: var(--report-text);
+  font-size: 0.7rem;
+  font-weight: 680;
 }
 
 .metricBody {
