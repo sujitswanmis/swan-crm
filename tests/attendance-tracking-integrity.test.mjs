@@ -218,3 +218,40 @@ test('recovery is recorded once, from a newer live fix only',async()=>{
   await run(); await run();
   assert.equal(events.filter(e=>e.kind==='RECOVERED').length,1);
 });
+
+test('reporting hierarchy resolves Name - EmpCode across departments and excludes resigned managers',()=>{
+  const {mocks}=setup();
+  const {gpsRecipientIds}=mocks['@/lib/attendanceGpsDiscipline'];
+  const emp={...user,emp_department:'Sales & Marketing',module_access:{
+    hod_person:'Sujit Kumar Gupta - 50479',
+    primary_reporting_person:'Tanu Sharma - 50719-1',
+    secondary_reporting_person:'Old Mgr - 99999'
+  }};
+  const hod={user_id:id(20),tenant_id:user.tenant_id,email:'sujit.gupta@newswangroup.com',
+    emp_name:'Sujit Kumar Gupta',emp_id:'50479',emp_department:'Training and Development',role:'Manager',is_approved:true,emp_status:'Active'};
+  const primary={user_id:id(21),tenant_id:user.tenant_id,email:'tanu@newswangroup.com',
+    emp_name:'Tanu Sharma',emp_id:'50719-1',emp_department:'Support',role:'agent',is_approved:true,emp_status:'Active'};
+  const resigned={user_id:id(22),tenant_id:user.tenant_id,email:'old@newswangroup.com',
+    emp_name:'Old Mgr',emp_id:'99999',emp_department:'Sales & Marketing',role:'Manager',is_approved:true,emp_status:'Resigned'};
+  const admin={user_id:id(23),tenant_id:user.tenant_id,email:'admin@newswangroup.com',
+    emp_name:'Admin',emp_department:'Administration',role:'admin',is_approved:true,emp_status:'Active'};
+  const profiles=[emp,hod,primary,resigned,admin];
+  assert.deepEqual([...gpsRecipientIds(profiles,emp,1)],[]);
+  assert.deepEqual([...gpsRecipientIds(profiles,emp,2)],[]);
+  assert.deepEqual([...gpsRecipientIds(profiles,emp,3)],[id(20),id(21)]);
+  assert.deepEqual([...gpsRecipientIds(profiles,emp,4)],[id(20),id(21),id(23)]);
+  assert.deepEqual([...gpsRecipientIds(profiles,emp,5)],[id(20),id(21),id(23)]);
+});
+
+test('stage 4 (25 min) alert-only mode notifies employee, assigned HOD, and admin',async()=>{
+  const {monitorGap,db,fact,tables,recipients,events}=setup(25);
+  tables.user_roles.push({user_id:id(30),tenant_id:user.tenant_id,email:'hod@example.test',
+    emp_name:'HOD Lead',emp_id:'H001',emp_department:'Operations',role:'Manager',is_approved:true,emp_status:'Active'});
+  const emp={...user,module_access:{hod_person:'HOD Lead - H001'}};
+  const res=await monitorGap(db,row,emp,{...policy,auto_punch_out_enabled:false},fact,null);
+  assert.ok(res>=3);
+  assert.ok(recipients.includes(user.user_id));
+  assert.ok(recipients.includes(id(30)));
+  assert.ok(recipients.includes(id(6)));
+  assert.equal(events.find(e=>e.kind==='PUSH_RESULT' && e.details?.recipient==='Manager/HOD/Admin')?.stage,4);
+});

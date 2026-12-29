@@ -24,7 +24,7 @@ async function runGpsDisciplineSweep(db) {
     const ids = batch.map(r => r.user_id);
     const [users, devices] = await Promise.all([
       gpsPages(() => db.from('user_roles')
-        .select('user_id,email,role,emp_name,emp_department,tenant_id,company,branch_name,is_approved,tracking_policy,module_access,emp_status')
+        .select('user_id,email,role,emp_name,emp_department,tenant_id,company,branch_name,is_approved,tracking_policy,module_access,emp_status,primary_reporting_person,secondary_reporting_person,hod_person')
         .in('user_id', ids).order('user_id')),
       gpsPages(() => db.from('employee_device_health').select(healthFields).in('user_id', ids).order('id'))
     ]);

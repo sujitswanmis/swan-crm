@@ -73,7 +73,7 @@ async function dispatch(db, row, user, info, key, localShown) {
   const label = kind === 'DEVICE_SILENT' ? 'Device update missing' :
     kind === 'MOCK_FLAG' ? 'Mock location reported' : kind === 'DEVICE_CHANGED' ? 'New app installation' : 'Location update missing';
   const audience = stage >= 3 ? await gpsPages(() => db.from('user_roles')
-    .select('user_id,tenant_id,email,role,emp_department,is_approved,module_access')
+    .select('user_id,tenant_id,email,emp_name,name,emp_id,emp_code,emp_official_mail_id,role,emp_department,is_approved,emp_status,module_access')
     .eq('tenant_id', row.tenant_id).order('user_id')) : [];
   const leads = gpsRecipientIds(audience, user, stage);
   const title = stage === 5 ? 'Tracking review required' : 'Tracking alert ' + stage + '/4';
@@ -93,7 +93,7 @@ async function dispatch(db, row, user, info, key, localShown) {
     } catch { res = { sent: 0, failed: ids.length }; }
     await finalizeNotificationEventLog(eventKey, res);
     await record(db, row, key + (manager ? ':team' : ':employee'), 'PUSH_RESULT', stage,
-      { recipient: manager ? (stage === 5 ? 'Manager/HOD/Admin' : 'Manager/HOD') : 'Employee',
+      { recipient: manager ? (stage >= 4 ? 'Manager/HOD/Admin' : 'Manager/HOD') : 'Employee',
         sent: res.sent || 0, failed: res.failed ?? (res.success === false ? ids.length : 0) });
     return res.sent || 0;
   };

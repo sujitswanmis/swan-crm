@@ -92,18 +92,53 @@ export async function evaluateDuty(db, row, policy, health, saveSample = false) 
   return { ...evaluation, serverNowMs: now, confirmedAt, validUntil: confirmedAt + GPS_CONFIRMATION_MS };
 }
 
+function normalizeReportingRef(value) {
+  if (typeof value === 'string') {
+    const clean = value.trim();
+    return ['none', 'null', 'undefined'].includes(clean.toLowerCase()) ? '' : clean;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+  for (const key of ['email', 'emp_official_mail_id', 'work_email', 'user_id', 'emp_name', 'name']) {
+    if (typeof value[key] === 'string' && value[key].trim()) return value[key].trim();
+  }
+  return '';
+}
+
+function matchesReportingRef(ref, candidate) {
+  const key = lower(ref);
+  if (!key) return false;
+  const legacyCode = key.match(/\s+-\s+([a-z0-9_-]+)$/i)?.[1];
+  const ids = [
+    candidate.user_id, candidate.email, candidate.emp_official_mail_id, candidate.module_access?.emp_official_mail_id
+  ].map(lower).filter(Boolean);
+  if (ids.includes(key)) return true;
+  const name = lower(candidate.emp_name || candidate.name || candidate.module_access?.emp_name);
+  const code = lower(candidate.emp_id || candidate.emp_code || candidate.module_access?.emp_id || candidate.module_access?.emp_code);
+  if (name && key === name) return true;
+  if (name && code && key === `${name} - ${code}`) return true;
+  if (legacyCode && code && legacyCode === code) return true;
+  return false;
+}
+
 export function gpsRecipientIds(profiles, employee, stage) {
   const ma = employee.module_access || {};
-  const manager = lower(employee.reporting_manager_email || ma.reporting_manager_email || ma.assigned_hod_email);
+  const reportingRefs = [...new Set([
+    employee.primary_reporting_person, ma.primary_reporting_person,
+    employee.secondary_reporting_person, ma.secondary_reporting_person,
+    employee.hod_person, ma.hod_person,
+    employee.reporting_manager_email, ma.reporting_manager_email, ma.assigned_hod_email
+  ].map(normalizeReportingRef).filter(Boolean))];
+  const hasAssigned = reportingRefs.length > 0;
   const dept = lower(employee.emp_department || ma.emp_department);
   const ids = new Set();
   for (const u of profiles) {
     if (!gpsActive(u) || !u.user_id || u.user_id === employee.user_id || gpsTenant(u) !== gpsTenant(employee)) continue;
     const role = lower(u.role).replace(/[ _-]/g, '');
     const admin = ['admin','masteradmin','superadmin','owner'].includes(role) || u.module_access?.is_master_admin === true;
-    const assigned = manager && manager === lower(u.email);
+    const assigned = reportingRefs.some(ref => matchesReportingRef(ref, u));
     const sameDept = dept && dept === lower(u.emp_department || u.module_access?.emp_department);
-    if (admin ? stage === 5 : stage >= 3 && (assigned || (sameDept && (role === 'hod' || (!manager && role === 'manager'))))) {
+    const isManagerOrHod = assigned || (!admin && sameDept && (role === 'hod' || (!hasAssigned && role === 'manager')));
+    if (stage >= 3 && (isManagerOrHod || (admin && stage >= 4))) {
       ids.add(u.user_id);
     }
   }
@@ -126,7 +161,7 @@ export async function notifyGps(db, row, user, result, stage, profiles) {
   const jobs = [send([row.user_id], employee, stage === 5 ? 'GPS_AUTO_PUNCH_OUT' : 'GPS_DISCIPLINE_STAGE_' + stage)];
   if (manager) jobs.push((async () => {
     const team = profiles || await gpsPages(() => db.from('user_roles')
-      .select('user_id,tenant_id,email,role,emp_department,is_approved,module_access')
+      .select('user_id,tenant_id,email,emp_name,name,emp_id,emp_code,emp_official_mail_id,role,emp_department,is_approved,emp_status,module_access')
       .eq('tenant_id', row.tenant_id).order('user_id'));
     const ids = gpsRecipientIds(team, user, stage);
     if (ids.length) return send(ids, manager, stage === 5 ? 'GPS_AUTO_PUNCH_OUT_MGR' : 'GPS_DISCIPLINE_MGR_STAGE_' + stage);
