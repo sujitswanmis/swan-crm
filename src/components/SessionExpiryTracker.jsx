@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Clock, ShieldAlert, Activity, CheckCircle2, RefreshCw, AlertTriangle, UserCheck, Coffee, Utensils, Play, X, ChevronRight, Droplets, Users, BedDouble, Sliders } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { getSessionSecuritySettings, recordUserActivityHeartbeat, startEmployeeBreak, endEmployeeBreak, getCurrentEmployeeStatus } from '@/app/actions/sessionSettings';
-import { getClientDeviceSignature } from '@/utils/deviceSessionId';
+import { getClientDeviceSignature, getOrCreateClientDeviceId } from '@/utils/deviceSessionId';
 import { lockLocalDbCrypto } from '@/utils/localDbCrypto';
 
 const SESSION_SETTINGS_CACHE_KEY = 'crm_session_security_settings';
@@ -347,7 +347,11 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
         });
 
         if (res && res.valid === false) {
-          window.location.href = '/login?reason=force_logout';
+          lockLocalDbCrypto();
+          try { sessionStorage.clear(); } catch (e) {}
+          let sid = '';
+          try { sid = getOrCreateClientDeviceId() || ''; } catch (e) {}
+          window.location.replace(sid ? `/auth/logout?reason=force_logout&sid=${encodeURIComponent(sid)}` : '/auth/logout?reason=force_logout');
           return;
         }
 
@@ -458,20 +462,22 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
   };
 
   // 6. Handle Auto Logout
-  const handleAutoLogout = async () => {
+  const handleAutoLogout = () => {
+    let sid = '';
+    try {
+      sid = getOrCreateClientDeviceId() || '';
+    } catch (e) {}
     try {
       lockLocalDbCrypto();
-      try { sessionStorage.clear(); } catch (e) {}
-      const supabase = createClient();
-      try {
-        const { logAuditAction } = await import('@/app/actions/audit');
-        await logAuditAction('Session Auto-Logout', 'Session automatically logged out due to inactivity timeout');
-      } catch (e) {}
-      await supabase.auth.signOut({ scope: 'local' });
+      sessionStorage.clear();
     } catch (err) {
       console.error('Auto logout error:', err);
     } finally {
-      window.location.href = '/auth/logout?reason=inactivity_timeout';
+      window.location.replace(
+        sid
+          ? `/auth/logout?reason=inactivity_timeout&sid=${encodeURIComponent(sid)}`
+          : '/auth/logout?reason=inactivity_timeout'
+      );
     }
   };
 

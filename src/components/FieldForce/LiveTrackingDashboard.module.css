@@ -21,18 +21,20 @@
 .dashboard button:disabled { cursor: default; opacity: .55; }
 .dashboard button:focus-visible, .dashboard input:focus-visible { outline: 2px solid var(--radar-accent); outline-offset: 3px; }
 .header {
-  --toolbar-blue: #005faf;
-  --control-fill: color-mix(in srgb, var(--radar-border) 72%, var(--radar-surface));
+  --toolbar-blue: var(--accent-color, #005faf);
+  --control-fill: color-mix(in srgb, var(--radar-border) 55%, var(--radar-surface));
   --card-shadow: 0 1px 2px rgb(15 23 42 / .05);
-  position: relative; z-index: 800; margin: 8px 8px 0;
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+  position: relative; z-index: 800; margin: 6px 8px 0; padding: 6px 10px;
+  background: var(--radar-surface); border: 1px solid var(--radar-border);
+  border-radius: 14px; box-shadow: var(--card-shadow);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
   container: trackingHeader / inline-size;
 }
 .headerMain, .headerFilters, .metric {
   background: var(--radar-surface); border: 1px solid var(--radar-border);
   border-radius: 14px; box-shadow: var(--card-shadow); min-width: 0;
 }
-.headerMain { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; }
+.headerMain { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .headerActions, .contextBadge, .refreshButton { display: flex; align-items: center; flex-shrink: 0; gap: 7px; }
 .contextBadge { background: var(--bg-primary, #f1f5f9); border: 1px solid var(--radar-border); border-radius: 99px; padding: 3px 10px; font-size: 11px; font-weight: 600; }
 .contextBadge svg { color: var(--toolbar-blue); }
@@ -42,7 +44,7 @@
   background: var(--radar-surface); color: var(--radar-text); font-size: 12px; font-weight: 650;
 }
 .headerActions .refreshButton:hover { background: var(--control-fill); }
-.headerFilters { container: trackingTools / inline-size; padding: 7px 10px; border-radius: 12px; }
+.headerFilters { container: trackingTools / inline-size; padding: 6px 0 0; background: transparent; border: 0; border-top: 1px solid var(--radar-border); border-radius: 0; box-shadow: none; }
 .fleetSummary { min-width: 0; }
 
 .filterFields {
@@ -103,7 +105,7 @@
   font-size: 12px; line-height: 1.35; font-weight: 600; white-space: nowrap;
 }
 .tabs button:hover { color: var(--radar-text); background: var(--radar-surface); }
-.tabs button[aria-current=page] { color: #fff; background: var(--toolbar-blue); box-shadow: 0 1px 2px rgb(0 60 140 / .2); }
+.tabs button[aria-current=page] { color: var(--crm-theme-on-accent, #fff); background: var(--toolbar-blue); box-shadow: 0 1px 2px rgb(0 60 140 / .2); }
 .tabs svg { flex: none; }
 @container trackingHeader (max-width: 1040px) {
   .contextBadge { display: none; }
@@ -168,13 +170,19 @@
   .filterFields .exportButton { width: 36px; justify-content: center; }
   .filterFields .fleetPeople > button svg, .filterFields .fleetPicker > button > div > svg { display: none; }
 }
-.summary { display: grid; gap: 7px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.summary { display: grid; gap: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .summary[data-count="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .summary[data-count="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.summary:not([data-count="7"]) {
+  display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  align-items: stretch; gap: 4px; padding: 3px; border-radius: 11px;
+  background: var(--control-fill); border: 1px solid var(--radar-border);
+}
+.summary:not([data-count="7"])::-webkit-scrollbar { display: none; }
 .metric {
   --icon-color: var(--toolbar-blue);
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center;
-  column-gap: 6px; row-gap: 2px; padding: 7px 11px; min-height: 77px;
+  column-gap: 6px; row-gap: 2px; padding: 5px 8px; min-height: 52px; border-radius: 10px;
   overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
 .metric[data-color=healthy] { --icon-color: #08805d; }
@@ -198,12 +206,36 @@
 }
 .metricDetail { grid-column: 1 / -1; font-size: 10px; color: var(--radar-muted); line-height: 1.3; }
 .summary[data-count="7"] .metric { padding-block: 5px; row-gap: 1px; grid-template-rows: auto minmax(23px, auto) auto; }
+.summary:not([data-count="7"]) .metric {
+  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 30px; padding: 4px 10px; border-radius: 8px;
+  border: 1px solid transparent; background: transparent; box-shadow: none;
+  white-space: nowrap; overflow-wrap: normal;
+}
+.summary:not([data-count="7"]) .metric:is([data-color=healthy], [data-color=warning], [data-color=critical], [data-color=info]) {
+  background: color-mix(in srgb, var(--icon-color) 8%, var(--radar-surface));
+  border-color: color-mix(in srgb, var(--icon-color) 24%, transparent);
+}
+.summary:not([data-count="7"]) .metricIcon {
+  order: -1; width: 18px; height: 18px; border: 0; background: transparent; flex-shrink: 0;
+}
+.summary:not([data-count="7"]) .metricIcon svg { width: 13px; height: 13px; }
+.summary:not([data-count="7"]) .metricLabel {
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  color: var(--radar-text); line-height: 1.2;
+}
+.summary:not([data-count="7"]) :is(.metricValue, .metricStatus) {
+  font-size: 11.5px; font-weight: 700; line-height: 1; padding: 2px 7px; border-radius: 999px;
+  background: var(--radar-surface);
+  border: 1px solid color-mix(in srgb, var(--icon-color) 20%, var(--radar-border));
+  letter-spacing: 0;
+}
 @container trackingHeader (max-width: 1420px) {
-  .metric { padding: 7px 8px; column-gap: 4px; }
-  .metricIcon { width: 26px; height: 26px; border-radius: 7px; }
-  .metricValue { font-size: 17px; }
-  .metricStatus { font-size: 13px; }
-  .metricLabel { font-size: 10px; }
+  .summary[data-count="7"] .metric { padding: 5px 7px; column-gap: 4px; }
+  .summary[data-count="7"] .metricIcon { width: 26px; height: 26px; border-radius: 7px; }
+  .summary[data-count="7"] .metricValue { font-size: 17px; }
+  .summary[data-count="7"] .metricStatus { font-size: 13px; }
+  .summary[data-count="7"] .metricLabel { font-size: 10px; }
 }
 @container trackingHeader (max-width: 1270px) {
   .summary[data-count="7"] .metricIcon { display: none; }
@@ -211,32 +243,27 @@
 }
 @container trackingHeader (940px < width <= 1100px) {
   /* Reserve a third line for gap durations on smaller laptops. */
-  .metric { min-height: 90px; }
+  .summary[data-count="7"] .metric { min-height: 78px; }
 }
 @container trackingHeader (max-width: 940px) {
   .summary[data-count="7"] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .summary[data-count="7"] .metric { grid-column: span 3; }
+  .summary[data-count="7"] .metric { grid-column: span 3; min-height: 50px; }
   .summary[data-count="7"] .metric:nth-child(-n+3) { grid-column: span 4; }
-  .summary[data-count="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .metric { min-height: 54px; }
 }
 @container trackingHeader (max-width: 660px) {
-  .summary { gap: 5px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .summary[data-count="7"] .metric { grid-column: span 6; }
-  .metric { padding: 6px; border-radius: 10px; }
-  .metricLabel { letter-spacing: .015em; font-size: 9.5px; }
-  .metricDetail { font-size: 9.5px; }
+  .summary[data-count="7"] { gap: 5px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary[data-count="7"] .metric { grid-column: span 1; padding: 6px; border-radius: 10px; }
+  .summary[data-count="7"] .metricLabel { letter-spacing: .015em; font-size: 9.5px; }
+  .summary[data-count="7"] .metricDetail { font-size: 9.5px; }
 }
 @container trackingHeader (max-width: 475px) {
-  .summary[data-count="6"] .metricIcon { display: none; }
-  .summary[data-count="6"] .metric { grid-template-columns: minmax(0, 1fr); }
-  .metricValue { font-size: 16px; }
+  .summary[data-count="7"] .metricValue { font-size: 15px; }
 }
 .dashboard [data-tone=healthy] { color: #167347; }
 .dashboard [data-tone=warning] { color: #a35a0a; }
 .dashboard [data-tone=critical] { color: #bc3030; }
 .dashboard [data-tone=muted] { color: var(--radar-muted); }
-.workspace { display: grid; grid-template-columns: clamp(280px, 22vw, 320px) minmax(0, 1fr); gap: 8px; padding: 8px; min-width: 0; height: clamp(550px, calc(100dvh - 345px), 960px); }
+.workspace { display: grid; grid-template-columns: clamp(280px, 22vw, 320px) minmax(0, 1fr); gap: 8px; padding: 8px; min-width: 0; height: clamp(550px, calc(100dvh - 210px), 960px); }
 .activityPanel { background: var(--radar-surface); border: 1px solid var(--radar-border); border-radius: 11px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
 .activityContents { padding: 10px; }
 .activityToggle { display: none; }

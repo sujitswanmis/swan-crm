@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
@@ -21,7 +22,8 @@ import {
   ExternalLink,
   Building2,
   Laptop,
-  Monitor
+  Monitor,
+  X
 } from 'lucide-react';
 import {
   getDeviceHealthFleetReport,
@@ -348,7 +350,32 @@ export default function FieldDeviceHealthAudit({
       download_url: existing.download_url || '',
       release_notes: existing.release_notes || ''
     });
+    setPolicyNotice('');
   };
+
+  const openPolicyModal = () => {
+    const existing = allPolicies?.[policyPlatform] || PLATFORM_RELEASE_DEFAULTS[policyPlatform] || DEFAULT_ANDROID_RELEASE_POLICY;
+    setPolicyForm({
+      latest_version_code: existing.latest_version_code ?? 1,
+      latest_version_name: existing.latest_version_name || '',
+      min_supported_version_code: existing.min_supported_version_code ?? 1,
+      download_url: existing.download_url || '',
+      release_notes: existing.release_notes || ''
+    });
+    setPolicyNotice('');
+    setShowPolicyEditor(true);
+  };
+
+  useEffect(() => {
+    if (!showPolicyEditor) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !savingPolicy) {
+        setShowPolicyEditor(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showPolicyEditor, savingPolicy]);
 
   const handleSavePolicy = async (e) => {
     e.preventDefault();
@@ -485,7 +512,7 @@ export default function FieldDeviceHealthAudit({
           {isPrivilegedRole && (
             <button
               type="button"
-              onClick={() => setShowPolicyEditor((prev) => !prev)}
+              onClick={() => (showPolicyEditor ? setShowPolicyEditor(false) : openPolicyModal())}
               className={`crm-saas-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-solid text-xs font-bold cursor-pointer transition ${
                 showPolicyEditor
                   ? 'bg-blue-500/12 border-blue-500/35 text-blue-600 dark:text-blue-300'
@@ -509,121 +536,154 @@ export default function FieldDeviceHealthAudit({
         </div>
       </div>
 
-      {/* Collapsible Dynamic Multi-Platform Release Governance Form */}
-      {showPolicyEditor && (
-        <form
-          onSubmit={handleSavePolicy}
-          className="crm-saas-card bg-surface border border-solid border-blue-500/35 rounded-xl p-3 mb-2 shadow-sm"
+      {/* Centered Modal: Dynamic Multi-Platform Release Governance Policy */}
+      {showPolicyEditor && typeof document !== 'undefined' && createPortal(
+        <div
+          className="crm-saas-modal-backdrop fixed inset-0 z-[10050] bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
+          onClick={() => { if (!savingPolicy) setShowPolicyEditor(false); }}
         >
-          <div className="flex items-center justify-between gap-2.5 flex-wrap mb-3.5 border-b border-solid border-line pb-2.5">
-            <div>
-              <div className="text-[13px] font-extrabold text-blue-600 dark:text-blue-400">
-                Universal Multi-Platform App Governance Policy (Real-Time Supabase Sync)
+          <form
+            onSubmit={handleSavePolicy}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="release-policy-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            data-spc-module-theme
+            className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl shadow-2xl w-full max-w-[680px] max-h-[90dvh] flex flex-col overflow-hidden text-ink"
+          >
+            {/* Modal Header */}
+            <div className="px-4 py-3 border-b border-solid border-line flex items-start justify-between gap-3 bg-raised/40 shrink-0">
+              <div className="min-w-0">
+                <div
+                  id="release-policy-modal-title"
+                  className="text-sm font-extrabold text-blue-600 dark:text-blue-400 flex items-center gap-1.5"
+                >
+                  <SlidersHorizontal size={15} className="shrink-0" />
+                  <span>Universal Multi-Platform App Governance Policy</span>
+                </div>
+                <div className="text-[11px] text-muted mt-0.5">
+                  Configure live mandatory &amp; optional upgrade thresholds across Android, Windows Desktop, and Apple iOS (Real-Time Supabase Sync).
+                </div>
               </div>
-              <div className="text-[11px] text-muted mt-0.5 hidden md:block">
-                Configure live mandatory &amp; optional upgrade thresholds across Android, Windows Desktop, and Apple iOS.
-              </div>
-            </div>
-
-            {/* Platform Selector Tabs */}
-            <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1.5 max-w-full">
-              {[
-                { id: 'android', label: 'Android APK', icon: <Smartphone size={14} /> },
-                { id: 'windows', label: 'Windows Desktop', icon: <Monitor size={14} /> },
-                { id: 'ios', label: 'Apple iOS', icon: <Laptop size={14} /> }
-              ].map((p) => {
-                const isActive = policyPlatform === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => handlePlatformTabSwitch(p.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-[5px] rounded-md text-xs font-bold border border-solid cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
-                      isActive
-                        ? 'border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
-                        : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
-                    }`}
-                  >
-                    {p.icon}
-                    {p.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-2.5">
-            <label className="text-[11px] font-bold text-muted">
-              {policyPlatform === 'windows' ? 'Latest Build Code (e.g. 251333)' : policyPlatform === 'ios' ? 'Latest Build Code (Integer)' : 'Latest Version Code (Integer)'}
-              <input
-                type="number"
-                min={1}
-                value={policyForm.latest_version_code}
-                onChange={(e) => setPolicyForm((p) => ({ ...p, latest_version_code: parseInt(e.target.value, 10) || 1 }))}
-                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink tabular-nums"
-              />
-            </label>
-            <label className="text-[11px] font-bold text-muted">
-              {policyPlatform === 'windows' ? 'Latest App Version Label (e.g. 2.5.1333)' : 'Latest CRM Version Label'}
-              <input
-                type="text"
-                value={policyForm.latest_version_name}
-                onChange={(e) => setPolicyForm((p) => ({ ...p, latest_version_name: e.target.value }))}
-                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
-              />
-            </label>
-            <label className="text-[11px] font-bold text-muted">
-              Min Supported Version Code (Forces Upgrade)
-              <input
-                type="number"
-                min={1}
-                value={policyForm.min_supported_version_code}
-                onChange={(e) => setPolicyForm((p) => ({ ...p, min_supported_version_code: parseInt(e.target.value, 10) || 1 }))}
-                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink tabular-nums"
-              />
-            </label>
-            <label className="text-[11px] font-bold text-muted">
-              {policyPlatform === 'windows' ? 'Desktop Installer (.exe) Download URL' : policyPlatform === 'ios' ? 'iOS IPA / App Store / TestFlight URL' : 'APK Download URL / Endpoint'}
-              <input
-                type="text"
-                value={policyForm.download_url}
-                onChange={(e) => setPolicyForm((p) => ({ ...p, download_url: e.target.value }))}
-                className="crm-saas-input block w-full mt-1 px-2.5 py-1.5 rounded-md border border-solid border-line text-[13px] bg-surface text-ink"
-              />
-            </label>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-2.5 flex-wrap">
-            <input
-              type="text"
-              placeholder={`Release notes for ${policyPlatform.toUpperCase()} (shown to outdated app users)...`}
-              value={policyForm.release_notes}
-              onChange={(e) => setPolicyForm((p) => ({ ...p, release_notes: e.target.value }))}
-              className="crm-saas-input flex-1 min-w-0 w-full sm:w-auto sm:min-w-[260px] px-2.5 py-1.5 rounded-md border border-solid border-line text-xs bg-surface text-ink"
-            />
-            <div className="flex gap-2">
               <button
                 type="button"
+                disabled={savingPolicy}
                 onClick={() => setShowPolicyEditor(false)}
-                className="crm-saas-btn-secondary px-3.5 py-[7px] rounded-md border border-solid border-line bg-surface text-ink text-xs font-semibold cursor-pointer"
+                aria-label="Close Release Policy modal"
+                className="w-8 h-8 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-muted hover:text-ink inline-flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 overflow-y-auto space-y-3.5">
+              {/* Platform Selector Tabs */}
+              <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar sm:flex-wrap gap-1.5 max-w-full">
+                {[
+                  { id: 'android', label: 'Android APK', icon: <Smartphone size={14} /> },
+                  { id: 'windows', label: 'Windows Desktop', icon: <Monitor size={14} /> },
+                  { id: 'ios', label: 'Apple iOS', icon: <Laptop size={14} /> }
+                ].map((p) => {
+                  const isActive = policyPlatform === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => handlePlatformTabSwitch(p.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-solid cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300'
+                          : 'border-line bg-surface text-muted hover:text-ink hover:bg-raised'
+                      }`}
+                    >
+                      {p.icon}
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-[11px] font-bold text-muted block">
+                  {policyPlatform === 'windows' ? 'Latest Build Code (e.g. 251333)' : policyPlatform === 'ios' ? 'Latest Build Code (Integer)' : 'Latest Version Code (Integer)'}
+                  <input
+                    type="number"
+                    min={1}
+                    value={policyForm.latest_version_code}
+                    onChange={(e) => setPolicyForm((p) => ({ ...p, latest_version_code: parseInt(e.target.value, 10) || 1 }))}
+                    className="crm-saas-input block w-full mt-1 px-2.5 py-2 rounded-lg border border-solid border-line text-[13px] bg-surface text-ink tabular-nums"
+                  />
+                </label>
+                <label className="text-[11px] font-bold text-muted block">
+                  {policyPlatform === 'windows' ? 'Latest App Version Label (e.g. 2.5.1333)' : 'Latest CRM Version Label'}
+                  <input
+                    type="text"
+                    value={policyForm.latest_version_name}
+                    onChange={(e) => setPolicyForm((p) => ({ ...p, latest_version_name: e.target.value }))}
+                    className="crm-saas-input block w-full mt-1 px-2.5 py-2 rounded-lg border border-solid border-line text-[13px] bg-surface text-ink"
+                  />
+                </label>
+                <label className="text-[11px] font-bold text-muted block">
+                  Min Supported Version Code (Forces Upgrade)
+                  <input
+                    type="number"
+                    min={1}
+                    value={policyForm.min_supported_version_code}
+                    onChange={(e) => setPolicyForm((p) => ({ ...p, min_supported_version_code: parseInt(e.target.value, 10) || 1 }))}
+                    className="crm-saas-input block w-full mt-1 px-2.5 py-2 rounded-lg border border-solid border-line text-[13px] bg-surface text-ink tabular-nums"
+                  />
+                </label>
+                <label className="text-[11px] font-bold text-muted block">
+                  {policyPlatform === 'windows' ? 'Desktop Installer (.exe) Download URL' : policyPlatform === 'ios' ? 'iOS IPA / App Store / TestFlight URL' : 'APK Download URL / Endpoint'}
+                  <input
+                    type="text"
+                    value={policyForm.download_url}
+                    onChange={(e) => setPolicyForm((p) => ({ ...p, download_url: e.target.value }))}
+                    className="crm-saas-input block w-full mt-1 px-2.5 py-2 rounded-lg border border-solid border-line text-[13px] bg-surface text-ink"
+                  />
+                </label>
+              </div>
+
+              <label className="text-[11px] font-bold text-muted block">
+                Release Notes
+                <textarea
+                  rows={2}
+                  placeholder={`Release notes for ${policyPlatform.toUpperCase()} (shown to outdated app users)...`}
+                  value={policyForm.release_notes}
+                  onChange={(e) => setPolicyForm((p) => ({ ...p, release_notes: e.target.value }))}
+                  className="crm-saas-input block w-full mt-1 px-2.5 py-2 rounded-lg border border-solid border-line text-xs bg-surface text-ink resize-y"
+                />
+              </label>
+
+              {policyNotice && (
+                <div className="px-3 py-2 rounded-lg bg-blue-500/10 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-semibold">
+                  {policyNotice}
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-4 py-3 border-t border-solid border-line bg-raised/40 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={savingPolicy}
+                onClick={() => setShowPolicyEditor(false)}
+                className="crm-saas-btn-secondary px-4 py-2 rounded-lg border border-solid border-line bg-surface hover:bg-raised text-ink text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingPolicy}
-                className="crm-saas-btn-primary px-3.5 py-[7px] rounded-md border-0 bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="crm-saas-btn-primary px-4 py-2 rounded-lg border-0 bg-accent hover:bg-accent-hover text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {savingPolicy ? 'Saving...' : `Save ${policyPlatform.toUpperCase()} Policy`}
               </button>
             </div>
-          </div>
-        </form>
-      )}
-
-      {policyNotice && (
-        <div className="mb-3 px-3 py-2 rounded-lg bg-blue-500/10 border border-solid border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs font-semibold">
-          {policyNotice}
-        </div>
+          </form>
+        </div>,
+        document.body
       )}
 
       {/* KPI Summary Cards */}

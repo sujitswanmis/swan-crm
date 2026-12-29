@@ -11,7 +11,13 @@ import {
   CLIENT_PLATFORM_COOKIE,
   CLIENT_PLATFORM_DETAILS_COOKIE
 } from '@/utils/platformDetection';
-import { extractSessionDeviceId } from '@/utils/deviceSessionId';
+import { extractSessionDeviceId, parseSessionDeviceSummary } from '@/utils/deviceSessionId';
+import {
+  MAX_ACTIVE_DEVICES,
+  MAX_ACTIVE_MOBILE_DEVICES,
+  selectSessionIdsToEvictOnLogin,
+  selectOtherSessionIds
+} from '@/utils/sessionDevicePolicy';
 
 const getAdminClient = () => {
   return createSupabaseClient(
@@ -1136,6 +1142,37 @@ function findMatchingSessionRow(rows = [], deviceInfo = '') {
   return rows.find((r) => getSessionDeviceBucket(r?.device || '') === bucket) || null;
 }
 
+async function enforceUserSessionLimits(adminClient, userId, currentSessionId, currentDevice, nowIso) {
+  try {
+    if (!adminClient || !userId) return 0;
+    const { data: activeRows } = await adminClient
+      .from('user_sessions')
+      .select('id, device, last_active, is_active')
+      .eq('user_id', userId)
+      .eq('is_active', true)
+      .order('last_active', { ascending: false })
+      .limit(30);
+
+    const evictIds = selectSessionIdsToEvictOnLogin(activeRows || [], {
+      currentSessionId,
+      currentDevice,
+      maxDevices: MAX_ACTIVE_DEVICES,
+      maxMobileDevices: MAX_ACTIVE_MOBILE_DEVICES
+    });
+
+    if (evictIds.length > 0) {
+      await adminClient
+        .from('user_sessions')
+        .update({ is_active: false, last_active: nowIso })
+        .in('id', evictIds);
+    }
+    return evictIds.length;
+  } catch (err) {
+    console.warn('enforceUserSessionLimits non-fatal error:', err?.message || err);
+    return 0;
+  }
+}
+
 export async function activateUserSession(userId, deviceInfo) {
   try {
     const adminClient = getAdminClient();
@@ -1149,7 +1186,9 @@ export async function activateUserSession(userId, deviceInfo) {
       .limit(20);
 
     const matched = findMatchingSessionRow(recentSessions || [], deviceInfo);
+    let activeRowId = null;
     if (matched) {
+      activeRowId = matched.id;
       await adminClient.from('user_sessions').update({
         is_active: true,
         last_active: nowIso,
@@ -1162,7 +1201,7 @@ export async function activateUserSession(userId, deviceInfo) {
         .eq('user_id', userId)
         .maybeSingle();
 
-      await adminClient.from('user_sessions').insert([{
+      const { data: insertedRow } = await adminClient.from('user_sessions').insert([{
         user_id: userId,
         emp_name: roleData?.emp_name || 'Employee',
         email: roleData?.email || '',
@@ -1170,8 +1209,17 @@ export async function activateUserSession(userId, deviceInfo) {
         ip_address: clientIp || 'Logged via Web App',
         is_active: true,
         last_active: nowIso
-      }]);
+      }]).select('id').single();
+      activeRowId = insertedRow?.id || null;
     }
+
+    await enforceUserSessionLimits(
+      adminClient,
+      userId,
+      activeRowId,
+      deviceInfo || matched?.device || 'Web Browser',
+      nowIso
+    );
     return { success: true };
   } catch (err) {
     console.error('activateUserSession error:', err);
@@ -1179,8 +1227,9 @@ export async function activateUserSession(userId, deviceInfo) {
   }
 }
 
-export async function logUserSession(deviceInfo) {
+export async function logUserSession(deviceInfo, options = {}) {
   try {
+    const isFreshLogin = Boolean(options?.isFreshLogin);
     const adminClient = getAdminClient();
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -1198,7 +1247,7 @@ export async function logUserSession(deviceInfo) {
 
     const existing = findMatchingSessionRow(recentSessions || [], deviceInfo);
 
-    if (existing && existing.is_active === false) {
+    if (!isFreshLogin && existing && existing.is_active === false) {
       const lastActiveMs = existing.last_active ? new Date(existing.last_active).getTime() : 0;
       const diffSec = Math.floor((Date.now() - lastActiveMs) / 1000);
       // Only enforce termination if admin actively revoked it within the last 90 seconds
@@ -1223,7 +1272,9 @@ export async function logUserSession(deviceInfo) {
 
     // 2. Upsert device-scoped user session (keeps Mobile, PC 1, PC 2, etc. separate)
     const clientIp = await resolveClientIp().catch(() => 'Logged via Web App');
+    let activeRowId = null;
     if (existing) {
+      activeRowId = existing.id;
       await adminClient.from('user_sessions').update({
         last_active: nowIso,
         is_active: true,
@@ -1233,7 +1284,7 @@ export async function logUserSession(deviceInfo) {
         ip_address: clientIp || 'Logged via Web App'
       }).eq('id', existing.id);
     } else {
-      await adminClient.from('user_sessions').insert([{
+      const { data: insertedRow } = await adminClient.from('user_sessions').insert([{
         user_id: user.id,
         emp_name: empName,
         email: user.email,
@@ -1241,8 +1292,17 @@ export async function logUserSession(deviceInfo) {
         ip_address: clientIp || 'Logged via Web App',
         is_active: true,
         last_active: nowIso
-      }]);
+      }]).select('id').single();
+      activeRowId = insertedRow?.id || null;
     }
+
+    await enforceUserSessionLimits(
+      adminClient,
+      user.id,
+      activeRowId,
+      deviceInfo || existing?.device || 'Web Browser',
+      nowIso
+    );
 
     // 3. Automatically sync user_daily_activity so attendance records active presence
     try {
@@ -1416,27 +1476,87 @@ export async function forceLogoutUserSessions(targetUserId) {
   }
 }
 
-export async function forceLogoutAllOtherSessions(currentDevice) {
+export async function getMyActiveSessions(currentDevice = '') {
+  try {
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return { success: false, error: 'Not authenticated', sessions: [] };
+    }
+
+    const adminClient = getAdminClient();
+    const { data, error } = await adminClient
+      .from('user_sessions')
+      .select('id, user_id, device, ip_address, last_active, is_active')
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+      .order('last_active', { ascending: false })
+      .limit(20);
+
+    if (error) throw error;
+
+    const currentSid = extractSessionDeviceId(currentDevice);
+    const sessions = (data || []).map((r) => {
+      const rowSid = extractSessionDeviceId(r?.device || '');
+      const isCurrentDevice = currentSid
+        ? rowSid === currentSid
+        : (Boolean(currentDevice) && r?.device === currentDevice);
+      return {
+        id: r.id,
+        device: r.device,
+        ip_address: r.ip_address,
+        last_active: r.last_active,
+        is_active: r.is_active,
+        isCurrentDevice,
+        summary: parseSessionDeviceSummary(r.device)
+      };
+    });
+
+    sessions.sort((a, b) => {
+      if (a.isCurrentDevice !== b.isCurrentDevice) return a.isCurrentDevice ? -1 : 1;
+      const aMs = a.last_active ? Date.parse(a.last_active) : 0;
+      const bMs = b.last_active ? Date.parse(b.last_active) : 0;
+      return (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0);
+    });
+
+    return {
+      success: true,
+      maxDevices: MAX_ACTIVE_DEVICES,
+      maxMobileDevices: MAX_ACTIVE_MOBILE_DEVICES,
+      sessions
+    };
+  } catch (err) {
+    return { success: false, error: err.message || 'Could not load active devices', sessions: [] };
+  }
+}
+
+export async function forceLogoutAllOtherSessions(currentDevice = '') {
   try {
     const adminClient = getAdminClient();
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { success: false, error: 'Not authenticated' };
-    
-    // Deactivate all devices for this user EXCEPT the current one
+
+    const { data: activeRows, error } = await adminClient
+      .from('user_sessions')
+      .select('id, device')
+      .eq('user_id', user.id)
+      .eq('is_active', true);
+
+    if (error) throw error;
+
+    const idsToClose = selectOtherSessionIds(activeRows || [], currentDevice);
     const nowIso = new Date().toISOString();
-    if (currentDevice) {
-      await adminClient.from('user_sessions')
+    if (idsToClose.length > 0) {
+      const { error: updateErr } = await adminClient
+        .from('user_sessions')
         .update({ is_active: false, last_active: nowIso })
-        .eq('user_id', user.id)
-        .neq('device', currentDevice);
-    } else {
-      await adminClient.from('user_sessions')
-        .update({ is_active: false, last_active: nowIso })
-        .eq('user_id', user.id);
+        .in('id', idsToClose);
+      if (updateErr) throw updateErr;
     }
+
     await logAuditAction('Force Logout All', 'Terminated all other active device sessions');
-    return { success: true };
+    return { success: true, closedCount: idsToClose.length };
   } catch (err) {
     return { success: false, error: err.message };
   }

@@ -719,9 +719,13 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
         time: p.recorded_at,
         speed: p.speed_kmh != null ? Number(p.speed_kmh) : 0,
         accuracy_meters: p.accuracy_meters != null ? Number(p.accuracy_meters) : null,
+        ...(trackedOnly ? { location_provider: p.location_provider } : {}),
         isOffline: Boolean(p.is_offline_synced),
         ...(dutyWindows.length > 1 ? { sessionIndex: sessionAt(Date.parse(p.recorded_at)) } : {})
-      })), { rejectUnsupportedDetours: trackedOnly, trackedOnly }
+      })), {
+        rejectUnsupportedDetours: trackedOnly, trackedOnly,
+        shiftEnd: trackedOnly && attRecord?.out_time ? punchOutPoint || { time: attRecord.out_time } : null
+      }
     );
 
     let lastValidPing = null;
@@ -986,6 +990,23 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       ? accuratePings[accuratePings.length - 1]
       : (dutyPings.length > 0 ? dutyPings[dutyPings.length - 1] : (polyline.length > 0 ? polyline[polyline.length - 1] : null));
 
+    // Device status still uses the actual latest report. If that fix was
+    // rejected, provide a separate position for the Field Force map and card.
+    let lastConfirmedPosition = null;
+    if (trackedOnly && lastPing && cleanedRawPings.length) {
+      let accepted = cleanedRawPings.at(-1);
+      if (finalPolyline.at(-1)?.suspectJump) {
+        const prior = finalPolyline.findLast(point => !point.suspectJump);
+        accepted = prior && cleanedRawPings.findLast(point => Date.parse(point.time) <= Date.parse(prior.time));
+      }
+      if (accepted && (Date.parse(accepted.time) !== Date.parse(lastPing.recorded_at) ||
+          accepted.lat !== Number(lastPing.latitude) || accepted.lng !== Number(lastPing.longitude))) {
+        lastConfirmedPosition = {
+          latitude: accepted.lat, longitude: accepted.lng, recorded_at: accepted.time, speed_kmh: accepted.speed
+        };
+      }
+    }
+
     // Preserve latest non-null battery reading within shift (fallback to day pings if shift pings lack battery)
     let latestBattery = null;
     const batterySources = [dutyPings, pings];
@@ -1045,6 +1066,7 @@ export async function getEmployee360Route(userId, dateStr, { rejectUnsupportedDe
       offlineGapKm,
       totalPings: trackedOnly ? cleanedRawPings.length : Math.max(dutyPings.length, finalPolyline.length),
       lastPing,
+      ...(lastConfirmedPosition ? { lastConfirmedPosition } : {}),
       latestBattery,
       mobileSessionLastActive,
       shiftCompleted: Boolean(attRecord?.out_time),

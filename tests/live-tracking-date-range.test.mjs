@@ -124,6 +124,8 @@ test('persisted pre-guard geometry stays stored but is not reused by the correct
   const previousGuardKey = `gps-guard-v1:${oldKey}`;
   stored.set(previousGuardKey, { key: previousGuardKey, at: now, data: route(date, 2.54) });
   const previousActivityKey = `activity-v1:${oldKey}`;
+  const previousDriftKey = `activity-v4:${oldKey}`;
+  stored.set(previousDriftKey, { key: previousDriftKey, at: now, data: route(date, 2.68) });
   stored.set(previousActivityKey, { key: previousActivityKey, at: now, data: { ...route(date), visitsCount: 5 } });
   const reads = [];
   const db = { transaction: () => ({ objectStore: () => ({
@@ -148,6 +150,8 @@ test('persisted pre-guard geometry stays stored but is not reused by the correct
   assert.notEqual(reads[0], oldKey);
   assert.notEqual(reads[0], previousGuardKey);
   assert.notEqual(reads[0], previousActivityKey);
+  assert.equal(reads[0], `activity-v5:${oldKey}`);
+  assert.equal(stored.get(previousDriftKey).data.totalKm, 2.68);
   assert.equal(stored.get(oldKey).data.totalKm, 99);
   assert.equal(stored.get(previousGuardKey).data.totalKm, 2.54);
   assert.equal(stored.get(previousActivityKey).data.visitsCount, 5);

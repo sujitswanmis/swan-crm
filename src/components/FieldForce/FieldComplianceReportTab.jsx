@@ -7,8 +7,11 @@ import {
 } from 'lucide-react';
 import { getFieldComplianceReport } from '@/app/actions/fieldComplianceReport';
 import { formatAppVersionTag, DEFAULT_ANDROID_RELEASE_POLICY } from '@/config/appReleaseConfig';
+import DateRangePicker from '@/components/common/DateRangePicker';
+import { TRACKING_RANGE_PRESETS, resolveTrackingDateRange } from './trackingDateRanges';
 
 const LATEST_APK_CODE = Number(DEFAULT_ANDROID_RELEASE_POLICY?.latest_version_code || 1302);
+const COMPLIANCE_DATE_PRESETS = TRACKING_RANGE_PRESETS.filter((p) => p.id !== 'last_90');
 
 const IST_TIME = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -33,17 +36,6 @@ function getTodayIST() {
     month: '2-digit',
     day: '2-digit'
   }).format(new Date());
-}
-
-function shiftDateIST(dateStr, days) {
-  const ms = Date.parse(`${dateStr}T12:00:00.000+05:30`);
-  if (!Number.isFinite(ms)) return dateStr;
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(new Date(ms + days * 86400000));
 }
 
 function fmtMins(mins) {
@@ -172,22 +164,6 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
     return () => { cancelled = true; };
   }, [company, branchCode, startDate, endDate, refreshKey]);
 
-  const applyPreset = (p) => {
-    setPreset(p);
-    setLoading(true);
-    if (p === 'today') {
-      setStartDate(today);
-      setEndDate(today);
-    } else if (p === 'yesterday') {
-      const y = shiftDateIST(today, -1);
-      setStartDate(y);
-      setEndDate(y);
-    } else if (p === '7d') {
-      setStartDate(shiftDateIST(today, -6));
-      setEndDate(today);
-    }
-  };
-
   const branchOptions = useMemo(() => {
     const set = new Set();
     for (const r of report.rows || []) {
@@ -238,13 +214,27 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
     }
   };
 
-  const hasActiveFilters = Boolean(search.trim() || statusFilter !== 'ALL' || branchFilter !== 'ALL' || deviceFilter !== 'ALL');
+  const hasActiveFilters = Boolean(
+    search.trim() ||
+    statusFilter !== 'ALL' ||
+    branchFilter !== 'ALL' ||
+    deviceFilter !== 'ALL' ||
+    preset !== 'today' ||
+    startDate !== today ||
+    endDate !== today
+  );
 
   const clearFilters = () => {
     setSearch('');
     setStatusFilter('ALL');
     setBranchFilter('ALL');
     setDeviceFilter('ALL');
+    if (preset !== 'today' || startDate !== today || endDate !== today) {
+      setPreset('today');
+      setStartDate(today);
+      setEndDate(today);
+      setLoading(true);
+    }
   };
 
   const handleExportCsv = () => {
@@ -383,35 +373,22 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
         )}
 
         {/* 3. Date Range */}
-        <div className="flex items-center gap-1 ml-auto flex-wrap">
-          {[['today', 'Today'], ['yesterday', 'Yest'], ['7d', '7d']].map(([id, lbl]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => applyPreset(id)}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-bold border border-solid cursor-pointer whitespace-nowrap ${
-                preset === id
-                  ? 'bg-raised text-ink border-line'
-                  : 'bg-transparent text-muted border-transparent hover:bg-raised'
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => { setPreset('custom'); setLoading(true); setStartDate(e.target.value); }}
-            className="px-1.5 py-1 rounded-lg text-[11px] bg-raised text-ink border border-solid border-line"
-            aria-label="Start date"
-          />
-          <span className="text-[11px] text-muted">–</span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => { setPreset('custom'); setLoading(true); setEndDate(e.target.value); }}
-            className="px-1.5 py-1 rounded-lg text-[11px] bg-raised text-ink border border-solid border-line"
-            aria-label="End date"
+        <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+          <DateRangePicker
+            preset={preset}
+            startDate={startDate}
+            endDate={endDate}
+            presetOptions={COMPLIANCE_DATE_PRESETS}
+            rangeResolver={resolveTrackingDateRange}
+            title="Compliance Report Date Range (IST · Max 31 Days)"
+            onChange={(sel) => {
+              if (!sel?.startDate || !sel?.endDate) return;
+              setPreset(sel.preset || 'custom');
+              setStartDate(sel.startDate);
+              setEndDate(sel.endDate);
+              setLoading(true);
+            }}
+            style={{ height: 32, minHeight: 32, fontSize: 12 }}
           />
 
           {/* 4. Exports */}

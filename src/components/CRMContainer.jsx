@@ -30,7 +30,7 @@ import { hasPaidPlanControls, isFeatureEntitled } from '@/utils/saasEntitlements
 import SubscriptionExpiryBanner from './SaaS/SubscriptionExpiryBanner';
 import SubscriptionExpiredModal from './SaaS/SubscriptionExpiredModal';
 import AddonPurchaseModal from './SaaS/AddonPurchaseModal';
-import { Database, LayoutDashboard, Home, Users, UserCheck, Settings, Bell, Search, Shield, LogOut, FilePlus2, FileSpreadsheet, CheckCircle, Archive, FileText, PieChart, UserPlus, MessageCircle, MessageSquare, ChevronDown, ChevronRight, ChevronLeft, Menu, Palette, Check, Bot, PhoneCall, Phone, Headphones, BookOpen, Building2, MapPin, ShieldCheck, Camera, User, Upload, Loader2, Trash2, Calendar, Clock, AlertTriangle, AlertCircle, X, ExternalLink, CheckSquare, WifiOff, Sparkles, Volume2, CheckCircle2, Play, Settings2, FormInput, Workflow, Monitor, Target, FileType, Compass, Layers, FoldVertical, UnfoldVertical, PanelLeft, PanelLeftClose, Network, Activity, Crown, GitMerge, Sliders, Send, Mail, Zap, Package, Truck, Navigation as NavigationIcon, CalendarCheck, Repeat, Megaphone, CreditCard } from 'lucide-react';
+import { Database, LayoutDashboard, Home, Users, UserCheck, Settings, Bell, Search, Shield, LogOut, FilePlus2, FileSpreadsheet, CheckCircle, Archive, FileText, PieChart, UserPlus, MessageCircle, MessageSquare, ChevronDown, ChevronRight, ChevronLeft, Menu, Palette, Check, Bot, PhoneCall, Phone, Headphones, BookOpen, Building2, MapPin, ShieldCheck, Camera, User, Upload, Loader2, Trash2, Calendar, Clock, AlertTriangle, AlertCircle, X, ExternalLink, CheckSquare, WifiOff, Sparkles, Volume2, CheckCircle2, Play, Settings2, FormInput, Workflow, Monitor, Smartphone, Target, FileType, Compass, Layers, FoldVertical, UnfoldVertical, PanelLeft, PanelLeftClose, Network, Activity, Crown, GitMerge, Sliders, Send, Mail, Zap, Package, Truck, Navigation as NavigationIcon, CalendarCheck, Repeat, Megaphone, CreditCard } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { getTeamMembers } from '@/app/actions/team';
@@ -52,6 +52,8 @@ import { saveLeadsLocally, getLocalLeads, getLocalLeadsPreview, saveLocalLeadsPr
 import { getUserPendingAlerts } from '@/app/actions/userAlerts';
 import { storePendingModuleFilter, buildNotificationUrl, mapLeadStatusToStageCode } from '@/utils/notificationDeepLink';
 import UserNotificationPreferencesModal from '@/components/common/UserNotificationPreferencesModal';
+import ProfileDevicesModal from './ProfileDevicesModal';
+import { getOrCreateClientDeviceId } from '@/utils/deviceSessionId';
 import { getTransferredLeads } from '@/app/actions/partyHandoff';
 
 import { MODULES_CONFIG } from '@/config/modulesConfig';
@@ -3140,9 +3142,11 @@ export default function CRMContainer({
         if (!isCurrentlyImpersonating && typeof navigator !== 'undefined' && navigator.onLine) {
           const validity = await checkSessionValidity(device);
           if (isMounted && validity && validity.valid === false && validity.forceLogout === true) {
-            alert("Your session has been terminated by the administrator.");
-            await supabase.auth.signOut({ scope: 'local' });
-            window.location.href = '/auth/logout?reason=force_logout';
+            alert("Your session ended because you signed in on another device, reached the device limit, or an administrator ended it.");
+            let sid = '';
+            try { sid = getOrCreateClientDeviceId() || ''; } catch (e) {}
+            try { lockLocalDbCrypto(); sessionStorage.clear(); } catch (e) {}
+            window.location.replace(sid ? `/auth/logout?reason=force_logout&sid=${encodeURIComponent(sid)}` : '/auth/logout?reason=force_logout');
             return;
           }
         }
@@ -3151,9 +3155,11 @@ export default function CRMContainer({
         if (typeof navigator !== 'undefined' && navigator.onLine) {
           const logRes = await logUserSession(device);
           if (!isCurrentlyImpersonating && isMounted && logRes && logRes.valid === false && logRes.forceLogout === true) {
-            alert("Your session has been terminated by the administrator.");
-            await supabase.auth.signOut({ scope: 'local' });
-            window.location.href = '/auth/logout?reason=force_logout';
+            alert("Your session ended because you signed in on another device, reached the device limit, or an administrator ended it.");
+            let sid = '';
+            try { sid = getOrCreateClientDeviceId() || ''; } catch (e) {}
+            try { lockLocalDbCrypto(); sessionStorage.clear(); } catch (e) {}
+            window.location.replace(sid ? `/auth/logout?reason=force_logout&sid=${encodeURIComponent(sid)}` : '/auth/logout?reason=force_logout');
             return;
           }
         }
@@ -4618,6 +4624,8 @@ export default function CRMContainer({
   const [activeCornerToast, setActiveCornerToast] = useState(null);
   const [activeCenterModal, setActiveCenterModal] = useState(null);
   const [showNotificationPreferencesModal, setShowNotificationPreferencesModal] = useState(false);
+  const [showDevicesModal, setShowDevicesModal] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isDesktopPromptDismissed, setIsDesktopPromptDismissed] = useState(false);
   const [browserPermission, setBrowserPermission] = useState('default');
   const [activeSearchQuery, setActiveSearchQuery] = useState('');
@@ -6642,20 +6650,24 @@ export default function CRMContainer({
   };
 
   const handleLogout = () => {
-    // 1. Non-blocking audit log in background
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    setShowProfileMenu(false);
+
+    let sid = '';
     try {
-      logAuditAction('User Logout', 'User logged out of active session').catch(() => {});
+      sid = getOrCreateClientDeviceId() || '';
     } catch (e) {}
 
-    // 2. Lock LocalDB (RAM key dropped, zero data wipe) & clear client session locally
+    // Lock LocalDB (RAM key dropped, zero data wipe) & clear transient sessionStorage
     try {
       lockLocalDbCrypto();
-      supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       sessionStorage.clear();
     } catch (e) {}
 
-    // 3. Instant direct navigation to logout endpoint
-    window.location.href = '/auth/logout';
+    // Instant direct navigation to server logout endpoint (clears auth cookies + runs audit/session close in background)
+    const targetUrl = sid ? `/auth/logout?sid=${encodeURIComponent(sid)}` : '/auth/logout';
+    window.location.replace(targetUrl);
   };
 
   // Comprehensive Follow-up categorization strictly in IST (Asia/Kolkata): All, Yesterday, Today, Tomorrow, Overdue, Upcoming
@@ -12020,6 +12032,9 @@ export default function CRMContainer({
               userId={userId}
               userEmail={userEmail}
               tenantId={effectiveTenantId}
+              userCompany={userCompany}
+              userRole={userRole}
+              adminCompanyFilter={adminCompanyFilter}
               isAdmin={isAdmin}
               isMasterAdmin={isMasterAdmin}
               moduleAccess={moduleAccess}
@@ -12253,6 +12268,17 @@ export default function CRMContainer({
                     </div>
 
                     <div className="border-0 border-t border-solid border-line mt-2 pt-1">
+                      <button
+                        type="button"
+                        data-flat="true"
+                        className="profile-menu-item w-full flex items-center gap-2 py-2.5 px-4 bg-transparent hover:bg-canvas border-0 cursor-pointer text-ink text-[0.84rem] font-semibold text-left transition-colors"
+                        onClick={() => {
+                          setShowProfileMenu(false);
+                          setShowDevicesModal(true);
+                        }}
+                      >
+                        <Smartphone size={16} className="text-accent shrink-0" /> Logged-in Devices
+                      </button>
                       <button
                         type="button"
                         data-flat="true"
@@ -12843,7 +12869,7 @@ export default function CRMContainer({
                     role="navigation"
                     aria-label="Field Force System subpages"
                     data-spc-module-theme={['mobile_dashboard', 'task_manager', 'form_studio', 'device_health'].includes(fieldForceSubTab) ? true : undefined}
-                    className="flex shrink-0 min-h-[52px] sm:min-h-[60px] items-center gap-2 py-2 sm:py-2.5 px-3 sm:px-5 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] overflow-x-auto flex-nowrap shadow-xs"
+                    className="flex md:hidden shrink-0 min-h-[52px] sm:min-h-[60px] items-center gap-2 py-2 sm:py-2.5 px-3 sm:px-5 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] overflow-x-auto flex-nowrap shadow-xs"
                   >
                     {[
                       { id: 'mobile_dashboard', label: '📱 Field Executive App' },
@@ -13774,6 +13800,26 @@ export default function CRMContainer({
         isOpen={showNotificationPreferencesModal}
         onClose={() => setShowNotificationPreferencesModal(false)}
       />
+
+      {/* Profile Logged-in Devices Modal (Max 3 devices • Max 1 Mobile) */}
+      <ProfileDevicesModal
+        isOpen={showDevicesModal}
+        onClose={() => setShowDevicesModal(false)}
+      />
+
+      {/* Instant visual feedback during logout redirect */}
+      {isLoggingOut && (
+        <div
+          className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/45 backdrop-blur-sm"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-2.5 rounded-xl border border-solid border-line bg-surface px-5 py-3.5 text-ink shadow-xl text-[0.9rem] font-semibold">
+            <Loader2 size={18} className="animate-spin text-accent" />
+            <span>Signing out...</span>
+          </div>
+        </div>
+      )}
 
       {/* Always-On Mobile GPS & Battery Telemetry Tracker (Inactive on Desktop PCs) */}
       {isMounted && userId && (() => {

@@ -187,6 +187,20 @@ test('latest mode uses the actual latest GPS timestamp and speed; ended shifts a
   assert.doesNotMatch(history, /Live online/);
 });
 
+test('an unconfirmed device ping cannot replace the position timestamp, speed or status', () => {
+  const data = { ...freshData, lastConfirmedPosition: {
+    latitude: 30, longitude: 75, recorded_at: '2026-11-11T14:55:00.000Z', speed_kmh: 0
+  } };
+  const output = html(ui.TrackingPositionInfo, { mode: 'latest', data, status: freshStatus, date });
+  assert.match(output, /Last confirmed/);
+  assert.match(output, /08:25.*PM/);
+  assert.match(output, /0 km\/h/);
+  assert.doesNotMatch(output, /08:29|41 km\/h|Live online/);
+  const replay = html(ui.TrackingPositionInfo, { mode: 'playback', data, point: data.polyline[1], date });
+  assert.match(replay, /41 km\/h/);
+  assert.doesNotMatch(replay, /Last confirmed/);
+});
+
 test('playback shows seven ordered metrics and keeps connection details out of the employee panel', () => {
   const status = { ...deviceStatusHelpers.deriveTrackingDeviceStatus(freshStatus, freshData, null, now), asOfMs: now };
   const props = { data: freshData, status, employee: { name: 'Executive' } };

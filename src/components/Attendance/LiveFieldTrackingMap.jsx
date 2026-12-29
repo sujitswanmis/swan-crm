@@ -286,6 +286,7 @@ export function computeRouteSignature(data) {
     lastPt.lat != null ? Number(lastPt.lat).toFixed(5) : '',
     lastPt.lng != null ? Number(lastPt.lng).toFixed(5) : '',
     lastPingAt,
+    data.lastConfirmedPosition ? JSON.stringify(data.lastConfirmedPosition) : '',
     tl.length,
     lastTl.type || '',
     lastTl.startTime || '',
@@ -1189,7 +1190,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   const loadEmployeeRoute = useCallback(async (userId, dateStr, { silent = false, forceFresh = false } = {}) => {
     if (!isValidExecUuid(userId)) return;
     const cacheKey = `${userId}_${dateStr}`;
-    const storagePrefix = isFieldForcePresentation ? 'crm_cached_field_force_route_v7_' : 'crm_cached_route_v3_';
+    const storagePrefix = isFieldForcePresentation ? 'crm_cached_field_force_route_v9_' : 'crm_cached_route_v3_';
     const storageKey = `${storagePrefix}${cacheKey}`;
     const todayIST = getTodayISTDateStr();
 
@@ -2409,15 +2410,17 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     if (!isFieldForcePresentation || trackingViewMode !== 'latest' || activeMainTab !== '360_PLAYBACK' || !leafletReady) return;
     if (routeData?.userId !== selectedUserId || routeData?.date !== selectedDate || !routeData?.polyline?.length) return;
     const frame = requestAnimationFrame(() => {
-      const latestIndex = routeData.polyline.length - 1;
+      const ping = routeData.lastConfirmedPosition || routeData.lastPing;
+      const latestIndex = routeData.lastConfirmedPosition
+        ? Math.max(0, routeData.polyline.findLastIndex(p => Date.parse(p.time) <= Date.parse(ping.recorded_at)))
+        : routeData.polyline.length - 1;
       progressRef.current = latestIndex;
       setPlaybackIndex(latestIndex);
       updateRunnerPosition(latestIndex, routeData.polyline);
-      const ping = routeData.lastPing;
       const lat = ping?.latitude ?? ping?.lat;
       const lng = ping?.longitude ?? ping?.lng;
       if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
-        // Display the actual last GPS coordinate, without changing route points or matching.
+        // A fresh heartbeat does not validate a displaced location.
         runnerMarkerRef.current?.setLatLng([Number(lat), Number(lng)]);
         mapInstanceRef.current?.panTo([Number(lat), Number(lng)]);
       }

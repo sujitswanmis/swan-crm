@@ -59,11 +59,17 @@ export async function POST(request) {
     const company = String(body?.companyName || '').trim().slice(0, 140);
     const adminName = String(body?.adminName || '').trim().slice(0, 120);
     const email = String(body?.adminEmail || '').trim().toLowerCase().slice(0, 160);
-    const mobile = sanitizeIndianPhone(body?.adminMobile);
+    const cleanRegionType = String(body?.regionType || 'NATIONAL').trim().toUpperCase() === 'INTERNATIONAL' ? 'INTERNATIONAL' : 'NATIONAL';
+    const cleanCountry = cleanRegionType === 'NATIONAL' ? 'India' : String(body?.country || '').trim().slice(0, 80);
+    const rawMobile = String(body?.adminMobile || '').trim();
+    const intlDigits = rawMobile.replace(/\D/g, '');
+    const mobile = cleanRegionType === 'NATIONAL'
+      ? sanitizeIndianPhone(rawMobile)
+      : (intlDigits ? (rawMobile.startsWith('+') ? `+${intlDigits}` : intlDigits) : '');
     const password = String(body?.password || '');
-    const gstin = String(body?.gstin || '').trim().toUpperCase().slice(0, 15);
+    const gstin = String(body?.gstin || '').trim().toUpperCase().slice(0, cleanRegionType === 'NATIONAL' ? 15 : 24);
     const state = String(body?.state || '').trim().slice(0, 80);
-    const billingAddress = [body?.billingAddress, body?.district, body?.pincode].filter(Boolean).join(', ').slice(0, 300);
+    const billingAddress = [body?.billingAddress, body?.district, body?.pincode, cleanRegionType === 'INTERNATIONAL' ? cleanCountry : ''].filter(Boolean).join(', ').slice(0, 300);
     const couponCode = String(body?.couponCode || '').trim().toUpperCase().slice(0, 40);
     const referralCode = String(body?.referralCode || '').trim().toUpperCase().slice(0, 40);
     const analyticsConsent = body?.analyticsConsent === true;
@@ -71,8 +77,15 @@ export async function POST(request) {
     if (company.length < 2 || adminName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ success: false, error: 'Enter valid company name, admin name and official email.' }, { status: 400 });
     }
-    if (!isValidIndianMobile(mobile)) {
-      return NextResponse.json({ success: false, error: 'Enter a valid 10-digit Indian mobile number.' }, { status: 400 });
+    if (cleanRegionType === 'INTERNATIONAL' && cleanCountry.length < 2) {
+      return NextResponse.json({ success: false, error: 'Enter or select your Country.' }, { status: 400 });
+    }
+    if (cleanRegionType === 'NATIONAL') {
+      if (!isValidIndianMobile(mobile)) {
+        return NextResponse.json({ success: false, error: 'Enter a valid 10-digit Indian mobile number.' }, { status: 400 });
+      }
+    } else if (intlDigits.length < 7 || intlDigits.length > 15) {
+      return NextResponse.json({ success: false, error: 'Enter a valid international phone number (7-15 digits).' }, { status: 400 });
     }
     if (password.length < 8) {
       return NextResponse.json({ success: false, error: 'Password must be at least 8 characters.' }, { status: 400 });
@@ -126,7 +139,17 @@ export async function POST(request) {
       newAccounts: Math.max(0, Math.min(100, Math.floor(Number(body?.newAccounts) || 0))),
       timing: 'renewal',
     };
-    const buyer = { company_name: company, email, phone: mobile, gstin, state, address: billingAddress };
+    const buyer = {
+      company_name: company,
+      email,
+      phone: mobile,
+      gstin: cleanRegionType === 'NATIONAL' ? gstin : '',
+      tax_id: cleanRegionType === 'INTERNATIONAL' ? gstin : '',
+      regionType: cleanRegionType,
+      country: cleanCountry,
+      state,
+      address: billingAddress,
+    };
     const quote = buildServerCheckoutQuote({
       catalog,
       catalogRevision: pubRow.revision,
@@ -225,7 +248,7 @@ export async function POST(request) {
       expiresAt: quote.expiresAt,
       orderAmount: quote.breakdown.totalPaise / 100,
       currency: 'INR',
-      customer: { id: emailHash.slice(0, 32), name: adminName, email, phone: mobile },
+      customer: { id: emailHash.slice(0, 32), name: adminName, email, phone: cleanRegionType === 'NATIONAL' ? mobile : intlDigits.slice(-15) },
       returnUrl: `${origin}/workspace-signup?signup_order_id={order_id}&intent=buy`,
       notifyUrl: origin.startsWith('https://') ? `${origin}/api/payments/cashfree/webhook` : '',
       orderNote: `SPC Workspace ${selection.planId} (${selection.users}u, ${selection.months}m)`,

@@ -51,7 +51,7 @@ export function enumerateTrackingDates(startDate, endDate) {
 }
 
 const dayCache = new Map();
-const TRACKING_CACHE_REVISION = 'activity-v4';
+const TRACKING_CACHE_REVISION = 'activity-v5';
 const dayRequests = new Map();
 const queuedDailyRequests = [];
 let activeDailyRequests = 0;

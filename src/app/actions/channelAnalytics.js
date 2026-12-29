@@ -13,17 +13,28 @@ import { COMPLAINT_DATE_PRESETS, getComplaintDateRange, getComplaintISTDay, getC
 const REPORTS = {
   order_followup: {
     table: 'party_order_followups',
-    columns: 'id,created_at,party_id,call_status,is_order_placed,assigned_caller_id,assigned_caller_name,rescheduled_time,generated_order_no',
+    columns: 'id,created_at,party_id,call_status,is_order_placed,assigned_caller_id,assigned_caller_name,rescheduled_time,generated_order_no,no_order_reason',
     owner: 'assigned_caller_id',
+    analyticsTab: 'order-desk-calling',
   },
-  order_pipeline: { table: 'sales_orders', columns: 'id,created_at,party_id,order_number,order_status,delivery_status,total_amount' },
-  complaints: { table: 'party_complaints', columns: 'id,created_at,party_id,customer_id,category,assigned_department,ticket_number,ticket_status,stage_id,sla_deadline,assigned_employee_id', owner: 'assigned_employee_id' },
+  order_pipeline: {
+    table: 'sales_orders',
+    columns: 'id,created_at,party_id,order_number,order_status,delivery_status,total_amount',
+    analyticsTab: 'order-pipeline',
+  },
+  complaints: {
+    table: 'party_complaints',
+    columns: 'id,created_at,party_id,customer_id,category,assigned_department,ticket_number,ticket_status,stage_id,sla_deadline,assigned_employee_id,priority,complaint_source,resolved_at,closed_at',
+    owner: 'assigned_employee_id',
+    analyticsTab: 'complaint-dashboard',
+  },
   party_master: {
     table: 'party_master',
     columns: 'id,created_at,firm_name,party_universal_code,party_status,onboarding_stage,business_nature,source_lead_id,created_by,party_roles(role_type,status)',
     owner: 'created_by',
     moduleId: 'party',
     moduleTab: 'dashboard',
+    analyticsTab: 'party-master-dashboard',
   },
 };
 const PRESETS = new Set(COMPLAINT_DATE_PRESETS.map(([id]) => id));
@@ -157,19 +168,24 @@ async function authorizeReport(db, user, page, tenantId, viewerId, branchFilter)
   const userRole = master ? 'Admin' : role.role;
   const moduleAccess = role.module_access || {};
   const admin = master || checkIsAdminRole(userRole);
-  const { moduleId = 'channel_ops', moduleTab = page } = REPORTS[page];
+  const { moduleId = 'channel_ops', moduleTab = page, analyticsTab = page } = REPORTS[page];
   const workspaceGrants = moduleId === 'party' ? ['party', 'team'] : ['channel_ops', 'party', 'team'];
   if (!canReadWorkspace(role, admin)) return null;
-  if (!admin && (moduleAccess.analytics?.view !== true ||
-      !workspaceGrants.some(section => moduleAccess[section]?.view === true))) return null;
   const [requestHeaders, requestCookies] = await Promise.all([headers(), cookies()]);
   const { platform } = resolvePlatformFromRequest({
     userAgent: requestHeaders.get('user-agent'),
     xRequestedWith: requestHeaders.get('x-requested-with'),
     cookiePlatform: requestCookies.get(CLIENT_PLATFORM_COOKIE)?.value,
   });
-  if (!getModulePermissions(moduleAccess, userRole, 'analytics', platform).view ||
-      !getSubItemPermissions(moduleAccess, userRole, moduleId, moduleTab, platform).view) return null;
+  const hasAnalyticsAccess =
+    getModulePermissions(moduleAccess, userRole, 'analytics', platform).view &&
+    getSubItemPermissions(moduleAccess, userRole, 'analytics', analyticsTab, platform).view;
+  if (!hasAnalyticsAccess) return null;
+  const explicitAnalyticsTabGrant = moduleAccess.analytics?.sub_items?.[analyticsTab]?.view === true;
+  const hasUnderlyingModuleAccess =
+    workspaceGrants.some(section => moduleAccess[section]?.view === true) &&
+    getSubItemPermissions(moduleAccess, userRole, moduleId, moduleTab, platform).view;
+  if (!admin && !explicitAnalyticsTabGrant && !hasUnderlyingModuleAccess) return null;
 
   const verifiedTenantId = await resolveRoleTenant(db, role);
   if (!verifiedTenantId || verifiedTenantId !== tenantId) return null;
@@ -246,7 +262,23 @@ async function getOrderOwners(db, rows, tenantId) {
       if (links.length < PAGE_SIZE) break;
     }
   }
-  return rows.map(row => owners.get(orderKey(row.party_id, String(row.order_number || '').replace(/-B$/, ''))));
+  const unlinkedPartyIds = [...new Set(
+    rows
+      .filter(row => !owners.get(orderKey(row.party_id, String(row.order_number || '').replace(/-B$/, ''))) && UUID.test(row.party_id || ''))
+      .map(row => row.party_id)
+  )];
+  const partyCreatorMap = new Map();
+  if (unlinkedPartyIds.length) {
+    const partyRows = await lookup(db, 'party_master', 'id,created_by', unlinkedPartyIds, [tenantId]);
+    for (const p of partyRows) {
+      if (UUID.test(p.created_by || '')) partyCreatorMap.set(p.id, p.created_by);
+    }
+  }
+  return rows.map(row => {
+    const fromFollowup = owners.get(orderKey(row.party_id, String(row.order_number || '').replace(/-B$/, '')));
+    if (fromFollowup) return fromFollowup;
+    return partyCreatorMap.get(row.party_id) || null;
+  });
 }
 
 async function getComplaintTaskOwners(db, rows, tenantId) {
@@ -265,10 +297,21 @@ async function getComplaintTaskOwners(db, rows, tenantId) {
 async function getReportOwners(db, page, rows, scope) {
   const ownerIds = page === 'order_pipeline'
     ? await getOrderOwners(db, rows, scope.tenant.id)
-    : rows.map(row => row[REPORTS[page].owner]);
+    : rows.map(row => {
+      if (page === 'party_master') {
+        if (UUID.test(row.created_by || '')) return row.created_by;
+        const meta = partyMetadata(row);
+        if (UUID.test(meta.account_manager_id || '')) return meta.account_manager_id;
+        if (UUID.test(meta.created_by || '')) return meta.created_by;
+        return null;
+      }
+      return row[REPORTS[page].owner];
+    });
   const ids = [...new Set(ownerIds.filter(id => UUID.test(id || '')))];
   const taskOwners = page === 'complaints' ? await getComplaintTaskOwners(db, rows, scope.tenant.id) : new Map();
-  const userIds = page === 'party_master' ? ids : [...new Set([...taskOwners.values()].filter(Boolean))];
+  const userIds = (page === 'party_master' || page === 'order_pipeline')
+    ? ids
+    : [...new Set([...taskOwners.values()].filter(Boolean))];
   const directory = new Map();
   const userDirectory = new Map();
 
@@ -292,7 +335,12 @@ async function getReportOwners(db, page, rows, scope) {
   }
 
   const owners = ownerIds.map((id, index) => {
-    if (page !== 'party_master' && id) return directory.get(id)?.id || null;
+    if (page !== 'party_master' && id) {
+      const empId = directory.get(id)?.id;
+      if (empId) return empId;
+      if (page === 'order_pipeline') return userDirectory.get(id)?.id || (id === scope.viewerId ? id : null);
+      return null;
+    }
     const userId = page === 'party_master' ? id : taskOwners.get(rows[index].id);
     return userDirectory.get(userId)?.id || (userId === scope.viewerId ? userId : null);
   });
@@ -468,21 +516,50 @@ async function optionalCallData(label, load) {
   }
 }
 
+async function readDueUncalledSchedules(db, tenantId, now) {
+  const today = getComplaintISTDay(now);
+  const dueRows = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const batch = checked(await db.from('party_order_schedules')
+      .select('id,party_id,assigned_caller_id,next_due_date,last_followup_at,is_active')
+      .eq('tenant_id', tenantId)
+      .order('id').range(offset, offset + PAGE_SIZE - 1));
+    for (const row of batch) {
+      if (row.is_active === false || !row.party_id) continue;
+      const dueDay = getComplaintISTDay(row.next_due_date);
+      if (!dueDay || dueDay > today) continue;
+      const lastDay = row.last_followup_at ? getComplaintISTDay(row.last_followup_at) : '';
+      if (lastDay && lastDay >= dueDay) continue;
+      dueRows.push({
+        id: row.id,
+        party_id: row.party_id,
+        assigned_caller_id: row.assigned_caller_id || null,
+        dueDay,
+        bucket: dueDay < today ? 'overdue' : 'today',
+      });
+    }
+    if (batch.length < PAGE_SIZE) break;
+  }
+  return dueRows;
+}
+
 async function loadOrderDesk(db, scope, filters, range, now, watermark = null) {
   const { preset, workScope, employeeIds, detail } = filters;
   const previousRange = detail ? null : previousCallPeriod(preset, range);
   const readActivity = dateRange => readReportRows(db, 'order_followup', scope.tenant.id, dateRange);
-  const [current, previous, callbacks] = await Promise.all([
+  const [current, previous, callbacks, dueSchedulesRaw] = await Promise.all([
     detail?.kind === 'queue' ? [] : readActivity(range),
     previousRange ? optionalCallData('comparison', () => readActivity(previousRange)) : null,
     detail?.kind === 'outcome' ? [] : optionalCallData('callbacks', () => readOpenCallbacks(db, scope.tenant.id, now)),
+    detail ? null : optionalCallData('due schedules', () => readDueUncalledSchedules(db, scope.tenant.id, now)),
   ]);
-  const parties = await getCallParties(db, [...current, ...(previous || []), ...(callbacks || [])], scope);
+  const parties = await getCallParties(db, [...current, ...(previous || []), ...(callbacks || []), ...(dueSchedulesRaw || [])], scope);
   const visible = rows => rows.filter(row => callOutcome(row) && (scope.unrestricted || parties.get(row.party_id)?.visible));
   const activity = visible(current);
   const comparison = visible(previous || []);
   const queue = visible(callbacks || []);
-  const all = [...activity, ...comparison, ...queue];
+  const dueSchedules = (dueSchedulesRaw || []).filter(row => scope.unrestricted || parties.get(row.party_id)?.visible);
+  const all = [...activity, ...comparison, ...queue, ...dueSchedules];
   const attribution = await optionalCallData('employee attribution', () => getReportOwners(db, 'order_followup', all, scope));
   if (!attribution && workScope !== 'all') throw new Error('Employee attribution unavailable.');
   const { owners = [], employees = [] } = attribution || {};
@@ -522,14 +599,29 @@ async function loadOrderDesk(db, scope, filters, range, now, watermark = null) {
   const result = assembleReport('order_followup', filtered, range, now);
   const callerCounts = new Map();
   const branchCounts = new Map();
+  const noOrderCounts = new Map();
   for (const row of filtered) {
     const employee = directory.get(callerByRow.get(row));
     addCount(callerCounts, employee?.code ? employee.name + ' · ' + employee.code : callerName(row));
     addCount(branchCounts, branchName(row));
+    if (callOutcome(row) === 'NO_ORDER') {
+      const reason = String(row.no_order_reason || '').trim();
+      if (reason) addCount(noOrderCounts, reason);
+    }
   }
   const callbackCounts = { overdue: 0, today: 0, upcoming: 0 };
   for (const row of openCallbacks) callbackCounts[row.bucket]++;
-  const records = filtered.slice().reverse().slice(0, 500).map(record);
+  const scopedDue = inScope(dueSchedules);
+  const dueCounts = dueSchedulesRaw
+    ? {
+        overdue: scopedDue.filter(r => r.bucket === 'overdue').length,
+        today: scopedDue.filter(r => r.bucket === 'today').length,
+        total: scopedDue.length,
+      }
+    : null;
+  const records = filtered.slice().reverse().slice(0, 5000).map(record);
+  const callingGroups = [breakdown(callerCounts, 'Calls by caller'), breakdown(branchCounts, 'Calls by branch')];
+  if (noOrderCounts.size > 0) callingGroups.push(breakdown(noOrderCounts, 'No order reasons'));
   return {
     success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable: !attribution,
     watermark, syncedAt: now.toISOString(),
@@ -538,9 +630,10 @@ async function loadOrderDesk(db, scope, filters, range, now, watermark = null) {
     calling: {
       callbacks: callbacks ? callbackCounts : null,
       callbackPreview: openCallbacks.slice(0, 3).map(record),
+      dueSchedule: dueCounts,
       comparison: previous ? { range: previousRange, kpis: assembleReport('order_followup', inScope(comparison), previousRange, now).kpis } : null,
       comparisonUnavailable: Boolean(previousRange && !previous),
-      groups: [breakdown(callerCounts, 'Calls by caller'), breakdown(branchCounts, 'Calls by branch')],
+      groups: callingGroups,
     },
   };
 }
@@ -577,8 +670,13 @@ function assembleReport(page, rows, range, now) {
   }
   const groups = new Map();
   const extraGroups = new Map();
-  let total = 0, orders = 0, callbacks = 0, unreachable = 0, value = 0, open = 0, delivered = 0, closed = 0, breached = 0;
-  let activePartners = 0, onboarding = 0, distributors = 0, dealers = 0;
+  const statusGroups = new Map();
+  const stageValueGroups = new Map();
+  const priorityGroups = new Map();
+  const sourceGroups = new Map();
+  let total = 0, orders = 0, callbacks = 0, unreachable = 0, value = 0, open = 0, delivered = 0, closed = 0, rejected = 0, breached = 0;
+  let activePartners = 0, onboarding = 0, distributors = 0, dealers = 0, subDealers = 0, inactiveOrHold = 0;
+  let resolvedCount = 0, resolvedTotalMs = 0;
 
   for (const row of rows) {
     const day = getComplaintISTDay(row.created_at);
@@ -594,14 +692,17 @@ function assembleReport(page, rows, range, now) {
       addCount(groups, outcome);
     } else if (page === 'order_pipeline') {
       const stage = stageFor(row);
+      const stageLabel = stage === 'CANCELLED' || stage === 'OTHER' ? STAGES[stage] : stage + ' · ' + STAGES[stage];
       total++;
-      addCount(groups, stage === 'CANCELLED' || stage === 'OTHER' ? STAGES[stage] : stage + ' · ' + STAGES[stage]);
+      addCount(groups, stageLabel);
       if (stage === 'S13') delivered++;
       else if (stage !== 'CANCELLED' && row.order_status !== 'DRAFT') open++;
       if (stage !== 'CANCELLED' && row.order_status !== 'DRAFT' && !String(row.order_number || '').endsWith('-B')) {
+        const amtPaise = Math.round((Number(row.total_amount) || 0) * 100);
         orders++;
         point.value++;
-        value += Math.round((Number(row.total_amount) || 0) * 100);
+        value += amtPaise;
+        stageValueGroups.set(stageLabel, (stageValueGroups.get(stageLabel) || 0) + amtPaise);
       }
     } else if (page === 'party_master') {
       const meta = partyMetadata(row);
@@ -609,12 +710,25 @@ function assembleReport(page, rows, range, now) {
       const stage = String(row.onboarding_stage || '').slice(0, 3).toUpperCase();
       const tier = getPartyTier(row, meta);
       const converted = status === 'active';
+      const isHoldOrInactive = ['hold', 'inactive', 'blacklisted', 'rejected', 'closed'].includes(status);
       total++;
       point.value++;
-      if (converted) activePartners++;
-      if (!converted && /^S0[0-7]$/.test(stage) && !['hold', 'inactive', 'blacklisted', 'rejected', 'closed'].includes(status)) onboarding++;
+      if (converted) {
+        activePartners++;
+        addCount(statusGroups, 'Active');
+      } else if (isHoldOrInactive) {
+        inactiveOrHold++;
+        const labelMap = { hold: 'Hold', inactive: 'Inactive', blacklisted: 'Blacklisted', rejected: 'Rejected', closed: 'Closed' };
+        addCount(statusGroups, labelMap[status] || 'Inactive');
+      } else if (/^S0[0-7]$/.test(stage)) {
+        onboarding++;
+        addCount(statusGroups, 'In onboarding');
+      } else {
+        addCount(statusGroups, 'Draft / Other');
+      }
       if (tier === 'Distributor') distributors++;
       if (tier === 'Dealer') dealers++;
+      if (tier === 'Sub-dealer') subDealers++;
       addCount(groups, tier);
       addCount(extraGroups, /^S0[0-8]$/.test(stage) ? stage : 'Unspecified stage');
     } else {
@@ -624,10 +738,22 @@ function assembleReport(page, rows, range, now) {
       if (status === 'PENDING') {
         open++;
         if (row.sla_deadline && new Date(row.sla_deadline).getTime() < now.getTime()) breached++;
+      } else if (status === 'REJECTED') {
+        rejected++;
+      } else if (status === 'COMPLETED') {
+        closed++;
+        point.secondary++;
+        const closedTs = Date.parse(row.resolved_at || row.closed_at || '');
+        const createdTs = Date.parse(row.created_at || '');
+        if (Number.isFinite(closedTs) && Number.isFinite(createdTs) && closedTs >= createdTs) {
+          resolvedCount++;
+          resolvedTotalMs += (closedTs - createdTs);
+        }
       }
-      if (status === 'COMPLETED') { closed++; point.secondary++; }
       addCount(groups, Object.hasOwn(CATEGORIES, row.category) ? CATEGORIES[row.category] : 'Other category');
       addCount(extraGroups, Object.hasOwn(DEPARTMENTS, row.assigned_department) ? DEPARTMENTS[row.assigned_department] : 'Other department');
+      addCount(priorityGroups, String(row.priority || 'MEDIUM').trim().toUpperCase().replace(/_/g, ' '));
+      addCount(sourceGroups, String(row.complaint_source || 'DIRECT_PHONE').trim().toUpperCase().replace(/_/g, ' '));
     }
   }
 
@@ -635,25 +761,43 @@ function assembleReport(page, rows, range, now) {
     return {
       total,
       trend: [...trend.values()],
-      kpis: { total, activePartners, onboarding, distributors, dealers },
-      breakdowns: [breakdown(groups, 'Partner types'), breakdown(extraGroups, 'Current onboarding stage')],
+      kpis: { total, activePartners, onboarding, distributors, dealers, subDealers, inactiveOrHold },
+      breakdowns: [
+        breakdown(groups, 'Partner types'),
+        breakdown(extraGroups, 'Current onboarding stage'),
+        breakdown(statusGroups, 'Partner status'),
+      ],
     };
   }
+  const avgResolutionHours = resolvedCount > 0 ? Math.round((resolvedTotalMs / resolvedCount / 3600000) * 10) / 10 : null;
   const kpis = page === 'order_followup' ? { total, orders, conversion: total ? orders / total : null, callbacks, unreachable }
-    : page === 'order_pipeline' ? { orders, value: value / 100, open, delivered } : { total, open, closed, breached };
+    : page === 'order_pipeline' ? { orders, value: value / 100, open, delivered }
+      : { total, open, closed, rejected, breached, avgResolutionHours };
+  const stageValueRows = [...stageValueGroups]
+    .map(([label, paise]) => ({ label, count: paise / 100 }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const breakdowns = page === 'order_followup' ? [{
     title: 'Call outcomes',
     rows: [...groups].map(([key, count]) => ({ key, label: OUTCOMES[key], count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
   }]
-    : page === 'order_pipeline' ? [breakdown(groups, 'Current stage')]
-      : [breakdown(groups, 'By category'), breakdown(extraGroups, 'By department')];
+    : page === 'order_pipeline'
+      ? [
+          breakdown(groups, 'Current stage'),
+          ...(stageValueRows.length > 0 ? [{ title: 'Booked value by stage (INR)', format: 'currency', rows: stageValueRows }] : []),
+        ]
+      : [
+          breakdown(groups, 'By category'),
+          breakdown(extraGroups, 'By department'),
+          breakdown(priorityGroups, 'By priority'),
+          breakdown(sourceGroups, 'By source'),
+        ];
   return { total, trend: [...trend.values()], kpis, breakdowns };
 }
 
 async function computeReportWatermark(db, page, tenantId, range, scope, now) {
   try {
     const hash = createHash('sha256');
-    const prefix = `${page}|${tenantId}|${scope.branchLabel}|${range.startDate || ''}|${range.endDate || ''}|${getComplaintISTDay(now)}`;
+    const prefix = `v2|${page}|${tenantId}|${scope.branchLabel}|${range.startDate || ''}|${range.endDate || ''}|${getComplaintISTDay(now)}`;
     hash.update(prefix);
 
     const applyRange = query => (
@@ -788,7 +932,7 @@ export async function getChannelAnalytics(input) {
       ? [scope.viewerId]
       : employees.filter(employee => requestedEmployees.has(employee.id)).map(employee => employee.id));
     const filtered = workScope === 'all' ? activity : activity.filter((_, index) => selected.has(owners[index]));
-    const latestRows = filtered.slice().reverse().slice(0, 500);
+    const latestRows = filtered.slice().reverse().slice(0, 5000);
     let records = [];
     if (page === 'party_master') {
       records = latestRows.map(row => {

@@ -368,15 +368,16 @@ export const TrackingPositionInfo = memo(function TrackingPositionInfo({ mode, d
   const [detailsOpen, setDetailsOpen] = useState(false);
   const latest = mode === 'latest';
   const tracking = getTrackingStatus(status);
-  const isLive = latest && tracking.tone === 'healthy';
-  const selected = latest ? data?.lastPing : telemetry || point;
-  const timestamp = latest ? data?.lastPing?.recorded_at : selected?.time;
-  const speed = latest ? data?.lastPing?.speed_kmh : selected?.speed;
-  const latitude = data?.lastPing?.latitude ?? data?.lastPing?.lat;
-  const longitude = data?.lastPing?.longitude ?? data?.lastPing?.lng;
+  const unconfirmed = latest && Boolean(data?.lastConfirmedPosition);
+  const isLive = latest && !unconfirmed && tracking.tone === 'healthy';
+  const selected = latest ? data?.lastConfirmedPosition || data?.lastPing : telemetry || point;
+  const timestamp = latest ? selected?.recorded_at : selected?.time;
+  const speed = latest ? selected?.speed_kmh : selected?.speed;
+  const latitude = selected?.latitude ?? selected?.lat;
+  const longitude = selected?.longitude ?? selected?.lng;
   const location = latitude != null && longitude != null && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude))
     ? `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}` : null;
-  const speedLabel = latest ? 'Speed at last GPS ping' : 'Speed at playback position';
+  const speedLabel = unconfirmed ? 'Speed at last confirmed position' : latest ? 'Speed at last GPS ping' : 'Speed at playback position';
   const speedText = speed != null && Number.isFinite(Number(speed)) ? `${Math.round(Number(speed))} km/h` : 'Unavailable';
   return <div className={styles.positionInfo}>
     <div className={styles.positionTopRow}>
@@ -384,7 +385,8 @@ export const TrackingPositionInfo = memo(function TrackingPositionInfo({ mode, d
       <strong className={styles.positionTime} title={`${formatTrackingDate(date)} · IST`}>{formatTrackingTime(timestamp)}</strong>
     </div>
     <div className={styles.positionReadout}>
-      <StatusPill tone={isLive ? 'healthy' : latest ? tracking.tone : 'muted'}>{latest ? isLive ? 'Live online' : tracking.label : telemetry?.offDutyBreak ? 'Off duty' : telemetry?.suspectJump ? 'GPS jump' : telemetry?.isGap ? 'GPS gap' : 'Historical playback'}</StatusPill>
+      {unconfirmed ? <StatusPill tone="warning">Last confirmed</StatusPill> :
+        <StatusPill tone={isLive ? 'healthy' : latest ? tracking.tone : 'muted'}>{latest ? isLive ? 'Live online' : tracking.label : telemetry?.offDutyBreak ? 'Off duty' : telemetry?.suspectJump ? 'GPS jump' : telemetry?.isGap ? 'GPS gap' : 'Historical playback'}</StatusPill>}
       <strong className={styles.positionSpeed} title={speedLabel}><span className={styles.srOnly}>{speedLabel}: </span>{speedText}</strong>
       <button type="button" className={styles.positionInfoToggle} aria-label={detailsOpen ? 'Hide GPS position details' : 'Show GPS position details'} aria-expanded={detailsOpen} onClick={() => setDetailsOpen(value => !value)}>Info<ChevronDown size={11} style={{ transform: detailsOpen ? 'rotate(180deg)' : undefined }} /></button>
     </div>
@@ -393,7 +395,8 @@ export const TrackingPositionInfo = memo(function TrackingPositionInfo({ mode, d
       {!latest && selected?.tripPhase && <span>{selected.tripPhase === 'RETURN' ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}{selected.tripPhase === 'RETURN' ? 'Return' : 'Outward'}</span>}
       {!latest && telemetry?.isGap ? <span>Last known position · speed unavailable</span> : !latest && selected?.isOffline && <span data-tone="warning">Offline recorded point</span>}
       {data?.isRoadSnapped && <span>OSRM road snapped</span>}
-      {latest && location && <span><MapPin size={11} />Last GPS location · {location}</span>}
+      {unconfirmed && <span>Latest position unconfirmed · Device ping {formatTrackingTime(data.lastPing?.recorded_at)} IST · {tracking.label}</span>}
+      {latest && location && <span><MapPin size={11} />{unconfirmed ? 'Last confirmed location' : 'Last GPS location'} · {location}</span>}
     </div>}
     {!latest && telemetry?.stoppageDwell && <div className={styles.dwellReadout}>Stoppage · {formatTrackingDuration(telemetry.stoppageDwell.elapsedMins)} / {formatTrackingDuration(telemetry.stoppageDwell.durationMins)}</div>}
   </div>;

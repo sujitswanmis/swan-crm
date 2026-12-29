@@ -68,8 +68,18 @@ export async function updateSession(request) {
     pathname.endsWith('.json') ||
     pathname.endsWith('.webmanifest');
 
-  // Bypass expensive auth server call for API routes, webhooks, and public assets
-  if (isApiRoute || (isPublicPage && pathname !== '/login')) {
+  const isLogoutRoute = pathname === '/auth/logout' || pathname.startsWith('/auth/logout/');
+
+  // Bypass expensive auth server call for API routes, logout route, webhooks, and public assets
+  if (isApiRoute || isLogoutRoute || (isPublicPage && pathname !== '/login')) {
+    return supabaseResponse;
+  }
+
+  // On /login, skip remote Supabase Auth call when no Supabase auth cookie is present
+  const hasSupabaseAuthCookie = request.cookies
+    .getAll()
+    .some((c) => /^sb-.*-auth-token/.test(c.name) && Boolean(c.value));
+  if (pathname === '/login' && !hasSupabaseAuthCookie) {
     return supabaseResponse;
   }
 

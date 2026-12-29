@@ -29,6 +29,8 @@ const REPORTS = {
       ['onboarding', 'In onboarding', Clock],
       ['distributors', 'Distributors', Truck],
       ['dealers', 'Dealers', Package],
+      ['subDealers', 'Sub-dealers', Users],
+      ['inactiveOrHold', 'Hold / Inactive', ShieldAlert],
     ],
     note: 'Totals cover party records created in the selected period. Activation and onboarding reflect their current status.',
   },
@@ -68,7 +70,9 @@ const REPORTS = {
       ['total', 'Total complaints', ChartNoAxesColumnIncreasing],
       ['open', 'Open complaints', Clock],
       ['closed', 'Closed complaints', Package],
+      ['rejected', 'Rejected', X],
       ['breached', 'Active SLA breaches', ShieldAlert],
+      ['avgResolutionHours', 'Avg resolution', Clock, 'hours'],
     ],
   },
 };
@@ -78,6 +82,14 @@ const valueFormats = {
   percent: new Intl.NumberFormat('en-IN', { style: 'percent', maximumFractionDigits: 1 }),
   currency: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }),
   difference: new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1, signDisplay: 'exceptZero' }),
+  hours: {
+    format(value) {
+      const h = Number(value);
+      if (!Number.isFinite(h) || h < 0) return '—';
+      if (h < 24) return `${h.toFixed(h < 10 ? 1 : 0)}h`;
+      return `${(h / 24).toFixed(1)}d`;
+    },
+  },
 };
 const shortDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const fullDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
@@ -141,7 +153,7 @@ function Breakdown({ group, total, onSelect }) {
                 <strong>{valueFormats.count.format(row.count)} · {valueFormats.percent.format(row.count / denominator)}</strong>
               </button>
             ) : (
-              <div><span>{row.label}</span><strong>{valueFormats.count.format(row.count)}</strong></div>
+              <div><span>{row.label}</span><strong>{(group.format === 'currency' ? valueFormats.currency : valueFormats.count).format(row.count)}</strong></div>
             )}
             <span className={styles.barTrack} aria-hidden="true">
               <span style={{ width: (row.count / denominator * 100) + '%' }} />
@@ -325,8 +337,8 @@ function LiveAnalyticsRecordsTable({ page, records = [], onOpenOperations }) {
                     <td><strong>{row.category}</strong><small>{row.department}</small></td>
                     <td><span className={styles.liveBadge}>{row.stage}</span></td>
                     <td>
-                      <span className={styles.liveBadge} data-tone={row.status === 'COMPLETED' ? 'success' : row.breached ? 'danger' : 'warning'}>
-                        {row.status === 'COMPLETED' ? 'Closed' : row.breached ? 'SLA Breached' : 'Open'}
+                      <span className={styles.liveBadge} data-tone={row.status === 'COMPLETED' ? 'success' : row.status === 'REJECTED' ? 'neutral' : row.breached ? 'danger' : 'warning'}>
+                        {row.status === 'COMPLETED' ? 'Closed' : row.status === 'REJECTED' ? 'Rejected' : row.breached ? 'SLA Breached' : 'Open'}
                       </span>
                     </td>
                     <td className={styles.liveNum}>{formatTimestamp(row.createdAt)}</td>
@@ -515,6 +527,11 @@ function OrderDeskDashboard({ report, data, request, onOpenOperations }) {
                 ))}
               </div>
             ) : <p className={styles.panelCaption}>Callback queue unavailable. Refresh to retry.</p>}
+            {calling.dueSchedule && (
+              <p className={styles.panelCaption}>
+                Due / uncalled schedule: <strong>{valueFormats.count.format(calling.dueSchedule.total)}</strong> due ({valueFormats.count.format(calling.dueSchedule.overdue)} overdue · {valueFormats.count.format(calling.dueSchedule.today)} due today)
+              </p>
+            )}
             {calling.callbackPreview.length > 0 && <ul className={styles.callbackPreview}>
               {calling.callbackPreview.map(row => (
                 <li key={row.id}>

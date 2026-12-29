@@ -14,37 +14,30 @@ const fmt = paise => new Intl.NumberFormat('en-IN', {
 }).format(Number(paise || 0) / 100);
 
 export function PublicNav() {
-  const [analytics,setAnalytics]=useState(false);
-  const log=()=>{
-    const event={'/pricing':'PRICING_VISIT','/compare-plans':'COMPARE_VIEW','/build-your-plan':'BUILD_PLAN_VIEW'}[location.pathname];
-    if(event) recordPublicEvent(event,true).catch(()=>{});
-  };
-  useEffect(()=>{
+  useEffect(() => {
     try {
-      const ref=new URLSearchParams(location.search).get('ref');
-      if(ref && /^[a-z0-9_-]{2,40}$/i.test(ref)) sessionStorage.setItem('saas-ref',ref);
-      if(sessionStorage.getItem('saas-events')==='yes'){
-        log();
-        const timer=setTimeout(()=>setAnalytics(true),0);
-        return ()=>clearTimeout(timer);
+      const ref = new URLSearchParams(location.search).get('ref');
+      if (ref && /^[a-z0-9_-]{2,40}$/i.test(ref)) sessionStorage.setItem('saas-ref', ref);
+      if (sessionStorage.getItem('saas-events') === 'yes') {
+        const event = { '/pricing': 'PRICING_VISIT', '/compare-plans': 'COMPARE_VIEW', '/build-your-plan': 'BUILD_PLAN_VIEW' }[location.pathname];
+        if (event) recordPublicEvent(event, true).catch(() => {});
       }
     } catch { /* Session storage is optional. */ }
-  },[]);
+  }, []);
   return (
     <header className={`${s.nav} max-md:px-3! max-md:py-2.5! max-md:gap-2!`}>
-      <Link href="/pricing" className={`${s.brand} max-md:text-[15px]! shrink-0`}>SPC Workspace</Link>
+      <Link href="/pricing" className={`${s.brand} max-md:text-[15px]! shrink-0`}>
+        <span style={{ display: 'inline-grid', placeItems: 'center', padding: '2px 6px', border: '1px solid #e4dcd0', borderRadius: 8, background: '#ffffff', flexShrink: 0 }}>
+          <img src="/supuja-logo.png" alt="SuPuja Creations" style={{ display: 'block', width: 46, height: 24, objectFit: 'contain' }} />
+        </span>
+        <span>SPC Workspace</span>
+      </Link>
       <nav className={`${s.links} max-md:w-full max-md:flex-nowrap! max-md:overflow-x-auto max-md:whitespace-nowrap no-scrollbar max-md:gap-3! max-md:text-xs! max-md:pb-0.5 md:flex-wrap`} aria-label="Public pricing navigation">
         <Link href="/pricing" className="shrink-0">Pricing</Link>
         <Link href="/compare-plans" className="shrink-0">Compare Plans</Link>
         <Link href="/build-your-plan" className="shrink-0">Build Your Plan</Link>
         <Link href="/contact-sales" className="shrink-0">Contact Sales</Link>
         <Link href="/login" className="shrink-0">Sign In</Link>
-        <label className="shrink-0 inline-flex items-center gap-1.5"><input type="checkbox" className="border border-solid border-slate-300" checked={analytics} onChange={e=>{
-          const consent=e.target.checked;
-          setAnalytics(consent);
-          try{sessionStorage.setItem('saas-events',consent?'yes':'no');}catch{}
-          if(consent) log();
-        }}/> Share anonymous page views</label>
         <Link href="/workspace-signup" className={`${s.ctaPrimary} shrink-0 max-md:py-1.5! max-md:px-3! max-md:text-xs!`}>Start Free Trial</Link>
       </nav>
     </header>

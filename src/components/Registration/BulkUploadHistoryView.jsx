@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import styles from '@/components/Sales/SalesWorkspace.module.css';
 import SalesDataTable from '@/components/Sales/SalesDataTable';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
@@ -312,6 +312,7 @@ export default function BulkUploadHistoryView({
   onCountChange = null,
   onBackToForm = null
 }) {
+  const [viewMode, setViewMode] = useTableViewPreference('BulkUploadHistory-1');
   const scopeKey = useMemo(
     () => `${userCompany || 'default'}:${adminCompanyFilter || 'All'}:${canViewAllUploads ? 'all' : (userId || userName || 'self')}`,
     [userCompany, adminCompanyFilter, canViewAllUploads, userId, userName]
@@ -708,6 +709,7 @@ export default function BulkUploadHistoryView({
         searchPlaceholder="Search file name, batch ID, uploader, lead ref..."
         searchAriaLabel="Search bulk upload history"
         filterSheetTitle="Upload History Filters"
+        actions={<TableViewToggle view={viewMode} onChange={setViewMode} />}
         activeFilterCount={
           (serverCanViewAll && scopeFilter !== 'all' ? 1 : 0) +
           (serverCanViewAll && uploaderFilter !== 'all' ? 1 : 0) +
@@ -823,8 +825,8 @@ export default function BulkUploadHistoryView({
 
       {/* Frozen Header Resizable Table */}
       <div className="crm-saas-card min-w-0 overflow-hidden">
-        <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-320px))]`}>
-          <MobileTableView id="BulkUploadHistory-1" hideToggle={false}>
+        <div className={`${styles.viewport} max-h-[max(16rem,calc(100dvh-245px))]`}>
+          <MobileTableView id="BulkUploadHistory-1" hideToggle={true} view={viewMode}>
           <table data-column-resize-managed="true" className="w-full table-fixed border-collapse" style={{ minWidth: totalTableWidth }}>
             <thead>
               <tr>

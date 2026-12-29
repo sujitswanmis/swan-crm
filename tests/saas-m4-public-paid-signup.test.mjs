@@ -77,6 +77,7 @@ test('new public routes & helper compile cleanly with Next SWC', async () => {
   for (const file of [
     'src/app/api/public/saas-pricing/route.js',
     'src/app/api/public/saas-enquiry/route.js',
+    'src/app/api/public/saas-locations/route.js',
     'src/app/api/public/saas-signup-order/route.js',
     'src/app/api/public/saas-signup-verify/route.js',
     'src/app/api/payments/cashfree/create-order/route.js',
@@ -85,6 +86,32 @@ test('new public routes & helper compile cleanly with Next SWC', async () => {
     const code = await compile(file);
     assert.ok(code.length > 100, file);
   }
+});
+
+test('National / International signup & Location Master dependent API contract', () => {
+  const locSrc = fs.readFileSync('src/app/api/public/saas-locations/route.js', 'utf8');
+  assert.match(locSrc, /location_countries/);
+  assert.match(locSrc, /location_states/);
+  assert.match(locSrc, /location_districts/);
+  assert.match(locSrc, /status: 429/);
+  assert.match(locSrc, /INDIAN_STATES/);
+  assert.match(locSrc, /INDIAN_DISTRICTS_MAP/);
+
+  const signupPageSrc = fs.readFileSync('src/app/workspace-signup/page.js', 'utf8');
+  assert.match(signupPageSrc, /\/api\/public\/saas-locations/);
+  assert.match(signupPageSrc, /regionType/);
+  assert.match(signupPageSrc, /National \(India\)/);
+  assert.match(signupPageSrc, /International/);
+
+  const signupActionSrc = fs.readFileSync('src/app/actions/saasSignup.js', 'utf8');
+  assert.match(signupActionSrc, /cleanRegionType/);
+  assert.match(signupActionSrc, /cleanCountry/);
+  assert.match(signupActionSrc, /isValidIndianMobile/);
+
+  const signupOrderSrc = fs.readFileSync('src/app/api/public/saas-signup-order/route.js', 'utf8');
+  assert.match(signupOrderSrc, /cleanRegionType/);
+  assert.match(signupOrderSrc, /cleanCountry/);
+  assert.match(signupOrderSrc, /isValidIndianMobile/);
 });
 
 test('default catalog trial eligibility, IST calendar validity, and safe Cashfree retry guards', () => {

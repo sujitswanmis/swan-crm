@@ -94,11 +94,108 @@ function emitCollapsedCluster(cluster, output, timed = false) {
   }
 }
 
+// Inspect the original time sequence before removing individual spikes. A second
+// displaced fix can look plausible once the first impossible hop is removed.
+function removePlaybackBounces(points, shiftEnd) {
+  const kept = [];
+  const distance = (a, b) => haversineMeters(a.lat, a.lng, b.lat, b.lng);
+  for (let i = 0; i < points.length; i++) {
+    const start = points[i];
+    kept.push(start);
+    const away = points[i + 1];
+    if (!away || start.speed > 3) continue;
+    const departure = distance(start, away);
+    if (departure < 45 || departure > 1000) continue;
+
+    // Bound the search to one short excursion within this duty session.
+    const startMs = Date.parse(start.time);
+    const departureSeconds = (Date.parse(away.time) - startMs) / 1000;
+    const impossibleDeparture = departure * 3.6 > 130 * departureSeconds;
+    const afterDwell = kept.length >= 3 && kept.slice(-3, -1).every(p =>
+      p.speed <= 3 && startMs - Date.parse(p.time) <= 120000 && distance(start, p) <= 40);
+    // Two alternating excursions with no intervening progress can each be
+    // too slow for the single-spike threshold. Keep the fixes at the base.
+    if (departure >= 65 && i + 4 < points.length) {
+      let end = i;
+      while (end + 2 < points.length) {
+        const out = points[end + 1], back = points[end + 2];
+        const span = (Date.parse(back.time) - Date.parse(points[end].time)) / 1000;
+        if (span > 60 || departure * 2 * 3.6 < 9 * span || out.speed > 5 || back.speed > 3 ||
+            distance(away, out) > 25 || distance(start, back) > 25) break;
+        end += 2;
+      }
+      if (end >= i + 4) {
+        for (let k = i + 2; k < end; k += 2) kept.push(points[k]);
+        i = end - 1;
+        continue;
+      }
+    }
+    if (away.speed > 3) continue;
+    let lastDistinct = away;
+    let distinctFixes = 1;
+    let maxRadius = departure;
+    for (let j = i + 1; j < points.length && j <= i + 12; j++) {
+      const fix = points[j];
+      const elapsed = (Date.parse(fix.time) - startMs) / 1000;
+      if (elapsed > 60 || fix.speed > 3) break;
+      const radius = distance(start, fix);
+      if (radius > 1000) break;
+      maxRadius = Math.max(maxRadius, radius);
+      if (radius <= 35) {
+        const previous = points[j - 1];
+        const step = distance(previous, fix);
+        const seconds = (Date.parse(fix.time) - Date.parse(previous.time)) / 1000;
+        const impossibleReturn = step >= 30 && step * 3.6 > 130 * seconds;
+        // Zero can mean speed unavailable. Require supporting evidence for
+        // a fast reversal: a provider change or an established stationary cluster.
+        const providerChanged = start.location_provider && away.location_provider && fix.location_provider &&
+          away.location_provider !== start.location_provider && away.location_provider !== fix.location_provider;
+        const isolatedBounce = Date.parse(previous.time) - Date.parse(away.time) <= 10000 &&
+          ((distinctFixes === 1 && (afterDwell || providerChanged) &&
+            (departure + step) * 3.6 >= (afterDwell ? 9 : 18) * elapsed) ||
+           (afterDwell && distinctFixes === 2 && distance(away, previous) <= departure * 0.3 &&
+            (departure + step) * 3.6 >= 36 * elapsed));
+        if (impossibleDeparture || impossibleReturn || isolatedBounce) i = j - 1;
+        break;
+      }
+      // A single bad edge must not erase a trip with several independent fixes.
+      const separation = distance(lastDistinct, fix);
+      if (separation > 1000) break;
+      if (separation > 25) {
+        lastDistinct = fix;
+        distinctFixes++;
+        if (distinctFixes >= 3) break;
+      }
+
+      // A refresh can land mid-bounce. After a confirmed dwell, hold a
+      // lone fast displacement or an impossible departure until corroborated.
+      // The next refresh evaluates the original records again, including
+      // any held points. The independent lastPing still reports device status.
+      if (j === points.length - 1 && maxRadius >= 65 && afterDwell) {
+        if (impossibleDeparture) return kept;
+        if (distinctFixes === 1 && elapsed - departureSeconds <= 10 && departure * 3.6 >= 9 * departureSeconds) {
+          // At shift end there may be no future refresh. An independent
+          // punch-out or sustained fixes can confirm the destination, but
+          // the punch itself is never inserted into the GPS path.
+          const endDelay = Date.parse(shiftEnd?.time) - Date.parse(fix.time);
+          const corroborated = endDelay >= 0 && endDelay <= 120000 &&
+            ((shiftEnd.lat != null && shiftEnd.lng != null && distance(fix, shiftEnd) <= 25) ||
+              (elapsed - departureSeconds >= 5 && distance(away, fix) <= 15 &&
+                away.accuracy_meters != null && away.accuracy_meters <= 25 &&
+                fix.accuracy_meters != null && fix.accuracy_meters <= 25));
+          if (!corroborated) return kept;
+        }
+      }
+    }
+  }
+  return kept;
+}
+
 /**
  * Removes invalid coordinates, chronologically sorts waypoints, strips indoor/cell-tower accuracy
  * bounces, and filters impossible teleportation / triangle sawtooth glitches without collapsing stops.
  */
-export function stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours = false, trackedOnly = false } = {}) {
+export function stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours = false, trackedOnly = false, shiftEnd = null } = {}) {
   if (!Array.isArray(waypoints) || waypoints.length === 0) return [];
 
   // 1. Validate finite non-zero coordinates and normalize
@@ -160,13 +257,16 @@ export function stripNoisyGpsOutliers(waypoints, { rejectUnsupportedDetours = fa
         if (!current || current[0].sessionIndex !== point.sessionIndex) sessions.push([point]);
         else current.push(point);
       }
-      return sessions.flatMap(group => stripNoisyGpsOutliers(group, { rejectUnsupportedDetours, trackedOnly }));
+      return sessions.flatMap(group => stripNoisyGpsOutliers(group, {
+        rejectUnsupportedDetours, trackedOnly, shiftEnd: group === sessions.at(-1) ? shiftEnd : null
+      }));
     }
   }
 
   // 3. Drop >300m network/IP fixes when acceptable fixes exist
   const under300 = normalized.filter(p => p.accuracy_meters == null || p.accuracy_meters <= 300);
   let valid = under300.length >= 2 || (normalized.length === 1 && under300.length === 1) ? under300 : normalized;
+  if (trackedOnly && rejectUnsupportedDetours) valid = removePlaybackBounces(valid, shiftEnd);
 
   if (rejectUnsupportedDetours) {
     // Some network fixes claim 15–25m accuracy and zero speed during a moving

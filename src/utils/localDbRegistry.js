@@ -4,8 +4,14 @@
 // NEVER modifies, upgrades, clears, or creates empty IndexedDB databases.
 // Uses indexedDB.databases() to inspect ONLY databases that already exist,
 // opens them in readonly mode without a version argument, and closes each
-// handle immediately after reading counts and timestamps.
+// handles immediately after reading counts and timestamps.
 // ============================================================================
+
+import {
+  decryptLocalRecord,
+  decryptLocalRecordsBatch,
+  isLocalDbEncryptedEnvelope
+} from './localDbCrypto.js';
 
 export const LOCAL_DB_REGISTRY = [
   // Core CRM — each logical module is its own independent row (even when sharing one DB)
@@ -710,6 +716,38 @@ export function computeSyncPercent(localCount, cloudCount, isExactScope = true) 
 }
 
 /**
+ * Pure helper enforcing the strict skip rule:
+ * Returns false whenever a module is already synced (zero wasted Cloud egress)
+ * or currently syncing. Returns true ONLY when a resync/reconcile is needed.
+ */
+export function shouldResyncModule(row) {
+  if (!row || row.isSyncing) return false;
+  if (row.error) return true;
+
+  if (row.id === 'checklists') {
+    if (row.localCount === null || row.localCount === undefined) return true;
+    return row.localCount === 0 && Number.isSafeInteger(row.cloudCount) && row.cloudCount > 0;
+  }
+
+  if (row.isExactScope) {
+    if ((row.localCount === null || row.localCount === undefined) && Number.isSafeInteger(row.cloudCount)) {
+      return true;
+    }
+    if (row.percent === 100 && (row.missing || 0) === 0 && (row.extra || 0) === 0) {
+      return false;
+    }
+    if (row.percent !== null && (row.percent < 100 || (row.missing || 0) > 0 || (row.extra || 0) > 0)) {
+      return true;
+    }
+    return false;
+  }
+
+  // Non-exact scope (e.g. non-manager Recruiter): only resync when local cache is missing/empty while cloud has data.
+  if (row.localCount === null || row.localCount === undefined) return true;
+  return row.localCount === 0 && Number.isSafeInteger(row.cloudCount) && row.cloudCount > 0;
+}
+
+/**
  * Reads exact apples-to-apples LocalDB counts for top operational modules
  * (Delegations, Checklists, Task Planner, Recruiter, Party Master) strictly
  * in readonly mode without creating empty DBs or modifying any store.
@@ -744,89 +782,124 @@ export async function readOperationalModuleLocalCounts({
   const tenantClean = String(tenantId || '').trim().toLowerCase();
 
   // Read sequentially (not in parallel) to avoid browser IndexedDB contention alongside the large Leads DB.
-  const coreInfo = await openExistingDbReadonlySafe('supuja_crm_offline_db', existingNames, (db) => new Promise((resolve) => {
-      const names = Array.from(db.objectStoreNames || []);
-      const wanted = ['delegation_cache', 'checklist_cache'].filter((s) => names.includes(s));
-      if (wanted.length === 0) return resolve(null);
-      let delegationsCount = 0;
-      let checklistsCount = 0;
-      const templateIds = new Set();
-      const tx = db.transaction(wanted, 'readonly');
-      if (wanted.includes('delegation_cache')) {
-        const req = tx.objectStore('delegation_cache').openCursor();
-        req.onsuccess = (ev) => {
-          const cur = ev.target.result;
-          if (!cur) return;
-          const row = cur.value;
-          if (!emailClean || String(row?.__offlineUserEmail || '').trim().toLowerCase() === emailClean) {
-            delegationsCount++;
-          }
-          cur.continue();
-        };
-      }
-      if (wanted.includes('checklist_cache')) {
-        const req = tx.objectStore('checklist_cache').openCursor();
-        req.onsuccess = (ev) => {
-          const cur = ev.target.result;
-          if (!cur) return;
-          const row = cur.value;
-          if (!emailClean || String(row?.__offlineUserEmail || '').trim().toLowerCase() === emailClean) {
-            checklistsCount++;
-            const tid = row?.template_id || row?.template?.id;
-            if (tid) templateIds.add(tid);
-          }
-          cur.continue();
-        };
-      }
-      tx.oncomplete = () => resolve({
-        delegationsCount,
-        checklistsCount,
-        distinctTemplates: templateIds.size
-      });
-      tx.onerror = () => resolve(null);
-      tx.onabort = () => resolve(null);
-    }));
-  const taskInfo = await openExistingDbReadonlySafe('supuja_task_planner_cache', existingNames, (db) => new Promise((resolve) => {
-      const names = Array.from(db.objectStoreNames || []);
-      if (!names.includes('task_items')) return resolve(null);
-      const stores = names.includes('sync_meta') ? ['task_items', 'sync_meta'] : ['task_items'];
-      let localCount = 0;
-      let pendingCount = 0;
-      let bestTs = 0;
-      const tx = db.transaction(stores, 'readonly');
-      const curReq = tx.objectStore('task_items').openCursor();
-      curReq.onsuccess = (ev) => {
+  // Collect raw records synchronously inside transactions, then decrypt AFTER transaction completes.
+  const coreRaw = await openExistingDbReadonlySafe('supuja_crm_offline_db', existingNames, (db) => new Promise((resolve) => {
+    const names = Array.from(db.objectStoreNames || []);
+    const wanted = ['delegation_cache', 'checklist_cache'].filter((s) => names.includes(s));
+    if (wanted.length === 0) return resolve(null);
+    const rawDelegations = [];
+    const rawChecklists = [];
+    const tx = db.transaction(wanted, 'readonly');
+    if (wanted.includes('delegation_cache')) {
+      const req = tx.objectStore('delegation_cache').openCursor();
+      req.onsuccess = (ev) => {
         const cur = ev.target.result;
         if (!cur) return;
         const row = cur.value;
-        const tenantMatch = !tenantClean || !row?.tenant_id || String(row.tenant_id).trim().toLowerCase() === tenantClean;
-        const emailMatch = isMasterAdmin || !emailClean || String(row?.employee_email || '').trim().toLowerCase() === emailClean;
-        if (tenantMatch && emailMatch) {
-          if (row?.__offline_pending) pendingCount++;
-          else localCount++;
-          const ts = extractBestTimestampMs(row);
-          if (ts > bestTs) bestTs = ts;
+        if (!emailClean || String(row?.__offlineUserEmail || '').trim().toLowerCase() === emailClean) {
+          rawDelegations.push(row);
         }
         cur.continue();
       };
-      if (stores.includes('sync_meta')) {
-        const mReq = tx.objectStore('sync_meta').openCursor();
-        mReq.onsuccess = (ev) => {
-          const cur = ev.target.result;
-          if (!cur) return;
-          const ts = extractBestTimestampMs(cur.value);
-          if (ts > bestTs) bestTs = ts;
-          cur.continue();
-        };
+    }
+    if (wanted.includes('checklist_cache')) {
+      const req = tx.objectStore('checklist_cache').openCursor();
+      req.onsuccess = (ev) => {
+        const cur = ev.target.result;
+        if (!cur) return;
+        const row = cur.value;
+        if (!emailClean || String(row?.__offlineUserEmail || '').trim().toLowerCase() === emailClean) {
+          rawChecklists.push(row);
+        }
+        cur.continue();
+      };
+    }
+    tx.oncomplete = () => resolve({ rawDelegations, rawChecklists });
+    tx.onerror = () => resolve(null);
+    tx.onabort = () => resolve(null);
+  }));
+  let coreInfo = coreRaw;
+  if (isOk(coreRaw)) {
+    const templateIds = new Set();
+    let checklistsForTemplates = coreRaw.rawChecklists || [];
+    if (checklistsForTemplates.some((row) => isLocalDbEncryptedEnvelope(row))) {
+      try {
+        const decrypted = await decryptLocalRecordsBatch(checklistsForTemplates, 'supuja_crm_offline_db:checklists');
+        if (Array.isArray(decrypted) && decrypted.length > 0) {
+          checklistsForTemplates = decrypted;
+        }
+      } catch (_e) {}
+    }
+    for (const row of checklistsForTemplates) {
+      const tid = row?.template_id || row?.template?.id;
+      if (tid) templateIds.add(tid);
+    }
+    coreInfo = {
+      delegationsCount: (coreRaw.rawDelegations || []).length,
+      checklistsCount: (coreRaw.rawChecklists || []).length,
+      distinctTemplates: templateIds.size
+    };
+  }
+
+  const taskRaw = await openExistingDbReadonlySafe('supuja_task_planner_cache', existingNames, (db) => new Promise((resolve) => {
+    const names = Array.from(db.objectStoreNames || []);
+    if (!names.includes('task_items')) return resolve(null);
+    const stores = names.includes('sync_meta') ? ['task_items', 'sync_meta'] : ['task_items'];
+    const rawTasks = [];
+    let bestMetaTs = 0;
+    const tx = db.transaction(stores, 'readonly');
+    const curReq = tx.objectStore('task_items').openCursor();
+    curReq.onsuccess = (ev) => {
+      const cur = ev.target.result;
+      if (!cur) return;
+      if (cur.value) rawTasks.push(cur.value);
+      cur.continue();
+    };
+    if (stores.includes('sync_meta')) {
+      const mReq = tx.objectStore('sync_meta').openCursor();
+      mReq.onsuccess = (ev) => {
+        const cur = ev.target.result;
+        if (!cur) return;
+        const ts = extractBestTimestampMs(cur.value);
+        if (ts > bestMetaTs) bestMetaTs = ts;
+        cur.continue();
+      };
+    }
+    tx.oncomplete = () => resolve({ rawTasks, bestMetaTs });
+    tx.onerror = () => resolve(null);
+    tx.onabort = () => resolve(null);
+  }));
+  let taskInfo = taskRaw;
+  if (isOk(taskRaw)) {
+    let localCount = 0;
+    let pendingCount = 0;
+    let bestTs = taskRaw.bestMetaTs || 0;
+    let rowsToCount = taskRaw.rawTasks || [];
+    if (rowsToCount.some((r) => isLocalDbEncryptedEnvelope(r))) {
+      try {
+        const decrypted = await decryptLocalRecordsBatch(rowsToCount, 'supuja_task_planner_cache:items');
+        if (Array.isArray(decrypted) && decrypted.length > 0) {
+          rowsToCount = decrypted;
+        }
+      } catch (_e) {}
+    }
+    for (const row of rowsToCount) {
+      if (!row) continue;
+      const tenantMatch = !tenantClean || !row?.tenant_id || String(row.tenant_id).trim().toLowerCase() === tenantClean;
+      const emailMatch = isMasterAdmin || !emailClean || !row?.employee_email || String(row.employee_email).trim().toLowerCase() === emailClean;
+      if (tenantMatch && emailMatch) {
+        if (row?.__offline_pending) pendingCount++;
+        else localCount++;
+        const ts = extractBestTimestampMs(row);
+        if (ts > bestTs) bestTs = ts;
       }
-      tx.oncomplete = () => resolve({
-        localCount,
-        pendingCount,
-        lastSyncedAt: bestTs > 0 ? new Date(bestTs).toISOString() : null
-      });
-      tx.onerror = () => resolve(null);
-      tx.onabort = () => resolve(null);
-    }));
+    }
+    taskInfo = {
+      localCount,
+      pendingCount,
+      lastSyncedAt: bestTs > 0 ? new Date(bestTs).toISOString() : null
+    };
+  }
   const recruiterInfo = await openExistingDbReadonlySafe('supuja_recruiter_cache', existingNames, (db) => new Promise((resolve) => {
       const names = Array.from(db.objectStoreNames || []);
       if (!names.includes('records')) return resolve(null);
@@ -888,36 +961,52 @@ export async function readOperationalModuleLocalCounts({
       tx.onerror = () => resolve(null);
       tx.onabort = () => resolve(null);
     }));
-  const partyInfo = await openExistingDbReadonlySafe('crm_party_workspace_v1', existingNames, (db) => new Promise((resolve) => {
-      const names = Array.from(db.objectStoreNames || []);
-      if (!names.includes('snapshots')) return resolve(null);
-      let bestEntry = null;
-      const tx = db.transaction('snapshots', 'readonly');
-      const curReq = tx.objectStore('snapshots').openCursor();
-      curReq.onsuccess = (ev) => {
-        const cur = ev.target.result;
-        if (!cur) return;
-        const keyStr = String(cur.key || '');
-        if (keyStr.endsWith(',"parties"]')) {
-          const matchesTenant = !tenantClean || keyStr.toLowerCase().includes(tenantClean);
-          const entry = cur.value;
-          const savedAt = Number(entry?.savedAt) || 0;
-          if (matchesTenant && Array.isArray(entry?.data)) {
-            if (!bestEntry || savedAt >= bestEntry.savedAt) {
-              bestEntry = { count: entry.data.length, savedAt };
-            }
-          }
+  const partyRaw = await openExistingDbReadonlySafe('crm_party_workspace_v1', existingNames, (db) => new Promise((resolve) => {
+    const names = Array.from(db.objectStoreNames || []);
+    if (!names.includes('snapshots')) return resolve(null);
+    let bestCandidate = null;
+    const tx = db.transaction('snapshots', 'readonly');
+    const curReq = tx.objectStore('snapshots').openCursor();
+    curReq.onsuccess = (ev) => {
+      const cur = ev.target.result;
+      if (!cur) return;
+      const keyStr = String(cur.key || '');
+      if (keyStr.endsWith(',"parties"]')) {
+        const matchesTenant = !tenantClean || keyStr.toLowerCase().includes(tenantClean);
+        const entry = cur.value;
+        const savedAt = Number(entry?.savedAt) || 0;
+        if (matchesTenant && entry && (!bestCandidate || savedAt >= bestCandidate.savedAt)) {
+          bestCandidate = { rawEntry: entry, savedAt };
         }
-        cur.continue();
+      }
+      cur.continue();
+    };
+    tx.oncomplete = () => resolve({ bestCandidate });
+    tx.onerror = () => resolve(null);
+    tx.onabort = () => resolve(null);
+  }));
+  let partyInfo = partyRaw;
+  if (isOk(partyRaw)) {
+    const candidate = partyRaw.bestCandidate;
+    if (!candidate) {
+      partyInfo = { localCount: 0, lastSyncedAt: null };
+    } else {
+      let decoded = candidate.rawEntry;
+      if (isLocalDbEncryptedEnvelope(candidate.rawEntry)) {
+        try {
+          decoded = await decryptLocalRecord(candidate.rawEntry, 'crm_party_workspace_v1');
+        } catch (_e) {
+          decoded = null;
+        }
+      }
+      const localCount = Array.isArray(decoded?.data) ? decoded.data.length : 0;
+      const savedAt = Number(decoded?.savedAt || candidate.savedAt) || 0;
+      partyInfo = {
+        localCount,
+        lastSyncedAt: savedAt > 0 ? new Date(savedAt).toISOString() : null
       };
-      tx.oncomplete = () => resolve(
-        bestEntry
-          ? { localCount: bestEntry.count, lastSyncedAt: bestEntry.savedAt > 0 ? new Date(bestEntry.savedAt).toISOString() : null }
-          : { localCount: 0, lastSyncedAt: null }
-      );
-      tx.onerror = () => resolve(null);
-      tx.onabort = () => resolve(null);
-    }));
+    }
+  }
 
   const isOk = (res) => Boolean(res && !res.__error && !res.__missing);
 

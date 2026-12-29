@@ -19,9 +19,11 @@ import {
   scanAllLocalDbModules,
   readOperationalModuleLocalCounts,
   computeSyncPercent,
+  shouldResyncModule,
   isModuleVisibleForUser,
   formatModuleCountLabel
 } from '@/utils/localDbRegistry';
+import { resyncSingleOperationalModule } from '@/utils/moduleResyncRunner';
 import { getOperationalSyncCloudCounts } from '@/app/actions/syncHealthCounts';
 import { getOfflineRuleSettings } from '@/app/actions/offlineRules';
 import { createClient } from '@/utils/supabase/client';
@@ -56,6 +58,9 @@ export default function OfflineSyncCenter({
   userId = '',
   userEmail = '',
   tenantId = '',
+  userCompany = '',
+  userRole = '',
+  adminCompanyFilter = 'All',
   isAdmin = false,
   isMasterAdmin = false,
   moduleAccess = null,
@@ -86,6 +91,8 @@ export default function OfflineSyncCenter({
   const [opsSyncData, setOpsSyncData] = useState(null);
   const [isCheckingOpsSync, setIsCheckingOpsSync] = useState(false);
   const [opsSyncError, setOpsSyncError] = useState(null);
+  const [resyncingModules, setResyncingModules] = useState({});
+  const [isGlobalResyncing, setIsGlobalResyncing] = useState(false);
   const autoSyncDebounceRef = useRef(null);
   const onCheckCloudSyncRef = useRef(onCheckCloudSync);
   useEffect(() => {
@@ -425,6 +432,122 @@ export default function OfflineSyncCenter({
     runOperationalSyncCheckRef.current = runOperationalSyncCheck;
   }, [runOperationalSyncCheck]);
 
+  const resyncContext = useCallback(() => ({
+    userId,
+    userEmail,
+    tenantId,
+    userCompany,
+    userRole,
+    adminCompanyFilter,
+    moduleAccess,
+    isAdmin,
+    isMasterAdmin,
+    onSyncLeads: onSyncMissing
+  }), [userId, userEmail, tenantId, userCompany, userRole, adminCompanyFilter, moduleAccess, isAdmin, isMasterAdmin, onSyncMissing]);
+
+  const handleResyncModule = useCallback(async (row) => {
+    if (!row?.id) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setToastMessage('Internet connection required to resync from Cloud.', 'warning', 4000);
+      return;
+    }
+    const currentlyRunning = Boolean(resyncingModules[row.id]) || (row.id === 'leads' && Boolean(cloudSyncStatusRef.current?.isSyncing) && cloudSyncStatusRef.current?.syncPhase !== 'notes');
+    if (currentlyRunning) return;
+    if (!shouldResyncModule({ ...row, isSyncing: false })) {
+      setToastMessage(`✅ ${row.label} is already 100% synced with Cloud.`, 'info', 3500);
+      return;
+    }
+    setResyncingModules((prev) => ({ ...prev, [row.id]: true }));
+    try {
+      const res = await resyncSingleOperationalModule(row.id, resyncContext());
+      if (!res?.success) {
+        setToastMessage(`Could not resync ${row.label}: ${res?.error || 'Unknown error'}`, 'error', 5500);
+        return;
+      }
+      if (row.id === 'leads') {
+        setToastMessage('🔄 Resyncing Leads from Cloud...', 'info', 4000);
+      } else {
+        await runOperationalSyncCheck();
+        if (activeModalTab === 'modules' || activeModalTab === 'queue' || hasScannedModulesOnOpenRef.current) {
+          await runAllModulesScan();
+        }
+        setToastMessage(`✅ ${row.label} resynced from Cloud!`, 'success', 4000);
+      }
+    } catch (err) {
+      setToastMessage(`Could not resync ${row.label}: ${err?.message || 'Resync failed'}`, 'error', 5500);
+    } finally {
+      setResyncingModules((prev) => {
+        if (!prev[row.id]) return prev;
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
+      });
+    }
+  }, [resyncingModules, resyncContext, runOperationalSyncCheck, runAllModulesScan, activeModalTab, setToastMessage]);
+
+  const handleGlobalResync = useCallback(async (outdatedRows) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setToastMessage('Internet connection required to resync from Cloud.', 'warning', 4000);
+      return;
+    }
+    const targets = (Array.isArray(outdatedRows) ? outdatedRows : []).filter((row) => {
+      const running = Boolean(resyncingModules[row.id]) || (row.id === 'leads' && Boolean(cloudSyncStatusRef.current?.isSyncing) && cloudSyncStatusRef.current?.syncPhase !== 'notes');
+      return !running && shouldResyncModule({ ...row, isSyncing: false });
+    });
+    if (targets.length === 0) {
+      setToastMessage('✅ All modules are already 100% synced with Cloud!', 'success', 3500);
+      return;
+    }
+    const includesLeads = targets.some((t) => t.id === 'leads');
+    if (targets.length > 1 || includesLeads) {
+      const names = targets.map((t) => t.label).join(', ');
+      if (typeof window !== 'undefined' && !window.confirm(`Resync outdated modules from Cloud: ${names}?\nAlready synced modules will be skipped.`)) {
+        return;
+      }
+    }
+
+    setIsGlobalResyncing(true);
+    let succeeded = 0;
+    let failed = 0;
+    const ctx = resyncContext();
+    try {
+      for (const row of targets) {
+        if (row.id === 'leads') continue;
+        setResyncingModules((prev) => ({ ...prev, [row.id]: true }));
+        try {
+          const res = await resyncSingleOperationalModule(row.id, ctx);
+          if (res?.success) succeeded++;
+          else failed++;
+        } catch {
+          failed++;
+        } finally {
+          setResyncingModules((prev) => {
+            if (!prev[row.id]) return prev;
+            const next = { ...prev };
+            delete next[row.id];
+            return next;
+          });
+        }
+      }
+      if (includesLeads) {
+        const leadRes = await resyncSingleOperationalModule('leads', ctx);
+        if (leadRes?.success) succeeded++;
+        else failed++;
+      }
+      await runOperationalSyncCheck();
+      if (activeModalTab === 'modules' || activeModalTab === 'queue' || hasScannedModulesOnOpenRef.current) {
+        await runAllModulesScan();
+      }
+      if (failed > 0) {
+        setToastMessage(`Resynced ${succeeded} module${succeeded === 1 ? '' : 's'}, ${failed} failed. Already synced modules were skipped.`, 'warning', 5500);
+      } else {
+        setToastMessage(`✅ Resynced ${succeeded} outdated module${succeeded === 1 ? '' : 's'} from Cloud (already synced modules skipped).`, 'success', 5000);
+      }
+    } finally {
+      setIsGlobalResyncing(false);
+    }
+  }, [resyncingModules, resyncContext, runOperationalSyncCheck, runAllModulesScan, activeModalTab, setToastMessage]);
+
   // Track offline time every 5 seconds when offline
   useEffect(() => {
     const offlineTicker = setInterval(() => {
@@ -756,6 +879,9 @@ export default function OfflineSyncCenter({
               const attentionRows = cloudRows.filter((r) => (r.isExactScope && r.percent !== null && (r.percent < 100 || r.missing > 0 || r.extra > 0)) || Boolean(r.error));
               const totalAttention = attentionRows.length + (combinedPending > 0 ? 1 : 0);
               const anyChecking = cloudIsChecking || isCheckingOpsSync || isScanningModules;
+              const isRowCurrentlyResyncing = (row) => Boolean(resyncingModules[row.id]) || (row.id === 'leads' && cloudIsSyncing && !isNotesOnlyPhase);
+              const outdatedRows = cloudRows.filter((r) => shouldResyncModule({ ...r, isSyncing: isRowCurrentlyResyncing(r) }));
+              const anyResyncRunning = isGlobalResyncing || Object.values(resyncingModules).some(Boolean) || (cloudIsSyncing && !isNotesOnlyPhase);
 
               // Build unified 20-module list (authoritative counts from cloudRows when available)
               const cloudRowByRegistryId = new Map(
@@ -787,9 +913,11 @@ export default function OfflineSyncCenter({
 
               const renderCloudRow = (row) => {
                 const isPerfect = row.isExactScope && row.percent === 100 && row.missing === 0 && row.extra === 0;
+                const rowIsResyncing = isRowCurrentlyResyncing(row);
+                const rowNeedsResync = shouldResyncModule({ ...row, isSyncing: rowIsResyncing });
                 const badgeClass = row.error
                   ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                  : (row.isSyncing || (row.isChecking && row.percent === null))
+                  : (rowIsResyncing || row.isSyncing || (row.isChecking && row.percent === null))
                     ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
                     : isPerfect
                       ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
@@ -798,7 +926,7 @@ export default function OfflineSyncCenter({
                         : 'bg-line text-muted';
                 const badgeText = row.error
                   ? 'Error'
-                  : row.isSyncing
+                  : (rowIsResyncing || row.isSyncing)
                     ? `Syncing${row.percent !== null ? ` ${row.percent}%` : '...'}`
                     : (row.isChecking && row.percent === null)
                       ? 'Checking...'
@@ -813,13 +941,20 @@ export default function OfflineSyncCenter({
                               : row.cloudCount !== null
                                 ? (row.isExactScope ? 'Local N/A' : 'Scoped')
                                 : 'Not Checked';
-                const barClass = (row.isSyncing || row.isChecking)
+                const barClass = (rowIsResyncing || row.isSyncing || row.isChecking)
                   ? 'bg-sky-500'
                   : isPerfect
                     ? 'bg-emerald-500'
                     : row.percent !== null && row.percent >= 80
                       ? 'bg-amber-500'
                       : 'bg-rose-500';
+                const resyncBtnLabel = rowIsResyncing
+                  ? 'Resyncing...'
+                  : row.missing > 0
+                    ? `Sync +${row.missing}`
+                    : row.extra > 0
+                      ? 'Reconcile'
+                      : 'Resync';
 
                 return (
                   <div
@@ -845,25 +980,16 @@ export default function OfflineSyncCenter({
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {row.action === 'sync_leads' && (
+                        {isOnline && (rowNeedsResync || rowIsResyncing) && (
                           <button
                             type="button"
-                            onClick={() => {
-                              if (onSyncMissing) onSyncMissing();
-                              else window.dispatchEvent(new CustomEvent('crm_force_full_sync'));
-                              setToastMessage(
-                                effectiveMissingCount > 0
-                                  ? `🔄 Syncing ${effectiveMissingCount} new record${effectiveMissingCount > 1 ? 's' : ''} from Cloud...`
-                                  : '🔄 Reconciling LocalDB with Cloud...',
-                                'info',
-                                4000
-                              );
-                            }}
-                            disabled={cloudIsSyncing}
-                            className="crm-saas-btn-primary border-0 rounded-md px-2 py-0.5 text-[10px] font-bold cursor-pointer disabled:opacity-60 inline-flex items-center gap-1"
+                            onClick={() => handleResyncModule(row)}
+                            disabled={rowIsResyncing || isGlobalResyncing}
+                            className="crm-saas-btn-primary border-0 rounded-md px-2 py-0.5 text-[10px] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                            title={`Resync ${row.label} from Cloud`}
                           >
-                            <RefreshCw className={`w-2.5 h-2.5 ${cloudIsSyncing ? 'animate-spin' : ''}`} />
-                            {effectiveMissingCount > 0 ? `Sync ${effectiveMissingCount}` : 'Reconcile'}
+                            <RefreshCw className={`w-2.5 h-2.5 ${rowIsResyncing ? 'animate-spin' : ''}`} />
+                            {resyncBtnLabel}
                           </button>
                         )}
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${badgeClass}`}>
@@ -876,7 +1002,7 @@ export default function OfflineSyncCenter({
                       <div className="w-full h-1.5 bg-line rounded-full overflow-hidden mb-1.5">
                         <div
                           className={`h-full rounded-full transition-[width] duration-300 ease-out ${barClass}`}
-                          style={{ width: `${Math.max(row.percent, row.isSyncing ? 4 : 0)}%` }}
+                          style={{ width: `${Math.max(row.percent, (rowIsResyncing || row.isSyncing) ? 4 : 0)}%` }}
                         />
                       </div>
                     )}
@@ -1156,6 +1282,18 @@ export default function OfflineSyncCenter({
                                         {mod.pendingCount} pending
                                       </span>
                                     )}
+                                    {isOnline && cr && (shouldResyncModule({ ...cr, isSyncing: isRowCurrentlyResyncing(cr) }) || isRowCurrentlyResyncing(cr)) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleResyncModule(cr)}
+                                        disabled={isRowCurrentlyResyncing(cr) || isGlobalResyncing}
+                                        className="bg-sky-500/15 hover:bg-sky-500/25 border border-solid border-sky-500/35 text-sky-600 dark:text-sky-400 rounded px-1.5 py-0.5 text-[9px] font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                                        title={`Resync ${cr.label} from Cloud`}
+                                      >
+                                        <RefreshCw className={`w-2 h-2 ${isRowCurrentlyResyncing(cr) ? 'animate-spin' : ''}`} />
+                                        {isRowCurrentlyResyncing(cr) ? '...' : 'Resync'}
+                                      </button>
+                                    )}
                                     <span className={`text-[10px] font-bold ${
                                       isCloudPerfect || (!cr && mod.status === 'active')
                                         ? 'text-emerald-700 dark:text-emerald-300'
@@ -1431,68 +1569,78 @@ export default function OfflineSyncCenter({
                       </div>
                     )}
                   </div>
+
+                  {/* Modal Footer */}
+                  <div className="px-5 py-3 bg-raised border-t border-solid border-line flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[11px] text-muted">
+                        Storage: Browser IndexedDB (Zero Data Loss)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleGlobalResync(outdatedRows)}
+                        disabled={!isOnline || anyResyncRunning || outdatedRows.length === 0}
+                        className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold border border-solid inline-flex items-center gap-1 transition-colors ${
+                          anyResyncRunning
+                            ? 'bg-sky-500/15 border-sky-500/35 text-sky-600 dark:text-sky-400 cursor-not-allowed opacity-80'
+                            : outdatedRows.length > 0 && isOnline
+                              ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-700 dark:text-amber-300 cursor-pointer'
+                              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 cursor-not-allowed opacity-85'
+                        }`}
+                        title={
+                          !isOnline
+                            ? 'Connect to internet to resync from Cloud'
+                            : outdatedRows.length > 0
+                              ? `Resync only outdated modules: ${outdatedRows.map((r) => r.label).join(', ')} (already synced modules skipped)`
+                              : 'All modules are already 100% synced with Cloud'
+                        }
+                      >
+                        {outdatedRows.length === 0 && !anyResyncRunning ? (
+                          <CheckCircle2 className="w-[11px] h-[11px]" />
+                        ) : (
+                          <RefreshCw className={`w-[11px] h-[11px] ${anyResyncRunning ? 'animate-spin' : ''}`} />
+                        )}
+                        {anyResyncRunning
+                          ? 'Resyncing...'
+                          : outdatedRows.length > 0
+                            ? `Resync Outdated (${outdatedRows.length})`
+                            : 'All Synced'}
+                      </button>
+                      {pendingItems.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const diag = {
+                              timestamp: new Date().toISOString(),
+                              isOnline: typeof navigator !== 'undefined' ? navigator.onLine : false,
+                              pendingCount: pendingItems.length,
+                              pendingItems: pendingItems,
+                              history: syncedHistory.slice(0, 5)
+                            };
+                            if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                              navigator.clipboard.writeText(JSON.stringify(diag, null, 2));
+                              setToastMessage('📋 Diagnostic report copied! Paste it in chat.');
+                            }
+                          }}
+                          className="crm-saas-btn-secondary border border-solid px-2 py-0.5 text-[11px] cursor-pointer inline-flex items-center gap-1"
+                          title="Copy full sync diagnostic report for developer support"
+                        >
+                          <Copy className="w-[11px] h-[11px]" />
+                          Copy Log
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowModal(false)}
+                      className="crm-saas-btn-secondary border border-solid px-3.5 py-1.5 text-xs cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
                 </>
               );
             })()}
-
-            {/* Modal Footer */}
-            <div className="px-5 py-3 bg-raised border-t border-solid border-line flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] text-muted">
-                  Storage: Browser IndexedDB (Zero Data Loss)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (confirm("Resync all leads from cloud? This will update local cache with fresh data.")) {
-                      if (onSyncMissing) {
-                        onSyncMissing();
-                      } else {
-                        window.dispatchEvent(new CustomEvent('crm_force_full_sync'));
-                      }
-                      setToastMessage('🔄 Resyncing all leads from cloud...', 'info', 4000);
-                      if (!cloudSyncStatus) setShowModal(false);
-                    }
-                  }}
-                  disabled={cloudIsSyncing}
-                  className="bg-sky-500/15 hover:bg-sky-500/25 border border-solid border-sky-500/35 text-sky-600 dark:text-sky-400 rounded-md px-2 py-0.5 text-[11px] font-medium cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-1 transition-colors"
-                  title="Resync all leads from cloud without clearing browser site data"
-                >
-                  <RefreshCw className={`w-[11px] h-[11px] ${cloudIsSyncing ? 'animate-spin' : ''}`} />
-                  {cloudIsSyncing ? 'Resyncing...' : 'Resync Leads'}
-                </button>
-                {pendingItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const diag = {
-                        timestamp: new Date().toISOString(),
-                        isOnline: typeof navigator !== 'undefined' ? navigator.onLine : false,
-                        pendingCount: pendingItems.length,
-                        pendingItems: pendingItems,
-                        history: syncedHistory.slice(0, 5)
-                      };
-                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                        navigator.clipboard.writeText(JSON.stringify(diag, null, 2));
-                        setToastMessage('📋 Diagnostic report copied! Paste it in chat.');
-                      }
-                    }}
-                    className="crm-saas-btn-secondary border border-solid px-2 py-0.5 text-[11px] cursor-pointer inline-flex items-center gap-1"
-                    title="Copy full sync diagnostic report for developer support"
-                  >
-                    <Copy className="w-[11px] h-[11px]" />
-                    Copy Log
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="crm-saas-btn-secondary border border-solid px-3.5 py-1.5 text-xs cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
           </div>
         </div>,
         document.body

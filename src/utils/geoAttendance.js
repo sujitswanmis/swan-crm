@@ -612,6 +612,19 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
     };
   }
 
+  const freshSaved = readLastRealGpsFix(300000);
+  if (freshSaved) {
+    return {
+      ok: true,
+      location: formatGpsLocationLabel(freshSaved.lat, freshSaved.lng),
+      method: 'GPS_PUNCH',
+      latitude: freshSaved.lat,
+      longitude: freshSaved.lng,
+      accuracy: freshSaved.accuracy ?? null,
+      isFallback: false
+    };
+  }
+
   try {
     const isNativePluginAvailable =
       typeof window !== 'undefined' &&

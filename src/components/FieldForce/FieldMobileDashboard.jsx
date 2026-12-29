@@ -17,7 +17,8 @@ import { punchIn, punchOut } from '@/app/actions/attendance';
 import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/utils/offlineSync';
 import {
   checkAttendancePlatformAccess,
-  resolveAttendancePunchGps
+  resolveAttendancePunchGps,
+  getFastPreWarmGPS
 } from '@/utils/geoAttendance';
 import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
 import { burnWatermarkOnPhoto } from '@/utils/cameraWatermark';
@@ -241,6 +242,33 @@ export default function FieldMobileDashboard({
   const [userLng, setUserLng] = useState(null);
   const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [gpsError, setGpsError] = useState(null);
+  const gpsCapturedAtRef = useRef(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tp = accessPolicy?.trackingPolicy || 'LIVE_TRACKING';
+    if (tp === 'ATTENDANCE_ONLY') return;
+    let active = true;
+    (async () => {
+      try {
+        if (navigator.permissions?.query) {
+          const p = await navigator.permissions.query({ name: 'geolocation' });
+          if (p?.state === 'denied') return;
+        }
+      } catch {}
+      try {
+        const fix = await getFastPreWarmGPS(1500);
+        if (active && fix?.success) {
+          setUserLat(fix.latitude);
+          setUserLng(fix.longitude);
+          if (fix.accuracy != null) setGpsAccuracy(fix.accuracy);
+          gpsCapturedAtRef.current = Date.now();
+          setGpsError(null);
+        }
+      } catch {}
+    })();
+    return () => { active = false; };
+  }, [accessPolicy?.trackingPolicy]);
   const [gpsLoading, setGpsLoading] = useState(false);
 
   // Active visit state
@@ -947,6 +975,7 @@ export default function FieldMobileDashboard({
         setUserLat(pos.coords.latitude);
         setUserLng(pos.coords.longitude);
         setGpsAccuracy(pos.coords.accuracy);
+        gpsCapturedAtRef.current = Date.now();
         setGpsError(null);
         setGpsLoading(false);
       },
@@ -1154,7 +1183,13 @@ export default function FieldMobileDashboard({
           accuracy: overrideCoords.accuracy
         }
       : await resolveAttendancePunchGps(policyModuleAccess.tracking_policy, {
-          cachedCoords: (userLat != null && userLng != null) ? { lat: userLat, lng: userLng, ageMs: 0 } : null
+          cachedCoords: (userLat != null && userLng != null)
+            ? {
+                lat: userLat,
+                lng: userLng,
+                ageMs: gpsCapturedAtRef.current ? Math.max(0, Date.now() - gpsCapturedAtRef.current) : 0
+              }
+            : null
         });
     if (!gpsRes.ok) {
       setPunchFeedback({ type: 'error', message: gpsRes.error });
@@ -1173,6 +1208,7 @@ export default function FieldMobileDashboard({
       setUserLat(gpsRes.latitude);
       setUserLng(gpsRes.longitude);
       if (gpsRes.accuracy != null) setGpsAccuracy(gpsRes.accuracy);
+      gpsCapturedAtRef.current = Date.now();
       setGpsError(null);
     }
 
@@ -1331,7 +1367,7 @@ export default function FieldMobileDashboard({
           type: 'success',
           message: `✓ Punched ${isOut ? 'out' : 'in'} successfully at ${timeNow}!`
         });
-        await loadAttendanceStatus();
+        void loadAttendanceStatus();
       } else {
         setPunchFeedback({
           type: 'error',

@@ -44,11 +44,17 @@ export default function TaskPlannerTableView({
   onStatusChange,
   onCarryForward,
   onEditTask,
-  onDeleteTask
+  onDeleteTask,
+  statusFilter: controlledStatusFilter,
+  priorityFilter: controlledPriorityFilter,
+  hideToolbar = false,
+  view: controlledView
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const effectiveStatusFilter = controlledStatusFilter ?? statusFilter;
+  const effectivePriorityFilter = controlledPriorityFilter ?? priorityFilter;
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(() => {
     try {
@@ -66,8 +72,8 @@ export default function TaskPlannerTableView({
   // Filter tasks
   const filteredTasks = useMemo(() => {
     return tasks.filter(t => {
-      if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
-      if (priorityFilter !== 'ALL' && t.priority !== priorityFilter) return false;
+      if (effectiveStatusFilter !== 'ALL' && t.status !== effectiveStatusFilter) return false;
+      if (effectivePriorityFilter !== 'ALL' && t.priority !== effectivePriorityFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const titleMatch = (t.title || '').toLowerCase().includes(q);
@@ -77,12 +83,12 @@ export default function TaskPlannerTableView({
       }
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, searchQuery]);
+  }, [tasks, effectiveStatusFilter, effectivePriorityFilter, searchQuery]);
 
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [statusFilter, priorityFilter, searchQuery, pageSize]);
+  }, [effectiveStatusFilter, effectivePriorityFilter, searchQuery, pageSize]);
 
   // Paginate tasks
   const totalRecords = filteredTasks.length;
@@ -95,6 +101,7 @@ export default function TaskPlannerTableView({
   return (
     <div className="crm-saas-card overflow-hidden flex flex-col">
       {/* Top Filter Bar */}
+      {!hideToolbar && (
       <div className="px-4 sm:px-5 py-3.5 border-0 border-b border-solid border-line flex items-center justify-between flex-wrap gap-3 bg-raised">
         {/* Search Input */}
         <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[min(100%,220px)] sm:max-w-[360px]">
@@ -135,10 +142,11 @@ export default function TaskPlannerTableView({
           </select>
         </div>
       </div>
+      )}
 
       {/* Frozen Sticky Header Table Container */}
       <div className={styles.viewport}>
-        <MobileTableView id="TaskPlanner/TableView-1" hideToggle={false}>
+        <MobileTableView id="TaskPlanner/TableView-1" hideToggle={hideToolbar} view={controlledView}>
         <table
           data-column-resize-managed="true"
           className={`${styles.table} table-fixed w-full border-collapse text-left text-[13.5px]`}

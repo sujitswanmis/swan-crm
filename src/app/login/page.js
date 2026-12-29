@@ -236,7 +236,7 @@ function LoginFormContent() {
       ]).then(([{ logUserSession, logAuditAction }, { detectClientPlatform }, { getClientDeviceSignature }]) => {
         const device = getClientDeviceSignature();
         const { platform, details: platformDetails } = detectClientPlatform();
-        logUserSession(device).catch(err => console.warn('Non-blocking session log:', err));
+        logUserSession(device, { isFreshLogin: true }).catch(err => console.warn('Non-blocking session log:', err));
         logAuditAction('User Login', `User successfully logged in via ${platform}`, {
           platform,
           platformDetails

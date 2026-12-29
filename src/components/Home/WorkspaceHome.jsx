@@ -34,6 +34,7 @@ import { checkIsMasterAdmin } from '@/utils/permissionUtils';
 import {
   checkAttendancePlatformAccess,
   resolveAttendancePunchGps,
+  getFastPreWarmGPS,
   openNativeAttendanceSettings
 } from '@/utils/geoAttendance';
 import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
@@ -241,8 +242,37 @@ export default function WorkspaceHome({
   const [todayAttendance, setTodayAttendance] = useState(null);
   const [loadingAttendance, setLoadingAttendance] = useState(false);
   const [punching, setPunching] = useState(false);
+  const [punchStep, setPunchStep] = useState('');
   const [punchNotice, setPunchNotice] = useState(null);
   const [gpsDiagnosticModal, setGpsDiagnosticModal] = useState(null);
+  const warmGpsRef = useRef(null);
+
+  useEffect(() => {
+    if (!userEmail || typeof window === 'undefined') return;
+    const tp = moduleAccess?.tracking_policy || 'PUNCH_ONLY';
+    if (tp === 'ATTENDANCE_ONLY') return;
+    let active = true;
+    (async () => {
+      try {
+        if (navigator.permissions?.query) {
+          const p = await navigator.permissions.query({ name: 'geolocation' });
+          if (p?.state === 'denied') return;
+        }
+      } catch {}
+      try {
+        const fix = await getFastPreWarmGPS(1500);
+        if (active && fix?.success) {
+          warmGpsRef.current = {
+            lat: fix.latitude,
+            lng: fix.longitude,
+            accuracy: fix.accuracy,
+            capturedAt: Date.now()
+          };
+        }
+      } catch {}
+    })();
+    return () => { active = false; };
+  }, [userEmail, moduleAccess?.tracking_policy]);
 
   const rLower = String(userRole || '').trim().toLowerCase();
   const isMasterAdminUser = checkIsMasterAdmin(moduleAccess, userRole, userEmail);
@@ -377,6 +407,7 @@ export default function WorkspaceHome({
   const handleDirectPunch = async (type = 'IN', overrideCoords = null) => {
     if (!userEmail || punching) return;
     setPunching(true);
+    setPunchStep('gps');
     setPunchNotice(null);
     let noticeTtlMs = 5000;
 
@@ -385,24 +416,38 @@ export default function WorkspaceHome({
     if (!platCheck.allowed) {
       setPunchNotice({ type: 'error', message: platCheck.error });
       setPunching(false);
+      setPunchStep('');
       setTimeout(() => { setPunchNotice(null); }, 8000);
       return;
     }
 
     // 2. Exact Smart Attendance 3-Tier GPS Policy Check (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
     const trackingPolicy = moduleAccess?.tracking_policy || 'PUNCH_ONLY';
+    const warm = warmGpsRef.current;
+    const cachedCoords = warm
+      ? { lat: warm.lat, lng: warm.lng, accuracy: warm.accuracy, ageMs: Math.max(0, Date.now() - warm.capturedAt) }
+      : null;
     const gpsRes = overrideCoords?.location && overrideCoords?.method
       ? { ok: true, location: overrideCoords.location, method: overrideCoords.method }
-      : await resolveAttendancePunchGps(trackingPolicy);
+      : await resolveAttendancePunchGps(trackingPolicy, { cachedCoords });
     if (!gpsRes.ok) {
       const settingsMode = gpsRes.needsLocationSettings ? 'location' : (gpsRes.needsAppSettings ? 'app' : null);
       setPunchNotice({ type: 'error', message: gpsRes.error, settingsMode });
       setGpsDiagnosticModal({ isOpen: true, punchType: type, issue: gpsRes });
       setPunching(false);
+      setPunchStep('');
       setTimeout(() => { setPunchNotice(null); }, 9000);
       return;
     }
     if (overrideCoords) setGpsDiagnosticModal(null);
+    if (gpsRes.latitude != null && gpsRes.longitude != null) {
+      warmGpsRef.current = {
+        lat: gpsRes.latitude,
+        lng: gpsRes.longitude,
+        accuracy: gpsRes.accuracy ?? null,
+        capturedAt: Date.now()
+      };
+    }
 
     const resolvedLocation = gpsRes.location;
     const resolvedMethod = gpsRes.method;
@@ -504,6 +549,7 @@ export default function WorkspaceHome({
         return;
       }
 
+      setPunchStep('saving');
       const punchFn = type === 'IN' ? punchIn : punchOut;
       const res = await punchFn({
         email: userEmail,
@@ -517,12 +563,23 @@ export default function WorkspaceHome({
       });
 
       if (res?.success) {
-        const timeNow = new Date().toLocaleTimeString('en-IN', {
+        const now = new Date();
+        const todayDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+        const normEmail = userEmail.trim().toLowerCase();
+        const timeNow = now.toLocaleTimeString('en-IN', {
           timeZone: 'Asia/Kolkata',
           hour: '2-digit',
           minute: '2-digit',
           hour12: true
         });
+        if (res.data) {
+          setTodayAttendance(res.data);
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(`att_today_record_${tenantId}_${normEmail}_${todayDate}`, JSON.stringify(res.data));
+            } catch {}
+          }
+        }
         setPunchNotice({
           type: 'success',
           message: `✓ Punched ${type.toLowerCase()} successfully at ${timeNow}!`
@@ -533,7 +590,7 @@ export default function WorkspaceHome({
             window.dispatchEvent(new CustomEvent('crm_attendance_changed', { detail: { type, record: res.data || null } }));
           } catch {}
         }
-        await loadTodayAttendance();
+        void loadTodayAttendance();
       } else {
         noticeTtlMs = 8000;
         setPunchNotice({
@@ -553,6 +610,7 @@ export default function WorkspaceHome({
       }
     } finally {
       setPunching(false);
+      setPunchStep('');
       setTimeout(() => {
         setPunchNotice(null);
       }, noticeTtlMs);
@@ -1378,7 +1436,7 @@ export default function WorkspaceHome({
                     }`}
                   >
                     {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
-                    <span>Direct Punch In</span>
+                    <span>{punching ? (punchStep === 'gps' ? 'Locating GPS...' : 'Saving...') : 'Direct Punch In'}</span>
                   </button>
                 ) : !attOutTime ? (
                   /* Punched in, not yet out — show Punch Out */
@@ -1391,7 +1449,7 @@ export default function WorkspaceHome({
                     }`}
                   >
                     {punching ? <Loader2 size={13} className="animate-spin" /> : <Clock size={13} />}
-                    <span>Direct Punch Out</span>
+                    <span>{punching ? (punchStep === 'gps' ? 'Locating GPS...' : 'Saving...') : 'Direct Punch Out'}</span>
                   </button>
                 ) : canRePunchIn ? (
                   /* Punched out + multi-punch allowed — show Re-Punch In */
@@ -1404,7 +1462,7 @@ export default function WorkspaceHome({
                     }`}
                   >
                     {punching ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
-                    <span>Resume Duty</span>
+                    <span>{punching ? (punchStep === 'gps' ? 'Locating GPS...' : 'Saving...') : 'Resume Duty'}</span>
                   </button>
                 ) : (
                   /* Punched out + single-punch — Shift done */

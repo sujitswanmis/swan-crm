@@ -1,6 +1,6 @@
 'use client';
 
-import MobileTableView from '@/components/common/MobileTableView';
+import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -799,6 +799,7 @@ export default function ClientRegistration({
 
   // Drafts View Filter & Pagination States
   const [draftSearch, setDraftSearch] = useState('');
+  const [draftViewMode, setDraftViewMode] = useTableViewPreference('ClientRegistration-drafts');
   const [draftViewFilter, setDraftViewFilter] = useState('all'); // 'all' | 'my'
   const [draftUserFilter, setDraftUserFilter] = useState('all');
   const [draftPageSize, setDraftPageSize] = useState(() => {
@@ -3152,60 +3153,50 @@ export default function ClientRegistration({
           />
         ) : !isEditMode && activeView === 'denied' ? <p className="m-0 text-sm text-muted">You do not have access to registration tabs.</p> : activeView === 'drafts' && !isEditMode ? (
           <div>
-            <div className="flex justify-between items-center mb-4 flex-wrap gap-3">
-              <div>
-                <h3 className="m-0 text-lg font-bold text-ink flex items-center gap-2">
-                  <FileText size={20} className="text-accent shrink-0" /> Saved Registration Drafts
-                </h3>
-                <p className="hidden md:block m-0 mt-1 text-sm text-muted">
-                  Incomplete/adhoore client forms saved for data entry completion. Resume any draft to verify and register to report.
-                </p>
-              </div>
-
-              <UniversalFilterBar
-                className="mb-3"
-                searchValue={draftSearch}
-                onSearchChange={(val) => { setDraftSearch(val); setDraftPage(1); }}
-                searchPlaceholder="Search drafts by Name, Phone, City, GST..."
-                searchAriaLabel="Search saved drafts"
-                filterSheetTitle="Draft Filters"
-                filters={canViewAllDrafts ? (
-                  <div className="crm-saas-pill-track flex max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
-                    <button
-                      type="button"
-                      onClick={() => { setDraftViewFilter('all'); setDraftPage(1); }}
-                      className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border-0 text-[12px] md:text-xs cursor-pointer tabular-nums transition-colors ${
-                        draftViewFilter === 'all'
-                          ? 'font-bold bg-surface text-accent shadow-xs'
-                          : 'font-medium bg-transparent text-muted hover:text-ink'
-                      }`}
-                    >
-                      📋 All Drafts ({draftsList.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setDraftViewFilter('my'); setDraftPage(1); }}
-                      className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border-0 text-[12px] md:text-xs cursor-pointer tabular-nums transition-colors ${
-                        draftViewFilter === 'my'
-                          ? 'font-bold bg-surface text-accent shadow-xs'
-                          : 'font-medium bg-transparent text-muted hover:text-ink'
-                      }`}
-                    >
-                      👤 My Drafts ({draftsList.filter(d => (d.entry_by || d.created_by || '').toLowerCase().includes((currentActor || '').toLowerCase())).length})
-                    </button>
-                  </div>
-                ) : null}
-                primaryAction={{
-                  label: 'Start New Client Form',
-                  mobileLabel: 'New',
-                  icon: UserPlus,
-                  onClick: () => {
-                    setCurrentDraftId(null);
-                    setActiveView('form');
-                  }
-                }}
-              />
-            </div>
+            <UniversalFilterBar
+              className="mb-2"
+              searchValue={draftSearch}
+              onSearchChange={(val) => { setDraftSearch(val); setDraftPage(1); }}
+              searchPlaceholder="Search drafts by Name, Phone, City, GST..."
+              searchAriaLabel="Search saved drafts"
+              filterSheetTitle="Draft Filters"
+              filters={canViewAllDrafts ? (
+                <div className="crm-saas-pill-track flex max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => { setDraftViewFilter('all'); setDraftPage(1); }}
+                    className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border-0 text-[12px] md:text-xs cursor-pointer tabular-nums transition-colors ${
+                      draftViewFilter === 'all'
+                        ? 'font-bold bg-surface text-accent shadow-xs'
+                        : 'font-medium bg-transparent text-muted hover:text-ink'
+                    }`}
+                  >
+                    📋 All Drafts ({draftsList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setDraftViewFilter('my'); setDraftPage(1); }}
+                    className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border-0 text-[12px] md:text-xs cursor-pointer tabular-nums transition-colors ${
+                      draftViewFilter === 'my'
+                        ? 'font-bold bg-surface text-accent shadow-xs'
+                        : 'font-medium bg-transparent text-muted hover:text-ink'
+                    }`}
+                  >
+                    👤 My Drafts ({draftsList.filter(d => (d.entry_by || d.created_by || '').toLowerCase().includes((currentActor || '').toLowerCase())).length})
+                  </button>
+                </div>
+              ) : null}
+              actions={<TableViewToggle view={draftViewMode} onChange={setDraftViewMode} />}
+              primaryAction={{
+                label: 'Start New Client Form',
+                mobileLabel: 'New',
+                icon: UserPlus,
+                onClick: () => {
+                  setCurrentDraftId(null);
+                  setActiveView('form');
+                }
+              }}
+            />
 
             {registrationErrors.drafts && <p role="alert" className="m-0 mb-3 text-sm text-red-600 dark:text-red-400">{registrationErrors.drafts} <button type="button" onClick={loadDrafts} className="crm-saas-btn-secondary px-2 py-0.5 text-xs ml-2 cursor-pointer">Retry</button></p>}
             {isLoadingDrafts && <p role="status" className="m-0 mb-3 text-xs text-muted">Updating drafts…</p>}
@@ -3229,9 +3220,9 @@ export default function ClientRegistration({
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
-                <div className="overflow-auto max-h-[calc(100vh-350px)] min-h-[280px] sm:min-h-[380px] border border-solid border-line rounded-xl">
-                  <MobileTableView id="ClientRegistration-drafts" hideToggle={false}>
+              <div className="flex flex-col gap-2">
+                <div className="overflow-auto max-h-[calc(100dvh-235px)] min-h-[280px] sm:min-h-[380px] border border-solid border-line rounded-xl">
+                  <MobileTableView id="ClientRegistration-drafts" hideToggle={true} view={draftViewMode}>
                   <table className="min-w-full table-fixed border-separate border-spacing-0 text-left text-sm" style={{ width: draftWidths.getTotalTableWidth() }}>
                     <thead className="sticky top-0 z-10 bg-surface">
                       <tr className="bg-raised border-0 border-b border-solid border-line text-muted">

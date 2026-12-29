@@ -112,6 +112,7 @@ function createFakeLeaflet() {
   }
 
   const fitBoundsCalls = [];
+  const panCalls = [];
   const fakeMap = {
     invalidateSize() {},
     addLayer() { return this; },
@@ -120,7 +121,7 @@ function createFakeLeaflet() {
     fitBounds(coords) { fitBoundsCalls.push(coords); return this; },
     flyTo() { return this; },
     flyToBounds() { return this; },
-    panTo() { return this; },
+    panTo(coords) { panCalls.push(coords); return this; },
     getBounds() { return { contains: () => true }; },
     remove() {}
   };
@@ -129,6 +130,7 @@ function createFakeLeaflet() {
     polylines,
     markers,
     fitBoundsCalls,
+    panCalls,
     map: () => fakeMap,
     tileLayer: () => ({ on() { return this; }, addTo() { return this; }, remove() {} }),
     layerGroup: () => new FakeGroup(),
@@ -530,8 +532,13 @@ test('Field Force one-way filters preserve the route and ignore unavailable Retu
   const previousGuardKey = `crm_cached_field_force_route_v4_${uid}_${date}`;
   const previousActivityKey = `crm_cached_field_force_route_v5_${uid}_${date}`;
   const previousTimingKey = `crm_cached_field_force_route_v6_${uid}_${date}`;
-  const stale = JSON.stringify({ userId: uid, date, totalKm: 99, polyline: [] });
-  const h = await setupTrackingHarness({ presentation: 'field-force', oneWay: true, initialStorageEntries: { [oldKey]: stale, [previousGuardKey]: stale, [previousActivityKey]: stale, [previousTimingKey]: stale } });
+  const previousDriftKey = `crm_cached_field_force_route_v7_${uid}_${date}`;
+  const previousPositionKey = `crm_cached_field_force_route_v8_${uid}_${date}`;
+  const stale = JSON.stringify({ userId: uid, date, totalKm: 99, polyline: [], activityTimeline: [], activityVisitsCount: 0 });
+  const h = await setupTrackingHarness({ presentation: 'field-force', oneWay: true, initialStorageEntries: {
+    [oldKey]: stale, [previousGuardKey]: stale, [previousActivityKey]: stale, [previousTimingKey]: stale,
+    [previousDriftKey]: stale, [previousPositionKey]: stale
+  } });
   function findDock(node) {
     if (!node || typeof node !== 'object') return null;
     if (node.type === 'TrackingRouteDock') return node;
@@ -557,7 +564,9 @@ test('Field Force one-way filters preserve the route and ignore unavailable Retu
     assert.equal(h.mockWindow.localStorage.getItem(previousGuardKey), stale, 'Previous guard cache is preserved but bypassed');
     assert.equal(h.mockWindow.localStorage.getItem(previousActivityKey), stale);
     assert.equal(h.mockWindow.localStorage.getItem(previousTimingKey), stale);
-    assert.equal(JSON.parse(h.mockWindow.localStorage.getItem(`crm_cached_field_force_route_v7_${uid}_${date}`)).totalKm, 4);
+    assert.equal(h.mockWindow.localStorage.getItem(previousDriftKey), stale);
+    assert.equal(h.mockWindow.localStorage.getItem(previousPositionKey), stale);
+    assert.equal(JSON.parse(h.mockWindow.localStorage.getItem(`crm_cached_field_force_route_v9_${uid}_${date}`)).totalKm, 4);
     assert.ok(!h.states.some(value => value?.totalKm === 99), 'Old snapped geometry must never hydrate the Field Force view');
   } finally { h.cleanup(); }
 });
@@ -631,6 +640,25 @@ test('mixed gaps have separate going and return estimates and cannot create a pl
     const a = h.samplePolyline[0];
     const b = { ...a, isBlindGap: true, time: new Date(Date.parse(a.time) + 3600000).toISOString() };
     assert.equal(h.loadedMapMod.buildPlaybackEdgeModel([a, b], [], true).edges[0].isStoppageDwell, false);
+  } finally { h.cleanup(); }
+});
+
+test('Latest keeps the runner and viewport at the confirmed point when the device reports a jump', async () => {
+  const h = await setupTrackingHarness({ presentation: 'field-force', routeByDate: true, oneWay: true });
+  try {
+    const end = h.samplePolyline.at(-1);
+    h.routePayload.lastPing = { latitude: end.lat + 0.004, longitude: end.lng,
+      recorded_at: h.todayIST + 'T10:12:05+05:30', speed_kmh: 0 };
+    h.routePayload.lastConfirmedPosition = { latitude: end.lat, longitude: end.lng,
+      recorded_at: h.todayIST + 'T10:12:00+05:30', speed_kmh: 0 };
+    await h.flushPasses(7);
+    find(h.render(), 'TrackingPositionInfo').props.onModeChange('latest');
+    await h.flushPasses(3);
+    await h.advanceFrames(2);
+    const runner = h.L.markers.findLast(m => m.opts.icon?.className === 'runner-marker-container');
+    assert.deepEqual(Array.from(runner.payload), [end.lat, end.lng]);
+    assert.deepEqual(Array.from(h.L.panCalls.at(-1)), [end.lat, end.lng]);
+    assert.ok(h.L.panCalls.every(p => p[0] !== h.routePayload.lastPing.latitude));
   } finally { h.cleanup(); }
 });
 

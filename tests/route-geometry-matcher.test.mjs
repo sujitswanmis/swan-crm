@@ -143,8 +143,9 @@ test('daily server action keeps legacy default and passes the explicit Field For
   const trip = forward.slice(0, 3);
   const records = trip.map(point => ({ latitude: point.lat, longitude: point.lng, recorded_at: point.time,
     speed_kmh: point.speed, accuracy_meters: point.accuracy_meters, is_offline_synced: false }));
+  let attendance = null;
   const client = { from(table) {
-    const result = { data: table === 'employee_live_locations' ? records : table === 'attendance_records' || table === 'user_roles' ? null : [], error: null };
+    const result = { data: table === 'employee_live_locations' ? records : table === 'attendance_records' ? attendance : table === 'user_roles' ? null : [], error: null };
     const query = { then: (resolve, reject) => Promise.resolve(result).then(resolve, reject) };
     for (const method of ['select', 'eq', 'gte', 'lte', 'order', 'range', 'or', 'maybeSingle', 'limit']) query[method] = () => query;
     return query;
@@ -155,10 +156,11 @@ test('daily server action keeps legacy default and passes the explicit Field For
     '@/utils/supabase/server': {}, '@/utils/fieldTelemetryToken': {},
     '@/components/FieldForce/trackingActivityTimeline': load(activityCode, { '@/utils/routeGeometryMatcher': geometry }),
     '@/utils/routeGeometryMatcher': { ...geometry, snapRouteSegmentsToRoad: async (polyline, option) => {
+      if (option.trackedOnly) return geometry.snapRouteSegmentsToRoad(polyline, option);
       options.push(option);
       return { polyline, totalDistanceMeters: 200, trackedRoadMeters: 200, offlineGapMeters: 0, hasSnappedRoad: true, routeCleaned: true };
     } },
-  }, { process: { env: {} } });
+  }, { process: { env: {} }, fetch: async () => ({ ok: false }) });
   const userId = '11111111-1111-4111-8111-111111111111';
   const legacy = await action.getEmployee360Route(userId, '2026-11-13');
   const guarded = await action.getEmployee360Route(userId, '2026-11-13', { rejectUnsupportedDetours: true });
@@ -166,6 +168,45 @@ test('daily server action keeps legacy default and passes the explicit Field For
   assert.deepEqual(Object.keys(guarded).sort(), Object.keys(legacy).sort());
   assert.equal(guarded.totalKm, legacy.totalKm);
   assert.equal(guarded.date, '2026-11-13');
+
+  const bounce = playbackTrace([[0, 0, 'network'], [5, 86], [16, 2, 'network']]);
+  records.splice(0, records.length, ...bounce.map(p => ({
+    latitude: p.lat, longitude: p.lng, recorded_at: p.time, speed_kmh: p.speed,
+    accuracy_meters: p.accuracy_meters, location_provider: p.location_provider,
+  })));
+  const playbackDay = await action.getEmployee360Route(userId, '2026-11-13',
+    { rejectUnsupportedDetours: true, includeActivityDetails: true });
+  assert.equal(playbackDay.totalKm, 0);
+  assert.equal(playbackDay.trackedRoadKm, 0);
+  assert.equal(playbackDay.lastPing.recorded_at, bounce[2].time);
+  assert.equal(playbackDay.activityTimeline.some(e => e.type === 'travel'), false);
+  assert.ok(playbackDay.rawPolyline.every(p => !Object.hasOwn(p, 'location_provider')));
+  assert.equal(playbackDay.lastConfirmedPosition, undefined);
+
+  const day = () => action.getEmployee360Route(userId, '2026-11-13',
+    { rejectUnsupportedDetours: true, includeActivityDetails: true });
+  const fixes = playbackTrace([[0, 0], [30, 1], [60, 0], [70, 85], [76, 85], [80, 85]]);
+  const row = p => ({ latitude: p.lat, longitude: p.lng, recorded_at: p.time,
+    speed_kmh: p.speed, accuracy_meters: p.accuracy_meters, location_provider: p.location_provider });
+  records.splice(0, records.length, ...fixes.slice(0, 4).map(row));
+  const active = await day();
+  assert.equal(active.lastPing.recorded_at, fixes[3].time);
+  assert.equal(active.lastConfirmedPosition.recorded_at, fixes[2].time);
+  assert.equal(active.lastConfirmedPosition.latitude, fixes[2].lat);
+  assert.equal(active.trackedRoadKm, 0);
+  attendance = { out_time: fixes[5].time };
+  assert.equal((await day()).trackedRoadKm, 0, 'A clock-out alone cannot confirm a jump');
+  attendance.out_location = `GPS (${fixes[5].lat}, ${fixes[5].lng})`;
+  const ended = await day();
+  assert.ok(ended.trackedRoadKm >= 0.08 && ended.trackedRoadKm <= 0.09);
+  assert.equal(ended.lastConfirmedPosition, undefined);
+  assert.equal(ended.rawPolyline.at(-1).time, fixes[3].time);
+  attendance.out_location = null;
+  records.push(row(fixes[4]));
+  assert.ok((await day()).trackedRoadKm >= 0.08, 'Two accurate, separated destination readings agree');
+  records.splice(3, 2, row(playbackTrace([[61, 459]])[0]));
+  attendance.out_location = `GPS (${records[3].latitude}, 75)`;
+  assert.equal((await day()).trackedRoadKm, 0, 'A punch never overrides impossible speed');
 });
 
 test('tracked-only distance excludes straight-line gaps, keeps real fast travel and legacy totals', async () => {
@@ -230,4 +271,90 @@ test('stationary drift adds no mileage while sustained walking remains tracked',
   const walk = await replay(Array.from({ length: 31 }, (_, i) => i * 10), 3.6, 10);
   assert.ok(Math.abs(walk.trackedRoadMeters - 300) < 1);
   assert.deepEqual(Array.from(walk.intervals, e => e.type), ['travel']);
+});
+
+const playback = { trackedOnly: true, rejectUnsupportedDetours: true };
+function playbackTrace(samples) {
+  return samples.map(([seconds, meters, provider = 'gps', speed = 0]) => ({
+    lat: 30 + meters / 111195, lng: 75, speed, location_provider: provider,
+    accuracy_meters: provider === 'network' ? 18 : 7,
+    time: new Date(Date.parse(forward[0].time) + seconds * 1000).toISOString(),
+  }));
+}
+
+test('repeated low-speed oscillations and mixed-provider spikes do not create trips', async () => {
+  const { geometry, calls } = fixture();
+  const stay = [[0, 0], [30, 0], [60, 0]];
+  for (const samples of [
+    [...stay, [85, 100], [110, 0], [135, 100], [160, 0], [185, 104], [210, 0]],
+    [...stay, [65, 160, 'gps', 4], [70, 0], [75, 160, 'gps', 4], [80, 0]],
+    [[0, 0, 'network'], [5, 86], [16, 2, 'fused']],
+    [...stay, [70, 180], [80, 230], [90, 0]],
+  ]) {
+    const trace = playbackTrace(samples);
+    const result = await geometry.snapRouteSegmentsToRoad(trace, playback);
+    assert.equal(result.trackedRoadMeters, 0);
+    assert.equal(result.polyline.at(-1).time, trace.at(-1).time);
+    assert.ok(result.intervals.every(e => e.type !== 'travel'));
+  }
+  assert.equal(calls.length, 0);
+  for (const trace of [
+    playbackTrace([...stay, [85, 100, 'gps', 15], [110, 0], [135, 100, 'gps', 15], [160, 0]]),
+    playbackTrace([...stay, [160, 100], [260, 0], [360, 100], [460, 0]]),
+  ]) assert.ok((await geometry.snapRouteSegmentsToRoad(trace, playback)).trackedRoadMeters > 390);
+});
+
+test('playback removes repeated displaced fixes before isolated spike removal can disguise them as travel', async () => {
+  const { geometry, calls } = fixture();
+  const trace = playbackTrace([
+    [0, 0, 'network'], [3.5, 429], [5, 460], [21, 3, 'network'],
+    [25, 250], [41, 1, 'network'], [46, 205], [65, 142], [82, 3, 'network'],
+    [90, 0, 'network'], [95, 86], [106, 2, 'network'],
+    [150, 1, 'fused'], [150.8, 55], [191, -283], [198, 2, 'network'], [320, 1],
+  ]);
+  const original = JSON.stringify(trace);
+  const result = await geometry.snapRouteSegmentsToRoad(trace, playback);
+  assert.equal(result.trackedRoadMeters, 0);
+  assert.equal(calls.length, 0, 'No unverified coordinates reach the road matcher');
+  assert.deepEqual(Array.from(result.intervals, e => [e.type, e.startTime, e.endTime]),
+    [['stoppage', trace[0].time, trace.at(-1).time]]);
+  assert.equal(JSON.stringify(trace), original);
+});
+
+test('one conflicting GPS fix between two network readings does not create a high-speed return', async () => {
+  const { geometry } = fixture();
+  const trace = playbackTrace([[0, 0, 'network'], [5, 86], [16, 2, 'network']]);
+  assert.ok((await geometry.snapRouteSegmentsToRoad(trace)).totalDistanceMeters > 140);
+  const result = await geometry.snapRouteSegmentsToRoad(trace, playback);
+  assert.equal(result.trackedRoadMeters, 0);
+  assert.ok(result.polyline.every(p => p.speed === 0));
+});
+
+test('after a dwell, refresh waits for corroboration and restores the full departure when travel continues', async () => {
+  const { geometry } = fixture();
+  const start = playbackTrace([[0, 0], [35, 0], [60, 0], [70, 85], [76, 85]]);
+  for (const trace of [start.slice(0, 4), start, [...start, ...playbackTrace([[80, 0]])]]) {
+    const quiet = await geometry.snapRouteSegmentsToRoad(trace, playback);
+    assert.equal(quiet.trackedRoadMeters, 0);
+    assert.ok(quiet.polyline.every(p => p.lat === start[0].lat));
+  }
+  const moving = await geometry.snapRouteSegmentsToRoad([...start, ...playbackTrace([[85, 170], [96, 250]])], playback);
+  assert.ok(moving.trackedRoadMeters > 245);
+  assert.equal(moving.intervals.find(e => e.type === 'travel').startTime, start[2].time);
+});
+
+test('confirmed returns, offline driving and a sustained walk survive missing device speed', async () => {
+  for (const fail of [true, false]) {
+    const { geometry } = fixture({ fail });
+    const loop = playbackTrace([[0, 0, 'network'], [5, 80], [10, 170], [15, 80], [20, 0, 'network']]);
+    const trip = await geometry.snapRouteSegmentsToRoad(loop.map(p => ({ ...p, isOffline: true })), playback);
+    assert.ok(trip.trackedRoadMeters > 330);
+    assert.ok(trip.intervals.some(e => e.type === 'travel' && e.offlineRecorded));
+    const walk = playbackTrace(Array.from({ length: 21 }, (_, i) => [i * 10, i * 10]));
+    assert.ok((await geometry.snapRouteSegmentsToRoad(walk, playback)).trackedRoadMeters > 180);
+    const turn = playbackTrace([[0, 0, 'network'], [8, 86, 'gps', 36], [17, 0, 'network']]);
+    assert.ok((await geometry.snapRouteSegmentsToRoad(turn, playback)).trackedRoadMeters > 160);
+    const badLastFix = playbackTrace([[0, 0], [5, 80], [10, 170], [15, 80], [15.5, 0]]);
+    assert.ok((await geometry.snapRouteSegmentsToRoad(badLastFix, playback)).trackedRoadMeters > 240);
+  }
 });

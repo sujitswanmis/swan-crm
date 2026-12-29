@@ -15,11 +15,13 @@ import {
   ClipboardList, UserCheck, Briefcase, Award, Search, Flame,
   ChevronRight, Star, ShieldAlert, PhoneCall, Check, Clock, AlertCircle,
   Filter, Layers, MessageSquare, Zap, ExternalLink, FileText, UserPlus,
-  Phone, Mail, Database
+  Phone, Mail, Database, Building2, Package, Navigation, CalendarCheck,
+  IndianRupee, ShieldCheck, Headphones
 } from 'lucide-react';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { isHighDelegationPriority, normalizeDelegationPriority } from '@/config/delegationCategories';
 
 const PHASE31_TABLES = {
   overview: {
@@ -63,7 +65,7 @@ const PHASE31_TABLES = {
       ['s1', 'S1 New', 72, 'center', '#3b82f6'], ['s2', 'S2 Contact', 86, 'center', '#06b6d4'],
       ['s3', 'S3 Qual', 76, 'center', '#8b5cf6'], ['s4', 'S4 Follow', 80, 'center', '#f59e0b'],
       ['s5', 'S5 Process', 92, 'center', '#ec4899'], ['s6', 'S6 Convert', 91, 'center', '#10b981'],
-      ['s7', 'S7 Final', 76, 'center', '#6366f1'],
+      ['s7', 'S7 Final', 76, 'center', '#6366f1'], ['s8', 'S8 Party', 78, 'center', '#0d9488'],
       ['assigned', 'Total Assigned', 112, 'right'], ['touched', 'Leads Touched', 112, 'right'],
       ['rate', 'Touch Rate %', 106, 'right'], ['outreach', 'Outreach Score', 114, 'center'],
     ],
@@ -152,20 +154,51 @@ function AnalyticsPhaseTable({ table, rows, resetKey, empty, renderRow }) {
   );
 }
 
-function AnalyticsStageChart({ data, height }) {
+const STAGE_COLORS = {
+  'New Stage': '#3b82f6',
+  'Contact Stage': '#06b6d4',
+  'Qualification Stage': '#8b5cf6',
+  'Follow Up Stage': '#f59e0b',
+  'Sales Process Stage': '#ec4899',
+  'Conversion Stage': '#10b981',
+  'Final Stage': '#6366f1',
+  'Transfer to Party': '#0d9488',
+};
+
+const formatCompactINR = (val) => {
+  const num = Number(val) || 0;
+  if (num >= 10000000) return `₹${(num / 10000000).toFixed(2)}Cr`;
+  if (num >= 100000) return `₹${(num / 100000).toFixed(2)}L`;
+  if (num >= 1000) return `₹${(num / 1000).toFixed(1)}K`;
+  return `₹${Math.round(num).toLocaleString('en-IN')}`;
+};
+
+function AnalyticsStageChart({ data, height, colored = false, onBarClick }) {
   return (
     <div className="an-phase-chart">
       <ResponsiveContainer width="100%" height={height} minWidth={0}>
-        <BarChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 8 }} accessibilityLayer>
+        <BarChart data={data} margin={{ top: 18, right: 12, left: 0, bottom: 8 }} accessibilityLayer>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--spc-view-border)" />
           <XAxis dataKey="name" axisLine={false} tickLine={false} minTickGap={12}
             tickFormatter={name => name.replace(/\s+Stage$/i, '')} tick={{ fontSize: 11, fill: 'var(--an-report-muted)' }} />
           <YAxis width={42} axisLine={false} tickLine={false} allowDecimals={false} tick={{ fill: 'var(--an-report-muted)', fontSize: 11 }} />
           <RechartsTooltip cursor={{ fill: 'var(--spc-view-raised)' }}
-            contentStyle={{ backgroundColor: 'color-mix(in srgb, var(--spc-view-surface) 88%, transparent)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '10px', backdropFilter: 'blur(12px)' }}
+            contentStyle={{ backgroundColor: 'color-mix(in srgb, var(--spc-view-surface) 92%, transparent)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '10px', backdropFilter: 'blur(12px)' }}
             itemStyle={{ color: 'var(--spc-view-text)' }} />
-          <Bar dataKey="count" name="Leads" fill="var(--an-report-accent)" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-            <LabelList dataKey="count" position="top" style={{ fill: 'var(--spc-view-text)', fontSize: 11, fontWeight: 600 }} />
+          <Bar
+            dataKey="count"
+            name="Leads"
+            fill="var(--an-report-accent)"
+            radius={[6, 6, 0, 0]}
+            maxBarSize={56}
+            isAnimationActive={false}
+            cursor={onBarClick ? 'pointer' : undefined}
+            onClick={onBarClick ? (barData) => onBarClick(barData?.payload || barData) : undefined}
+          >
+            {colored && data.map((entry, idx) => (
+              <Cell key={entry.name || idx} fill={STAGE_COLORS[entry.name] || COLORS[idx % COLORS.length]} />
+            ))}
+            <LabelList dataKey="count" position="top" style={{ fill: 'var(--spc-view-text)', fontSize: 11, fontWeight: 700 }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -195,6 +228,9 @@ const getStageBadgeInfo = (stage, status) => {
     case 'S07': return { label: 'S07 Shortlisted', bg: 'rgba(16, 185, 129, 0.14)', color: '#16a34a' };
     case 'S08': return { label: 'S08 LOI Offered', bg: 'rgba(99, 102, 241, 0.14)', color: '#4f46e5' };
     case 'S09': return { label: 'S09 Joined/Onboard', bg: 'rgba(16, 185, 129, 0.22)', color: '#15803d' };
+    case 'S10': return { label: 'S10 Onboarding/Docs', bg: 'rgba(20, 184, 166, 0.16)', color: '#0f766e' };
+    case 'S11': return { label: 'S11 Confirmation', bg: 'rgba(59, 130, 246, 0.16)', color: '#1d4ed8' };
+    case 'S12': return { label: 'S12 Closed/Archived', bg: 'rgba(100, 116, 139, 0.16)', color: '#475569' };
     default: return { label: stage || status || 'Applied', bg: 'var(--th-bg, rgba(100,116,139,0.1))', color: 'var(--text-primary)' };
   }
 };
@@ -232,6 +268,14 @@ export const fastToISTDate = (dateVal) => {
   const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
   const d = String(ist.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+};
+
+const formatWorkHours = (minutes) => {
+  const m = Number(minutes) || 0;
+  if (m <= 0) return '—';
+  const hrs = Math.floor(m / 60);
+  const mins = Math.round(m % 60);
+  return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
 };
 
 const formatTimeIST = (timeStr) => {
@@ -427,6 +471,17 @@ export default function AnalyticsDashboard({
       rejected: 0,
       positions: [],
       candidates: []
+    },
+    moduleSummaries: {
+      partyMaster: { total: 0, active: 0, onboarding: 0, newInPeriod: 0 },
+      orderDesk: { callsLogged: 0, ordersPlaced: 0, callbacks: 0, conversionRate: 0, dueSchedule: 0 },
+      orderPipeline: { ordersBooked: 0, bookedValue: 0, openOrders: 0, deliveredOrders: 0 },
+      complaints: { total: 0, open: 0, closed: 0, breached: 0, newInPeriod: 0 },
+      callCenter: { totalCalls: 0, answered: 0, missed: 0, talkMinutes: 0 },
+      fieldForce: { total: 0, active: 0, completed: 0, overdue: 0 },
+      taskPlanner: { total: 0, open: 0, completed: 0, carriedForward: 0 },
+      financeGst: { docsInPeriod: 0, salesValue: 0, pendingCount: 0 },
+      complianceAssets: { activeCompliances: 0, expiringSoon: 0, expired: 0, totalAssets: 0 }
     }
   });
   const [loadingSummaries, setLoadingSummaries] = useState(true);
@@ -766,6 +821,25 @@ export default function AnalyticsDashboard({
     return filtered;
   }, [leads, selectedEmployeeEmails, selectedEmployeeObjs, isAllTime, startDate, endDate, leadAnalyticsEngine]);
 
+  // Scoped full CRM portfolio (for accurate CRM-wide Overdue & Due Today follow-ups)
+  const scopedAllLeads = useMemo(() => {
+    if (selectedEmployeeEmails.length === 0) return leads;
+    const base = [];
+    const seen = new Set();
+    for (let i = 0; i < selectedEmployeeObjs.length; i++) {
+      const emp = selectedEmployeeObjs[i];
+      const assigned = leadAnalyticsEngine.empAssignedLeadsMap.get((emp.email || '').toLowerCase()) || [];
+      for (let j = 0; j < assigned.length; j++) {
+        const l = assigned[j];
+        if (!seen.has(l.id)) {
+          seen.add(l.id);
+          base.push(l);
+        }
+      }
+    }
+    return base;
+  }, [leads, selectedEmployeeEmails, selectedEmployeeObjs, leadAnalyticsEngine]);
+
   const kpis = useMemo(() => {
     const total = filteredLeadsSync.length;
     const todayIST = fastToISTDate(new Date());
@@ -776,8 +850,9 @@ export default function AnalyticsDashboard({
     let inPipeline = 0;
     let won = 0;
 
-    for (let i = 0; i < filteredLeadsSync.length; i++) {
-      const l = filteredLeadsSync[i];
+    // 1. Overdue & Due Today computed across the FULL scoped CRM portfolio (never hidden by Today filter)
+    for (let i = 0; i < scopedAllLeads.length; i++) {
+      const l = scopedAllLeads[i];
       const fDateStr = l.follow_up_date || l.next_follow_up_date;
       if (fDateStr) {
         const dateOnly = fastToISTDate(fDateStr);
@@ -786,12 +861,16 @@ export default function AnalyticsDashboard({
           else if (dateOnly === todayIST) todayFollowups++;
         }
       }
+    }
 
+    // 2. Stage counts STRICTLY aligned with Leads by Stage chart (zero mismatch!)
+    for (let i = 0; i < filteredLeadsSync.length; i++) {
+      const l = filteredLeadsSync[i];
       const st = l.status || '';
       const stage = getStageFromStatus(st);
       if (stage === '01 - New Stage') {
         newLeads++;
-      } else if (stage === '04 - Follow Up Stage' || (st && (st.toLowerCase().includes('reschedule') || st.toLowerCase().includes('follow')))) {
+      } else if (stage === '04 - Follow Up Stage') {
         followUps++;
       } else if (['02 - Contact Stage', '03 - Qualification Stage', '05 - Sales Process Stage', '06 - Conversion Stage'].includes(stage)) {
         inPipeline++;
@@ -802,7 +881,7 @@ export default function AnalyticsDashboard({
 
     const actionNeeded = newLeads + followUps;
     return { total, newLeads, followUps, inPipeline, won, actionNeeded, overdueFollowups, todayFollowups };
-  }, [filteredLeadsSync]);
+  }, [filteredLeadsSync, scopedAllLeads]);
 
   const stageData = useMemo(() => {
     const stageCounts = {};
@@ -811,6 +890,7 @@ export default function AnalyticsDashboard({
       stageCounts[stage] = (stageCounts[stage] || 0) + 1;
     }
     return Object.keys(stageCounts).sort().map(stage => ({
+      fullStage: stage,
       name: stage.split('- ')[1] || stage,
       count: stageCounts[stage]
     }));
@@ -864,7 +944,7 @@ export default function AnalyticsDashboard({
     });
   }, [filteredLeadsSync]);
 
-  // Lead Acquisition Source Breakdown
+  // Lead Acquisition Source Breakdown (preserve remainder as Others)
   const sourceBreakdown = useMemo(() => {
     const map = {};
     for (let i = 0; i < filteredLeadsSync.length; i++) {
@@ -872,28 +952,23 @@ export default function AnalyticsDashboard({
       const src = (l.source || l.source_name || 'Direct / Unspecified').trim();
       map[src] = (map[src] || 0) + 1;
     }
-    return Object.keys(map)
+    const sorted = Object.keys(map)
       .map(name => ({ name, count: map[name] }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
+      .sort((a, b) => b.count - a.count);
+    if (sorted.length <= 8) return sorted;
+    const top = sorted.slice(0, 8);
+    const othersCount = sorted.slice(8).reduce((sum, item) => sum + item.count, 0);
+    return othersCount > 0 ? [...top, { name: 'Others', count: othersCount }] : top;
   }, [filteredLeadsSync]);
 
   const delegation = assignedWork.delegation || { total: 0, pending: 0, inProgress: 0, submitted: 0, completed: 0, overdue: 0, priorityBreakdown: { high: 0, medium: 0, low: 0 }, recentTasks: [] };
   const checklists = assignedWork.checklists || { totalSlots: 0, completed: 0, completedLate: 0, pending: 0, complianceRate: 0, isSunday: false, items: [] };
 
-  const workHealthScore = useMemo(() => {
-    const hasTasks = delegation.total > 0;
-    const taskScore = hasTasks ? Math.round((delegation.completed / delegation.total) * 100) : null;
-    const hasChecklists = checklists.totalSlots > 0;
-    const checklistScore = hasChecklists ? checklists.complianceRate : null;
-    const leadActionScore = kpis.total > 0
+  const leadActionScore = useMemo(() => (
+    kpis.total > 0
       ? Math.max(0, Math.min(100, Math.round(((kpis.total - kpis.actionNeeded) / kpis.total) * 100)))
-      : 100;
-    if (hasTasks && hasChecklists) return Math.round((taskScore * 0.4) + (checklistScore * 0.4) + (leadActionScore * 0.2));
-    if (hasTasks) return Math.round((taskScore * 0.6) + (leadActionScore * 0.4));
-    if (hasChecklists) return Math.round((checklistScore * 0.7) + (leadActionScore * 0.3));
-    return leadActionScore;
-  }, [delegation, checklists, kpis]);
+      : 100
+  ), [kpis]);
 
   // Load server-side metrics (e.g. WhatsApp stats)
   useEffect(() => {
@@ -901,7 +976,7 @@ export default function AnalyticsDashboard({
     async function loadMetrics() {
       setLoading(true);
       const totalLeadsCount = (filteredLeadsSync || []).length;
-      const isGlobalQuery = totalLeadsCount > 500;
+      const isGlobalQuery = selectedEmployeeEmails.length === 0 || totalLeadsCount > 500;
       const leadIds = isGlobalQuery ? [] : filteredLeadsSync.map(l => l.id);
 
       const periodLabel = isAllTime
@@ -912,7 +987,13 @@ export default function AnalyticsDashboard({
         const res = await getDashboardMetrics({
           leadIds,
           isGlobal: isGlobalQuery,
-          dateFilter: periodLabel
+          dateFilter: periodLabel,
+          startDate: startDate || null,
+          endDate: endDate || null,
+          isAllTime,
+          tenantId,
+          userCompany,
+          adminCompanyFilter
         }, periodLabel);
         if (!isCancelled && res?.success && res?.data) {
           setMetrics(prev => ({
@@ -928,7 +1009,7 @@ export default function AnalyticsDashboard({
     }
     loadMetrics();
     return () => { isCancelled = true; };
-  }, [filteredLeadsSync.length, isAllTime, datePreset, startDate, endDate, selectedEmployee]);
+  }, [filteredLeadsSync.length, isAllTime, datePreset, startDate, endDate, selectedEmployee, tenantId, userCompany, adminCompanyFilter]);
 
   const fetchAssignedWork = async () => {
     setLoadingAssignedWork(true);
@@ -936,8 +1017,12 @@ export default function AnalyticsDashboard({
       const res = await getUserAssignedWorkSummary({
         userEmail,
         targetEmail: effectiveTargetEmail,
+        targetEmails: selectedEmployeeEmails,
         isAllSelected: selectedEmployee === 'All',
         targetDate: startDate || new Date(),
+        startDate: startDate || null,
+        endDate: endDate || null,
+        isAllTime,
         tenantId,
         userCompany,
         adminCompanyFilter
@@ -952,16 +1037,17 @@ export default function AnalyticsDashboard({
 
   useEffect(() => { 
     fetchAssignedWork(); 
-  }, [userEmail, effectiveTargetEmail, selectedEmployee, startDate, tenantId, userCompany, adminCompanyFilter]);
+  }, [userEmail, effectiveTargetEmail, selectedEmployee, startDate, endDate, isAllTime, tenantId, userCompany, adminCompanyFilter]);
 
   // Load attendance, checklist compliance, recruitment summaries
   const fetchDashboardSummaries = async () => {
     setLoadingSummaries(true);
     try {
       const res = await getDashboardSummaries({ 
-        targetDate: startDate,
-        startDate,
-        endDate,
+        targetDate: startDate || null,
+        startDate: startDate || null,
+        endDate: endDate || null,
+        isAllTime,
         tenantId,
         userCompany,
         adminCompanyFilter
@@ -976,7 +1062,7 @@ export default function AnalyticsDashboard({
 
   useEffect(() => {
     fetchDashboardSummaries();
-  }, [startDate, endDate, tenantId, userCompany, adminCompanyFilter]);
+  }, [startDate, endDate, isAllTime, tenantId, userCompany, adminCompanyFilter]);
 
   // Working days in current selected period (Mon–Sat, excluding Sundays)
   const attendanceWorkingDays = useMemo(() => {
@@ -1020,9 +1106,12 @@ export default function AnalyticsDashboard({
         const presentDays = userRecs.filter(r => ['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(r.status) || r.in_time).length;
         const lateDays = userRecs.filter(r => r.status === 'LATE').length;
         const halfDays = userRecs.filter(r => r.status === 'HALF_DAY').length;
-        const absentDays = Math.max(0, attendanceWorkingDays - presentDays);
+        const leaveOrOffDays = userRecs.filter(r => ['ON_LEAVE', 'WEEK_OFF', 'CPL', 'LWP'].includes(r.status)).length;
+        const absentDays = Math.max(0, attendanceWorkingDays - presentDays - leaveOrOffDays);
         const attendanceRate = attendanceWorkingDays > 0 ? Math.min(100, Math.round((presentDays / attendanceWorkingDays) * 100)) : 0;
         const inTime = rawRec?.in_time || null;
+        const outTime = rawRec?.out_time || null;
+        const workingMinutes = userRecs.reduce((sum, r) => sum + (Number(r.total_working_minutes) || 0), 0);
 
         let presenceStatus = 'ABSENT';
         let statusLabel = `No Punches Logged (0%)`;
@@ -1040,6 +1129,10 @@ export default function AnalyticsDashboard({
           presenceStatus = 'HALF_DAY';
           statusLabel = `Needs Attention (${presentDays}/${attendanceWorkingDays}d · ${attendanceRate}%)`;
           statusColor = '#d97706';
+        } else if (leaveOrOffDays > 0) {
+          presenceStatus = 'ON_LEAVE';
+          statusLabel = `On Leave / Week Off (${leaveOrOffDays}d)`;
+          statusColor = '#8b5cf6';
         } else if (isCrmActive) {
           presenceStatus = 'CRM_ACTIVE';
           statusLabel = `Active on CRM (${crmAct.actions} actions)`;
@@ -1057,9 +1150,12 @@ export default function AnalyticsDashboard({
           statusLabel,
           statusColor,
           inTime,
+          outTime,
+          workingMinutes,
           presentDays,
           lateDays,
           halfDays,
+          leaveOrOffDays,
           absentDays,
           attendanceRate,
           workingDays: attendanceWorkingDays,
@@ -1073,15 +1169,34 @@ export default function AnalyticsDashboard({
       let statusLabel = 'Absent (No Punch)';
       let statusColor = '#dc2626';
       let inTime = null;
+      const outTime = rawRec?.out_time || null;
+      const workingMinutes = Number(rawRec?.total_working_minutes) || 0;
+      const rawStatus = String(rawRec?.status || '').toUpperCase();
 
-      if (rawRec && (['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(rawRec.status) || rawRec.in_time)) {
-        presenceStatus = rawRec.status || 'PRESENT';
-        statusLabel = rawRec.status === 'LATE' ? 'Late Punch' 
-                    : rawRec.status === 'HALF_DAY' ? 'Half Day' 
-                    : rawRec.status === 'REGULARIZED' ? 'Regularized' 
+      if (rawStatus === 'ON_LEAVE') {
+        presenceStatus = 'ON_LEAVE';
+        statusLabel = 'On Leave';
+        statusColor = '#8b5cf6';
+      } else if (rawStatus === 'WEEK_OFF') {
+        presenceStatus = 'WEEK_OFF';
+        statusLabel = 'Week Off';
+        statusColor = '#64748b';
+      } else if (rawStatus === 'CPL') {
+        presenceStatus = 'CPL';
+        statusLabel = 'Comp Off (CPL)';
+        statusColor = '#06b6d4';
+      } else if (rawStatus === 'LWP') {
+        presenceStatus = 'LWP';
+        statusLabel = 'Leave Without Pay';
+        statusColor = '#f97316';
+      } else if (rawRec && (['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(rawStatus) || rawRec.in_time)) {
+        presenceStatus = rawStatus || 'PRESENT';
+        statusLabel = rawStatus === 'LATE' ? 'Late Punch'
+                    : rawStatus === 'HALF_DAY' ? 'Half Day'
+                    : rawStatus === 'REGULARIZED' ? 'Regularized'
                     : 'Punched Present';
-        statusColor = rawRec.status === 'LATE' ? '#d97706' 
-                    : rawRec.status === 'HALF_DAY' ? '#f59e0b' 
+        statusColor = rawStatus === 'LATE' ? '#d97706'
+                    : rawStatus === 'HALF_DAY' ? '#f59e0b'
                     : '#16a34a';
         inTime = rawRec.in_time;
       } else if (isCrmActive) {
@@ -1089,6 +1204,8 @@ export default function AnalyticsDashboard({
         statusLabel = `Active on CRM (${crmAct.actions} updates)`;
         statusColor = '#2563eb';
       }
+
+      const isLeaveOrOff = ['ON_LEAVE', 'WEEK_OFF', 'CPL', 'LWP'].includes(presenceStatus);
 
       return {
         emp,
@@ -1101,9 +1218,12 @@ export default function AnalyticsDashboard({
         statusLabel,
         statusColor,
         inTime,
+        outTime,
+        workingMinutes,
         presentDays: ['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(presenceStatus) ? 1 : 0,
         lateDays: presenceStatus === 'LATE' ? 1 : 0,
         halfDays: presenceStatus === 'HALF_DAY' ? 1 : 0,
+        leaveOrOffDays: isLeaveOrOff ? 1 : 0,
         absentDays: presenceStatus === 'ABSENT' ? 1 : 0,
         attendanceRate: ['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(presenceStatus) ? 100 : 0,
         workingDays: 1,
@@ -1113,36 +1233,43 @@ export default function AnalyticsDashboard({
     });
   }, [formattedEmployees, dashboardSummaries.attendanceSummary, crmActiveEmployeesMap, isAttendanceRange, attendanceWorkingDays]);
 
+  const scopedAttendanceRecords = useMemo(() => {
+    if (selectedEmployeeEmails.length === 0) return enrichedAttendanceRecords;
+    return enrichedAttendanceRecords.filter(r => selectedEmployeeObjs.some(emp => isEmployeeMatch(r.email, emp) || isEmployeeMatch(r.empName, emp)));
+  }, [enrichedAttendanceRecords, selectedEmployeeEmails, selectedEmployeeObjs]);
+
   const filteredAttendance = useMemo(() => {
-    let list = enrichedAttendanceRecords;
-    if (selectedEmployeeEmails.length > 0) {
-      list = list.filter(r => selectedEmployeeObjs.some(emp => isEmployeeMatch(r.email, emp) || isEmployeeMatch(r.empName, emp)));
-    }
+    const list = scopedAttendanceRecords;
     if (attendanceFilter === 'PRESENT') return list.filter(r => ['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(r.presenceStatus) || (r.presentDays && r.presentDays > 0));
+    if (attendanceFilter === 'LATE') return list.filter(r => r.presenceStatus === 'LATE' || (r.lateDays && r.lateDays > 0));
+    if (attendanceFilter === 'ON_LEAVE') return list.filter(r => ['ON_LEAVE', 'WEEK_OFF', 'CPL', 'LWP'].includes(r.presenceStatus) || (r.leaveOrOffDays && r.leaveOrOffDays > 0));
     if (attendanceFilter === 'CRM_ACTIVE') return list.filter(r => r.presenceStatus === 'CRM_ACTIVE');
     if (attendanceFilter === 'ABSENT') return list.filter(r => r.presenceStatus === 'ABSENT' && (!r.presentDays || r.presentDays === 0));
     return list;
-  }, [enrichedAttendanceRecords, attendanceFilter, selectedEmployeeEmails, selectedEmployeeObjs]);
+  }, [scopedAttendanceRecords, attendanceFilter]);
 
   const attendanceStats = useMemo(() => {
-    const total = enrichedAttendanceRecords.length;
+    const source = scopedAttendanceRecords;
+    const total = source.length;
+    const lateCount = source.filter(r => r.presenceStatus === 'LATE' || (r.lateDays && r.lateDays > 0)).length;
+    const onLeaveCount = source.filter(r => ['ON_LEAVE', 'WEEK_OFF', 'CPL', 'LWP'].includes(r.presenceStatus) || (r.leaveOrOffDays && r.leaveOrOffDays > 0)).length;
     if (isAttendanceRange) {
-      const activeWithPunches = enrichedAttendanceRecords.filter(r => (r.presentDays || 0) > 0).length;
-      const crmActiveOnly = enrichedAttendanceRecords.filter(r => (r.presentDays || 0) === 0 && r.crmUpdates > 0).length;
+      const activeWithPunches = source.filter(r => (r.presentDays || 0) > 0).length;
+      const crmActiveOnly = source.filter(r => (r.presentDays || 0) === 0 && r.crmUpdates > 0).length;
       const effectivePresent = activeWithPunches + crmActiveOnly;
-      const absent = total - effectivePresent;
-      const totalPresentLogs = enrichedAttendanceRecords.reduce((sum, r) => sum + (r.presentDays || 0), 0);
+      const absent = source.filter(r => r.presenceStatus === 'ABSENT' && (r.presentDays || 0) === 0).length;
+      const totalPresentLogs = source.reduce((sum, r) => sum + (r.presentDays || 0), 0);
       const totalExpectedLogs = total * attendanceWorkingDays;
       const effectivePercent = totalExpectedLogs > 0 ? Math.min(100, Math.round((totalPresentLogs / totalExpectedLogs) * 100)) : 0;
-      return { total, punched: activeWithPunches, crmActiveOnly, effectivePresent, absent, effectivePercent, totalPresentLogs, attendanceWorkingDays };
+      return { total, punched: activeWithPunches, crmActiveOnly, effectivePresent, absent, lateCount, onLeaveCount, effectivePercent, totalPresentLogs, attendanceWorkingDays };
     }
-    const punched = enrichedAttendanceRecords.filter(r => ['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(r.presenceStatus)).length;
-    const crmActiveOnly = enrichedAttendanceRecords.filter(r => r.presenceStatus === 'CRM_ACTIVE').length;
+    const punched = source.filter(r => ['PRESENT', 'LATE', 'HALF_DAY', 'REGULARIZED'].includes(r.presenceStatus)).length;
+    const crmActiveOnly = source.filter(r => r.presenceStatus === 'CRM_ACTIVE').length;
     const effectivePresent = punched + crmActiveOnly;
-    const absent = enrichedAttendanceRecords.filter(r => r.presenceStatus === 'ABSENT').length;
+    const absent = source.filter(r => r.presenceStatus === 'ABSENT').length;
     const effectivePercent = total > 0 ? Math.round((effectivePresent / total) * 100) : 0;
-    return { total, punched, crmActiveOnly, effectivePresent, absent, effectivePercent, totalPresentLogs: punched, attendanceWorkingDays: 1 };
-  }, [enrichedAttendanceRecords, isAttendanceRange, attendanceWorkingDays]);
+    return { total, punched, crmActiveOnly, effectivePresent, absent, lateCount, onLeaveCount, effectivePercent, totalPresentLogs: punched, attendanceWorkingDays: 1 };
+  }, [scopedAttendanceRecords, isAttendanceRange, attendanceWorkingDays]);
 
   // Attendance lookup map for fast employee presence checking
   const attendanceRecordMap = useMemo(() => {
@@ -1232,16 +1359,16 @@ export default function AnalyticsDashboard({
         periodEmpLeads = activeLeads;
       }
 
-      // Assigned stage breakdown (S1 to S7): Full distribution of representative's assigned portfolio
-      const assignedStageBreakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+      // Assigned stage breakdown (S1 to S8): Full distribution of representative's assigned portfolio
+      const assignedStageBreakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
       for (let i = 0; i < empAllLeads.length; i++) {
         const num = getStageNumber(empAllLeads[i].status);
         if (assignedStageBreakdown[num] !== undefined) assignedStageBreakdown[num]++;
         else assignedStageBreakdown[1]++;
       }
 
-      // Stage breakdown (S1 to S7): Dynamically reacts to selected date filter
-      const stageBreakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
+      // Stage breakdown (S1 to S8): Dynamically reacts to selected date filter
+      const stageBreakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
       for (let i = 0; i < periodEmpLeads.length; i++) {
         const num = getStageNumber(periodEmpLeads[i].status);
         if (stageBreakdown[num] !== undefined) stageBreakdown[num]++;
@@ -1293,13 +1420,18 @@ export default function AnalyticsDashboard({
         ? Math.min(30, Math.round((contactRate / 100) * 30))
         : 0;
 
-      // Checklists done vs pending for this employee
+      // Checklists done vs pending for this employee (accounting for workingDays on DAILY slots)
       const empChecklistSlots = (dashboardSummaries.checklistSummary?.items || []).filter(c => {
-        if (c.assigned_type === 'ALL' || !c.assigned_employee_email) return true;
-        const emails = c.assigned_employee_email.toLowerCase().split(',').map(e => e.trim());
+        if (String(c.assigned_type || 'ALL').trim().toUpperCase() === 'ALL') return true;
+        if (!c.assigned_employee_email) return false;
+        const emails = c.assigned_employee_email.toLowerCase().split(',').map(e => e.trim()).filter(Boolean);
         return emails.includes(empEmail);
       });
-      const checkTotal = empChecklistSlots.length;
+      const checkWorkingDays = dashboardSummaries.checklistSummary?.workingDays || attendanceWorkingDays || 1;
+      const checkTotal = empChecklistSlots.reduce(
+        (sum, s) => sum + ((String(s.frequency || 'DAILY').toUpperCase() === 'DAILY') ? checkWorkingDays : 1),
+        0
+      );
       const checkDone = dashboardSummaries.checklistSummary?.submissionsByEmail?.[empEmail] ?? 0;
 
       // Delegated tasks
@@ -1599,11 +1731,45 @@ export default function AnalyticsDashboard({
     );
   }, [assignedWork.delegation, taskSearch, selectedEmployeeEmails, selectedEmployeeObjs]);
 
-  // Filtered Checklists list
+  // Filtered Checklists list (scoped by selected employees + accurate per-slot completionMap)
   const checklistItemsList = useMemo(() => {
-    const list = dashboardSummaries.checklistSummary?.items?.length > 0
+    const rawList = dashboardSummaries.checklistSummary?.items?.length > 0
       ? dashboardSummaries.checklistSummary.items
       : assignedWork.checklists?.items || [];
+    const slotMap = dashboardSummaries.checklistSummary?.slotCompletionMap || {};
+
+    let list = rawList.map(item => {
+      const slotKey = item.raw_slot_id ? `${item.template_id}::${item.raw_slot_id}` : null;
+      const sc = slotKey ? slotMap[slotKey] : null;
+      if (!sc) return item;
+
+      if (selectedEmployeeEmails.length > 0) {
+        const selSet = new Set(selectedEmployeeEmails.map(e => String(e || '').trim().toLowerCase()).filter(Boolean));
+        const matchedCount = (sc.completedEmails || []).filter(em => selSet.has(em)).length;
+        if (matchedCount === 0) return { ...item, status: 'PENDING', isDelayed: false };
+        if (item.completion_mode === 'ANY_ONE' || matchedCount >= selSet.size) {
+          return { ...item, status: 'COMPLETED', isDelayed: sc.isLateCount > 0 };
+        }
+        return { ...item, status: 'PARTIAL', isDelayed: sc.isLateCount > 0 };
+      }
+
+      const assignedCount = item.completion_mode === 'ANY_ONE'
+        ? 1
+        : (item.assigned_type === 'SPECIFIC' && item.assigned_employee_email
+          ? item.assigned_employee_email.split(',').filter(Boolean).length
+          : Math.max(1, formattedEmployees.length));
+      const status = sc.completedEmails.length >= assignedCount ? 'COMPLETED' : (sc.count > 0 ? 'PARTIAL' : 'PENDING');
+      return { ...item, status, isDelayed: sc.isLateCount > 0 };
+    });
+
+    if (selectedEmployeeEmails.length > 0) {
+      list = list.filter(item => {
+        if (item.assigned_type === 'ALL' || !item.assigned_employee_email) return true;
+        const emails = String(item.assigned_employee_email).toLowerCase().split(',').map(e => e.trim()).filter(Boolean);
+        return selectedEmployeeObjs.some(emp => emails.includes((emp.email || '').toLowerCase()));
+      });
+    }
+
     if (!checklistSearch.trim()) return list;
     const q = checklistSearch.toLowerCase();
     return list.filter(c =>
@@ -1611,7 +1777,7 @@ export default function AnalyticsDashboard({
       c.department?.toLowerCase().includes(q) ||
       c.due_time?.toLowerCase().includes(q)
     );
-  }, [dashboardSummaries.checklistSummary, assignedWork.checklists, checklistSearch]);
+  }, [dashboardSummaries.checklistSummary, assignedWork.checklists, checklistSearch, selectedEmployeeEmails, selectedEmployeeObjs, formattedEmployees.length]);
 
   // Employee-wise checklist compliance matrix for approved staff
   const employeeChecklistMatrix = useMemo(() => {
@@ -1621,15 +1787,19 @@ export default function AnalyticsDashboard({
 
     return formattedEmployees.map(emp => {
       const email = (emp.email || '').toLowerCase().trim();
-      // Slots assigned to this employee
+      // Slots assigned to this employee (only ALL templates apply to everyone)
       const assignedSlots = allItems.filter(c => {
-        if (c.assigned_type === 'ALL' || !c.assigned_employee_email) return true;
-        const emails = c.assigned_employee_email.toLowerCase().split(',').map(e => e.trim());
+        if (String(c.assigned_type || 'ALL').trim().toUpperCase() === 'ALL') return true;
+        if (!c.assigned_employee_email) return false;
+        const emails = c.assigned_employee_email.toLowerCase().split(',').map(e => e.trim()).filter(Boolean);
         return emails.includes(email);
       });
 
       const totalPerDay = assignedSlots.length;
-      const total = totalPerDay * workingDays;
+      const total = assignedSlots.reduce(
+        (sum, s) => sum + ((String(s.frequency || 'DAILY').toUpperCase() === 'DAILY') ? workingDays : 1),
+        0
+      );
       const completed = submissionsByEmail[email] || 0;
       const pending = Math.max(0, total - completed);
       const rate = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
@@ -1671,20 +1841,27 @@ export default function AnalyticsDashboard({
     }).sort((a, b) => b.rate - a.rate || b.completed - a.completed);
   }, [formattedEmployees, dashboardSummaries.checklistSummary, attendanceWorkingDays]);
 
+  const scopedEmployeeChecklist = useMemo(() => {
+    if (selectedEmployeeEmails.length === 0) return employeeChecklistMatrix;
+    return employeeChecklistMatrix.filter(m => selectedEmployeeObjs.some(emp => isEmployeeMatch(m.empEmail, emp) || isEmployeeMatch(m.empName, emp)));
+  }, [employeeChecklistMatrix, selectedEmployeeEmails, selectedEmployeeObjs]);
+
   const checklistAggregates = useMemo(() => {
     let assignedTotal = 0;
     let completedTotal = 0;
     let pendingTotal = 0;
 
-    employeeChecklistMatrix.forEach(row => {
+    scopedEmployeeChecklist.forEach(row => {
       assignedTotal += row.total;
       completedTotal += row.completed;
       pendingTotal += row.pending;
     });
 
     const compliance = assignedTotal > 0 ? Math.min(100, Math.round((completedTotal / assignedTotal) * 100)) : 0;
-    const distinctSlots = dashboardSummaries.checklistSummary?.totalSlots || checklists.totalSlots || 0;
-    const completedLate = dashboardSummaries.checklistSummary?.late || checklists.completedLate || 0;
+    const distinctSlots = selectedEmployeeEmails.length > 0
+      ? checklistItemsList.length
+      : (dashboardSummaries.checklistSummary?.totalSlots || checklists.totalSlots || 0);
+    const completedLate = dashboardSummaries.checklistSummary?.late ?? checklists.completedLate ?? 0;
     const workingDays = dashboardSummaries.checklistSummary?.workingDays || attendanceWorkingDays || 1;
 
     return {
@@ -1696,13 +1873,10 @@ export default function AnalyticsDashboard({
       completedLate,
       workingDays
     };
-  }, [employeeChecklistMatrix, dashboardSummaries.checklistSummary, checklists, attendanceWorkingDays]);
+  }, [scopedEmployeeChecklist, selectedEmployeeEmails.length, checklistItemsList.length, dashboardSummaries.checklistSummary, checklists, attendanceWorkingDays]);
 
   const filteredEmployeeChecklist = useMemo(() => {
-    let list = employeeChecklistMatrix;
-    if (selectedEmployeeEmails.length > 0) {
-      list = list.filter(m => selectedEmployeeObjs.some(emp => isEmployeeMatch(m.empEmail, emp) || isEmployeeMatch(m.empName, emp)));
-    }
+    const list = scopedEmployeeChecklist;
     if (!checklistSearch.trim()) return list;
     const q = checklistSearch.toLowerCase();
     return list.filter(m =>
@@ -1710,14 +1884,145 @@ export default function AnalyticsDashboard({
       m.empEmail.toLowerCase().includes(q) ||
       m.department.toLowerCase().includes(q)
     );
-  }, [employeeChecklistMatrix, selectedEmployeeEmails, selectedEmployeeObjs, checklistSearch]);
+  }, [scopedEmployeeChecklist, checklistSearch]);
+
+  // Scoped Recruitment Summary (respects employee filter & date range consistently across KPIs and tables)
+  const scopedRecruitment = useMemo(() => {
+    const rawPositions = dashboardSummaries.recruitmentSummary?.positions || [];
+    const rawCandidates = dashboardSummaries.recruitmentSummary?.candidates || [];
+
+    const inRange = (dateStr) => {
+      if (isAllTime || !startDate || !endDate) return true;
+      const d = fastToISTDate(dateStr);
+      return Boolean(d && d >= startDate && d <= endDate);
+    };
+
+    let candidates = rawCandidates;
+    if (selectedEmployeeEmails.length > 0) {
+      candidates = candidates.filter(c => selectedEmployeeObjs.some(emp =>
+        isRecruiterMatch(c.created_by, emp) || isRecruiterMatch(c.recruiter_assigned, emp)
+      ));
+    }
+    if (!isAllTime && startDate && endDate) {
+      candidates = candidates.filter(c => inRange(c.created_at));
+    }
+
+    const activePosIdsWithCandidates = new Set(candidates.map(c => c.position_id).filter(Boolean));
+    let positions = rawPositions;
+    if (selectedEmployeeEmails.length > 0) {
+      positions = positions.filter(p => selectedEmployeeObjs.some(emp =>
+        isRecruiterMatch(p.recruiter_assigned, emp) || isRecruiterMatch(p.created_by, emp)
+      ));
+    }
+    if (!isAllTime && startDate && endDate) {
+      positions = positions.filter(p =>
+        (p.status !== 'CLOSED' && p.status !== 'S12') ||
+        inRange(p.created_at) ||
+        activePosIdsWithCandidates.has(p.id)
+      );
+    }
+
+    // Live active pipeline (independent of Today filter so open hiring pipeline is never hidden as 0!)
+    let employeeScopedCandidates = rawCandidates;
+    if (selectedEmployeeEmails.length > 0) {
+      employeeScopedCandidates = employeeScopedCandidates.filter(c => selectedEmployeeObjs.some(emp =>
+        isRecruiterMatch(c.created_by, emp) || isRecruiterMatch(c.recruiter_assigned, emp)
+      ));
+    }
+    const isRejectedCandidate = (c) =>
+      (c.candidate_status || '').toLowerCase().includes('reject') ||
+      (c.candidate_status || '').toLowerCase().includes('dropped') ||
+      (c.candidate_status || '').toLowerCase().includes('no show');
+    const isHiredCandidate = (c) =>
+      ['S08', 'S09', 'S10', 'S11'].includes(c.current_stage) ||
+      (c.candidate_status || '').toLowerCase().includes('joined') ||
+      (c.candidate_status || '').toLowerCase().includes('loi');
+    const activePipeline = employeeScopedCandidates.filter(c => !isRejectedCandidate(c) && c.current_stage !== 'S12').length;
+    const activeInInterview = employeeScopedCandidates.filter(c => c.current_stage === 'S03' || (c.candidate_status || '').toLowerCase().includes('interview')).length;
+    const activeShortlisted = employeeScopedCandidates.filter(c => c.current_stage === 'S07' || (c.candidate_status || '').toLowerCase().includes('shortlist')).length;
+    const activeHired = employeeScopedCandidates.filter(isHiredCandidate).length;
+
+    const openPositions = positions.filter(p => p.status !== 'CLOSED' && p.status !== 'S12').length;
+    const totalVacancies = positions.reduce((a, b) => a + (Number(b.openings) || 1), 0);
+    const inInterview = candidates.filter(c => c.current_stage === 'S03' || (c.candidate_status || '').toLowerCase().includes('interview')).length;
+    const shortlisted = candidates.filter(c => c.current_stage === 'S07' || (c.candidate_status || '').toLowerCase().includes('shortlist')).length;
+    const hired = candidates.filter(isHiredCandidate).length;
+    const rejected = candidates.filter(isRejectedCandidate).length;
+
+    return {
+      positions,
+      candidates,
+      openPositions,
+      totalVacancies,
+      totalCandidates: candidates.length,
+      newInPeriod: candidates.length,
+      inInterview,
+      shortlisted,
+      hired,
+      rejected,
+      activePipeline,
+      activeInInterview,
+      activeShortlisted,
+      activeHired
+    };
+  }, [dashboardSummaries.recruitmentSummary, isAllTime, startDate, endDate, selectedEmployeeEmails, selectedEmployeeObjs]);
+
+  // Unified Checklist source & Work Health score (single source of truth across all Overview cards)
+  const effectiveChecklistSummary = useMemo(() => {
+    if (selectedEmployeeEmails.length > 0) {
+      return {
+        totalSlots: checklistAggregates.assignedTotal,
+        completed: checklistAggregates.completedTotal,
+        pending: checklistAggregates.pendingTotal,
+        late: checklistAggregates.completedLate,
+        complianceRate: checklistAggregates.compliance
+      };
+    }
+    const cs = dashboardSummaries.checklistSummary;
+    if (cs && (cs.totalSlots > 0 || cs.expectedSlots > 0 || cs.completed > 0)) {
+      return {
+        totalSlots: cs.expectedSlots ?? cs.totalSlots ?? 0,
+        completed: cs.completed ?? 0,
+        pending: cs.pending ?? 0,
+        late: cs.late ?? 0,
+        complianceRate: cs.complianceRate ?? 0
+      };
+    }
+    return {
+      totalSlots: checklists.totalSlots || 0,
+      completed: checklists.completed || 0,
+      pending: checklists.pending || 0,
+      late: checklists.completedLate || 0,
+      complianceRate: checklists.complianceRate || 0
+    };
+  }, [selectedEmployeeEmails.length, checklistAggregates, dashboardSummaries.checklistSummary, checklists]);
+
+  const workHealthScore = useMemo(() => {
+    const hasTasks = delegation.total > 0;
+    const taskScore = hasTasks ? Math.round((delegation.completed / delegation.total) * 100) : null;
+    const hasChecklists = effectiveChecklistSummary.totalSlots > 0;
+    const checklistScore = hasChecklists ? effectiveChecklistSummary.complianceRate : null;
+    if (hasTasks && hasChecklists) return Math.round((taskScore * 0.4) + (checklistScore * 0.4) + (leadActionScore * 0.2));
+    if (hasTasks) return Math.round((taskScore * 0.6) + (leadActionScore * 0.4));
+    if (hasChecklists) return Math.round((checklistScore * 0.7) + (leadActionScore * 0.3));
+    return leadActionScore;
+  }, [delegation, effectiveChecklistSummary, leadActionScore]);
+
+  const moduleSums = dashboardSummaries.moduleSummaries || {
+    partyMaster: { total: 0, active: 0, onboarding: 0, newInPeriod: 0 },
+    orderDesk: { callsLogged: 0, ordersPlaced: 0, callbacks: 0, conversionRate: 0, dueSchedule: 0 },
+    orderPipeline: { ordersBooked: 0, bookedValue: 0, openOrders: 0, deliveredOrders: 0 },
+    complaints: { total: 0, open: 0, closed: 0, breached: 0, newInPeriod: 0 },
+    callCenter: { totalCalls: 0, answered: 0, missed: 0, talkMinutes: 0 },
+    fieldForce: { total: 0, active: 0, completed: 0, overdue: 0 },
+    taskPlanner: { total: 0, open: 0, completed: 0, carriedForward: 0 },
+    financeGst: { docsInPeriod: 0, salesValue: 0, pendingCount: 0 },
+    complianceAssets: { activeCompliances: 0, expiringSoon: 0, expired: 0, totalAssets: 0 }
+  };
 
   // Filtered Recruitment Candidates
   const filteredCandidatesList = useMemo(() => {
-    let list = dashboardSummaries.recruitmentSummary?.candidates || [];
-    if (selectedEmployeeEmails.length > 0) {
-      list = list.filter(c => selectedEmployeeObjs.some(emp => isRecruiterMatch(c.created_by, emp)));
-    }
+    let list = scopedRecruitment.candidates;
     if (recruiterFilter !== 'ALL') {
       if (recruiterFilter === 'REJECTED') {
         list = list.filter(c => (c.candidate_status || '').toLowerCase().includes('reject') || (c.candidate_status || '').toLowerCase().includes('dropped') || (c.candidate_status || '').toLowerCase().includes('no show'));
@@ -1726,7 +2031,7 @@ export default function AnalyticsDashboard({
       } else if (recruiterFilter === 'SHORTLISTED') {
         list = list.filter(c => c.current_stage === 'S07' || (c.candidate_status || '').toLowerCase().includes('shortlist'));
       } else if (recruiterFilter === 'HIRED') {
-        list = list.filter(c => c.current_stage === 'S09' || (c.candidate_status || '').toLowerCase().includes('joined') || c.current_stage === 'S08' || (c.candidate_status || '').toLowerCase().includes('loi'));
+        list = list.filter(c => ['S08', 'S09', 'S10', 'S11'].includes(c.current_stage) || (c.candidate_status || '').toLowerCase().includes('joined') || (c.candidate_status || '').toLowerCase().includes('loi'));
       } else {
         list = list.filter(c => c.current_stage === recruiterFilter);
       }
@@ -1743,7 +2048,7 @@ export default function AnalyticsDashboard({
       );
     }
     return list;
-  }, [dashboardSummaries.recruitmentSummary?.candidates, selectedEmployeeEmails, selectedEmployeeObjs, recruiterFilter, recruiterSearch]);
+  }, [scopedRecruitment.candidates, recruiterFilter, recruiterSearch]);
 
   // Filtered Team Member Lead Matrix Data for Tab 6 (reflects selected employee(s))
   const filteredLeadMatrixData = useMemo(() => {
@@ -1894,285 +2199,563 @@ export default function AnalyticsDashboard({
       </div>
 
       {/* ========================================================================= */}
-      {/* 📊 TAB 1: EXECUTIVE OVERVIEW (360° SUMMARY)                              */}
+      {/* 📊 TAB 1: EXECUTIVE OVERVIEW (360° ALL-MODULE REPORT)                     */}
       {/* ========================================================================= */}
-      {activeTab === 'overview' && (
-        <div className="an-phase-body">
+      {activeTab === 'overview' && (() => {
+        const ringR = 31;
+        const ringC = 2 * Math.PI * ringR;
+        const ringOffset = ringC * (1 - Math.max(0, Math.min(100, workHealthScore)) / 100);
+        const healthColor = workHealthScore >= 75 ? '#10b981' : workHealthScore >= 45 ? '#f59e0b' : '#ef4444';
+        const healthLabel = workHealthScore >= 80 ? 'Outstanding' : workHealthScore >= 50 ? 'On Track' : 'Needs Attention';
+        const topRep = filteredScorecard[0] || teamScorecardData[0];
+        const runnerUp = filteredScorecard[1] || teamScorecardData[1];
+        const totalStaff = Math.max(1, attendanceStats.total);
+        const attPunchedPct = (attendanceStats.punched / totalStaff) * 100;
+        const attCrmPct = (attendanceStats.crmActiveOnly / totalStaff) * 100;
+        const attLeavePct = ((attendanceStats.onLeaveCount || 0) / totalStaff) * 100;
+        const attAbsentPct = Math.max(0, 100 - attPunchedPct - attCrmPct - attLeavePct);
+        const complianceAlerts = (moduleSums.complianceAssets.expired || 0) + (moduleSums.complianceAssets.expiringSoon || 0);
+        const maxUpdates = overviewActivity.reduce((m, a) => Math.max(m, a.actions || 0), 1);
+        const hasAnyAlert = kpis.overdueFollowups > 0 || kpis.todayFollowups > 0 || delegation.overdue > 0 || effectiveChecklistSummary.pending > 0 || moduleSums.complaints.breached > 0 || complianceAlerts > 0;
+        const taskDonePct = delegation.total > 0 ? Math.round((delegation.completed / delegation.total) * 100) : 0;
 
-          {/* 5 Top Core KPI Cards */}
-          <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
-            {/* KPI 1: Assigned Leads */}
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-blue-500 flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
-              <div className="flex justify-between items-center">
-                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  {isAllTime ? 'Assigned Leads' : `Leads Active (${dateFilterLabel})`}
+        return (
+          <div className="an-phase-body">
+            {/* BAND 1: EXECUTIVE HERO (Work Health Ring + 4 Core KPI Cards) */}
+            <div className="an-exec-hero lux-stagger">
+              {/* Work Health Circular Gauge */}
+              <div className="an-exec-health-card">
+                <div className="an-exec-ring-wrap" aria-label={`Work health ${workHealthScore}%`}>
+                  <svg className="an-exec-ring-svg" viewBox="0 0 78 78">
+                    <circle className="an-exec-ring-track" cx="39" cy="39" r={ringR} />
+                    <circle
+                      className="an-exec-ring-fill"
+                      cx="39"
+                      cy="39"
+                      r={ringR}
+                      stroke={healthColor}
+                      strokeDasharray={ringC}
+                      strokeDashoffset={ringOffset}
+                    />
+                  </svg>
+                  <span className="an-exec-ring-label">{workHealthScore}%</span>
+                </div>
+                <div className="flex flex-col gap-1.5 min-w-0 flex-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Work Health</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-extrabold" style={{ color: phaseInk(healthColor) }}>
+                    {workHealthScore >= 80 ? <Award size={13} /> : workHealthScore >= 50 ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
+                    {healthLabel}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold text-[var(--an-report-muted)]">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)]">Leads {leadActionScore}%</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)]">Check {effectiveChecklistSummary.complianceRate}%</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)]">Tasks {delegation.total > 0 ? `${taskDonePct}%` : '—'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* KPI 1: Leads Active */}
+              <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-blue-500">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">
+                    {isAllTime ? 'Total Leads' : `Leads (${dateFilterLabel})`}
+                  </span>
+                  <span className="an-exec-kpi-icon" style={{ background: 'var(--an-report-info-bg)', color: 'var(--an-report-info)' }}>
+                    <Target size={14} />
+                  </span>
+                </div>
+                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {kpis.total.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[11px] flex gap-2 flex-wrap items-center text-[var(--an-report-muted)]">
+                  <span className="font-bold text-[var(--an-report-info)]">{kpis.newLeads} New</span>
+                  <span className="font-bold text-[var(--an-report-success)]">{kpis.won} Won</span>
+                  {!isAllTime && <span>({leads.length.toLocaleString('en-IN')} CRM)</span>}
+                </div>
+                <button type="button" onClick={() => onNavigateTab?.('leads')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-info)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                  <span>Open Leads</span> <ArrowRight size={12} />
+                </button>
+              </div>
+
+              {/* KPI 2: Follow-ups (Stage-matched + CRM-wide Overdue & Today) */}
+              <div className={`an-exec-kpi-card an-card-hover border-l-4 ${kpis.overdueFollowups > 0 ? 'border-l-red-500' : 'border-l-amber-500'}`}>
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">Follow-ups</span>
+                  <span className="an-exec-kpi-icon" style={{ background: kpis.overdueFollowups > 0 ? 'var(--an-report-danger-bg)' : 'var(--an-report-warning-bg)', color: kpis.overdueFollowups > 0 ? 'var(--an-report-danger)' : 'var(--an-report-warning)' }}>
+                    <CalendarClock size={14} />
+                  </span>
+                </div>
+                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {kpis.followUps.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                  <span className={`font-bold ${kpis.overdueFollowups > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-muted)]'}`}>
+                    {kpis.overdueFollowups.toLocaleString('en-IN')} Overdue
+                  </span>
+                  <span className="font-semibold text-[var(--an-report-warning)]">{kpis.todayFollowups.toLocaleString('en-IN')} Today</span>
+                </div>
+                <button type="button" onClick={() => onNavigateTab?.('leads', null, '04 - Follow Up Stage')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-warning)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                  <span>Follow-up Queue</span> <ArrowRight size={12} />
+                </button>
+              </div>
+
+              {/* KPI 3: Pipeline & WhatsApp (consolidated, zero duplication) */}
+              <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-emerald-500">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">Pipeline &amp; WA</span>
+                  <span className="an-exec-kpi-icon" style={{ background: 'var(--an-report-success-bg)', color: 'var(--an-report-success)' }}>
+                    <MessageSquare size={14} />
+                  </span>
+                </div>
+                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {kpis.inPipeline.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                  <span className="font-semibold text-[var(--an-report-success)]">{kpis.won} Won</span>
+                  <span className="font-bold text-[var(--an-report-info)]">WA: {loading ? '…' : metrics.whatsappStats.period.toLocaleString('en-IN')}</span>
+                </div>
+                <button type="button" onClick={() => setActiveTab('lead-data')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-success)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                  <span>Lead Data View</span> <ArrowRight size={12} />
+                </button>
+              </div>
+
+              {/* KPI 4: Delegated Tasks (active/overdue always visible) */}
+              <div className={`an-exec-kpi-card an-card-hover border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-purple-500'}`}>
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">Delegated Tasks</span>
+                  <span className="an-exec-kpi-icon" style={{ background: 'var(--an-report-violet-bg)', color: 'var(--an-report-violet)' }}>
+                    {loadingAssignedWork ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
+                  </span>
+                </div>
+                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {loadingAssignedWork ? '—' : (delegation.active !== undefined ? delegation.active : delegation.pending + delegation.inProgress)}
+                </div>
+                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                  <span className={delegation.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : 'text-[var(--an-report-muted)] font-medium'}>
+                    {delegation.overdue > 0 ? `${delegation.overdue} Overdue` : `${delegation.pending + delegation.inProgress} Open`}
+                  </span>
+                  <span className="font-semibold text-[var(--an-report-success)]">{delegation.completed} Done</span>
+                </div>
+                <button type="button" onClick={() => setActiveTab('delegation')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-violet)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
+                  <span>Task Manager</span> <ArrowRight size={12} />
+                </button>
+              </div>
+            </div>
+
+            {/* BAND 2: UNIFIED ACTION REQUIRED STRIP */}
+            {hasAnyAlert && (
+              <div className="flex flex-wrap gap-2 items-center px-3.5 py-2.5 bg-[var(--spc-view-surface)] rounded-xl border border-[var(--spc-view-border)] shadow-xs">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider shrink-0 mr-1">
+                  <Zap size={13} className="text-[var(--an-report-warning)]" /> Action Required
                 </span>
-                <Target size={15} className="text-[var(--an-report-info)]" />
+                {kpis.overdueFollowups > 0 && (
+                  <button type="button" onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-[var(--an-report-danger-line)] cursor-pointer hover:brightness-95">
+                    <AlertTriangle size={12} /> {kpis.overdueFollowups.toLocaleString('en-IN')} Overdue Follow-ups <ArrowRight size={11} />
+                  </button>
+                )}
+                {kpis.todayFollowups > 0 && (
+                  <button type="button" onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30 cursor-pointer hover:brightness-95">
+                    <CalendarClock size={12} /> {kpis.todayFollowups.toLocaleString('en-IN')} Due Today <ArrowRight size={11} />
+                  </button>
+                )}
+                {delegation.overdue > 0 && (
+                  <button type="button" onClick={() => setActiveTab('delegation')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-[var(--an-report-danger-line)] cursor-pointer hover:brightness-95">
+                    <AlertTriangle size={12} /> {delegation.overdue} Tasks Overdue <ArrowRight size={11} />
+                  </button>
+                )}
+                {effectiveChecklistSummary.pending > 0 && (
+                  <button type="button" onClick={() => setActiveTab('checklist')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-info-bg)] text-[var(--an-report-info)] border border-[var(--an-report-info-line)] cursor-pointer hover:brightness-95">
+                    <CheckSquare size={12} /> {effectiveChecklistSummary.pending.toLocaleString('en-IN')} Checklists Pending <ArrowRight size={11} />
+                  </button>
+                )}
+                {moduleSums.complaints.breached > 0 && (
+                  <button type="button" onClick={() => onSubTabChange?.('complaint-dashboard')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-[var(--an-report-danger-line)] cursor-pointer hover:brightness-95">
+                    <ShieldAlert size={12} /> {moduleSums.complaints.breached} SLA Breached <ArrowRight size={11} />
+                  </button>
+                )}
+                {complianceAlerts > 0 && (
+                  <button type="button" onClick={() => onNavigateTab?.('compliance_assets')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30 cursor-pointer hover:brightness-95">
+                    <ShieldCheck size={12} /> {complianceAlerts} Compliance Due <ArrowRight size={11} />
+                  </button>
+                )}
               </div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.total.toLocaleString('en-IN')}</div>
-              <div className="text-xs flex gap-2.5 flex-wrap items-center">
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-bold"><Zap size={12} /> {kpis.actionNeeded} Need Action</span>
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><Award size={12} /> {kpis.won} Won</span>
-                {!isAllTime && <span className="text-[var(--text-secondary)] font-medium">({leads.length.toLocaleString('en-IN')} in CRM)</span>}
-              </div>
-              <button onClick={() => onNavigateTab?.('leads')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-info)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                <span>Open Leads</span> <ArrowRight size={12} />
+            )}
+
+            {/* BAND 3: SALES & CHANNEL OPERATIONS (4 MODULE CARDS) */}
+            <div className="an-exec-section-head">
+              <h3><Layers size={13} /> Sales &amp; Channel Operations</h3>
+              <span>{dateFilterLabel} · Click card to open report</span>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
+              <button type="button" onClick={() => onSubTabChange?.('party-master-dashboard')} className="an-exec-module-card" style={{ '--mod-accent': '#2563eb' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <Building2 size={14} className="text-[var(--an-report-info)]" /> Party Master
+                  </span>
+                  <ArrowRight size={13} className="text-[var(--an-report-info)]" />
+                </div>
+                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {moduleSums.partyMaster.total.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
+                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.partyMaster.active} Active</span>
+                  <span className="text-[var(--an-report-warning)] font-semibold">{moduleSums.partyMaster.onboarding} Onboarding</span>
+                  <span>+{moduleSums.partyMaster.newInPeriod} New</span>
+                </div>
+              </button>
+
+              <button type="button" onClick={() => onSubTabChange?.('order-desk-calling')} className="an-exec-module-card" style={{ '--mod-accent': '#0891b2' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <PhoneCall size={14} className="text-[var(--an-report-info)]" /> Order Desk Calling
+                  </span>
+                  <ArrowRight size={13} className="text-[var(--an-report-info)]" />
+                </div>
+                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {moduleSums.orderDesk.callsLogged.toLocaleString('en-IN')} <span className="text-xs font-semibold text-[var(--an-report-muted)]">calls</span>
+                </div>
+                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
+                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.orderDesk.ordersPlaced} Orders</span>
+                  <span className="text-[var(--an-report-info)] font-semibold">{moduleSums.orderDesk.conversionRate}% Conv.</span>
+                  <span className={moduleSums.orderDesk.dueSchedule > 0 ? 'text-[var(--an-report-warning)] font-semibold' : ''}>{moduleSums.orderDesk.dueSchedule} Due</span>
+                </div>
+              </button>
+
+              <button type="button" onClick={() => onSubTabChange?.('order-pipeline')} className="an-exec-module-card" style={{ '--mod-accent': '#059669' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <Package size={14} className="text-[var(--an-report-success)]" /> Order Pipeline
+                  </span>
+                  <ArrowRight size={13} className="text-[var(--an-report-success)]" />
+                </div>
+                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {formatCompactINR(moduleSums.orderPipeline.bookedValue)}
+                </div>
+                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
+                  <span className="text-[var(--an-report-info)] font-semibold">{moduleSums.orderPipeline.ordersBooked} Booked</span>
+                  <span className="text-[var(--an-report-warning)] font-semibold">{moduleSums.orderPipeline.openOrders} Open</span>
+                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.orderPipeline.deliveredOrders} Delivered</span>
+                </div>
+              </button>
+
+              <button type="button" onClick={() => onSubTabChange?.('complaint-dashboard')} className="an-exec-module-card" style={{ '--mod-accent': moduleSums.complaints.breached > 0 ? '#dc2626' : '#f59e0b' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <ShieldAlert size={14} className={moduleSums.complaints.breached > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-warning)]'} /> Complaints
+                  </span>
+                  <ArrowRight size={13} className="text-[var(--an-report-warning)]" />
+                </div>
+                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {moduleSums.complaints.open.toLocaleString('en-IN')} <span className="text-xs font-semibold text-[var(--an-report-muted)]">open</span>
+                </div>
+                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
+                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.complaints.closed} Closed</span>
+                  <span className={moduleSums.complaints.breached > 0 ? 'text-[var(--an-report-danger)] font-bold' : ''}>{moduleSums.complaints.breached} Breached</span>
+                  <span>{moduleSums.complaints.newInPeriod} New</span>
+                </div>
               </button>
             </div>
 
-            {/* KPI 2: Follow-ups */}
-            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${kpis.overdueFollowups > 0 ? 'border-l-red-500' : 'border-l-amber-500'} flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
-              <div className="flex justify-between items-center">
-                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Follow-ups</span>
-                <CalendarClock size={15} className={kpis.overdueFollowups > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-warning)]'} />
-              </div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.followUps.toLocaleString('en-IN')}</div>
-              <div className="text-xs flex gap-2.5 flex-wrap items-center">
-                {kpis.overdueFollowups > 0 && <span className="inline-flex items-center gap-1 text-[var(--an-report-danger)] font-bold"><AlertTriangle size={12} /> {kpis.overdueFollowups} Overdue</span>}
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-semibold"><Clock size={12} /> {kpis.todayFollowups} Today</span>
-              </div>
-              <button onClick={() => onNavigateTab?.('leads')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-warning)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                <span>Open Leads</span> <ArrowRight size={12} />
+            {/* BAND 4: HR, TEAM & PRODUCTIVITY (4 PROGRESS CARDS) */}
+            <div className="an-exec-section-head">
+              <h3><Users size={13} /> HR, Team &amp; Productivity</h3>
+              <span>Live staff operations &amp; hiring pipeline</span>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
+              {/* Attendance Ops */}
+              <button type="button" onClick={() => setActiveTab('attendance')} className="an-exec-module-card" style={{ '--mod-accent': '#2563eb' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <UserCheck size={14} className="text-[var(--an-report-info)]" /> Attendance Ops
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--an-report-info)]">View →</span>
+                </div>
+                <div className="text-lg md:text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {attendanceStats.effectivePresent} / {attendanceStats.total} <span className="text-xs font-semibold text-[var(--an-report-muted)]">active</span>
+                </div>
+                <div className="an-exec-seg-bar" aria-hidden="true">
+                  <span style={{ width: `${attPunchedPct}%`, backgroundColor: '#10b981' }} />
+                  <span style={{ width: `${attCrmPct}%`, backgroundColor: '#3b82f6' }} />
+                  <span style={{ width: `${attLeavePct}%`, backgroundColor: '#8b5cf6' }} />
+                  <span style={{ width: `${attAbsentPct}%`, backgroundColor: '#ef4444', opacity: 0.45 }} />
+                </div>
+                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                  <span className="text-[var(--an-report-success)] font-semibold">{attendanceStats.punched} Punched</span>
+                  <span className="text-[var(--an-report-info)] font-semibold">{attendanceStats.crmActiveOnly} CRM</span>
+                  {(attendanceStats.onLeaveCount || 0) > 0 && <span className="text-[var(--an-report-violet)] font-semibold">{attendanceStats.onLeaveCount} Off</span>}
+                  <span className="text-[var(--an-report-danger)] font-semibold">{attendanceStats.absent} Absent</span>
+                </div>
+              </button>
+
+              {/* Daily Checklists */}
+              <button type="button" onClick={() => setActiveTab('checklist')} className="an-exec-module-card" style={{ '--mod-accent': '#059669' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <ClipboardList size={14} className="text-[var(--an-report-success)]" /> Daily Checklists
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--an-report-success)]">View →</span>
+                </div>
+                <div className="text-lg md:text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {effectiveChecklistSummary.complianceRate}% <span className="text-xs font-semibold text-[var(--an-report-muted)]">compliance</span>
+                </div>
+                <div className="an-exec-seg-bar" aria-hidden="true">
+                  <span style={{ width: `${effectiveChecklistSummary.complianceRate}%`, backgroundColor: effectiveChecklistSummary.complianceRate >= 75 ? '#10b981' : effectiveChecklistSummary.complianceRate >= 40 ? '#f59e0b' : '#ef4444' }} />
+                </div>
+                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                  <span className="text-[var(--an-report-success)] font-semibold">{effectiveChecklistSummary.completed.toLocaleString('en-IN')} Done</span>
+                  <span className="text-[var(--an-report-warning)] font-semibold">{effectiveChecklistSummary.pending.toLocaleString('en-IN')} Pending</span>
+                  {effectiveChecklistSummary.late > 0 && (
+                    <span className="text-[var(--an-report-danger)] font-semibold">{effectiveChecklistSummary.late} Late</span>
+                  )}
+                </div>
+              </button>
+
+              {/* Top Reps Spotlight */}
+              <button type="button" onClick={() => setActiveTab('scorecard')} className="an-exec-module-card" style={{ '--mod-accent': '#d97706' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <Award size={14} className="text-[var(--an-report-warning)]" /> Top Reps
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--an-report-warning)]">Scorecard →</span>
+                </div>
+                <div className="text-base md:text-lg font-extrabold text-[var(--spc-view-text)] truncate w-full">
+                  #1 {topRep?.empName || 'Team'}
+                </div>
+                <div className="text-[11px] text-[var(--an-report-muted)] w-full truncate">
+                  Score <strong className="text-[var(--an-report-success)] tabular-nums">{topRep?.totalScore || 0}%</strong> · {topRep?.updatesCount || 0} updates ({dateFilterLabel})
+                </div>
+                {runnerUp && (
+                  <div className="text-[10px] text-[var(--an-report-muted)] w-full truncate">
+                    #2 {runnerUp.empName} · {runnerUp.totalScore}%
+                  </div>
+                )}
+              </button>
+
+              {/* Recruiter Hub (Live active pipeline, never zeroed out on Today!) */}
+              <button type="button" onClick={() => setActiveTab('recruiter')} className="an-exec-module-card" style={{ '--mod-accent': '#7c3aed' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
+                    <Briefcase size={14} className="text-[var(--an-report-violet)]" /> Recruiter Hub
+                  </span>
+                  <span className="text-[11px] font-semibold text-[var(--an-report-violet)]">Talent →</span>
+                </div>
+                <div className="text-lg md:text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {scopedRecruitment.openPositions} <span className="text-xs font-semibold text-[var(--an-report-muted)]">open roles</span>
+                </div>
+                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                  <span className="text-[var(--an-report-violet)] font-semibold">{scopedRecruitment.activePipeline} Active</span>
+                  <span className="text-[var(--an-report-info)] font-semibold">{scopedRecruitment.activeInInterview} Interview</span>
+                  <span className="text-[var(--an-report-success)] font-semibold">{scopedRecruitment.activeHired} Hired</span>
+                </div>
+                <div className="text-[10px] text-[var(--an-report-muted)]">
+                  +{scopedRecruitment.newInPeriod} applied ({dateFilterLabel})
+                </div>
               </button>
             </div>
 
-            {/* KPI 3: Deals Won */}
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-emerald-500 flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]">
-              <div className="flex justify-between items-center">
-                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Deals Won</span>
-                <CheckCircle2 size={15} className="text-[var(--an-report-success)]" />
-              </div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{kpis.won}</div>
-              <div className="text-xs text-[var(--text-secondary)]">{kpis.inPipeline} in active pipeline</div>
-              <button onClick={() => setActiveTab('lead-data')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-success)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                <span>Lead Data View</span> <ArrowRight size={12} />
+            {/* BAND 5: CALLING, FIELD, PLANNER & ENTERPRISE MODULES (5 COMPACT CARDS) */}
+            <div className="an-exec-section-head">
+              <h3><Building2 size={13} /> Calling, Field &amp; Enterprise Modules</h3>
+              <span>Live cross-module overview</span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 lux-stagger">
+              <button type="button" onClick={() => onNavigateTab?.('callcenter')} className="an-exec-module-card" style={{ '--mod-accent': '#0284c7' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
+                    <Headphones size={13} className="text-[var(--an-report-info)]" /> Call Center
+                  </span>
+                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
+                </div>
+                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {moduleSums.callCenter.totalCalls.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
+                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.callCenter.answered} Ans</span>
+                  <span className="text-[var(--an-report-danger)] font-semibold">{moduleSums.callCenter.missed} Miss</span>
+                  <span>{moduleSums.callCenter.talkMinutes}m</span>
+                </div>
+              </button>
+
+              <button type="button" onClick={() => onNavigateTab?.('field_force')} className="an-exec-module-card" style={{ '--mod-accent': '#0d9488' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
+                    <Navigation size={13} className="text-[var(--an-report-success)]" /> Field Force
+                  </span>
+                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
+                </div>
+                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {moduleSums.fieldForce.active.toLocaleString('en-IN')} <span className="text-[11px] font-semibold text-[var(--an-report-muted)]">active</span>
+                </div>
+                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
+                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.fieldForce.completed} Done</span>
+                  <span className={moduleSums.fieldForce.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : ''}>{moduleSums.fieldForce.overdue} Overdue</span>
+                </div>
+              </button>
+
+              <button type="button" onClick={() => onNavigateTab?.('task_planner')} className="an-exec-module-card" style={{ '--mod-accent': '#7c3aed' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
+                    <CalendarCheck size={13} className="text-[var(--an-report-violet)]" /> Task Planner
+                  </span>
+                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
+                </div>
+                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {moduleSums.taskPlanner.open.toLocaleString('en-IN')} <span className="text-[11px] font-semibold text-[var(--an-report-muted)]">open</span>
+                </div>
+                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
+                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.taskPlanner.completed} Done</span>
+                  <span>{moduleSums.taskPlanner.carriedForward} Carried</span>
+                </div>
+              </button>
+
+              <button type="button" onClick={() => onNavigateTab?.('finance_gst')} className="an-exec-module-card" style={{ '--mod-accent': '#16a34a' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
+                    <IndianRupee size={13} className="text-[var(--an-report-success)]" /> Finance &amp; GST
+                  </span>
+                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
+                </div>
+                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {formatCompactINR(moduleSums.financeGst.salesValue)}
+                </div>
+                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
+                  <span>{moduleSums.financeGst.docsInPeriod} Docs</span>
+                  <span className={moduleSums.financeGst.pendingCount > 0 ? 'text-[var(--an-report-warning)] font-semibold' : ''}>{moduleSums.financeGst.pendingCount} Pending</span>
+                </div>
+              </button>
+
+              <button type="button" onClick={() => onNavigateTab?.('compliance_assets')} className="an-exec-module-card max-md:col-span-2" style={{ '--mod-accent': complianceAlerts > 0 ? '#d97706' : '#6366f1' }}>
+                <div className="flex justify-between items-center w-full">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
+                    <ShieldCheck size={13} className={complianceAlerts > 0 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-info)]'} /> Compliance &amp; Assets
+                  </span>
+                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
+                </div>
+                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                  {moduleSums.complianceAssets.activeCompliances.toLocaleString('en-IN')} <span className="text-[11px] font-semibold text-[var(--an-report-muted)]">items</span>
+                </div>
+                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
+                  <span className={complianceAlerts > 0 ? 'text-[var(--an-report-danger)] font-bold' : ''}>{complianceAlerts} Due/Exp</span>
+                  <span>{moduleSums.complianceAssets.totalAssets} Assets</span>
+                </div>
               </button>
             </div>
 
-            {/* KPI 4: Delegated Tasks */}
-            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-purple-500'} flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)]`}>
-              <div className="flex justify-between items-center">
-                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Delegated Tasks</span>
-                {loadingAssignedWork ? <Loader2 size={14} className="animate-spin text-[var(--an-report-violet)]" /> : <CheckSquare size={15} className="text-[var(--an-report-violet)]" />}
-              </div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">
-                {loadingAssignedWork ? '—' : delegation.total}
-              </div>
-              <div className="text-xs flex gap-2.5 flex-wrap items-center">
-                <span className={`inline-flex items-center gap-1 ${delegation.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : 'text-[var(--text-secondary)] font-medium'}`}>
-                  {delegation.overdue > 0 ? <><AlertTriangle size={12} /> {delegation.overdue} Overdue</> : <><Clock size={12} /> {delegation.pending + delegation.inProgress} Pending</>}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={12} /> {delegation.completed} Done</span>
-              </div>
-              <button onClick={() => setActiveTab('delegation')} className="flex items-center justify-between gap-1.5 bg-transparent border-0 border-t border-[var(--border-light)] text-[var(--an-report-violet)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                <span>Task Manager</span> <ArrowRight size={12} />
-              </button>
-            </div>
+            {/* BAND 6: VISUAL REPORT (2:1 Interactive Stage Funnel + Employee Activity Leaderboard) */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+              {/* Left 2 Columns: Color-coded Interactive Leads by Stage Funnel */}
+              <div className="lg:col-span-2 card an-card-hover p-4 md:p-5 rounded-xl shadow-xs bg-[var(--spc-view-surface)] border border-[var(--spc-view-border)] flex flex-col gap-3">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <div>
+                    <h3 className="m-0 text-sm font-bold text-[var(--spc-view-text)] flex items-center gap-1.5">
+                      <TrendingUp size={15} className="text-[var(--an-report-accent)]" /> Leads by Stage Funnel
+                    </h3>
+                    <span className="text-[11px] text-[var(--an-report-muted)]">Click any bar or stage pill to open those leads</span>
+                  </div>
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)] text-[var(--spc-view-text)] tabular-nums">
+                    {kpis.total.toLocaleString('en-IN')} in scope
+                  </span>
+                </div>
 
-            {/* KPI 5: Work Health */}
-            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${workHealthScore >= 75 ? 'border-l-emerald-500' : workHealthScore >= 45 ? 'border-l-amber-500' : 'border-l-red-500'} flex flex-col gap-1.5 md:gap-2 rounded-xl shadow-sm bg-[var(--bg-surface)] max-md:col-span-2`}>
-              <div className="flex justify-between items-center">
-                <span className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">Work Health</span>
-                <Zap size={15} className={workHealthScore >= 75 ? 'text-[var(--an-report-success)]' : workHealthScore >= 45 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'} />
+                {stageData.length === 0 ? (
+                  <div className="an-report-empty text-xs">No leads match the selected period.</div>
+                ) : (
+                  <>
+                    <AnalyticsStageChart
+                      data={stageData}
+                      height={250}
+                      colored
+                      onBarClick={(bar) => {
+                        if (bar?.fullStage) onNavigateTab?.('leads', null, bar.fullStage);
+                      }}
+                    />
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--spc-view-border)]">
+                      {stageData.map((st, idx) => {
+                        const pct = kpis.total > 0 ? Math.round((st.count / kpis.total) * 100) : 0;
+                        const dotColor = STAGE_COLORS[st.name] || COLORS[idx % COLORS.length];
+                        return (
+                          <button
+                            key={st.fullStage || st.name}
+                            type="button"
+                            onClick={() => onNavigateTab?.('leads', null, st.fullStage)}
+                            className="an-exec-stage-chip"
+                          >
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }} />
+                            <span>{st.name.replace(/\s+Stage$/i, '')}</span>
+                            <strong className="tabular-nums">{st.count.toLocaleString('en-IN')}</strong>
+                            <span className="text-[var(--an-report-muted)] tabular-nums">({pct}%)</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] leading-none">{workHealthScore}%</div>
-              <div className="w-full h-1.5 bg-[var(--border-light)] rounded-full overflow-hidden">
-                <div 
-                  className={`h-full transition-all duration-500 rounded-full ${workHealthScore >= 75 ? 'bg-emerald-500' : workHealthScore >= 45 ? 'bg-amber-500' : 'bg-red-500'}`} 
-                  style={{ width: `${workHealthScore}%` }} 
-                />
-              </div>
-              <div className={`text-xs font-bold inline-flex items-center gap-1 ${workHealthScore >= 75 ? 'text-[var(--an-report-success)]' : workHealthScore >= 45 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'}`}>
-                {workHealthScore >= 80 ? <><Award size={12} /> Outstanding</> : workHealthScore >= 50 ? <><CheckCircle2 size={12} /> On Track</> : <><AlertTriangle size={12} /> Needs Attention</>}
-              </div>
-            </div>
-          </div>
 
-          {/* Action Required Banner */}
-          {(kpis.overdueFollowups > 0 || kpis.todayFollowups > 0 || delegation.overdue > 0 || (checklists.pending > 0)) && (
-            <div className="flex flex-wrap gap-2.5 items-center px-4 py-3 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider shrink-0">
-                <Zap size={13} className="text-[var(--an-report-warning)]" /> Action Required
-              </span>
-              {kpis.overdueFollowups > 0 && (
-                <button onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-red-500/30 cursor-pointer transition-colors hover:brightness-95">
-                  <AlertTriangle size={12} /> {kpis.overdueFollowups} Overdue Follow-ups <ArrowRight size={11} /> Leads
-                </button>
-              )}
-              {kpis.todayFollowups > 0 && (
-                <button onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30 cursor-pointer transition-colors hover:brightness-95">
-                  <CalendarClock size={12} /> {kpis.todayFollowups} Follow-ups Due Today <ArrowRight size={11} /> Leads
-                </button>
-              )}
-              {delegation.overdue > 0 && (
-                <button onClick={() => setActiveTab('delegation')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-red-500/30 cursor-pointer transition-colors hover:brightness-95">
-                  <AlertTriangle size={12} /> {delegation.overdue} Tasks Overdue <ArrowRight size={11} /> Tasks
-                </button>
-              )}
-              {checklists.pending > 0 && (
-                <button onClick={() => setActiveTab('checklist')} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--an-report-success-bg)] text-[var(--an-report-success)] border border-emerald-500/30 cursor-pointer transition-colors hover:brightness-95">
-                  <CheckSquare size={12} /> {checklists.pending} Checklists Pending <ArrowRight size={11} /> Checklist
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Unified Compact Operations Pulse Banner */}
-          <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-4 gap-2.5 md:gap-4 bg-[var(--bg-surface)] p-2.5 md:p-4 rounded-xl border border-[var(--border-light)] shadow-sm">
-            {/* Pulse 1: Attendance */}
-            <div className="flex flex-col gap-1.5 md:border-r md:border-[var(--border-light)] md:pr-4">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
-                  <UserCheck size={14} className="text-[var(--an-report-info)]" /> Today&apos;s Attendance
-                </span>
-                <span className="text-xs text-[var(--an-report-info)] font-semibold cursor-pointer hover:underline" onClick={() => setActiveTab('attendance')}>
-                  View Ops →
-                </span>
-              </div>
-              <div className="text-base md:text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                {attendanceStats.effectivePresent} / {attendanceStats.total} Staff Active
-              </div>
-              <div className="text-xs flex gap-2.5 flex-wrap items-center">
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={11} /> {attendanceStats.punched} Punched</span>
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-info)] font-semibold"><Zap size={11} /> {attendanceStats.crmActiveOnly} CRM Active</span>
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-danger)] font-semibold"><AlertCircle size={11} /> {attendanceStats.absent} Absent</span>
-              </div>
-            </div>
-
-            {/* Pulse 2: Checklist */}
-            <div className="flex flex-col gap-1.5 xl:border-r xl:border-[var(--border-light)] xl:pr-4">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
-                  <ClipboardList size={14} className="text-[var(--an-report-success)]" /> Checklist Compliance
-                </span>
-                <span className="text-xs text-[var(--an-report-success)] font-semibold cursor-pointer hover:underline" onClick={() => setActiveTab('checklist')}>
-                  View Ops →
-                </span>
-              </div>
-              <div className="text-base md:text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                {dashboardSummaries.checklistSummary?.complianceRate ?? checklists.complianceRate}% Completed
-              </div>
-              <div className="text-xs flex gap-2.5 flex-wrap items-center">
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={11} /> {dashboardSummaries.checklistSummary?.completed ?? checklists.completed} Done</span>
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-warning)] font-semibold"><Clock size={11} /> {dashboardSummaries.checklistSummary?.pending ?? checklists.pending} Pending</span>
-                {(dashboardSummaries.checklistSummary?.late || checklists.completedLate) > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[var(--an-report-danger)] font-semibold"><AlertTriangle size={11} /> {dashboardSummaries.checklistSummary?.late || checklists.completedLate} Late</span>
+              {/* Right 1 Column: Live Employee Activity Leaderboard */}
+              <div className="card an-card-hover p-0 overflow-hidden min-w-0 rounded-xl shadow-xs bg-[var(--spc-view-surface)] border border-[var(--spc-view-border)] flex flex-col">
+                <div className="px-4 py-3 flex justify-between items-center border-b border-[var(--spc-view-border)] bg-[var(--spc-view-raised)]">
+                  <h3 className="m-0 text-sm font-bold flex items-center gap-1.5 text-[var(--spc-view-text)] whitespace-nowrap">
+                    <Activity size={15} className="text-[var(--an-report-accent)]" /> Employee Activity
+                  </h3>
+                  <span className="text-[11px] font-semibold text-[var(--an-report-muted)] whitespace-nowrap">{overviewActivity.length} active · {dateFilterLabel}</span>
+                </div>
+                {loading ? (
+                  <div className="p-8 text-center text-[var(--an-report-muted)]">
+                    <Loader2 size={22} className="animate-spin inline-block" />
+                  </div>
+                ) : overviewActivity.length === 0 ? (
+                  <div className="an-report-empty text-xs">No activity recorded for {dateFilterLabel.toLowerCase()}.</div>
+                ) : (
+                  <div className="overflow-y-auto max-h-[340px]">
+                    {overviewActivity.slice(0, 15).map((act, i) => {
+                      const pct = Math.max(4, Math.round(((act.actions || 0) / maxUpdates) * 100));
+                      const barColor = i === 0 ? '#f59e0b' : i === 1 ? '#3b82f6' : i === 2 ? '#10b981' : 'var(--an-report-accent)';
+                      const isSel = act.email && selectedEmployeeEmails.some(e => e.toLowerCase() === act.email.toLowerCase());
+                      return (
+                        <button
+                          key={act.employee}
+                          type="button"
+                          onClick={() => {
+                            if (!act.email) return;
+                            const target = act.email.toLowerCase();
+                            if (selectedEmployeeEmails.length === 1 && selectedEmployeeEmails[0].toLowerCase() === target) {
+                              setSelectedEmployeeEmails([]);
+                            } else {
+                              setSelectedEmployeeEmails([act.email]);
+                            }
+                          }}
+                          className="an-exec-leader-row"
+                          style={isSel ? { backgroundColor: 'var(--an-report-info-bg)' } : undefined}
+                        >
+                          <div className="flex items-center justify-between gap-2 w-full">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[10px] font-extrabold"
+                                style={phaseAvatar(i < 3 ? barColor : '#64748b')}
+                              >
+                                {i + 1}
+                              </span>
+                              <span className="text-xs font-semibold truncate" title={act.employee}>{act.employee}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 text-xs tabular-nums">
+                              <span className="text-[var(--an-report-muted)] font-medium">{act.uniqueLeads}L</span>
+                              <strong style={{ color: phaseInk(barColor) }}>{act.actions}</strong>
+                            </div>
+                          </div>
+                          <div className="an-exec-leader-bar">
+                            <span style={{ width: `${pct}%`, backgroundColor: barColor }} />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>
-
-            {/* Pulse 3: Team Scorecard Quick Preview */}
-            <div className="flex flex-col gap-1.5 md:border-r md:border-[var(--border-light)] md:pr-4">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
-                  <Award size={14} className="text-[var(--an-report-warning)]" /> Top Reps Scoreboard
-                </span>
-                <span className="text-xs text-[var(--an-report-warning)] font-semibold cursor-pointer hover:underline" onClick={() => setActiveTab('scorecard')}>
-                  Full Scorecard →
-                </span>
-              </div>
-              <div className="text-base md:text-xl font-extrabold text-[var(--text-primary)] truncate">
-                {teamScorecardData[0]?.empName || 'Team'} · #1
-              </div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                Score: <strong className="text-[var(--an-report-success)] tabular-nums">{teamScorecardData[0]?.totalScore || 0}%</strong> · {teamScorecardData[0]?.updatesCount || 0} updates logged today
-              </div>
-            </div>
-
-            {/* Pulse 4: Hiring & Recruiter Hub */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
-                  <Briefcase size={14} className="text-[var(--an-report-violet)]" /> Recruiter Hub
-                </span>
-                <span className="text-xs text-[var(--an-report-violet)] font-semibold cursor-pointer hover:underline" onClick={() => setActiveTab('recruiter')}>
-                  View Talent →
-                </span>
-              </div>
-              <div className="text-base md:text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                {dashboardSummaries.recruitmentSummary?.openPositions || 0} Open Positions
-              </div>
-              <div className="text-xs flex gap-2.5 flex-wrap items-center">
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-violet)] font-semibold"><Users size={11} /> {dashboardSummaries.recruitmentSummary?.totalCandidates || 0} Pipeline</span>
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-info)] font-semibold"><Target size={11} /> {dashboardSummaries.recruitmentSummary?.inInterview || 0} Interview</span>
-                <span className="inline-flex items-center gap-1 text-[var(--an-report-success)] font-semibold"><CheckCircle2 size={11} /> {dashboardSummaries.recruitmentSummary?.hired || 0} Hired</span>
-              </div>
-            </div>
           </div>
-
-          {/* Visuals: Stage Funnel & Activity Pulse */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-            {/* Left 2 Columns: Leads by Stage + Communication & Pipeline vertically grouped */}
-            <div className="lg:col-span-2 flex flex-col gap-5">
-              {/* Leads by Stage Funnel Chart */}
-              <div className="card an-card-hover p-5 rounded-xl shadow-sm bg-[var(--bg-surface)] border border-[var(--border-light)]">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="m-0 text-sm font-bold text-[var(--text-primary)]">Leads by Stage</h3>
-                  <span className="text-xs text-[var(--text-secondary)]">{kpis.total.toLocaleString('en-IN')} total in scope</span>
-                </div>
-                <AnalyticsStageChart data={stageData} height={240} />
-              </div>
-
-              {/* Pipeline & Outreach Summary Card */}
-              <div className="card an-card-hover p-2.5 md:p-4.5 flex flex-col gap-2.5 md:gap-3 rounded-xl shadow-sm bg-[var(--bg-surface)] border border-[var(--border-light)]">
-                <div className="flex justify-between items-center">
-                  <h3 className="m-0 text-sm font-bold text-[var(--text-primary)]">Communication & Pipeline Overview</h3>
-                  <span className="text-xs text-[var(--text-secondary)]">{dateFilterLabel}</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-2.5">
-                  {[
-                    { label: 'Fresh / New Leads', value: kpis.newLeads, color: '#3b82f6' },
-                    { label: 'In Active Pipeline', value: kpis.inPipeline, color: '#8b5cf6' },
-                    { label: 'Follow-ups Pending', value: kpis.followUps, color: '#f59e0b' },
-                    { label: `WhatsApp Sent (${dateFilterLabel})`, value: loading ? '…' : metrics.whatsappStats.period, color: '#10b981' },
-                  ].map(item => (
-                    <div key={item.label} className="p-2.5 md:p-3 rounded-lg bg-[var(--th-bg)] border border-[var(--border-light)]">
-                      <div className="text-xs md:text-[11px] text-[var(--text-secondary)] font-semibold mb-1 truncate">{item.label}</div>
-                      <div className="text-lg md:text-xl font-extrabold tabular-nums" style={{ color: phaseInk(item.color) }}>
-                        {typeof item.value === 'number' ? item.value.toLocaleString('en-IN') : item.value}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Right 1 Column: Employee Activity Table */}
-            <div className="card an-card-hover p-0 overflow-hidden min-w-0 rounded-xl shadow-sm bg-[var(--bg-surface)] border border-[var(--border-light)]">
-              <div className="px-4 py-3 flex justify-between items-center border-b border-[var(--border-light)] bg-[var(--th-bg)]">
-                <h3 className="m-0 text-sm font-bold flex items-center gap-1.5 text-[var(--text-primary)] whitespace-nowrap">
-                  <Activity size={15} className="text-[var(--accent-color)]" /> Employee Activity
-                </h3>
-                <span className="text-xs text-[var(--text-secondary)] whitespace-nowrap">{dateFilterLabel}</span>
-              </div>
-              {loading ? (
-                <div className="p-8 text-center text-[var(--text-secondary)]">
-                  <Loader2 size={22} className="animate-spin inline-block" />
-                </div>
-              ) : (
-                <AnalyticsPhaseTable table={PHASE31_TABLES.overview}
-                  rows={overviewActivity}
-                  resetKey={phaseScopeKey} empty={`No activity recorded for ${dateFilterLabel.toLowerCase()}.`}
-                  renderRow={(act, i) => (
-                    <tr key={act.employee} className="border-b border-[var(--border-light)] hover:bg-[var(--th-bg)] transition-colors">
-                      <td className="px-3 py-2 text-[var(--text-primary)] max-w-[160px]">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[10px] font-bold" style={phaseAvatar(COLORS[i % COLORS.length])}>
-                            {act.employee.substring(0, 2).toUpperCase()}
-                          </div>
-                          <span className="font-medium truncate" title={act.employee}>{act.employee}</span>
-                        </div>
-                      </td>
-                      <td className="px-2 py-2 text-center font-bold text-[var(--text-primary)] whitespace-nowrap min-w-[65px]">{act.uniqueLeads}</td>
-                      <td className="px-3 py-2 text-right font-bold text-[var(--accent-color)] whitespace-nowrap min-w-[70px]">{act.actions}</td>
-                    </tr>
-                  )}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* 🏆 TAB 2: TEAM SCORECARD & LEADERBOARD (SCORING DASHBOARD)                */}
@@ -2489,7 +3072,7 @@ export default function AnalyticsDashboard({
                 {delegation.active !== undefined ? delegation.active : Math.max(0, delegation.total - delegation.completed)}
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
-                {(delegation.inProgress || 0)} In-Progress · {(delegation.pending || 0)} Pending{(delegation.submitted ? ` · ${delegation.submitted} Review` : '')}{(delegation.reopened ? ` · ${delegation.reopened} Reopened` : '')}
+                {(delegation.inProgress || 0)} In-Progress · {(delegation.pending || 0)} Pending{(delegation.submitted ? ` · ${delegation.submitted} Review` : '')}{(delegation.reopened ? ` · ${delegation.reopened} Reopened` : '')}{(delegation.cancelled ? ` · ${delegation.cancelled} Cancelled` : '')}
               </div>
             </div>
 
@@ -2567,7 +3150,7 @@ export default function AnalyticsDashboard({
                   <td className="px-3.5 py-2.5 font-semibold text-[var(--text-primary)]">{task.title}</td>
                   <td className="text-center px-2.5 py-2.5">
                     <span className="an-report-status an-phase-badge"
-                      data-an-tone={['HIGH', 'URGENT'].includes(task.priority) ? 'danger' : task.priority === 'MEDIUM' ? 'warning' : 'success'}>
+                      data-an-tone={isHighDelegationPriority(task.priority) ? 'danger' : normalizeDelegationPriority(task.priority) === 'P4' ? 'warning' : 'success'}>
                       {task.priority}
                     </span>
                   </td>
@@ -2905,6 +3488,8 @@ export default function AnalyticsDashboard({
                 >
                   <option value="ALL">All Staff ({attendanceStats.total})</option>
                   <option value="PRESENT">{isAttendanceRange ? `Active Staff (${attendanceStats.punched})` : `Punched Present (${attendanceStats.punched})`}</option>
+                  <option value="LATE">Late ({attendanceStats.lateCount})</option>
+                  <option value="ON_LEAVE">On Leave / Off ({attendanceStats.onLeaveCount})</option>
                   <option value="CRM_ACTIVE">CRM Active Only ({attendanceStats.crmActiveOnly})</option>
                   <option value="ABSENT">{isAttendanceRange ? `Zero Punches (${attendanceStats.absent})` : `Absent (${attendanceStats.absent})`}</option>
                 </select>
@@ -2937,6 +3522,8 @@ export default function AnalyticsDashboard({
                       ) : (
                         <>
                           <th className="sticky top-0 z-10 bg-[var(--th-bg)] shadow-[0_1px_0_var(--border-light)] text-center px-3 py-2.5 text-[var(--an-report-muted)] text-[0.72rem] font-semibold whitespace-nowrap">In Time</th>
+                          <th className="sticky top-0 z-10 bg-[var(--th-bg)] shadow-[0_1px_0_var(--border-light)] text-center px-3 py-2.5 text-[var(--an-report-muted)] text-[0.72rem] font-semibold whitespace-nowrap">Out Time</th>
+                          <th className="sticky top-0 z-10 bg-[var(--th-bg)] shadow-[0_1px_0_var(--border-light)] text-center px-3 py-2.5 text-[var(--an-report-muted)] text-[0.72rem] font-semibold whitespace-nowrap">Work Hours</th>
                           <th className="sticky top-0 z-10 bg-[var(--th-bg)] shadow-[0_1px_0_var(--border-light)] text-center px-3 py-2.5 text-[var(--an-report-muted)] text-[0.72rem] font-semibold whitespace-nowrap">Status & Source</th>
                         </>
                       )}
@@ -2944,7 +3531,7 @@ export default function AnalyticsDashboard({
                   </thead>
                   <tbody>
                     {!filteredAttendance.length && !reportLoading && (
-                      <tr><td colSpan={isAttendanceRange ? 7 : 5} className="an-report-empty">No attendance records match the selected filters.</td></tr>
+                      <tr><td colSpan={7} className="an-report-empty">No attendance records match the selected filters.</td></tr>
                     )}
                     {filteredAttendance.map(row => (
                       <tr key={row.email} className="border-b border-[var(--border-light)] hover:bg-[var(--th-bg)] transition-colors">
@@ -2990,6 +3577,12 @@ export default function AnalyticsDashboard({
                           <>
                             <td className="text-center px-3 py-2.5 font-semibold text-[var(--text-primary)] whitespace-nowrap">
                               {formatTimeIST(row.inTime)}
+                            </td>
+                            <td className="text-center px-3 py-2.5 font-semibold text-[var(--an-report-muted)] whitespace-nowrap">
+                              {formatTimeIST(row.outTime)}
+                            </td>
+                            <td className="text-center px-3 py-2.5 font-semibold tabular-nums text-[var(--text-primary)] whitespace-nowrap">
+                              {formatWorkHours(row.workingMinutes)}
                             </td>
                             <td className="text-center px-3 py-2.5">
                               <span
@@ -3218,7 +3811,7 @@ export default function AnalyticsDashboard({
                   Team Member Lead & Stage-Wise Breakdown Matrix
                 </h3>
                 <div className="hidden md:block text-xs text-[var(--text-secondary)] mt-0.5">
-                  Live distribution of leads across Stages 1 to 7 and operational performance per representative
+                  Live distribution of leads across Stages 1 to 8 and operational performance per representative ({isAllTime ? 'All Time Portfolio' : `Active in ${dateFilterLabel}`})
                 </div>
               </div>
 
@@ -3279,9 +3872,11 @@ export default function AnalyticsDashboard({
                     <td className="px-3 py-2 text-[var(--text-secondary)] border-r border-[var(--border-light)]">
                       {row.department || 'Sales & Telecalling'}
                     </td>
-                    {[1, 2, 3, 4, 5, 6, 7].map(stNum => {
-                      const count = row.assignedStageBreakdown?.[stNum] ?? row.stageBreakdown?.[stNum] ?? 0;
-                      const colors = ['#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#ec4899', '#10b981', '#6366f1'];
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map(stNum => {
+                      const count = isAllTime
+                        ? (row.assignedStageBreakdown?.[stNum] ?? 0)
+                        : (row.stageBreakdown?.[stNum] ?? 0);
+                      const colors = ['#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#ec4899', '#10b981', '#6366f1', '#0d9488'];
                       const colColor = colors[stNum - 1];
                       return (
                         <td
@@ -3355,27 +3950,27 @@ export default function AnalyticsDashboard({
             <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
               <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Open Positions</div>
               <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1">
-                {dashboardSummaries.recruitmentSummary?.openPositions || 0}
+                {scopedRecruitment.openPositions}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
-                {dashboardSummaries.recruitmentSummary?.positions?.reduce((a, b) => a + (b.openings || 1), 0) || 0} Total vacancies
+                {scopedRecruitment.totalVacancies} Total vacancies
               </div>
             </div>
 
             <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
               <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Total Candidates</div>
               <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
-                {dashboardSummaries.recruitmentSummary?.totalCandidates || 0}
+                {scopedRecruitment.totalCandidates}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
-                {dashboardSummaries.recruitmentSummary?.newInPeriod ?? dashboardSummaries.recruitmentSummary?.newToday ?? 0} Added in period ({dateFilterLabel})
+                {scopedRecruitment.newInPeriod} In period ({dateFilterLabel})
               </div>
             </div>
 
             <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
               <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">In Interview</div>
               <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
-                {dashboardSummaries.recruitmentSummary?.inInterview || 0}
+                {scopedRecruitment.inInterview}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
                 Stages S03 & Scheduling
@@ -3385,7 +3980,7 @@ export default function AnalyticsDashboard({
             <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
               <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Shortlisted</div>
               <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
-                {dashboardSummaries.recruitmentSummary?.shortlisted || 0}
+                {scopedRecruitment.shortlisted}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
                 Stage S07 Qualified
@@ -3395,7 +3990,7 @@ export default function AnalyticsDashboard({
             <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm max-md:col-span-2">
               <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Offers & Joined</div>
               <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
-                {dashboardSummaries.recruitmentSummary?.hired || 0}
+                {scopedRecruitment.hired}
               </div>
               <div className="text-xs text-[var(--an-report-muted)]">
                 LOI Accepted & Joined
@@ -3409,7 +4004,7 @@ export default function AnalyticsDashboard({
               <div>
                 <h4 className="m-0 text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                   <Briefcase size={15} className="text-[var(--an-report-accent)]" />
-                  Active Job Positions ({dashboardSummaries.recruitmentSummary?.positions?.length || 0})
+                  Active Job Positions ({scopedRecruitment.positions.length})
                 </h4>
                 <span className="hidden md:block text-xs text-[var(--an-report-muted)]">
                   Current open requisitions and department headcount requirements
@@ -3425,9 +4020,9 @@ export default function AnalyticsDashboard({
               </button>
             </div>
 
-            {dashboardSummaries.recruitmentSummary?.positions?.length === 0 ? (
+            {scopedRecruitment.positions.length === 0 ? (
               <div className="p-10 text-center text-xs text-[var(--an-report-muted)]">
-                No job positions created yet.
+                No job positions match the selected filter.
               </div>
             ) : (
               <div className="overflow-auto max-h-[calc(100vh-280px)] an-report-table-scroll w-full relative">
@@ -3445,8 +4040,8 @@ export default function AnalyticsDashboard({
                       </tr>
                     </thead>
                     <tbody>
-                      {(dashboardSummaries.recruitmentSummary?.positions || []).map((pos, idx) => {
-                        const isClosed = pos.status === 'CLOSED';
+                      {scopedRecruitment.positions.map((pos, idx) => {
+                        const isClosed = pos.status === 'CLOSED' || pos.status === 'S12';
                         return (
                           <tr key={pos.id || idx} className="border-b border-[var(--border-light)] hover:bg-[var(--th-bg)] transition-colors">
                             <td className="px-3.5 py-2.5">
@@ -3550,11 +4145,13 @@ export default function AnalyticsDashboard({
                   onChange={(e) => setRecruiterFilter(e.target.value)}
                   className="w-full sm:w-auto px-2.5 py-1.5 text-xs rounded-md border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
                 >
-                  <option value="ALL">All Stages ({dashboardSummaries.recruitmentSummary?.candidates?.length || 0})</option>
-                  <option value="INTERVIEW">In Interview ({dashboardSummaries.recruitmentSummary?.inInterview || 0})</option>
-                  <option value="SHORTLISTED">Shortlisted ({dashboardSummaries.recruitmentSummary?.shortlisted || 0})</option>
-                  <option value="HIRED">Offers & Joined ({dashboardSummaries.recruitmentSummary?.hired || 0})</option>
-                  <option value="REJECTED">Dropped / Rejected ({dashboardSummaries.recruitmentSummary?.rejected || 0})</option>
+                  <option value="ALL">All Stages ({scopedRecruitment.totalCandidates})</option>
+                  <option value="INTERVIEW">In Interview ({scopedRecruitment.inInterview})</option>
+                  <option value="SHORTLISTED">Shortlisted ({scopedRecruitment.shortlisted})</option>
+                  <option value="HIRED">Offers & Joined ({scopedRecruitment.hired})</option>
+                  <option value="REJECTED">Dropped / Rejected ({scopedRecruitment.rejected})</option>
+                  <option value="S00">Stage S00 (Unassigned)</option>
+                  <option value="S01">Stage S01 (Requisition)</option>
                   <option value="S02">Stage S02 (Screening)</option>
                   <option value="S03">Stage S03 (Interview)</option>
                   <option value="S04">Stage S04 (Skill Test)</option>
@@ -3563,6 +4160,9 @@ export default function AnalyticsDashboard({
                   <option value="S07">Stage S07 (Shortlisted)</option>
                   <option value="S08">Stage S08 (LOI Offered)</option>
                   <option value="S09">Stage S09 (Joined)</option>
+                  <option value="S10">Stage S10 (Onboarding/Docs)</option>
+                  <option value="S11">Stage S11 (Confirmation)</option>
+                  <option value="S12">Stage S12 (Closed/Archived)</option>
                 </select>
               </div>
             </div>

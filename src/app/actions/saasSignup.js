@@ -518,6 +518,8 @@ export async function submitWorkspaceSignupRequest({
   billingCycleMonths = 12,
   couponCode = '',
   billingAddress = '',
+  regionType = 'NATIONAL',
+  country = 'India',
   state = '',
   district = '',
   pincode = '',
@@ -544,8 +546,20 @@ export async function submitWorkspaceSignupRequest({
     const company = String(companyName || '').trim().slice(0, 140);
     const name = String(adminName || '').trim().slice(0, 120);
     const email = String(adminEmail || '').trim().toLowerCase().slice(0, 160);
-    const mobile = sanitizeIndianPhone(adminMobile);
-    const cleanGstin = String(gstin || '').trim().toUpperCase().slice(0, 20);
+    const cleanRegionType = String(regionType || 'NATIONAL').trim().toUpperCase() === 'INTERNATIONAL' ? 'INTERNATIONAL' : 'NATIONAL';
+    const cleanCountry = cleanRegionType === 'NATIONAL' ? 'India' : String(country || '').trim().slice(0, 80);
+    if (cleanRegionType === 'INTERNATIONAL' && cleanCountry.length < 2) {
+      throw new Error('Enter your Country name.');
+    }
+    const rawMobile = String(adminMobile || '').trim();
+    let mobile = '';
+    if (cleanRegionType === 'NATIONAL') {
+      mobile = sanitizeIndianPhone(rawMobile);
+    } else {
+      const intlDigits = rawMobile.replace(/\D/g, '');
+      mobile = intlDigits ? (rawMobile.startsWith('+') ? `+${intlDigits}` : intlDigits) : '';
+    }
+    const cleanGstin = String(gstin || '').trim().toUpperCase().slice(0, cleanRegionType === 'NATIONAL' ? 20 : 24);
     const rawPassword = String(password || '');
 
     if (company.length < 2) throw new Error('Enter your Company / Business name.');
@@ -555,7 +569,14 @@ export async function submitWorkspaceSignupRequest({
     if (!verifiedProof || verifiedProof.email !== email) {
       throw new Error('Please verify your email address via OTP before submitting registration.');
     }
-    if (!isValidIndianMobile(mobile)) throw new Error('Enter a valid 10-digit Indian mobile number.');
+    if (cleanRegionType === 'NATIONAL') {
+      if (!isValidIndianMobile(mobile)) throw new Error('Enter a valid 10-digit Indian mobile number.');
+    } else {
+      const intlDigits = mobile.replace(/\D/g, '');
+      if (intlDigits.length < 7 || intlDigits.length > 15) {
+        throw new Error('Enter a valid international phone number (7-15 digits).');
+      }
+    }
     if (rawPassword.length < 8) throw new Error('Password must be at least 8 characters long.');
 
     if (termsAccepted!==true) throw new Error('Please accept the terms and privacy policy.');
@@ -625,9 +646,10 @@ export async function submitWorkspaceSignupRequest({
       quoteId=q.id;
     }
     const commercial={intent,selection:order.selection,revision:pub.revision,emailHash,mobileHash,quoteId,
+      regionType:cleanRegionType,country:cleanCountry,
       consent:analyticsConsent===true,termsAccepted:true,referralCode:String(referralCode).trim().toUpperCase().slice(0,40),
       couponCode:String(couponCode||(!paid && policy.conversion_coupon_code)||'').trim().toUpperCase().slice(0,40),
-      address:[billingAddress,district,pincode].filter(Boolean).join(', ').slice(0,300),state:String(state).trim().slice(0,80)};
+      address:[billingAddress,district,pincode,cleanRegionType==='INTERNATIONAL'?cleanCountry:''].filter(Boolean).join(', ').slice(0,300),state:String(state).trim().slice(0,80)};
 
     const encryptedPassword = encryptSignupPassword(rawPassword);
 

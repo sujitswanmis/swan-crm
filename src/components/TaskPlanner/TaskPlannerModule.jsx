@@ -58,6 +58,7 @@ import QuickTaskModal from './QuickTaskModal';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { CRMTabs } from '@/components/common/CRMDesignSystem';
+import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import styles from './TaskPlanner.module.css';
 
 export default function TaskPlannerModule({
@@ -141,6 +142,9 @@ export default function TaskPlannerModule({
 
   // Requester Filter State ('ALL' | 'SELF' | 'OTHERS')
   const [requesterFilter, setRequesterFilter] = useState('ALL');
+  const [tableStatusFilter, setTableStatusFilter] = useState('ALL');
+  const [tablePriorityFilter, setTablePriorityFilter] = useState('ALL');
+  const [tableViewMode, setTableViewMode] = useTableViewPreference('TaskPlanner/TableView-1');
 
   // Show Toast Helper
   const showToast = useCallback((msg, type = 'success') => {
@@ -822,9 +826,8 @@ export default function TaskPlannerModule({
         </div>
       )}
 
-      {/* Top Header & Navigation Bar */}
-      {/* Bar 1: Single Slim Command Header (+ inline KPI chips on non-dashboard/non-trash views) */}
-      <div className="crm-saas-card px-3 py-2">
+      {/* Unified Compact Header + Filter Card (Complaint Management style) */}
+      <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
         <div data-tools className="flex items-center justify-between flex-wrap gap-2">
           {/* Left: Title + IST badge + inline compact KPI strip */}
           <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -945,11 +948,9 @@ export default function TaskPlannerModule({
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Bar 2: Row 1 = Tabs ONLY, Row 2 = Date + Search + All Tasks (hidden on Trash tab) */}
-      <div className="crm-saas-card px-2.5 py-1.5 flex flex-col gap-1.5">
-        <div className="min-w-0 w-full">
+        {/* Mobile-only tabs (desktop already has all 6 sub-pages in the left sidebar) */}
+        <div className="min-w-0 w-full md:hidden pt-1 border-0 border-t border-solid border-line">
           <CRMTabs
             id="task-planner-tabs"
             label="Task Planner Views"
@@ -963,16 +964,23 @@ export default function TaskPlannerModule({
         {activeTab !== 'trash' && (
           <UniversalFilterBar
             variant="embedded"
-            className="border-0 border-t border-solid border-line"
+            className="pt-1 border-0 border-t border-solid border-line"
             searchValue={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder="Search tasks, slot..."
             searchAriaLabel="Search planned tasks"
             filterSheetTitle="Task Planner Filters"
-            activeFilterCount={(requesterFilter !== 'ALL' ? 1 : 0) + (datePreset !== 'today' && datePreset !== 'all' ? 1 : 0)}
+            activeFilterCount={
+              (requesterFilter !== 'ALL' ? 1 : 0) +
+              (datePreset !== 'today' && datePreset !== 'all' ? 1 : 0) +
+              (activeTab === 'table' && tableStatusFilter !== 'ALL' ? 1 : 0) +
+              (activeTab === 'table' && tablePriorityFilter !== 'ALL' ? 1 : 0)
+            }
             onReset={() => {
               setSearchQuery('');
               setRequesterFilter('ALL');
+              setTableStatusFilter('ALL');
+              setTablePriorityFilter('ALL');
               handleDatePresetChange({ preset: 'today', startDate: '', endDate: '' });
             }}
             filters={
@@ -1029,8 +1037,41 @@ export default function TaskPlannerModule({
                   <option value="SELF">🙋 My Own</option>
                   <option value="OTHERS">👥 Inward</option>
                 </select>
+
+                {activeTab === 'table' && (
+                  <>
+                    <select
+                      aria-label="Filter by task status"
+                      value={tableStatusFilter}
+                      onChange={(e) => setTableStatusFilter(e.target.value)}
+                      className={UFB_SELECT_CLASS}
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="PLANNED">Planned</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="COMPLETED">Completed</option>
+                      <option value="CARRIED_FORWARD">Carried Forward</option>
+                    </select>
+
+                    <select
+                      aria-label="Filter by task priority"
+                      value={tablePriorityFilter}
+                      onChange={(e) => setTablePriorityFilter(e.target.value)}
+                      className={UFB_SELECT_CLASS}
+                    >
+                      <option value="ALL">All Priorities</option>
+                      <option value="URGENT_IMPORTANT">Urgent &amp; Important</option>
+                      <option value="IMPORTANT_NOT_URGENT">Important</option>
+                      <option value="URGENT_NOT_IMPORTANT">Urgent (Delegate)</option>
+                      <option value="LOW">Low Priority</option>
+                    </select>
+                  </>
+                )}
               </>
             }
+            actions={activeTab === 'table' ? (
+              <TableViewToggle view={tableViewMode} onChange={setTableViewMode} />
+            ) : null}
           />
         )}
       </div>
@@ -1096,6 +1137,10 @@ export default function TaskPlannerModule({
                   onCarryForward={handleCarryForward}
                   onEditTask={(t) => { setTaskToEdit(t); setIsModalOpen(true); }}
                   onDeleteTask={handleDeleteTask}
+                  statusFilter={tableStatusFilter}
+                  priorityFilter={tablePriorityFilter}
+                  hideToolbar={true}
+                  view={tableViewMode}
                 />
               )}
 

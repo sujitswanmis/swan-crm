@@ -28,22 +28,100 @@ const TOGGLES = [
   ['needsAiVoice', 'AI Voice Call Center'],
 ];
 
-export default function PlanWizardClient({ catalog, embedded = false, initialMode = '', initialPlanId = '', initialMonths = 12, onSelectOrder = null }) {
-  const [answers, setAnswers] = useState({
-    businessType: 'Distribution / Dealer Network',
-    expectedGrowth: 'MODERATE',
-    employees: 15, branches: 3, months: [1, 3, 6, 12].includes(Number(initialMonths)) ? Number(initialMonths) : 12,
-    needsCrm: initialMode !== 'custom', needsAttendance: initialMode !== 'custom', needsCalling: false,
-  });
+const FEATURE_TO_TOGGLE_KEYS = {
+  ATTENDANCE: ['needsAttendance'],
+  GEO: ['needsGeoAttendance'],
+  FIELD_FORCE: ['needsLiveTracking'],
+  LEADS_ONLY: ['needsCrm'],
+  CALLING_STANDALONE: ['needsCalling'],
+  LEADS_WITH_CALLING: ['needsCrm', 'needsCalling'],
+  PARTY_MASTER: ['needsParty'],
+  DAILY_ORDER_FOLLOWUP: ['needsOrders'],
+  COMPLAINT_MANAGEMENT: ['needsComplaints'],
+  WHATSAPP_OFFICIAL: ['needsWhatsapp'],
+  RECRUITER: ['needsRecruitment'],
+  PAYROLL_SALARY: ['needsPayroll'],
+  COMPLIANCE_ASSETS: ['needsCompliance'],
+  FINANCE_GST: ['needsGst'],
+  AUDIT: ['needsAudit'],
+  AI_SUITE: ['needsAiChat'],
+  AI_VOICE_CALL_CENTER: ['needsAiVoice'],
+};
+
+function applyQuantitiesToToggles(target, quantities = {}) {
+  const extraRequired = [];
+  const selectedCodes = Object.entries(quantities || {})
+    .filter(([, v]) => Number(v) > 0)
+    .map(([k]) => k);
+  for (const code of selectedCodes) {
+    const toggleKeys = FEATURE_TO_TOGGLE_KEYS[code];
+    if (toggleKeys) {
+      for (const tk of toggleKeys) target[tk] = true;
+    } else {
+      extraRequired.push(code);
+    }
+  }
+  return { selectedCodes, extraRequired };
+}
+
+export default function PlanWizardClient({
+  catalog,
+  embedded = false,
+  initialMode = '',
+  initialPlanId = '',
+  initialMonths = 12,
+  initialUsers = null,
+  initialBranches = null,
+  initialQuantities = null,
+  onSelectOrder = null,
+}) {
+  const buildInitialAnswers = () => {
+    const baseAnswers = {
+      businessType: 'Distribution / Dealer Network',
+      expectedGrowth: 'MODERATE',
+      employees: Number(initialUsers) >= 1 ? Math.floor(Number(initialUsers)) : 15,
+      branches: Number(initialBranches) >= 1 ? Math.floor(Number(initialBranches)) : 3,
+      months: [1, 3, 6, 12].includes(Number(initialMonths)) ? Number(initialMonths) : 12,
+      needsCrm: false,
+      needsAttendance: false,
+      needsCalling: false,
+      requiredFeatures: [],
+      baseName: '',
+    };
+    const { selectedCodes, extraRequired } = applyQuantitiesToToggles(baseAnswers, initialQuantities);
+    if (!embedded && initialMode !== 'custom' && selectedCodes.length === 0 && !initialPlanId) {
+      baseAnswers.needsCrm = true;
+      baseAnswers.needsAttendance = true;
+    }
+    if (embedded && initialPlanId && initialPlanId !== 'custom') {
+      const base = catalog?.plans?.find(p => p.id === initialPlanId);
+      if (base) {
+        baseAnswers.baseName = base.name;
+        baseAnswers.requiredFeatures = [
+          ...new Set([
+            ...extraRequired,
+            ...Object.keys(base.access || {}).filter(key => base.access[key] === 'included'),
+          ]),
+        ];
+      } else {
+        baseAnswers.requiredFeatures = extraRequired;
+      }
+    } else {
+      baseAnswers.requiredFeatures = extraRequired;
+    }
+    return baseAnswers;
+  };
+  const [answers, setAnswers] = useState(buildInitialAnswers);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(()=>{
-    const params = embedded ? new URLSearchParams() : new URLSearchParams(location.search);
-    const modeParam = embedded ? initialMode : params.get('mode');
-    const monthsParam = Number(embedded ? initialMonths : params.get('months'));
+  useEffect(() => {
+    if (embedded) return;
+    const params = new URLSearchParams(location.search);
+    const modeParam = params.get('mode');
+    const monthsParam = Number(params.get('months'));
     const validMonths = [1, 3, 6, 12].includes(monthsParam) ? monthsParam : null;
-    const planParam = embedded ? initialPlanId : params.get('plan');
+    const planParam = params.get('plan');
     if (!planParam && modeParam === 'custom') {
       const timer = setTimeout(() => setAnswers(a => ({
         ...a,
@@ -56,22 +134,34 @@ export default function PlanWizardClient({ catalog, embedded = false, initialMod
       return () => clearTimeout(timer);
     }
     if (!planParam) {
-      if (validMonths && !embedded) {
+      if (validMonths) {
         const timer = setTimeout(() => setAnswers(a => ({ ...a, months: validMonths })), 0);
         return () => clearTimeout(timer);
       }
       return;
     }
     try {
-      const input = embedded ? { planId: planParam, users: 15, branches: 3, months: Number(initialMonths) || 12 } : readOrder(params);
+      const input = readOrder(params);
       const base = catalog.plans.find(p => p.id === input.planId);
       if (!base) return;
-      const requiredFeatures = Object.keys(base.access || {}).filter(key => base.access[key] === 'included');
-      const timer = setTimeout(() => setAnswers(a => ({ ...a, employees: input.users, branches: input.branches, months: input.months,
-        needsCrm: false, needsAttendance: false, requiredFeatures, baseName: base.name })), 0);
+      const baseIncluded = Object.keys(base.access || {}).filter(key => base.access[key] === 'included');
+      const timer = setTimeout(() => setAnswers(a => {
+        const next = {
+          ...a,
+          employees: input.users,
+          branches: input.branches,
+          months: input.months,
+          needsCrm: false,
+          needsAttendance: false,
+          baseName: base.name,
+        };
+        const { extraRequired } = applyQuantitiesToToggles(next, input.quantities);
+        next.requiredFeatures = [...new Set([...baseIncluded, ...extraRequired])];
+        return next;
+      }), 0);
       return () => clearTimeout(timer);
     } catch { /* Keep the editable defaults for invalid links. */ }
-  }, [catalog, embedded, initialMode, initialPlanId, initialMonths]);
+  }, [catalog, embedded]);
 
   async function calculate(e) {
     e.preventDefault();

@@ -85,11 +85,13 @@ function AppPicker({ apps, pins, toggle, reset, close, anchor, panelId, temporar
   const [confirmReset, setConfirmReset] = useState(false);
   const panel = useRef(null);
   const input = useRef(null);
+  const openedAt = useRef(0);
   const current = apps.find(app => app.id === selected);
   const query = search.trim().toLowerCase();
   const saved = new Set(pins.map(item => item.id));
 
   useEffect(() => {
+    openedAt.current = performance.now();
     const dismiss = event => {
       if (!panel.current?.contains(event.target) && !anchor.current?.contains(event.target)) close(false);
     };
@@ -141,12 +143,38 @@ function AppPicker({ apps, pins, toggle, reset, close, anchor, panelId, temporar
     item.button.props.onClick(event);
   }
 
+  function resetBar() {
+    reset();
+    browse(null, false);
+  }
+
+  // A rapid second tap can land on a star as the sheet slides over All Apps.
+  function guardLauncherTap(event) {
+    if (!event.detail || performance.now() - openedAt.current > 450) return;
+    const rect = anchor.current?.getBoundingClientRect();
+    if (rect && event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  const favouritesTab = (
+    <button type="button" className={styles.tab} aria-pressed={favouritesOnly && !current && !query}
+      onClick={() => browse(null, !favouritesOnly || Boolean(query || current))}>
+      <Star size={15} /> Favourites {mobile
+        ? <span className={styles.pinCount} aria-live="polite">{pins.length}/{MOBILE_LIMIT}</span>
+        : `(${pins.length})`}
+    </button>
+  );
+
   return createPortal(
     <>
     {mobile && <div className={styles.shade} aria-hidden="true" />}
     <section
       className={styles.panel} ref={panel} id={panelId} role="dialog" aria-label="All Apps"
       tabIndex={mobile ? -1 : undefined} data-mobile={mobile || undefined}
+      onClickCapture={mobile && !initialApp ? guardLauncherTap : undefined}
       data-crm-theme-portal="header"
       onKeyDown={event => {
         if (event.key === 'Escape') {
@@ -171,10 +199,22 @@ function AppPicker({ apps, pins, toggle, reset, close, anchor, panelId, temporar
             }}
           />
         </label>
-        <button type="button" className={styles.tab} aria-pressed={favouritesOnly && !current && !query}
-          onClick={() => browse(null, !favouritesOnly || Boolean(query || current))}>
-          <Star size={15} /> Favourites ({pins.length})
-        </button>
+        {mobile ? (
+          <div className={styles.mobileFavourites}>
+            {confirmReset ? (
+              <>
+                <button type="button" className={styles.confirmReset} onClick={resetBar}>Reset bar</button>
+                <span role="status">Clear {pins.length} {pins.length === 1 ? 'pin' : 'pins'}?</span>
+              </>
+            ) : favouritesTab}
+            {/* A second tap at the Reset position must cancel, never clear pins. */}
+            {pins.length > 0 && (
+              <button type="button" className={styles.resetToggle} onClick={() => setConfirmReset(value => !value)}>
+                {confirmReset ? 'Cancel' : 'Reset'}
+              </button>
+            )}
+          </div>
+        ) : favouritesTab}
         <button type="button" className={styles.close} aria-label="Close All Apps" onClick={() => close(true)}>
           <X size={17} />
         </button>
@@ -222,16 +262,16 @@ function AppPicker({ apps, pins, toggle, reset, close, anchor, panelId, temporar
       </div>
       <div className={styles.footer}>
         <span role="status">
-          {confirmReset ? 'Remove all favourites and restore the original bar?' :
+          {!mobile && confirmReset ? 'Remove all favourites and restore the original bar?' :
             temporary ? 'Changes are available for this session only.' :
-            mobile ? (pins.length >= MOBILE_LIMIT ? '4 favourites saved. Unstar one to add another.' :
-              pins.length ? 'Hold and drag a favourite on the bar to reorder.' : 'Star up to 4 shortcuts for your mobile bar.') :
+            mobile ? (pins.length >= MOBILE_LIMIT ? `${MOBILE_LIMIT} favourites saved. Unstar one to add another.` :
+              pins.length ? 'Hold and drag a favourite on the bar to reorder.' : `Star up to ${MOBILE_LIMIT} shortcuts for your mobile bar.`) :
             pins.length ? 'Drag favourites on the bar or use Alt + arrow keys to reorder.' : 'Star an app or page to pin it to the top bar.'}
         </span>
-        {pins.length > 0 && (confirmReset ? (
+        {!mobile && pins.length > 0 && (confirmReset ? (
           <>
             <button type="button" onClick={() => setConfirmReset(false)}>Cancel</button>
-            <button type="button" onClick={() => { reset(); browse(null, false); }}>Reset bar</button>
+            <button type="button" onClick={resetBar}>Reset bar</button>
           </>
         ) : <button type="button" onClick={() => setConfirmReset(true)}>Reset</button>)}
       </div>
