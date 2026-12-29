@@ -96,7 +96,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Workspace Deployment Rules
 - **Strict Realtime Version Verification**: NEVER guess, remember, or assume the version number from previous chat history. ALWAYS read the current on-disk `package.json` file using `view_file` AND check `git log -n 1` right before bumping. Always increment strictly by +1 from the CURRENT disk/git version (e.g. if current disk is `1.0.370`, the next version MUST be `1.0.371`). NEVER downgrade, overwrite, or use an older version series.
 - **Verification First**: Always run `npm run build` or local check commands to verify correctness before committing.
-- **No Automatic Pushes**: Do NOT execute `git push` automatically. Always present changes to the user first, allow them to verify locally, and wait for their explicit permission before pushing changes.
+- **No Automatic Pushes (STRICT `"push approved"` Hard Gate)**: NEVER execute `git push` unless the user's latest message **explicitly contains the exact phrase `"push approved"`** (case-insensitive).
+  - Generic approvals (`"proceed"`, `"approved"`, `"haan"`, `"ok"`, `"option a"`, `"do it"`, `"done"`) or questions (`"aur kya kya kroge"`) **NEVER** authorize `git push`.
+  - **Never Bundle `git push` Into Plans**: Do NOT include `git push` in any pre-implementation plan or option alongside code edits. Always apply changes locally, run verification (`npm run build` / tests), present results to the user, and stop until a separate message contains `"push approved"`.
+  - **Hard Local Git Hook Enforcement (`.git/hooks/pre-push`)**: Every `git push` is hard-blocked by `.git/hooks/pre-push` unless `PUSH_APPROVED=1` is explicitly set (which an agent may set ONLY after verifying the user's latest message literally contains `"push approved"`). NEVER bypass with `--no-verify`.
 - **Deliverable App Upgrades Inside SPC-APPS/**: Whenever building or upgrading the Android APK or Desktop installers (`SPC Workspace`), ALWAYS archive any existing binary inside `SPC-APPS/archive/` (respecting Zero Deletion Policy) and place the upgraded build at `SPC-APPS/SPC Workspace (Android).apk` (or corresponding Desktop `.exe` inside `SPC-APPS/`). Keep `SPC-APPS/` `.gitignore`d.
 
 # Mandatory Complete Mobile App Release Policy & APK Synchronization Rule (Zero Omission)
