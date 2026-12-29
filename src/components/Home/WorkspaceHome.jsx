@@ -963,21 +963,32 @@ export default function WorkspaceHome({
     <div className="spc-workspace-home p-0 w-full flex flex-col gap-3.5 text-ink">
       {/* 1. Header Greeting & Status Bar */}
       <div className="spc-home-greeting bg-gradient-to-r from-indigo-500/[0.07] via-blue-500/[0.05] to-violet-500/[0.06] border border-solid border-indigo-500/20 rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-y-1.5 sm:gap-x-2.5 sm:gap-y-1 min-w-0 lg:flex-1">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg leading-none shrink-0">👋</span>
-            <h1 className="spc-home-title text-base leading-tight font-extrabold m-0 tracking-tight text-[var(--spc-home-text,var(--text-primary,#0f172a))] sm:whitespace-nowrap break-words min-w-0">
-              {istGreeting}, {userName || 'Colleague'}!
-            </h1>
-            {!isMasterAdminUser && <SubscriptionEntry role={userRole} access={moduleAccess} />}
+        <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-y-1.5 md:gap-x-2.5 md:gap-y-1 min-w-0 lg:flex-1">
+          <div className="flex items-center justify-between md:justify-start gap-2 min-w-0 w-full md:w-auto">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 md:flex-initial">
+              <span className="text-base sm:text-lg leading-none shrink-0">👋</span>
+              <h1 className="spc-home-title text-[14.5px] sm:text-base leading-tight font-extrabold m-0 tracking-tight text-[var(--spc-home-text,var(--text-primary,#0f172a))] truncate md:whitespace-nowrap min-w-0">
+                {istGreeting}, {userName || 'Colleague'}!
+              </h1>
+              {!isMasterAdminUser && <SubscriptionEntry role={userRole} access={moduleAccess} />}
+            </div>
+            <span
+              className={`spc-home-role md:hidden font-bold px-2 py-0.5 rounded-full text-[9.5px] tracking-wide whitespace-nowrap shrink-0 border border-solid ${
+                isMasterAdminUser
+                  ? 'text-amber-700 bg-amber-500/15 border-amber-500/35'
+                  : 'text-[var(--spc-home-violet,var(--accent-color,#4f46e5))] bg-indigo-500/12 border-indigo-500/25'
+              }`}
+            >
+              {isMasterAdminUser ? '👑 MASTER ADMIN' : (userRole?.toUpperCase() || 'EMPLOYEE')}
+            </span>
           </div>
-          <div className="spc-home-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted min-w-0">
-            <span className="spc-home-lead-sep hidden md:inline opacity-40">•</span>
-            <span className="hidden md:inline-flex items-center gap-1.5 font-medium tabular-nums min-w-0 max-w-full">
+          <div className="spc-home-meta hidden md:flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted min-w-0">
+            <span className="spc-home-lead-sep opacity-40">•</span>
+            <span className="inline-flex items-center gap-1.5 font-medium tabular-nums min-w-0 max-w-full">
               <Clock className="spc-home-accent-icon text-blue-500 shrink-0" size={12} />
               <span className="truncate sm:whitespace-nowrap">{istTimeStr || 'IST'}</span>
             </span>
-            <span className="hidden md:inline opacity-40">•</span>
+            <span className="opacity-40">•</span>
             <span
               className={`spc-home-role font-bold px-2.5 py-0.5 rounded-full text-[10px] tracking-wide whitespace-nowrap shrink-0 border border-solid ${
                 isMasterAdminUser

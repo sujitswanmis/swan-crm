@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ShieldCheck, AlertTriangle, Download, RefreshCw, Search, X,
-  BatteryCharging, Wifi, Signal, MapPin, Navigation, Clock, CheckCircle2, Copy, Check, FileSpreadsheet
+  BatteryCharging, Wifi, Signal, MapPin, Navigation, Clock, CheckCircle2, Copy, Check, FileSpreadsheet,
+  Users, Route, IndianRupee, ShieldAlert, Radio, ChevronRight
 } from 'lucide-react';
 import { getFieldComplianceReport } from '@/app/actions/fieldComplianceReport';
 import { formatAppVersionTag, DEFAULT_ANDROID_RELEASE_POLICY } from '@/config/appReleaseConfig';
@@ -142,6 +144,20 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
   const [sortDir, setSortDir] = useState('asc');
   const [selectedRow, setSelectedRow] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+
+  useEffect(() => {
+    if (!selectedRow) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedRow(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedRow]);
 
   useEffect(() => {
     let cancelled = false;
@@ -298,16 +314,16 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
   return (
     <div className="flex flex-col gap-2.5 p-3 text-ink min-h-0 flex-1">
       {/* Unified Toolbar: Search FIRST -> Filters -> Dates -> Exports (NO duplicate Refresh) */}
-      <div className="flex flex-wrap items-center gap-2 bg-surface border border-solid border-line rounded-xl px-2.5 py-2">
+      <div className="flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 bg-surface border border-solid border-line rounded-2xl p-2.5 shadow-sm">
         {/* 1. Search Bar FIRST */}
-        <div className="relative flex items-center flex-1 min-w-[200px] max-w-[300px]">
-          <Search size={13} className="absolute left-2.5 text-muted pointer-events-none" />
+        <div className="relative flex items-center w-full md:flex-1 md:min-w-[200px] md:max-w-[280px]">
+          <Search size={14} className="absolute left-2.5 text-muted pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, code, branch…"
-            className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-raised text-ink border border-solid border-line outline-none"
+            className="w-full pl-8 pr-7 py-2 md:py-1.5 rounded-xl text-xs bg-raised text-ink border border-solid border-line outline-none"
           />
           {search && (
             <button
@@ -322,89 +338,92 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
         </div>
 
         {/* 2. Filters */}
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by status"
-          className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-raised text-ink border border-solid border-line cursor-pointer"
-        >
-          <option value="ALL">All Status ({report.rows?.length || 0})</option>
-          <option value="ALERTS">Issues / Alerts ({sum?.alertsCount || 0})</option>
-          <option value="ON_DUTY">Active / On Duty ({sum?.onDutyCount || 0})</option>
-          <option value="NOT_PUNCHED_IN">Not Punched In ({sum?.notPunchedInCount || 0})</option>
-          <option value="GOOD">Good</option>
-          <option value="WATCH">Watch</option>
-          <option value="ALERT">Alert</option>
-        </select>
-
-        <select
-          value={branchFilter}
-          onChange={(e) => setBranchFilter(e.target.value)}
-          aria-label="Filter by branch"
-          className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-raised text-ink border border-solid border-line cursor-pointer max-w-[170px]"
-        >
-          <option value="ALL">All Branches</option>
-          {branchOptions.map((br) => (
-            <option key={br} value={br}>{br}</option>
-          ))}
-        </select>
-
-        <select
-          value={deviceFilter}
-          onChange={(e) => setDeviceFilter(e.target.value)}
-          aria-label="Filter by device or APK"
-          className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-raised text-ink border border-solid border-line cursor-pointer"
-        >
-          <option value="ALL">All Devices</option>
-          <option value="LATEST_APK">APK v{formatAppVersionTag(LATEST_APK_CODE)} (Latest)</option>
-          <option value="OUTDATED_APK">Outdated APK</option>
-          <option value="BROWSER_ONLY">Browser Only</option>
-          <option value="BATTERY_RESTRICTED">Battery Restricted</option>
-        </select>
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="px-2 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-ink bg-transparent border border-solid border-line cursor-pointer whitespace-nowrap"
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full md:w-auto">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            className="px-2.5 py-2 md:py-1.5 rounded-xl text-xs font-semibold bg-raised text-ink border border-solid border-line cursor-pointer w-full sm:w-auto"
           >
-            Reset
-          </button>
-        )}
+            <option value="ALL">All Status ({report.rows?.length || 0})</option>
+            <option value="ALERTS">Issues / Alerts ({sum?.alertsCount || 0})</option>
+            <option value="ON_DUTY">Active / On Duty ({sum?.onDutyCount || 0})</option>
+            <option value="NOT_PUNCHED_IN">Not Punched In ({sum?.notPunchedInCount || 0})</option>
+            <option value="GOOD">Good</option>
+            <option value="WATCH">Watch</option>
+            <option value="ALERT">Alert</option>
+          </select>
 
-        {/* 3. Date Range */}
-        <div className="flex items-center gap-1.5 ml-auto flex-wrap">
-          <DateRangePicker
-            preset={preset}
-            startDate={startDate}
-            endDate={endDate}
-            presetOptions={COMPLIANCE_DATE_PRESETS}
-            rangeResolver={resolveTrackingDateRange}
-            title="Compliance Report Date Range (IST · Max 31 Days)"
-            onChange={(sel) => {
-              if (!sel?.startDate || !sel?.endDate) return;
-              setPreset(sel.preset || 'custom');
-              setStartDate(sel.startDate);
-              setEndDate(sel.endDate);
-              setLoading(true);
-            }}
-            style={{ height: 32, minHeight: 32, fontSize: 12 }}
-          />
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            aria-label="Filter by branch"
+            className="px-2.5 py-2 md:py-1.5 rounded-xl text-xs font-semibold bg-raised text-ink border border-solid border-line cursor-pointer w-full sm:w-auto md:max-w-[170px]"
+          >
+            <option value="ALL">All Branches</option>
+            {branchOptions.map((br) => (
+              <option key={br} value={br}>{br}</option>
+            ))}
+          </select>
 
-          {/* 4. Exports */}
+          <select
+            value={deviceFilter}
+            onChange={(e) => setDeviceFilter(e.target.value)}
+            aria-label="Filter by device or APK"
+            className="px-2.5 py-2 md:py-1.5 rounded-xl text-xs font-semibold bg-raised text-ink border border-solid border-line cursor-pointer w-full sm:w-auto"
+          >
+            <option value="ALL">All Devices</option>
+            <option value="LATEST_APK">APK v{formatAppVersionTag(LATEST_APK_CODE)} (Latest)</option>
+            <option value="OUTDATED_APK">Outdated APK</option>
+            <option value="BROWSER_ONLY">Browser Only</option>
+            <option value="BATTERY_RESTRICTED">Battery Restricted</option>
+          </select>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="px-2.5 py-2 md:py-1.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-solid border-rose-500/25 cursor-pointer whitespace-nowrap w-full sm:w-auto"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        {/* 3. Date Range & 4. Exports */}
+        <div className="flex items-center gap-1.5 w-full md:w-auto md:ml-auto flex-wrap">
+          <div className="flex-1 sm:flex-initial min-w-[160px]">
+            <DateRangePicker
+              preset={preset}
+              startDate={startDate}
+              endDate={endDate}
+              presetOptions={COMPLIANCE_DATE_PRESETS}
+              rangeResolver={resolveTrackingDateRange}
+              title="Compliance Report Date Range (IST · Max 31 Days)"
+              onChange={(sel) => {
+                if (!sel?.startDate || !sel?.endDate) return;
+                setPreset(sel.preset || 'custom');
+                setStartDate(sel.startDate);
+                setEndDate(sel.endDate);
+                setLoading(true);
+              }}
+              style={{ height: 34, minHeight: 34, fontSize: 12, width: '100%' }}
+            />
+          </div>
+
           <button
             type="button"
             onClick={handleExportExcel}
-            className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-raised text-ink border border-solid border-line cursor-pointer flex items-center gap-1 whitespace-nowrap"
+            className="px-2.5 py-2 md:py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 cursor-pointer flex items-center gap-1 whitespace-nowrap"
           >
-            <FileSpreadsheet size={12} /> Excel
+            <FileSpreadsheet size={13} /> Excel
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-raised text-ink border border-solid border-line cursor-pointer flex items-center gap-1 whitespace-nowrap"
+            className="px-2.5 py-2 md:py-1.5 rounded-xl text-[11px] font-bold bg-raised text-ink border border-solid border-line cursor-pointer flex items-center gap-1 whitespace-nowrap"
           >
-            <Download size={12} /> CSV
+            <Download size={13} /> CSV
           </button>
         </div>
       </div>
@@ -422,21 +441,75 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
         </div>
       )}
 
-      {/* KPI Strip */}
+      {/* Eye-Catchy Color-Coded KPI Strip */}
       {sum && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {[
-            ['Listed / On Duty', `${sum.employees} · ${sum.onDutyCount} active`, `${fmtMins(sum.totalDutyMins)} total duty`],
-            ['Movement', `${sum.totalDistanceKm} km`, 'Cleaned road distance'],
-            ['Visits', String(sum.totalVisits), `${sum.geofenceFlagged} geofence flagged`],
-            ['Orders & Payments', fmtInr(sum.totalOrderValue), `Collected ${fmtInr(sum.totalPaymentCollected)}`],
-            ['GPS OFF / Data OFF', `${fmtMins(sum.totalGpsOffMins)} / ${fmtMins(sum.totalDataOffMins)}`, `Unconfirmed gap ${fmtMins(sum.totalUnconfirmedGapMins)}`],
-            ['Issues / Mock GPS', `${sum.alertsCount} flagged`, `${sum.mockGpsAlerts} mock GPS pings`]
-          ].map(([label, val, sub]) => (
-            <div key={label} className="bg-surface border border-solid border-line rounded-xl px-3 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">{label}</div>
-              <div className="text-sm font-extrabold text-ink tabular-nums mt-0.5">{val}</div>
-              <div className="text-[10.5px] text-muted truncate mt-0.5">{sub}</div>
+            {
+              label: 'Listed / On Duty',
+              val: `${sum.employees} · ${sum.onDutyCount} active`,
+              sub: `${fmtMins(sum.totalDutyMins)} total duty`,
+              Icon: Users,
+              accent: 'border-t-indigo-500',
+              badge: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300'
+            },
+            {
+              label: 'Movement',
+              val: `${sum.totalDistanceKm} km`,
+              sub: 'Cleaned road distance',
+              Icon: Route,
+              accent: 'border-t-emerald-500',
+              badge: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+            },
+            {
+              label: 'Client Visits',
+              val: String(sum.totalVisits),
+              sub: `${sum.geofenceFlagged} geofence flagged`,
+              Icon: MapPin,
+              accent: 'border-t-violet-500',
+              badge: 'bg-violet-500/12 text-violet-600 dark:text-violet-300'
+            },
+            {
+              label: 'Orders & Payments',
+              val: fmtInr(sum.totalOrderValue),
+              sub: `Collected ${fmtInr(sum.totalPaymentCollected)}`,
+              Icon: IndianRupee,
+              accent: 'border-t-amber-500',
+              badge: 'bg-amber-500/12 text-amber-600 dark:text-amber-300'
+            },
+            {
+              label: 'GPS OFF / Data OFF',
+              val: `${fmtMins(sum.totalGpsOffMins)} / ${fmtMins(sum.totalDataOffMins)}`,
+              sub: `Gap ${fmtMins(sum.totalUnconfirmedGapMins)}`,
+              Icon: Radio,
+              accent: (sum.totalGpsOffMins > 0 || sum.totalDataOffMins > 0) ? 'border-t-orange-500' : 'border-t-sky-500',
+              badge: (sum.totalGpsOffMins > 0 || sum.totalDataOffMins > 0)
+                ? 'bg-orange-500/12 text-orange-600 dark:text-orange-300'
+                : 'bg-sky-500/12 text-sky-600 dark:text-sky-300'
+            },
+            {
+              label: 'Issues / Mock GPS',
+              val: (sum.alertsCount > 0 || sum.mockGpsAlerts > 0) ? `${sum.alertsCount} flagged` : 'All Clear',
+              sub: `${sum.mockGpsAlerts} mock GPS pings`,
+              Icon: (sum.alertsCount > 0 || sum.mockGpsAlerts > 0) ? ShieldAlert : CheckCircle2,
+              accent: (sum.alertsCount > 0 || sum.mockGpsAlerts > 0) ? 'border-t-rose-500' : 'border-t-emerald-500',
+              badge: (sum.alertsCount > 0 || sum.mockGpsAlerts > 0)
+                ? 'bg-rose-500/12 text-rose-600 dark:text-rose-300'
+                : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300'
+            }
+          ].map(({ label, val, sub, Icon, accent, badge }) => (
+            <div
+              key={label}
+              className={`bg-surface border border-solid border-line border-t-[3px] ${accent} rounded-2xl px-3 py-2.5 shadow-sm flex flex-col gap-1 min-w-0`}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-muted truncate">{label}</span>
+                <span className={`w-6 h-6 rounded-lg inline-flex items-center justify-center shrink-0 ${badge}`}>
+                  <Icon size={13} />
+                </span>
+              </div>
+              <div className="text-[15px] font-extrabold text-ink tabular-nums leading-tight">{val}</div>
+              <div className="text-[10.5px] text-muted truncate">{sub}</div>
             </div>
           ))}
         </div>
@@ -448,21 +521,141 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
         </div>
       )}
 
-      {/* Compact Responsive Table with Sticky Right Actions */}
-      <div className="bg-surface border border-solid border-line rounded-xl overflow-x-auto flex-1 min-h-[300px]">
+      {/* Mobile Executive Cards (< md) */}
+      <div className="flex flex-col gap-2.5 md:hidden">
+        {loading && !report.rows.length ? (
+          <div className="bg-surface border border-solid border-line rounded-2xl p-8 text-center text-xs text-muted">
+            <RefreshCw size={16} className="animate-spin inline mr-2" />
+            Loading 360° compliance report…
+          </div>
+        ) : filteredRows.length === 0 ? (
+          <div className="bg-surface border border-solid border-line rounded-2xl p-8 text-center text-xs text-muted">
+            No field records match the selected search/filters.
+          </div>
+        ) : (
+          filteredRows.map((r) => {
+            const subLine = buildSubtitle(r);
+            const latestNetLabel = formatNetType(r.latestNetworkType, r.latestInternetValidated);
+            const leftBorder =
+              r.status === 'GOOD' ? 'border-l-emerald-500'
+                : r.status === 'WATCH' ? 'border-l-amber-500'
+                  : r.status === 'IDLE' ? 'border-l-slate-300'
+                    : 'border-l-rose-500';
+            return (
+              <div
+                key={r.userId}
+                onClick={() => setSelectedRow(r)}
+                className={`bg-surface border border-solid border-line border-l-4 ${leftBorder} rounded-2xl p-3.5 shadow-sm flex flex-col gap-2.5 cursor-pointer`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold text-ink truncate">{r.name}</div>
+                    {subLine && <div className="text-[11px] text-muted tabular-nums truncate mt-0.5">{subLine}</div>}
+                  </div>
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold border border-solid tabular-nums shrink-0"
+                    style={statusPillStyle(r.status)}
+                  >
+                    {r.status === 'GOOD' ? <CheckCircle2 size={11} /> : r.status === 'IDLE' ? <Clock size={11} /> : <AlertTriangle size={11} />}
+                    {r.score != null ? `${r.score}%` : r.status === 'IDLE' ? 'No Punch' : 'Issue'}
+                  </span>
+                </div>
+
+                {r.alertFlags.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {r.alertFlags.map((flag) => (
+                      <span
+                        key={flag}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-bold border border-solid"
+                        style={statusPillStyle('WATCH')}
+                      >
+                        {flag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                  <div className="rounded-xl bg-indigo-500/[0.06] border border-solid border-indigo-500/15 px-2.5 py-2">
+                    <div className="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-300">Duty</div>
+                    <div className="font-extrabold text-ink mt-0.5">
+                      {r.activityState === 'NOT_PUNCHED_IN' ? 'Not Punched' : fmtMins(r.dutyMins)}
+                    </div>
+                    <div className="text-[10px] text-muted truncate">
+                      {r.firstPunchIn ? `${fmtTime(r.firstPunchIn)} → ${fmtTime(r.lastPunchOut)}` : '—'}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-emerald-500/[0.06] border border-solid border-emerald-500/15 px-2.5 py-2">
+                    <div className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-300">Travel</div>
+                    <div className="font-extrabold text-ink mt-0.5">{r.distanceKm} km</div>
+                    <div className="text-[10px] text-muted truncate">
+                      {r.avgSpeedKmh}/{r.topSpeedKmh} km/h{r.unvisitedStopsCount > 0 ? ` · ${r.unvisitedStopsCount} stop` : ''}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-violet-500/[0.06] border border-solid border-violet-500/15 px-2.5 py-2">
+                    <div className="text-[10px] font-bold uppercase text-violet-600 dark:text-violet-300">Visits & Orders</div>
+                    <div className="font-extrabold text-ink mt-0.5">
+                      {r.totalVisits} visit · {fmtInr(r.orderValue)}
+                    </div>
+                    <div className="text-[10px] text-muted truncate">
+                      {r.physicalVisits}P/{r.telephonicVisits}C · Paid {fmtInr(r.paymentCollected)}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-amber-500/[0.06] border border-solid border-amber-500/15 px-2.5 py-2">
+                    <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">GPS / Battery</div>
+                    <div className="font-extrabold text-ink mt-0.5">
+                      Off {fmtMins(r.gpsOffMins)} · Data {fmtMins(r.dataOffMins)}
+                    </div>
+                    <div className="text-[10px] text-muted truncate">
+                      {r.batteryEndPct != null ? `Batt ${r.batteryEndPct}%` : 'Batt —'}
+                      {latestNetLabel ? ` · ${latestNetLabel}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRow(r)}
+                    className="flex-1 min-h-[38px] px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer border-0"
+                  >
+                    <span>View 360° Details</span>
+                    <ChevronRight size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copySummaryForWhatsApp(r)}
+                    title="Copy WhatsApp Summary"
+                    className="min-h-[38px] px-3 py-2 rounded-xl bg-raised text-ink border border-solid border-line text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    {copiedId === r.userId ? <Check size={14} /> : <Copy size={14} />}
+                    <span>{copiedId === r.userId ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Compact Responsive Table with Sticky Right Actions (>= md) */}
+      <div className="hidden md:block bg-surface border border-solid border-line rounded-2xl overflow-x-auto flex-1 min-h-[300px] shadow-sm">
         <table className="w-full text-left border-collapse min-w-[1040px]">
           <thead className="sticky top-0 z-10 bg-raised border-b border-solid border-line text-[10.5px] uppercase tracking-wide text-muted">
             <tr>
-              <th className="px-2.5 py-2 font-bold">Employee</th>
-              <th className="px-2 py-2 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('status')}>Status</th>
-              <th className="px-2 py-2 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('dutyMins')}>Duty</th>
-              <th className="px-2 py-2 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('distanceKm')}>Travel</th>
-              <th className="px-2 py-2 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('totalVisits')}>Visits</th>
-              <th className="px-2 py-2 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('orderValue')}>Orders</th>
-              <th className="px-2 py-2 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('gpsOffMins')}>GPS / Data</th>
-              <th className="px-2 py-2 font-bold whitespace-nowrap">Battery</th>
-              <th className="px-2 py-2 font-bold whitespace-nowrap">Network</th>
-              <th className="px-2 py-2 font-bold text-right sticky right-0 z-20 bg-raised border-l border-solid border-line whitespace-nowrap">Actions</th>
+              <th className="px-2.5 py-2.5 font-bold whitespace-nowrap">Employee</th>
+              <th className="px-2 py-2.5 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('status')}>Status</th>
+              <th className="px-2 py-2.5 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('dutyMins')}>Duty</th>
+              <th className="px-2 py-2.5 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('distanceKm')}>Travel</th>
+              <th className="px-2 py-2.5 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('totalVisits')}>Visits</th>
+              <th className="px-2 py-2.5 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('orderValue')}>Orders</th>
+              <th className="px-2 py-2.5 font-bold cursor-pointer whitespace-nowrap" onClick={() => toggleSort('gpsOffMins')}>GPS / Data</th>
+              <th className="px-2 py-2.5 font-bold whitespace-nowrap">Battery</th>
+              <th className="px-2 py-2.5 font-bold whitespace-nowrap">Network</th>
+              <th className="px-2 py-2.5 font-bold text-right sticky right-0 z-20 bg-raised border-l border-solid border-line whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line text-[11.5px]">
@@ -640,42 +833,77 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
         </table>
       </div>
 
-      {/* 360° Incident & Visit Drilldown Drawer */}
-      {selectedRow && (
+      {/* 360° Incident & Visit Drilldown Drawer (Portal above Top Navigation) */}
+      {selectedRow && typeof document !== 'undefined' && createPortal(
         <div
           role="dialog"
           aria-modal="true"
-          className="crm-saas-modal-backdrop fixed inset-0 z-[100000] flex justify-end"
+          aria-label={`${selectedRow.name} 360 compliance details`}
+          className="fixed inset-0 z-[100000] bg-slate-950/60 backdrop-blur-sm flex justify-end"
           onClick={() => setSelectedRow(null)}
         >
           <div
-            className="bg-surface border-l border-solid border-line w-full max-w-lg h-full flex flex-col shadow-2xl"
+            className="bg-surface border-l border-solid border-line w-full max-w-lg h-[100dvh] flex flex-col shadow-2xl overflow-hidden"
+            style={{
+              paddingTop: 'env(safe-area-inset-top, 0px)',
+              paddingBottom: 'env(safe-area-inset-bottom, 0px)'
+            }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-solid border-line flex items-center justify-between gap-2 bg-raised">
-              <div>
-                <h2 className="text-sm font-extrabold text-ink m-0 flex items-center gap-1.5">
-                  <ShieldCheck size={16} /> {selectedRow.name}
-                </h2>
-                <div className="text-[11px] text-muted mt-0.5 tabular-nums">
-                  {startDate}{endDate !== startDate ? ` – ${endDate}` : ''} · {selectedRow.score != null ? `Score ${selectedRow.score}%` : 'Not Punched In'} · {selectedRow.distanceKm} km · {selectedRow.totalVisits} visits
+            <div className="shrink-0 px-4 py-3 border-b border-solid border-line flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-500/[0.08] via-surface to-violet-500/[0.06]">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-sm font-extrabold text-ink m-0 flex items-center gap-1.5 truncate">
+                    <ShieldCheck size={16} className="text-indigo-600 shrink-0" />
+                    <span className="truncate">{selectedRow.name}</span>
+                  </h2>
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-solid tabular-nums shrink-0"
+                    style={statusPillStyle(selectedRow.status)}
+                  >
+                    {selectedRow.score != null ? `${selectedRow.score}%` : 'No Punch'}
+                  </span>
+                </div>
+                <div className="text-[11px] text-muted mt-0.5 tabular-nums truncate">
+                  {startDate}{endDate !== startDate ? ` – ${endDate}` : ''} · {selectedRow.distanceKm} km · {selectedRow.totalVisits} visits
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedRow(null)}
-                className="p-1.5 rounded-lg bg-surface border border-solid border-line text-ink cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-surface border border-solid border-line text-ink text-xs font-bold inline-flex items-center gap-1 shadow-sm cursor-pointer shrink-0"
                 aria-label="Close drawer"
               >
                 <X size={15} />
+                <span>Close</span>
               </button>
             </div>
 
-            <div className="p-4 overflow-y-auto flex-1 flex flex-col gap-4">
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-4">
+              {/* Quick 4-Pill Overview Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+                <div className="rounded-xl bg-indigo-500/[0.07] border border-solid border-indigo-500/20 px-2.5 py-2">
+                  <div className="text-[9.5px] font-bold uppercase text-indigo-600 dark:text-indigo-300">Duty</div>
+                  <div className="font-extrabold text-ink mt-0.5">{fmtMins(selectedRow.dutyMins)}</div>
+                </div>
+                <div className="rounded-xl bg-emerald-500/[0.07] border border-solid border-emerald-500/20 px-2.5 py-2">
+                  <div className="text-[9.5px] font-bold uppercase text-emerald-600 dark:text-emerald-300">Travel</div>
+                  <div className="font-extrabold text-ink mt-0.5">{selectedRow.distanceKm} km</div>
+                </div>
+                <div className="rounded-xl bg-violet-500/[0.07] border border-solid border-violet-500/20 px-2.5 py-2">
+                  <div className="text-[9.5px] font-bold uppercase text-violet-600 dark:text-violet-300">Visits</div>
+                  <div className="font-extrabold text-ink mt-0.5">{selectedRow.totalVisits}</div>
+                </div>
+                <div className="rounded-xl bg-orange-500/[0.07] border border-solid border-orange-500/20 px-2.5 py-2">
+                  <div className="text-[9.5px] font-bold uppercase text-orange-600 dark:text-orange-300">GPS/Data</div>
+                  <div className="font-extrabold text-ink mt-0.5">{fmtMins(selectedRow.gpsOffMins)}/{fmtMins(selectedRow.dataOffMins)}</div>
+                </div>
+              </div>
+
               {selectedRow.alertFlags.length > 0 && (
                 <div className="rounded-xl border border-solid p-3 text-xs flex flex-wrap gap-1.5" style={statusPillStyle('WATCH')}>
                   {selectedRow.alertFlags.map((flag) => (
-                    <span key={flag} className="font-bold px-2 py-0.5 rounded-md bg-surface/70">{flag}</span>
+                    <span key={flag} className="font-bold px-2 py-0.5 rounded-md bg-surface/80">{flag}</span>
                   ))}
                 </div>
               )}
@@ -693,7 +921,7 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                     {selectedRow.incidents.map((it, idx) => (
                       <div
                         key={`${it.type}-${idx}`}
-                        className="rounded-lg border border-solid px-3 py-2 text-xs flex items-center justify-between gap-2"
+                        className="rounded-xl border border-solid px-3 py-2 text-xs flex items-center justify-between gap-2"
                         style={
                           it.tone === 'critical'
                             ? statusPillStyle('ALERT')
@@ -702,7 +930,7 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                               : { background: 'var(--spc-raised)', color: 'var(--spc-text)', borderColor: 'var(--spc-line)' }
                         }
                       >
-                        <div>
+                        <div className="min-w-0">
                           <div className="font-bold">{it.label}</div>
                           <div className="text-[11px] opacity-85 tabular-nums">
                             {fmtDateTime(it.startTime)} → {fmtDateTime(it.endTime)}
@@ -761,8 +989,27 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                 <span>Battery Unrestricted: {selectedRow.batteryUnrestricted === true ? 'Yes' : selectedRow.batteryUnrestricted === false ? 'No' : 'Unknown'}</span>
               </div>
             </div>
+
+            <div className="shrink-0 px-4 py-3 border-t border-solid border-line bg-raised flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => copySummaryForWhatsApp(selectedRow)}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl bg-surface text-ink border border-solid border-line text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {copiedId === selectedRow.userId ? <Check size={14} /> : <Copy size={14} />}
+                <span>{copiedId === selectedRow.userId ? 'Copied!' : 'Copy WhatsApp'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedRow(null)}
+                className="min-h-[40px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer border-0"
+              >
+                Close
+              </button>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

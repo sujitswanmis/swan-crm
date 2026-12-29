@@ -344,7 +344,17 @@ export async function getFieldComplianceReport({
         const acc = p.accuracy_meters == null ? 0 : Number(p.accuracy_meters);
         return Number.isFinite(lat) && Number.isFinite(lng) && acc <= 300;
       });
-      const cleanedPings = validPings.length >= 3 ? stripNoisyGpsOutliers(validPings) : validPings;
+      const normalizedForCleaner = validPings.map((p) => ({
+        ...p,
+        lat: Number(p.latitude),
+        lng: Number(p.longitude),
+        time: p.recorded_at,
+        speed: p.speed_kmh != null ? Number(p.speed_kmh) : 0,
+        isOffline: Boolean(p.is_offline_synced)
+      }));
+      const cleanedPings = normalizedForCleaner.length >= 3
+        ? stripNoisyGpsOutliers(normalizedForCleaner)
+        : normalizedForCleaner;
 
       // Travel metrics, speed, moving/stationary, idle before/after movement, stops
       let distanceMeters = 0;
