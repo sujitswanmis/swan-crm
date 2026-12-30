@@ -6,6 +6,7 @@ import { isMasterAdmin } from '../utils/userManagementUtils';
 import { getHodTeam } from '@/utils/reportingHierarchy';
 import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 export default function OrgHierarchyTab({
   users = [],
@@ -169,62 +170,34 @@ export default function OrgHierarchyTab({
     <div className="flex flex-col gap-2.5 w-full">
       {/* 4 Compact Org Health KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <div className="crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5">
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Total Staff</div>
-            <div className="mt-0.5 text-lg font-extrabold text-ink tabular-nums leading-tight">{branchScopedStaff.length}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
-            <Users size={16} />
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Total Staff"
+          value={branchScopedStaff.length}
+          icon={Users}
+          tone="indigo"
+        />
 
-        <div className="crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5">
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">HOD Teams</div>
-            <div className="mt-0.5 text-lg font-extrabold text-violet-700 dark:text-violet-300 tabular-nums leading-tight">{hodHierarchy.length}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-solid border-violet-500/25 flex items-center justify-center shrink-0">
-            <Shield size={16} />
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="HOD Teams"
+          value={hodHierarchy.length}
+          icon={Shield}
+          tone="violet"
+        />
 
-        <div className="crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5">
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Reporting Managers</div>
-            <div className="mt-0.5 text-lg font-extrabold text-sky-700 dark:text-sky-300 tabular-nums leading-tight">{Object.keys(managerHierarchy).length}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25 flex items-center justify-center shrink-0">
-            <Network size={16} />
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Reporting Managers"
+          value={Object.keys(managerHierarchy).length}
+          icon={Network}
+          tone="sky"
+        />
 
-        <div className={`crm-saas-card px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 ${
-          unmappedStaff.length > 0 ? '!border-amber-500/35' : '!border-emerald-500/30'
-        }`}>
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Mapping Health</div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className={`text-lg font-extrabold tabular-nums leading-tight ${
-                unmappedStaff.length > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'
-              }`}>
-                {unmappedStaff.length}
-              </span>
-              <span className={`text-[11px] md:text-[10.5px] font-semibold ${
-                unmappedStaff.length > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'
-              }`}>
-                {unmappedStaff.length > 0 ? 'Unmapped' : 'All Mapped'}
-              </span>
-            </div>
-          </div>
-          <div className={`w-7 h-7 md:w-8 md:h-8 rounded-lg flex items-center justify-center shrink-0 border border-solid ${
-            unmappedStaff.length > 0
-              ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25'
-              : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-          }`}>
-            {unmappedStaff.length > 0 ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Mapping Health"
+          value={unmappedStaff.length}
+          valueSuffix={unmappedStaff.length > 0 ? 'Unmapped' : 'All Mapped'}
+          icon={unmappedStaff.length > 0 ? AlertTriangle : CheckCircle2}
+          tone={unmappedStaff.length > 0 ? 'amber' : 'emerald'}
+        />
       </div>
 
       {/* Single-Row Command Bar: Search + Branch + Dept + Reset (Left) | Expand / Collapse (Right) */}

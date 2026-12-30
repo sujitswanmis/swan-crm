@@ -18,6 +18,8 @@ import { upsertLeadsLocally, deleteLeadLocally } from '@/utils/offlineSync';
 import { notifyRegistrationChanged } from '@/utils/clientRegistrationLifecycle';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
 
 export const EDITABLE_COLUMNS = [
   { key: 'state_name', label: 'State' },
@@ -772,8 +774,8 @@ export default function ClientReport({
   // Assign permission: admin, managers, or users with explicit manager access or can_assign_leads power
   const canAssign = isAdmin || moduleAccess?.can_assign_leads === true || reportAccess?.is_manager === true || leadsAccess?.is_manager === true;
 
-  // Export permission: admin or users with can_export_data power, canImportExport power, or report.export permission
-  const canExport = isAdmin || moduleAccess?.can_export_data === true || canImportExport === true || moduleAccess?.can_import_export === true || reportAccess?.export === true;
+  // Export permission: strict Manage Access -> Additional Powers (can_export_data)
+  const { canExport } = useDataPowers({ moduleAccess, userRole });
 
   // Edit permission:
   const canEdit = isAdmin || reportAccess?.edit !== false;
@@ -1379,26 +1381,32 @@ export default function ClientReport({
   const selectAll = () => setVisibleColumns(reportColumns.map(c => c.key));
   const deselectAll = () => setVisibleColumns([]);
 
+  const buildClientReportExportData = () => {
+    if (leads.length === 0) return null;
+    const activeHeaders = reportColumns.filter(c => visibleColumns.includes(c.key));
+    const headers = activeHeaders.map(h => h.label);
+    const rows = leads.map(lead =>
+      activeHeaders.map(h => {
+        let val = lead[h.key] || '';
+        if (h.key === 'created_at' && val) val = new Date(val).toLocaleString();
+        return val;
+      })
+    );
+    return { headers, rows };
+  };
+
   const handleExportCSV = () => {
     if (!canExport) {
       alert("Permission Denied: You do not have permission to export leads data.");
       return;
     }
-    if (leads.length === 0) return;
+    const data = buildClientReportExportData();
+    if (!data) return;
 
-    // Filter headers based on visibility
-    const activeHeaders = reportColumns.filter(c => visibleColumns.includes(c.key));
-    const headerRow = activeHeaders.map(h => `"${h.label}"`).join(',');
-
-    const rows = leads.map(lead => {
-      return activeHeaders.map(h => {
-        let val = lead[h.key] || '';
-        if (h.key === 'created_at' && val) val = new Date(val).toLocaleString();
-        // Escape quotes and wrap in quotes to handle commas inside text
-        const safeVal = String(val).replace(/"/g, '""');
-        return `"${safeVal}"`;
-      }).join(',');
-    });
+    const headerRow = data.headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(',');
+    const rows = data.rows.map(row =>
+      row.map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')
+    );
 
     const csvContent = [headerRow, ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1409,9 +1417,30 @@ export default function ClientReport({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     try {
       logAuditAction('Export Leads', `Exported ${leads.length} lead(s) to CSV via Report Page`);
+    } catch(e) { console.error('Audit Log failed', e); }
+  };
+
+  const handleExportExcel = async () => {
+    if (!canExport) {
+      alert("Permission Denied: You do not have permission to export leads data.");
+      return;
+    }
+    const data = buildClientReportExportData();
+    if (!data) return;
+
+    await downloadExcelRows({
+      filename: `Client_Report_${new Date().toISOString().split('T')[0]}.xlsx`,
+      sheetName: 'Client Report',
+      headers: data.headers,
+      rows: data.rows
+    });
+
+    try {
+      logAuditAction('Export Leads', `Exported ${leads.length} lead(s) to Excel via Report Page`);
     } catch(e) { console.error('Audit Log failed', e); }
   };
 
@@ -1577,6 +1606,15 @@ export default function ClientReport({
                     </span>
                   )}
                 </button>
+
+                <ExportSplitButton
+                  onExportExcel={handleExportExcel}
+                  onExportCsv={handleExportCSV}
+                  filteredCount={filteredLeads.length}
+                  label="Export"
+                  size="sm"
+                  title="Export filtered report to Excel or CSV"
+                />
               </>
             }
             mobileMoreItems={[
@@ -1601,18 +1639,13 @@ export default function ClientReport({
               },
               ...(canExport ? [{
                 key: 'export_csv',
-                label: 'Download CSV',
+                label: 'Export',
                 icon: Download,
-                onClick: handleExportCSV
+                onClick: handleExportExcel
               }] : [])
             ]}
             viewToggle={<TableViewToggle view={reportView} onChange={setReportView} />}
-            primaryAction={canExport ? {
-              label: 'Download CSV',
-              mobileLabel: 'CSV',
-              icon: Download,
-              onClick: handleExportCSV
-            } : null}
+            primaryAction={null}
             chipsOverflowVisible={true}
             chips={selectedRows.length > 0 && (canAssign || canDelete || canManageData) ? (
               <div className="px-3 py-2 border-0 border-b border-solid border-line flex flex-wrap gap-2 items-center bg-raised">

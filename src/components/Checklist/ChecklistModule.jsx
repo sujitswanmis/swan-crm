@@ -4,6 +4,7 @@ import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/comp
 import tileStyles from '@/components/common/MobileTableView.module.css';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   CheckCircle2, AlertCircle, Clock, Calendar, CheckSquare, Plus,
@@ -2128,17 +2129,16 @@ export default function ChecklistModule({
             /* 1. PERSONAL METRIC CARDS (EMPLOYEE VIEW) */
             <div className="lux-stagger grid grid-cols-2 gap-2 md:gap-3.5 lg:grid-cols-5">
               {/* Card 1: My Compliance Score */}
-              <div className="col-span-2 md:col-span-1 crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2.5 border-blue-500/30 bg-blue-500/5">
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-2">
-                  <span>🏆 My Compliance</span>
-                  <span className="text-[11px] md:text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full whitespace-nowrap">
-                    {analyticsData.myScore >= 90 ? '🌟 Star' : analyticsData.myScore >= 75 ? '👍 Good' : '🚨 Low'}
-                  </span>
-                </div>
-                <div className="text-2xl md:text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
-                  {analyticsData.myScore}%
-                </div>
-                <div className="w-full h-1.5 bg-blue-500/20 rounded-full overflow-hidden">
+              <ExecutiveKpiCard
+                label="My Compliance"
+                value={`${analyticsData.myScore}%`}
+                valueSuffix={analyticsData.myScore >= 90 ? '🌟 Star' : analyticsData.myScore >= 75 ? '👍 Good' : '🚨 Low'}
+                sub={`${analyticsData.myCompleted} completed out of ${analyticsData.myAssigned} assigned`}
+                icon={Award}
+                tone="indigo"
+                className="col-span-2 md:col-span-1"
+              >
+                <div className="w-full h-1.5 bg-indigo-500/20 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       analyticsData.myScore >= 90 ? 'bg-emerald-500' : analyticsData.myScore >= 75 ? 'bg-amber-500' : 'bg-red-500'
@@ -2146,92 +2146,57 @@ export default function ChecklistModule({
                     style={{ width: `${analyticsData.myScore}%` }}
                   />
                 </div>
-                <div className="text-xs md:text-[11px] text-muted tabular-nums">
-                  {analyticsData.myCompleted} completed out of {analyticsData.myAssigned} assigned
-                </div>
-              </div>
+              </ExecutiveKpiCard>
 
               {/* Card 2: Total Assigned */}
-              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2">
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                  <Layers size={14} className="text-blue-500 shrink-0" /> My Assigned Slots
-                </div>
-                <div className="text-xl md:text-3xl font-extrabold text-ink tabular-nums tracking-tight">
-                  {analyticsData.myAssigned}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Scheduled slots for you
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="My Assigned Slots"
+                value={analyticsData.myAssigned}
+                sub="Scheduled slots for you"
+                icon={Layers}
+                tone="blue"
+              />
 
               {/* Card 3: Completed On-Time */}
-              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 border-emerald-500/30 bg-emerald-500/5">
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" /> Completed On-Time
-                </div>
-                <div className="text-xl md:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
-                  {analyticsData.myCompletedOnTime}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Submitted within buffer window
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Completed On-Time"
+                value={analyticsData.myCompletedOnTime}
+                sub="Submitted within buffer window"
+                icon={CheckCircle2}
+                tone="emerald"
+              />
 
               {/* Card 4: Completed Late */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
-                analyticsData.myCompletedLate > 0 ? 'border-amber-500/35 bg-amber-500/5' : ''
-              }`}>
-                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
-                  analyticsData.myCompletedLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
-                }`}>
-                  <Clock size={14} className={analyticsData.myCompletedLate > 0 ? 'text-amber-500 shrink-0' : 'text-muted shrink-0'} /> Completed Late
-                </div>
-                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
-                  analyticsData.myCompletedLate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
-                }`}>
-                  {analyticsData.myCompletedLate}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Submitted past buffer window
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Completed Late"
+                value={analyticsData.myCompletedLate}
+                sub="Submitted past buffer window"
+                icon={Clock}
+                tone={analyticsData.myCompletedLate > 0 ? 'amber' : 'slate'}
+              />
 
               {/* Card 5: Missed / Expired Slots */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
-                analyticsData.myMissedToday > 0 ? 'border-red-500/35 bg-red-500/5' : ''
-              }`}>
-                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
-                  analyticsData.myMissedToday > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
-                }`}>
-                  <AlertTriangle size={14} className={analyticsData.myMissedToday > 0 ? 'text-red-500 shrink-0' : 'text-muted shrink-0'} /> Missed / Expired
-                </div>
-                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
-                  analyticsData.myMissedToday > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'
-                }`}>
-                  {analyticsData.myMissedToday}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Slots expired without submission
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Missed / Expired"
+                value={analyticsData.myMissedToday}
+                sub="Slots expired without submission"
+                icon={AlertTriangle}
+                tone={analyticsData.myMissedToday > 0 ? 'rose' : 'slate'}
+              />
             </div>
           ) : (
             /* 2. COMPANY / TEAM METRIC CARDS (ADMIN & MANAGER VIEW) */
             <div className="lux-stagger grid grid-cols-2 gap-2 md:gap-3.5 lg:grid-cols-3 xl:grid-cols-6">
               {/* Card 1: Company Compliance Score */}
-              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2.5 border-blue-500/30 bg-blue-500/5">
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center justify-between gap-1.5 flex-wrap">
-                  <span>🏢 Compliance</span>
-                  <span className={`text-[11px] md:text-[10px] font-bold text-white px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
-                    analyticsData.companyScore >= 90 ? 'bg-emerald-600' : analyticsData.companyScore >= 75 ? 'bg-amber-600' : 'bg-red-600'
-                  }`}>
-                    {analyticsData.companyScore >= 90 ? '🌟 Healthy' : analyticsData.companyScore >= 75 ? '⚠️ Moderate' : '🚨 Critical'}
-                  </span>
-                </div>
-                <div className="text-xl md:text-3xl font-extrabold text-blue-600 dark:text-blue-400 tabular-nums tracking-tight">
-                  {analyticsData.companyScore}%
-                </div>
-                <div className="w-full h-1.5 bg-blue-500/20 rounded-full overflow-hidden">
+              <ExecutiveKpiCard
+                label="Compliance"
+                value={`${analyticsData.companyScore}%`}
+                valueSuffix={analyticsData.companyScore >= 90 ? '🌟 Healthy' : analyticsData.companyScore >= 75 ? '⚠️ Moderate' : '🚨 Critical'}
+                sub={`${analyticsData.companyCompleted} done / ${analyticsData.totalCompanyAssigned} assigned`}
+                icon={Building}
+                tone={analyticsData.companyScore >= 90 ? 'emerald' : analyticsData.companyScore >= 75 ? 'amber' : 'rose'}
+              >
+                <div className="w-full h-1.5 bg-slate-500/20 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       analyticsData.companyScore >= 90 ? 'bg-emerald-500' : analyticsData.companyScore >= 75 ? 'bg-amber-500' : 'bg-red-500'
@@ -2239,87 +2204,52 @@ export default function ChecklistModule({
                     style={{ width: `${analyticsData.companyScore}%` }}
                   />
                 </div>
-                <div className="text-xs md:text-[11px] text-muted tabular-nums">
-                  {analyticsData.companyCompleted} done / {analyticsData.totalCompanyAssigned} assigned
-                </div>
-              </div>
+              </ExecutiveKpiCard>
 
               {/* Card 2: Total Assigned */}
-              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2">
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                  <Layers size={14} className="text-blue-500 shrink-0" /> Total Assigned
-                </div>
-                <div className="text-xl md:text-3xl font-extrabold text-ink tabular-nums tracking-tight">
-                  {analyticsData.totalCompanyAssigned}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Across all active staff
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Total Assigned"
+                value={analyticsData.totalCompanyAssigned}
+                sub="Across all active staff"
+                icon={Layers}
+                tone="indigo"
+              />
 
               {/* Card 3: Total On-Time Completed */}
-              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 border-emerald-500/30 bg-emerald-500/5">
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 size={14} className="text-emerald-500 shrink-0" /> On-Time
-                </div>
-                <div className="text-xl md:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums tracking-tight">
-                  {analyticsData.totalCompanyOnTime ?? 0}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Inside buffer window
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="On-Time"
+                value={analyticsData.totalCompanyOnTime ?? 0}
+                sub="Inside buffer window"
+                icon={CheckCircle2}
+                tone="emerald"
+              />
 
               {/* Card 4: Total Late Completed */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
-                (analyticsData.totalCompanyLate || 0) > 0 ? 'border-amber-500/35 bg-amber-500/5' : ''
-              }`}>
-                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
-                  (analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted'
-                }`}>
-                  <Clock size={14} className={(analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-500 shrink-0' : 'text-muted shrink-0'} /> Late / Delayed
-                </div>
-                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
-                  (analyticsData.totalCompanyLate || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
-                }`}>
-                  {analyticsData.totalCompanyLate ?? 0}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  After buffer window
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Late / Delayed"
+                value={analyticsData.totalCompanyLate ?? 0}
+                sub="After buffer window"
+                icon={Clock}
+                tone={(analyticsData.totalCompanyLate || 0) > 0 ? 'amber' : 'slate'}
+              />
 
               {/* Card 5: Total Missed */}
-              <div className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2 ${
-                analyticsData.companyMissed > 0 ? 'border-red-500/35 bg-red-500/5' : ''
-              }`}>
-                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
-                  analyticsData.companyMissed > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
-                }`}>
-                  <AlertTriangle size={14} className={analyticsData.companyMissed > 0 ? 'text-red-500 shrink-0' : 'text-muted shrink-0'} /> Total Missed
-                </div>
-                <div className={`text-xl md:text-3xl font-extrabold tabular-nums tracking-tight ${
-                  analyticsData.companyMissed > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'
-                }`}>
-                  {analyticsData.companyMissed}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Expired without filling
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Total Missed"
+                value={analyticsData.companyMissed}
+                sub="Expired without filling"
+                icon={AlertTriangle}
+                tone={analyticsData.companyMissed > 0 ? 'rose' : 'slate'}
+              />
 
               {/* Card 6: Active Participating Employees */}
-              <div className="crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 flex flex-col justify-between gap-1.5 md:gap-2">
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-                  <User size={14} className="text-indigo-500 shrink-0" /> Assigned Staff
-                </div>
-                <div className="text-xl md:text-3xl font-extrabold text-ink tabular-nums tracking-tight">
-                  {analyticsData.activeEmployeesCount}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">
-                  Employees with checklists
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Assigned Staff"
+                value={analyticsData.activeEmployeesCount}
+                sub="Employees with checklists"
+                icon={User}
+                tone="violet"
+              />
             </div>
           )}
 
@@ -2698,189 +2628,89 @@ export default function ChecklistModule({
 
             {/* Row 3: 7 High-Impact KPI Metric Cards (Interactive Clickable Filters) */}
             <div className="lux-stagger grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-2.5 lg:grid-cols-7">
-              {/* Card 1: TOTAL SLOTS */}
-              <div
-                role="button"
-                tabIndex={0}
+              <ExecutiveKpiCard
+                label="Total"
+                value={dashboardMetrics.total}
+                sub="Scheduled slots"
+                icon={Layers}
+                tone="indigo"
+                active={dashboardStatusFilter === 'ALL'}
                 onClick={() => setDashboardStatusFilter('ALL')}
                 title="Click to show all scheduled slots"
-                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
-                  dashboardStatusFilter === 'ALL'
-                    ? 'bg-indigo-500/10 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xs'
-                    : 'bg-raised border-line hover:border-indigo-500/40'
-                }`}
-              >
-                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
-                  dashboardStatusFilter === 'ALL' ? 'text-indigo-600 dark:text-indigo-400' : 'text-muted'
-                }`}>
-                  <span className="inline-flex items-center gap-1"><span>📋</span> Total</span>
-                  {dashboardStatusFilter === 'ALL' && (
-                    <span className="text-[10px] md:text-[9px] bg-indigo-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
-                  )}
-                </div>
-                <div className={`text-lg md:text-xl font-extrabold tabular-nums ${
-                  dashboardStatusFilter === 'ALL' ? 'text-indigo-600 dark:text-indigo-400' : 'text-ink'
-                }`}>
-                  {dashboardMetrics.total}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">Scheduled slots</div>
-              </div>
-
-              {/* Card 2: Open Now (Active On-Time) */}
-              <div
-                role="button"
-                tabIndex={0}
+                compact
+              />
+              <ExecutiveKpiCard
+                label="Open"
+                value={dashboardMetrics.openOnTime}
+                sub="In buffer window"
+                icon={CheckCircle2}
+                tone="emerald"
+                active={dashboardStatusFilter === 'OPEN_NOW'}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'OPEN_NOW' ? 'ALL' : 'OPEN_NOW')}
                 title="Click to filter by open checklists in buffer window"
-                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
-                  dashboardStatusFilter === 'OPEN_NOW'
-                    ? 'bg-emerald-500/15 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
-                    : dashboardMetrics.openOnTime > 0
-                      ? 'bg-emerald-500/8 border-emerald-500/35 hover:border-emerald-500'
-                      : 'bg-raised border-line hover:border-emerald-500/40'
-                }`}
-              >
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1"><span>🟢</span> Open</span>
-                  {dashboardStatusFilter === 'OPEN_NOW' && (
-                    <span className="text-[10px] md:text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
-                  )}
-                </div>
-                <div className="text-lg md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  {dashboardMetrics.openOnTime}
-                </div>
-                <div className="text-xs md:text-[11px] text-emerald-700/80 dark:text-emerald-400/80 font-medium">In buffer window</div>
-              </div>
-
-              {/* Card 3: Late Allowed */}
-              <div
-                role="button"
-                tabIndex={0}
+                compact
+              />
+              <ExecutiveKpiCard
+                label="Late"
+                value={dashboardMetrics.activeDelayed}
+                sub="Fill with delay tag"
+                icon={Clock}
+                tone="amber"
+                active={dashboardStatusFilter === 'LATE_ALLOWED'}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'LATE_ALLOWED' ? 'ALL' : 'LATE_ALLOWED')}
                 title="Click to filter by late allowed checklists"
-                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
-                  dashboardStatusFilter === 'LATE_ALLOWED'
-                    ? 'bg-amber-500/15 border-amber-600 ring-2 ring-amber-500/25 shadow-xs'
-                    : dashboardMetrics.activeDelayed > 0
-                      ? 'bg-amber-500/8 border-amber-500/35 hover:border-amber-500'
-                      : 'bg-raised border-line hover:border-amber-500/40'
-                }`}
-              >
-                <div className={`text-xs md:text-[11px] font-bold uppercase tracking-wide flex items-center justify-between gap-1 ${
-                  dashboardMetrics.activeDelayed > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-muted'
-                }`}>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock size={12} className={dashboardMetrics.activeDelayed > 0 ? 'text-amber-500' : 'text-muted'} /> Late
-                  </span>
-                  {dashboardStatusFilter === 'LATE_ALLOWED' && (
-                    <span className="text-[10px] md:text-[9px] bg-amber-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
-                  )}
-                </div>
-                <div className={`text-lg md:text-xl font-extrabold tabular-nums ${
-                  dashboardMetrics.activeDelayed > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'
-                }`}>
-                  {dashboardMetrics.activeDelayed}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">Fill with delay tag</div>
-              </div>
-
-              {/* Card 4: Completed */}
-              <div
-                role="button"
-                tabIndex={0}
+                compact
+              />
+              <ExecutiveKpiCard
+                label="Done"
+                value={dashboardMetrics.completed}
+                sub={`${dashboardMetrics.completedOnTime} on-time • ${dashboardMetrics.completedLate} late`}
+                icon={Check}
+                tone="teal"
+                active={dashboardStatusFilter === 'COMPLETED'}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
                 title="Click to filter by completed checklists"
-                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
-                  dashboardStatusFilter === 'COMPLETED'
-                    ? 'bg-emerald-500/15 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
-                    : 'bg-emerald-500/6 border-emerald-500/25 hover:border-emerald-500/50'
-                }`}
-              >
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1"><span>✓</span> Done</span>
-                  {dashboardStatusFilter === 'COMPLETED' && (
-                    <span className="text-[10px] md:text-[9px] bg-emerald-700 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
-                  )}
-                </div>
-                <div className="text-lg md:text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  {dashboardMetrics.completed}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted tabular-nums">
-                  {dashboardMetrics.completedOnTime} on-time • {dashboardMetrics.completedLate} late
-                </div>
-              </div>
-
-              {/* Card 5: Upcoming / Locked */}
-              <div
-                role="button"
-                tabIndex={0}
+                compact
+              />
+              <ExecutiveKpiCard
+                label="Upcoming"
+                value={dashboardMetrics.locked}
+                sub="Opens at slot time"
+                icon={Lock}
+                tone="slate"
+                active={dashboardStatusFilter === 'UPCOMING'}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'UPCOMING' ? 'ALL' : 'UPCOMING')}
                 title="Click to filter by upcoming locked checklists"
-                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
-                  dashboardStatusFilter === 'UPCOMING'
-                    ? 'bg-slate-500/15 border-slate-500 ring-2 ring-slate-500/20 shadow-xs'
-                    : 'bg-raised border-line hover:border-slate-400'
-                }`}
-              >
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-muted flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1"><Lock size={11} /> Upcoming</span>
-                  {dashboardStatusFilter === 'UPCOMING' && (
-                    <span className="text-[10px] md:text-[9px] bg-slate-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
-                  )}
-                </div>
-                <div className="text-lg md:text-xl font-extrabold text-ink tabular-nums">
-                  {dashboardMetrics.locked}
-                </div>
-                <div className="text-xs md:text-[11px] text-muted">Opens at slot time</div>
-              </div>
-
-              {/* Card 6: Missed / Expired */}
-              <div
-                role="button"
-                tabIndex={0}
+                compact
+              />
+              <ExecutiveKpiCard
+                label="Missed"
+                value={dashboardMetrics.expired}
+                sub="Window closed"
+                icon={AlertTriangle}
+                tone="rose"
+                active={dashboardStatusFilter === 'EXPIRED'}
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'EXPIRED' ? 'ALL' : 'EXPIRED')}
                 title="Click to filter by missed/expired checklists"
-                className={`rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid ${
-                  dashboardStatusFilter === 'EXPIRED'
-                    ? 'bg-red-500/15 border-red-600 ring-2 ring-red-500/25 shadow-xs'
-                    : dashboardMetrics.expired > 0
-                      ? 'bg-red-500/8 border-red-500/35 hover:border-red-500'
-                      : 'bg-raised border-line hover:border-red-500/40'
-                }`}
-              >
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-red-700 dark:text-red-400 flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1"><span>❌</span> Missed</span>
-                  {dashboardStatusFilter === 'EXPIRED' && (
-                    <span className="text-[10px] md:text-[9px] bg-red-600 text-white px-1.5 py-0.5 rounded font-bold">ON</span>
-                  )}
-                </div>
-                <div className="text-lg md:text-xl font-extrabold text-red-600 dark:text-red-400 tabular-nums">
-                  {dashboardMetrics.expired}
-                </div>
-                <div className="text-xs md:text-[11px] text-red-600/80 dark:text-red-400/80">Window closed</div>
-              </div>
-
-              {/* Card 7: Compliance Rate */}
-              <div
-                role="button"
-                tabIndex={0}
+                compact
+              />
+              <ExecutiveKpiCard
+                label="Score"
+                value={`${dashboardMetrics.complianceRate}%`}
+                icon={Award}
+                tone="violet"
                 onClick={() => setDashboardStatusFilter(dashboardStatusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
                 title="Click to view completed checklists"
-                className="col-span-2 md:col-span-1 rounded-xl p-2.5 md:p-3 flex flex-col gap-0.5 md:gap-1 cursor-pointer select-none transition-all border border-solid border-purple-500/30 bg-purple-500/8 hover:border-purple-500/50"
+                compact
+                className="col-span-2 md:col-span-1"
               >
-                <div className="text-xs md:text-[11px] font-bold uppercase tracking-wide text-purple-700 dark:text-purple-400 flex items-center gap-1">
-                  <Award size={12} /> Score
-                </div>
-                <div className="text-lg md:text-xl font-extrabold text-purple-600 dark:text-purple-400 tabular-nums">
-                  {dashboardMetrics.complianceRate}%
-                </div>
-                <div className="w-full h-1.5 bg-purple-500/20 rounded-full overflow-hidden mt-0.5">
+                <div className="w-full h-1.5 bg-violet-500/20 rounded-full overflow-hidden mt-0.5">
                   <div
-                    className="h-full bg-purple-600 rounded-full transition-all duration-300"
+                    className="h-full bg-violet-600 rounded-full transition-all duration-300"
                     style={{ width: `${dashboardMetrics.complianceRate}%` }}
                   />
                 </div>
-              </div>
+              </ExecutiveKpiCard>
             </div>
           </div>
 

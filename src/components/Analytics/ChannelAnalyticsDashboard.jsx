@@ -3,8 +3,22 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Building2, ChartNoAxesColumnIncreasing, ChevronDown, Clock, Database, IndianRupee, Package, Phone, RefreshCw, Search, ShieldAlert, Truck, User, Users, X } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { getChannelAnalytics } from '@/app/actions/channelAnalytics';
 import { getMemoryChannelAnalytics, readChannelAnalyticsCache, touchChannelAnalyticsCache, writeChannelAnalyticsCache } from '@/utils/channelAnalyticsCache';
+
+async function fetchChannelAnalyticsReport(payload, signal) {
+  const res = await fetch('/api/analytics/report', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'channel', payload }),
+    signal,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json) {
+    return { success: false, error: json?.error || 'The report could not be loaded. Try refreshing.' };
+  }
+  return json;
+}
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
@@ -24,13 +38,13 @@ const REPORTS = {
     chart: 'Daily partner registrations',
     primary: 'Party entries',
     metrics: [
-      ['total', 'Party entries', Building2],
-      ['activePartners', 'Active partners', ChartNoAxesColumnIncreasing],
-      ['onboarding', 'In onboarding', Clock],
-      ['distributors', 'Distributors', Truck],
-      ['dealers', 'Dealers', Package],
-      ['subDealers', 'Sub-dealers', Users],
-      ['inactiveOrHold', 'Hold / Inactive', ShieldAlert],
+      ['total', 'Party entries', Building2, 'count', '#4f46e5'],
+      ['activePartners', 'Active partners', ChartNoAxesColumnIncreasing, 'count', '#059669'],
+      ['onboarding', 'In onboarding', Clock, 'count', '#7c3aed'],
+      ['distributors', 'Distributors', Truck, 'count', '#0284c7'],
+      ['dealers', 'Dealers', Package, 'count', '#d97706'],
+      ['subDealers', 'Sub-dealers', Users, 'count', '#0d9488'],
+      ['inactiveOrHold', 'Hold / Inactive', ShieldAlert, 'count', '#e11d48'],
     ],
     note: 'Totals cover party records created in the selected period. Activation and onboarding reflect their current status.',
   },
@@ -40,11 +54,11 @@ const REPORTS = {
     chart: 'Daily calling activity',
     primary: 'Calls logged',
     metrics: [
-      ['total', 'Calls logged', Phone],
-      ['orders', 'Orders placed', Package],
-      ['conversion', 'Conversion rate', ChartNoAxesColumnIncreasing, 'percent'],
-      ['callbacks', 'Callbacks logged', Clock],
-      ['unreachable', 'Unreachable', ShieldAlert],
+      ['total', 'Calls logged', Phone, 'count', '#4f46e5'],
+      ['orders', 'Orders placed', Package, 'count', '#059669'],
+      ['conversion', 'Conversion rate', ChartNoAxesColumnIncreasing, 'percent', '#7c3aed'],
+      ['callbacks', 'Callbacks logged', Clock, 'count', '#d97706'],
+      ['unreachable', 'Unreachable', ShieldAlert, 'count', '#e11d48'],
     ],
   },
   order_pipeline: {
@@ -53,10 +67,10 @@ const REPORTS = {
     chart: 'Daily order bookings',
     primary: 'Orders booked',
     metrics: [
-      ['orders', 'Orders booked', Package],
-      ['value', 'Booked value', IndianRupee, 'currency'],
-      ['open', 'Open pipeline records', Clock],
-      ['delivered', 'Delivered records', Truck],
+      ['orders', 'Orders booked', Package, 'count', '#4f46e5'],
+      ['value', 'Booked value', IndianRupee, 'currency', '#059669'],
+      ['open', 'Open pipeline records', Clock, 'count', '#d97706'],
+      ['delivered', 'Delivered records', Truck, 'count', '#0d9488'],
     ],
     note: 'Booking totals exclude draft and cancelled orders and split lots. The stage breakdown includes split lots.',
   },
@@ -67,12 +81,12 @@ const REPORTS = {
     primary: 'Complaints logged',
     secondary: 'Now closed',
     metrics: [
-      ['total', 'Total complaints', ChartNoAxesColumnIncreasing],
-      ['open', 'Open complaints', Clock],
-      ['closed', 'Closed complaints', Package],
-      ['rejected', 'Rejected', X],
-      ['breached', 'Active SLA breaches', ShieldAlert],
-      ['avgResolutionHours', 'Avg resolution', Clock, 'hours'],
+      ['total', 'Total complaints', ChartNoAxesColumnIncreasing, 'count', '#4f46e5'],
+      ['open', 'Open complaints', Clock, 'count', '#d97706'],
+      ['closed', 'Closed complaints', Package, 'count', '#059669'],
+      ['rejected', 'Rejected', X, 'count', '#64748b'],
+      ['breached', 'Active SLA breaches', ShieldAlert, 'count', '#e11d48'],
+      ['avgResolutionHours', 'Avg resolution', Clock, 'hours', '#0284c7'],
     ],
   },
 };
@@ -400,12 +414,17 @@ function CallingRecords({ request, filter, onClose }) {
 
   useEffect(() => {
     let active = true;
-    getChannelAnalytics({ ...request, detail: { kind, key: filterKey, page, pageSize } }).then(payload => {
+    const controller = new AbortController();
+    fetchChannelAnalyticsReport({ ...request, detail: { kind, key: filterKey, page, pageSize } }, controller.signal).then(payload => {
       if (active) setResult({ key, payload });
-    }).catch(() => {
-      if (active) setResult({ key, payload: { success: false, error: 'The records could not be loaded.' } });
+    }).catch(err => {
+      if (!active || err?.name === 'AbortError') return;
+      setResult({ key, payload: { success: false, error: 'The records could not be loaded.' } });
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [request, kind, filterKey, page, pageSize, key]);
 
   return (
@@ -485,23 +504,24 @@ function OrderDeskDashboard({ report, data, request, onOpenOperations }) {
   return (
     <>
       <div className={styles.kpis + ' lux-stagger'} aria-label="Calling metrics">
-        {report.metrics.map(([key, label, Icon, format = 'count']) => {
+        {report.metrics.map(([key, label, Icon, format = 'count', accent = '#4f46e5']) => {
           const outcome = outcomeKeys[key];
+          const subText = key === 'unreachable'
+            ? (unreachableRate || 'No calls in period')
+            : outcome ? 'Click to inspect' : 'Orders ÷ calls';
           const contents = <>
-            <span className={styles.metricIcon}><Icon size={16} aria-hidden="true" /></span>
-            <span className={styles.metricBody}>
+            <span className={styles.metricTop}>
               <span className={styles.callMetricLabel}>{label}</span>
-              <span className={styles.metricValueRow}>
-                <strong className={styles.callMetricValue}>{kpis[key] == null ? '—' : valueFormats[format].format(kpis[key])}</strong>
-                {key === 'unreachable' && unreachableRate && <span className={styles.metricShare}>{unreachableRate}</span>}
-              </span>
+              <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
             </span>
+            <strong className={styles.callMetricValue}>{kpis[key] == null ? '—' : valueFormats[format].format(kpis[key])}</strong>
+            <span className={styles.metricSub}>{subText}</span>
           </>;
           return outcome ? (
-            <button key={key} type="button" className={styles.callMetricButton} data-metric={key}
+            <button key={key} type="button" className={styles.callMetricButton} style={{ '--kpi-accent': accent }} data-metric={key}
               aria-pressed={detail?.kind === 'outcome' && detail.filterKey === outcome}
               onClick={event => showRecords('outcome', outcome, label, event.currentTarget)}>{contents}</button>
-          ) : <div key={key} className={styles.metric}>{contents}</div>;
+          ) : <div key={key} className={styles.metric} style={{ '--kpi-accent': accent }}>{contents}</div>;
         })}
       </div>
       {detail && <CallingRecords key={detail.kind + ':' + detail.filterKey} filter={detail} request={request} onClose={closeRecords} />}
@@ -758,10 +778,11 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
     const cachedWatermark = !forceFull
       ? (cachedEntry?.data?.watermark || cachedEntry?.watermark || null)
       : null;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       if (currentRequest) setTimedOutKey(requestKey);
-    }, 15000);
-    getChannelAnalytics({ ...request, ifNoneMatch: cachedWatermark }).then(data => {
+    }, 25000);
+    fetchChannelAnalyticsReport({ ...request, ifNoneMatch: cachedWatermark }, controller.signal).then(data => {
       if (!currentRequest) return;
       window.clearTimeout(timer);
       setTimedOutKey(null);
@@ -787,8 +808,8 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
         });
       }
       setResult({ key: requestKey, context, periodKey, data });
-    }).catch(() => {
-      if (!currentRequest) return;
+    }).catch(err => {
+      if (!currentRequest || err?.name === 'AbortError') return;
       window.clearTimeout(timer);
       setTimedOutKey(null);
       setResult({ key: requestKey, context, periodKey, data: { success: false, error: 'The report could not be loaded. Try refreshing.' } });
@@ -796,6 +817,7 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
     return () => {
       currentRequest = false;
       window.clearTimeout(timer);
+      controller.abort();
     };
   }, [request, requestKey, cacheKey, context, periodKey, cacheReadyForKey]);
 
@@ -876,7 +898,21 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
             <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
           </div>
         ) : (
-          <WorkspaceSkeleton variant="analytics" />
+          <>
+            <dl className={styles.kpis} aria-busy="true">
+              {report.metrics.map(([key, label, Icon, , accent = '#4f46e5']) => (
+                <div className={styles.metric} key={key} style={{ '--kpi-accent': accent }}>
+                  <div className={styles.metricTop}>
+                    <dt>{label}</dt>
+                    <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
+                  </div>
+                  <dd>—</dd>
+                  <span className={styles.metricSub}>Loading…</span>
+                </div>
+              ))}
+            </dl>
+            <WorkspaceSkeleton variant="analytics" />
+          </>
         )
       ) : !current.success ? (
         <div className={styles.status + ' ' + styles.statusRow} role="alert">
@@ -896,13 +932,14 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
           ) : (
             <>
               <dl className={styles.kpis + ' lux-stagger'}>
-                {report.metrics.map(([key, label, Icon, format = 'count']) => (
-                  <div className={styles.metric} key={key}>
-                    <span className={styles.metricIcon}><Icon size={16} aria-hidden="true" /></span>
-                    <div className={styles.metricBody}>
+                {report.metrics.map(([key, label, Icon, format = 'count', accent = '#4f46e5']) => (
+                  <div className={styles.metric} key={key} style={{ '--kpi-accent': accent }}>
+                    <div className={styles.metricTop}>
                       <dt>{label}</dt>
-                      <dd>{current.kpis[key] == null ? '—' : valueFormats[format].format(current.kpis[key])}</dd>
+                      <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
                     </div>
+                    <dd>{current.kpis[key] == null ? '—' : valueFormats[format].format(current.kpis[key])}</dd>
+                    <span className={styles.metricSub}>{displayRange || 'All Time'}</span>
                   </div>
                 ))}
               </dl>

@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import MobileTableView from '@/components/common/MobileTableView';
-import { Landmark, FileSpreadsheet, Download, Building2 } from 'lucide-react';
+import { Landmark, FileSpreadsheet, Download, Building2, ShieldCheck, Activity, Receipt } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { formatINR, getMonthLabel } from '@/lib/payrollCalculations';
 import { getPayrollRunDetails } from '@/app/actions/payroll';
 import { exportBankPayoutExcel, exportStatutoryRegisterExcel } from './PayrollExcelExport';
@@ -110,37 +111,37 @@ export default function BankStatutoryTab({ tenantId, runs = [], settings = {}, o
 
       {/* Statutory Challan Summary Cards */}
       <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
-        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
-          <div className="text-[11px] font-bold text-teal-700 dark:text-teal-300">BANK PAYOUT READY</div>
-          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.bankNet)}</div>
-          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
-            {items.length - summary.holdCount} Payable · {summary.holdCount} On Hold
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="BANK PAYOUT READY"
+          value={formatINR(summary.bankNet)}
+          sub={`${items.length - summary.holdCount} Payable · ${summary.holdCount} On Hold`}
+          icon={Landmark}
+          tone="teal"
+        />
 
-        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
-          <div className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">TOTAL EPF CHALLAN</div>
-          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pfEe + summary.pfEr)}</div>
-          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
-            EE: {formatINR(summary.pfEe)} · ER: {formatINR(summary.pfEr)}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="TOTAL EPF CHALLAN"
+          value={formatINR(summary.pfEe + summary.pfEr)}
+          sub={`EE: ${formatINR(summary.pfEe)} · ER: ${formatINR(summary.pfEr)}`}
+          icon={ShieldCheck}
+          tone="indigo"
+        />
 
-        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
-          <div className="text-[11px] font-bold text-cyan-700 dark:text-cyan-300">TOTAL ESIC CHALLAN</div>
-          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.esiEe + summary.esiEr)}</div>
-          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
-            EE: {formatINR(summary.esiEe)} · ER: {formatINR(summary.esiEr)}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="TOTAL ESIC CHALLAN"
+          value={formatINR(summary.esiEe + summary.esiEr)}
+          sub={`EE: ${formatINR(summary.esiEe)} · ER: ${formatINR(summary.esiEr)}`}
+          icon={Activity}
+          tone="sky"
+        />
 
-        <div className="bg-surface border border-solid border-line rounded-xl p-2.5 md:p-3.5 min-w-0">
-          <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">PT & TDS LIABILITY</div>
-          <div className="text-base md:text-xl leading-tight font-extrabold text-ink mt-1 tabular-nums">{formatINR(summary.pt + summary.tds)}</div>
-          <div className="text-[11px] text-muted mt-0.5 tabular-nums">
-            PT: {formatINR(summary.pt)} · TDS: {formatINR(summary.tds)}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="PT & TDS LIABILITY"
+          value={formatINR(summary.pt + summary.tds)}
+          sub={`PT: ${formatINR(summary.pt)} · TDS: ${formatINR(summary.tds)}`}
+          icon={Receipt}
+          tone="amber"
+        />
       </div>
 
       {/* Department Cost Center Table */}

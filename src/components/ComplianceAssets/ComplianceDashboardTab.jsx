@@ -2,6 +2,7 @@
 
 import { branchLabel } from './ComplianceRecordTiles';
 import styles from './ComplianceAssets.module.css';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 import React, { useMemo } from 'react';
 import {
@@ -176,77 +177,49 @@ export default function ComplianceDashboardTab({
 
       {/* Traffic-Light KPI Grid */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(175px,1fr))] md:gap-2.5 lux-stagger">
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
-          <div className="flex justify-between items-center gap-1.5 mb-1">
-            <span className="text-[10.5px] font-semibold uppercase tracking-wider leading-tight text-[var(--spc-view-muted,#64748b)]">Health Score</span>
-            <span className={`w-6 h-6 shrink-0 rounded-lg inline-flex items-center justify-center ${stats.score >= 85 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
-              <ShieldCheck size={14} />
-            </span>
-          </div>
-          <div className={`text-[19px] md:text-[22px] leading-none font-extrabold tracking-tight tabular-nums ${stats.score >= 85 ? 'text-emerald-600' : 'text-amber-600'}`}>
-            {stats.score === null ? '—' : `${stats.score}%`}
-          </div>
-          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
-            {items.length} tracked docs &amp; contracts
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Health Score"
+          value={stats.score === null ? '—' : `${stats.score}%`}
+          sub={`${items.length} tracked docs & contracts`}
+          icon={ShieldCheck}
+          tone={stats.score >= 85 ? 'emerald' : 'amber'}
+        />
 
-        <div className={`border border-solid rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150 ${stats.expired > 0 ? 'bg-red-50/75 border-red-200' : 'bg-[var(--spc-view-surface,#fff)] border-[var(--spc-view-border,#e2e8f0)]'}`}>
-          <div className="flex justify-between items-center gap-1.5 mb-1">
-            <span className="text-[10.5px] font-bold uppercase tracking-wider leading-tight text-red-700">Expired / Overdue</span>
-            <span className="w-6 h-6 shrink-0 rounded-lg bg-red-100/80 text-red-600 inline-flex items-center justify-center">
-              <AlertTriangle size={14} />
-            </span>
-          </div>
-          <div className="text-[19px] md:text-[22px] leading-none font-extrabold tracking-tight tabular-nums text-red-700">{stats.expired}</div>
-          <div className="text-[11px] text-red-700/80 mt-1">Immediate renewal required</div>
-        </div>
+        <ExecutiveKpiCard
+          label="Expired / Overdue"
+          value={stats.expired}
+          sub="Immediate renewal required"
+          icon={AlertTriangle}
+          tone={stats.expired > 0 ? 'rose' : 'slate'}
+        />
 
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
-          <div className="flex justify-between items-center gap-1.5 mb-1">
-            <span className="text-[10.5px] font-bold uppercase tracking-wider leading-tight text-orange-700">Expiring ≤ 15 / 60d</span>
-            <span className="w-6 h-6 shrink-0 rounded-lg bg-orange-50 text-orange-600 inline-flex items-center justify-center">
-              <Clock size={14} />
-            </span>
-          </div>
-          <div className="text-[19px] md:text-[22px] leading-none font-extrabold tracking-tight tabular-nums text-orange-700">
-            {stats.critical15} <span className="text-sm font-bold text-amber-600">/ {stats.upcoming60}</span>
-          </div>
-          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1">IST auto-alert active</div>
-        </div>
+        <ExecutiveKpiCard
+          label="Expiring ≤ 15 / 60d"
+          value={stats.critical15}
+          valueSuffix={`/ ${stats.upcoming60}`}
+          sub="IST auto-alert active"
+          icon={Clock}
+          tone="orange"
+        />
 
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
-          <div className="flex justify-between items-center gap-1.5 mb-1">
-            <span className="text-[10.5px] font-semibold uppercase tracking-wider leading-tight text-[var(--spc-view-muted,#64748b)]">Asset Valuation</span>
-            <span className="w-6 h-6 shrink-0 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center">
-              <Laptop size={14} />
-            </span>
-          </div>
-          <div className="text-[16px] md:text-[18px] leading-tight font-extrabold tracking-tight tabular-nums break-words text-[var(--spc-view-text,#0f172a)]">{formatINR(stats.totalAssetVal)}</div>
-          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
-            {stats.assignedAssets} Assigned · {stats.availableAssets} Pool · {stats.inRepairAssets} Repair{stats.simPoolOtherAssets > 0 ? ` · ${stats.simPoolOtherAssets} SIM/Hold` : ''}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Asset Valuation"
+          value={formatINR(stats.totalAssetVal)}
+          sub={`${stats.assignedAssets} Assigned · ${stats.availableAssets} Pool · ${stats.inRepairAssets} Repair${stats.simPoolOtherAssets > 0 ? ` · ${stats.simPoolOtherAssets} SIM/Hold` : ''}`}
+          icon={Laptop}
+          tone="blue"
+        />
 
         {availableTabs.includes('monthly_billing') && (
-          <button
-            type="button"
+          <ExecutiveKpiCard
+            label="Monthly Bills Due"
+            value={formatINR(stats.outstandingBillsTotal, 2)}
+            sub={`${stats.unpaidBillsCount} unpaid · ${billingAccounts.length} Account(s)`}
+            icon={Receipt}
+            tone={stats.outstandingBillsTotal > 0 ? 'amber' : 'emerald'}
             onClick={() => onGoTab('monthly_billing')}
-            className={`col-span-2 md:col-span-1 text-left cursor-pointer border border-solid rounded-xl px-3 py-2 md:px-3.5 md:py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150 ${
-              stats.outstandingBillsTotal > 0 ? 'bg-amber-50/70 border-amber-300' : 'bg-[var(--spc-view-surface,#fff)] border-[var(--spc-view-border,#e2e8f0)]'
-            }`}
-          >
-            <div className="flex justify-between items-center gap-1.5 mb-1">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider leading-tight text-amber-800">Monthly Bills Due</span>
-              <span className="w-6 h-6 shrink-0 rounded-lg bg-amber-100/90 text-amber-700 inline-flex items-center justify-center">
-                <Receipt size={14} />
-              </span>
-            </div>
-            <div className={`text-[16px] md:text-[18px] leading-tight font-extrabold tracking-tight tabular-nums break-words ${stats.outstandingBillsTotal > 0 ? 'text-red-700' : 'text-emerald-600'}`}>{formatINR(stats.outstandingBillsTotal, 2)}</div>
-            <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-1 tabular-nums">
-              {stats.unpaidBillsCount} unpaid · {billingAccounts.length} Account(s)
-            </div>
-          </button>
+            className="col-span-2 md:col-span-1"
+          />
         )}
       </div>
 

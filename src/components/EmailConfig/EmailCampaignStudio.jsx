@@ -8,6 +8,7 @@ import {
   ShieldCheck, Mail, Megaphone, Filter, Clock, Calendar, Gauge, Plus, Search, Info, Save, Trash2, ChevronDown, X
 } from 'lucide-react';
 import { crmStyles, useCRMPageSize } from '@/components/common/CRMDesignSystem';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { compileEmailTemplateHtml } from '@/utils/emailTemplateCompiler';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
@@ -662,35 +663,33 @@ export default function EmailCampaignStudio({
       )}
 
       {/* Quick Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.85rem' }}>
-        <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(37, 99, 235, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>📧</div>
-          <div>
-            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Total Email Campaigns</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>{campaignsList.length}</div>
-          </div>
-        </div>
-        <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>✅</div>
-          <div>
-            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Emails Dispatched</div>
-            <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#059669' }}>{campaignsList.reduce((acc, c) => acc + (c.sentCount || 0), 0).toLocaleString()}</div>
-          </div>
-        </div>
-        <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(245, 158, 11, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>🛡️</div>
-          <div>
-            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Daily Anti-Spam Cap</div>
-            <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)' }}>Max 3 emails/day per address</div>
-          </div>
-        </div>
-        <div style={{ padding: '0.9rem 1.15rem', borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(139, 92, 246, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>🔄</div>
-          <div>
-            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Smart Auto-Retry</div>
-            <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-primary)' }}>3 Attempts over 3 Days</div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <ExecutiveKpiCard
+          label="Total Email Campaigns"
+          value={campaignsList.length}
+          icon={Mail}
+          tone="blue"
+        />
+        <ExecutiveKpiCard
+          label="Emails Dispatched"
+          value={campaignsList.reduce((acc, c) => acc + (c.sentCount || 0), 0).toLocaleString()}
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <ExecutiveKpiCard
+          label="Daily Anti-Spam Cap"
+          value="Max 3 emails/day"
+          sub="per address"
+          icon={ShieldCheck}
+          tone="amber"
+        />
+        <ExecutiveKpiCard
+          label="Smart Auto-Retry"
+          value="3 Attempts"
+          sub="over 3 Days"
+          icon={RefreshCw}
+          tone="violet"
+        />
       </div>
 
       {/* Filters & History Table */}

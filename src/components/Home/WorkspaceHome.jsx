@@ -38,6 +38,7 @@ import {
   openNativeAttendanceSettings
 } from '@/utils/geoAttendance';
 import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 function isOfflineNetworkError(err) {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
@@ -1216,57 +1217,55 @@ export default function WorkspaceHome({
             </div>
 
             {/* Live SaaS Telemetry KPIs */}
-            <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5 md:gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
               {[
                 {
                   label: 'Client Workspaces',
                   value: masterStatsLoaded ? `${masterMetrics.activeCount} / ${masterMetrics.totalClients}` : '—',
                   sub: 'Active Tenants',
-                  color: '#d97706',
+                  tone: 'amber',
+                  icon: Building2,
                   onClick: () => onNavigate('saas_master', 'tenants')
                 },
                 {
                   label: 'Active Staff Seats',
                   value: masterStatsLoaded ? `${masterMetrics.totalActiveUsers}` : '—',
                   sub: 'Across All Workspaces',
-                  color: '#2563eb',
+                  tone: 'blue',
+                  icon: Users,
                   onClick: () => onNavigate('saas_master', 'analytics')
                 },
                 {
                   label: 'Pending Requests',
                   value: masterStatsLoaded ? `${masterMetrics.pendingRequestsCount}` : '—',
                   sub: masterMetrics.pendingRequestsCount > 0 ? 'Needs Approval' : 'All Clear',
-                  color: masterMetrics.pendingRequestsCount > 0 ? '#dc2626' : '#16a34a',
+                  tone: masterMetrics.pendingRequestsCount > 0 ? 'rose' : 'emerald',
+                  icon: AlertCircle,
                   onClick: () => onNavigate('saas_master', 'requests')
                 },
                 {
                   label: 'Trials & Renewals',
                   value: masterStatsLoaded ? `${masterMetrics.trialsOrExpiringCount}` : '—',
                   sub: 'Expiry Radar',
-                  color: masterMetrics.trialsOrExpiringCount > 0 ? '#ea580c' : '#0d9488',
+                  tone: masterMetrics.trialsOrExpiringCount > 0 ? 'orange' : 'teal',
+                  icon: Clock,
                   onClick: () => onNavigate('saas_master', 'trials')
                 }
               ].map(kpi => (
-                <button
+                <ExecutiveKpiCard
                   key={kpi.label}
-                  type="button"
+                  label={kpi.label}
+                  value={kpi.value}
+                  sub={
+                    <span className="inline-flex items-center justify-between gap-1 w-full">
+                      <span className="truncate">{kpi.sub}</span>
+                      <ArrowUpRight size={11} className="shrink-0" />
+                    </span>
+                  }
+                  icon={kpi.icon}
+                  tone={kpi.tone}
                   onClick={kpi.onClick}
-                  className="min-w-0 text-left px-3 py-2.5 md:px-3.5 md:py-3 rounded-xl bg-surface border border-solid cursor-pointer flex flex-col gap-1 transition-all duration-150 hover:shadow-md hover:-translate-y-0.5"
-                  style={{ borderColor: `${kpi.color}35` }}
-                >
-                  <div className="flex items-center justify-between gap-1 text-[12px] md:text-[11px] font-semibold text-muted uppercase tracking-wide">
-                    <span className="truncate">{kpi.label}</span>
-                    <ArrowUpRight size={12} className="shrink-0" style={{ color: kpi.color }} />
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2 mt-0.5">
-                    <span className="text-lg md:text-xl font-extrabold tabular-nums tracking-tight" style={{ color: kpi.color }}>
-                      {kpi.value}
-                    </span>
-                    <span className="text-[12px] md:text-[11px] text-muted font-medium">
-                      {kpi.sub}
-                    </span>
-                  </div>
-                </button>
+                />
               ))}
             </div>
 

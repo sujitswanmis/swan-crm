@@ -17,6 +17,7 @@ import { getSubItemPermissions } from '@/utils/permissionUtils';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
 import { createClient } from '@/utils/supabase/client';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 const formatActionTimestamp = (ts) => {
   if (!ts) return '—';
@@ -1908,74 +1909,57 @@ export default function LeadDashboard({
         <div className="lead-overview">
           {/* KPI Cards Row */}
           <div className="lead-metrics lux-stagger">
-        
-        {/* Total Leads */}
-        <div className="crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">{canViewAll ? 'Total System Leads' : 'My Total Leads'}</span>
-            <div className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-              <Users size={18} />
-            </div>
-          </div>
-          <div className="text-[1.45rem] md:text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">{metrics.total}</div>
-          <div className="text-[12px] md:text-xs text-muted mt-1 flex items-center gap-1 tabular-nums">
-            <TrendingUp size={12} className="text-emerald-500 shrink-0" /> {metrics.winRate}% Conversion Rate
-          </div>
-        </div>
+            <ExecutiveKpiCard
+              label={canViewAll ? 'Total System Leads' : 'My Total Leads'}
+              value={metrics.total}
+              tone="blue"
+              icon={Users}
+              sub={
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <TrendingUp size={11} className="text-emerald-500 shrink-0" />
+                  {metrics.winRate}% Conversion Rate
+                </span>
+              }
+            />
 
-        {/* Follow-ups Due Today */}
-        <div className={`crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3 ${metrics.dueToday > 0 ? 'border-amber-500/40' : ''}`}>
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">Due Today</span>
-            <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-              <Clock size={18} />
-            </div>
-          </div>
-          <div className={`text-[1.45rem] md:text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.dueToday > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>{metrics.dueToday}</div>
-          <div className="text-[12px] md:text-xs text-muted mt-1">Requires action today</div>
-        </div>
+            <ExecutiveKpiCard
+              label="Due Today"
+              value={metrics.dueToday}
+              tone="amber"
+              icon={Clock}
+              sub="Requires action today"
+              className={metrics.dueToday > 0 ? 'ring-1 ring-amber-500/40' : ''}
+            />
 
-        {/* Overdue Follow-ups */}
-        <div className={`crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3 ${metrics.overdue > 0 ? 'border-red-500/40' : ''}`}>
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">Overdue Follow-ups</span>
-            <div className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
-              <AlertCircle size={18} />
-            </div>
-          </div>
-          <div className={`text-[1.45rem] md:text-[1.75rem] font-extrabold mt-1.5 tabular-nums ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>{metrics.overdue}</div>
-          <div className={`text-[12px] md:text-xs mt-1 ${metrics.overdue > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>Pending past due date</div>
-        </div>
+            <ExecutiveKpiCard
+              label="Overdue Follow-ups"
+              value={metrics.overdue}
+              tone="rose"
+              icon={AlertCircle}
+              sub={
+                <span className={metrics.overdue > 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : ''}>
+                  Pending past due date
+                </span>
+              }
+              className={metrics.overdue > 0 ? 'ring-1 ring-rose-500/40' : ''}
+            />
 
-        {/* Unassigned Leads / New Leads */}
-        <div className="crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">{canViewAll ? 'Unassigned Leads' : 'New Stage Leads'}</span>
-            <div className="w-7 h-7 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-              <UserCheck size={18} />
-            </div>
-          </div>
-          <div className="text-[1.45rem] md:text-[1.75rem] font-extrabold text-ink mt-1.5 tabular-nums">
-            {canViewAll ? metrics.unassigned : metrics.newLeads}
-          </div>
-          <div className="text-[12px] md:text-xs text-muted mt-1">
-            {canViewAll ? 'Open for allocation' : 'Fresh incoming leads'}
-          </div>
-        </div>
+            <ExecutiveKpiCard
+              label={canViewAll ? 'Unassigned Leads' : 'New Stage Leads'}
+              value={canViewAll ? metrics.unassigned : metrics.newLeads}
+              tone="indigo"
+              icon={UserCheck}
+              sub={canViewAll ? 'Open for allocation' : 'Fresh incoming leads'}
+            />
 
-        {/* Conversions / Won */}
-        <div className="crm-saas-card px-3 py-2.5 md:px-3.5 md:py-3">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-[13px] md:text-xs text-muted font-semibold leading-snug">Converted / Final</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <CheckCircle2 size={18} />
-            </div>
+            <ExecutiveKpiCard
+              label="Converted / Final"
+              value={metrics.conversion}
+              tone="emerald"
+              icon={CheckCircle2}
+              sub={<span className="text-emerald-600 dark:text-emerald-400 font-semibold">Successfully converted</span>}
+            />
           </div>
-          <div className="text-[1.45rem] md:text-[1.75rem] font-extrabold text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">{metrics.conversion}</div>
-          <div className="text-[12px] md:text-xs text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">Successfully converted</div>
-        </div>
-
-      </div>
 
       {/* Stage Breakdown Interactive Grid */}
       <div className="crm-saas-card px-4 py-3.5">
@@ -1992,54 +1976,51 @@ export default function LeadDashboard({
         </div>
 
         <div className="lead-stages">
-          {stageData.map(item => (
-            <div
-              key={item.stage}
-                role={onNavigateStage ? 'button' : undefined}
-                tabIndex={onNavigateStage ? 0 : undefined}
-                onKeyDown={event => {
-                  if (onNavigateStage && (event.key === 'Enter' || event.key === ' ')) {
-                    event.preventDefault();
-                    onNavigateStage(item.stage);
-                  }
-                }}
-              onClick={() => onNavigateStage && onNavigateStage(item.stage)}
-              className="crm-saas-card-interactive bg-raised px-3 py-2.5 rounded-xl border border-l-4 border-solid cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md"
-              style={{
-                borderColor: `${item.color}33`,
-                borderLeftColor: item.color
-              }}
-            >
-              <div className="text-xs text-muted font-semibold uppercase tracking-wide tabular-nums">
-                {item.stage.split(' - ')[0]}
-              </div>
-              <div className="text-sm font-bold text-ink mt-1 [overflow-wrap:anywhere]">
-                {item.shortName}
-              </div>
-              <div className="flex justify-between items-end mt-2.5">
-                <span className="text-2xl font-extrabold tabular-nums" style={{ color: `color-mix(in srgb, ${item.color} 52%, var(--spc-view-text))` }}>{item.count}</span>
-                <span className="text-[0.72rem] font-semibold flex items-center gap-0.5" style={{ color: `color-mix(in srgb, ${item.color} 40%, var(--spc-view-text))` }}>
-                  View <ArrowRight size={12} />
-                </span>
-              </div>
-
-              {/* Sub-stages count breakdown list */}
-              {item.substages && item.substages.length > 0 && (
-                <div className="mt-2.5 pt-2 border-0 border-t border-dashed border-line flex flex-col gap-1">
-                  {item.substages.map(sub => (
-                    <div key={sub.label} className="flex justify-between items-center text-xs">
-                      <span className="text-muted truncate max-w-[78%]" title={sub.label}>
-                        ↳ {sub.label}
-                      </span>
-                      <span className="font-bold bg-surface px-1.5 py-0.5 rounded border border-solid border-line text-[0.72rem] tabular-nums" style={{ color: item.color }}>
-                        {sub.count}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+          {stageData.map(item => {
+            const stageCode = item.stage.split(' - ')[0];
+            const stageToneMap = {
+              '01': 'blue',
+              '02': 'sky',
+              '03': 'violet',
+              '04': 'amber',
+              '05': 'rose',
+              '06': 'emerald',
+              '07': 'indigo',
+              '08': 'teal',
+            };
+            const tone = stageToneMap[stageCode] || 'indigo';
+            return (
+              <ExecutiveKpiCard
+                key={item.stage}
+                compact
+                tone={tone}
+                label={`${stageCode} · ${item.shortName}`}
+                value={item.count}
+                iconNode={<span className="text-[10px] font-black tabular-nums leading-none">{stageCode}</span>}
+                onClick={onNavigateStage ? () => onNavigateStage(item.stage) : undefined}
+                sub={
+                  <span className="inline-flex items-center gap-0.5 font-semibold">
+                    View <ArrowRight size={11} />
+                  </span>
+                }
+              >
+                {item.substages && item.substages.length > 0 && (
+                  <div className="mt-1.5 pt-1.5 border-0 border-t border-dashed border-line flex flex-col gap-1 w-full">
+                    {item.substages.map(sub => (
+                      <div key={sub.label} className="flex justify-between items-center text-[11px] gap-1">
+                        <span className="text-muted truncate" title={sub.label}>
+                          ↳ {sub.label}
+                        </span>
+                        <span className="font-bold bg-surface px-1.5 py-0.5 rounded border border-solid border-line text-[10px] tabular-nums shrink-0" style={{ color: item.color }}>
+                          {sub.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ExecutiveKpiCard>
+            );
+          })}
         </div>
       </div>
 

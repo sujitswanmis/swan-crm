@@ -33,6 +33,8 @@ import {
   uploadComplianceAssetDocument,
 } from '@/app/actions/complianceAssets';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 function formatHolderDashId(name = '', empCode = '') {
   const code = String(empCode || '').trim();
@@ -195,6 +197,10 @@ export default function AssetsRegisterTab({
   syncControls = null,
 }) {
   const registerView = useComplianceView('register');
+  const { canExport: canExportPower, canImport: canImportPower } = useDataPowers({
+    canExportOverride: canExport,
+    canImportOverride: canWrite && Boolean(onOpenImport),
+  });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -263,6 +269,82 @@ export default function AssetsRegisterTab({
       return (Date.parse(b.updated_at || b.created_at || 0) || 0) - (Date.parse(a.updated_at || a.created_at || 0) || 0);
     });
   }, [assets, search, statusFilter, categoryFilter, sortBy, exitAlertByAssetId]);
+
+  const handleExportAssetsExcel = async () => {
+    if (!canExportPower) return;
+    const { exportCompanyAssetsExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportCompanyAssetsExcel({ assets: filtered });
+    onToast(`Exported ${filtered.length} Asset row(s) to Excel.`, 'success');
+  };
+
+  const handleExportAssetsCsv = () => {
+    if (!canExportPower) return;
+    const todayIso = getISTTodayISO();
+    const headers = [
+      { header: 'Asset Tag', key: 'tag' },
+      { header: 'Asset Name', key: 'name' },
+      { header: 'Category', key: 'cat' },
+      { header: 'Brand / Model', key: 'model' },
+      { header: 'Serial / IMEI', key: 'serial' },
+      { header: 'Vehicle Reg No', key: 'reg' },
+      { header: 'Branch', key: 'branch' },
+      { header: 'Location / Desk', key: 'loc' },
+      { header: 'Purchase Date', key: 'pdate' },
+      { header: 'Vendor', key: 'vendor' },
+      { header: 'Invoice No', key: 'inv' },
+      { header: 'Purchase Cost', key: 'cost' },
+      { header: 'Current Value', key: 'val' },
+      { header: 'Warranty Expiry', key: 'war' },
+      { header: 'Insurance Expiry', key: 'ins' },
+      { header: 'Next Service Due', key: 'svc' },
+      { header: 'Condition', key: 'cond' },
+      { header: 'Status', key: 'status' },
+      { header: 'Assigned Emp ID', key: 'empCode' },
+      { header: 'Assigned Employee', key: 'empName' },
+      { header: 'Dept', key: 'dept' },
+      { header: 'Issued Date', key: 'issuedAt' },
+      { header: 'Accessories', key: 'acc' },
+      { header: 'Acknowledged', key: 'ack' },
+      { header: 'Custom Fields', key: 'customFields' },
+      { header: 'Updated By', key: 'updBy' },
+      { header: 'Updated At (IST)', key: 'updAt' },
+      { header: 'Notes', key: 'notes' },
+    ];
+    const rows = (filtered || []).map((a) => ({
+      tag: a.asset_tag || '',
+      name: a.asset_name || '',
+      cat: a.asset_category || '',
+      model: a.brand_model || '',
+      serial: a.serial_or_imei || '',
+      reg: a.registration_no || '',
+      branch: a.branch_name || 'Head Office',
+      loc: a.location_label || '',
+      pdate: a.purchase_date || '',
+      vendor: a.vendor_name || '',
+      inv: a.invoice_number || '',
+      cost: Number(a.purchase_cost || 0),
+      val: Number(a.current_value ?? a.purchase_cost ?? 0),
+      war: a.warranty_expiry || '',
+      ins: a.insurance_expiry || '',
+      svc: a.next_service_due || '',
+      cond: a.condition_grade || 'GOOD',
+      status: a.status || 'AVAILABLE',
+      empCode: a.assigned_emp_code || '',
+      empName: a.assigned_emp_name || '',
+      dept: a.assigned_department || '',
+      issuedAt: a.assigned_at ? formatISTDateTime(a.assigned_at) : '',
+      acc: Array.isArray(a.accessories_json) ? a.accessories_json.join(', ') : '',
+      ack: a.acknowledged_at ? 'Yes' : a.status === 'ASSIGNED' ? 'Pending' : '—',
+      customFields: a.custom_fields_json && typeof a.custom_fields_json === 'object'
+        ? Object.entries(a.custom_fields_json).map(([k, v]) => `${k}: ${v}`).join('; ')
+        : '',
+      updBy: a.updated_by_name || a.created_by_name || '',
+      updAt: formatISTDateTime(a.updated_at || a.created_at),
+      notes: a.notes || '',
+    }));
+    downloadCsvRows({ filename: `Company-Assets-Register-${todayIso}.csv`, headers, rows });
+    onToast(`Exported ${filtered.length} Asset row(s) to CSV.`, 'success');
+  };
 
   const {
     currentPage,
@@ -477,28 +559,21 @@ export default function AssetsRegisterTab({
           <div className="flex items-center gap-1.5 flex-wrap ml-auto">
             {syncControls}
             <div className="hidden md:inline-flex items-center gap-1.5">
-              {canExport && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const { exportCompanyAssetsExcel } = await import('./ComplianceAssetsExcelExport');
-                    await exportCompanyAssetsExcel({ assets: filtered });
-                    onToast(`Exported ${filtered.length} Asset row(s) to Excel.`, 'success');
-                  }}
-                  className={`${UFB_BTN_CLASS} h-8`}
-                >
-                  <Download size={13} /> Export Excel
-                </button>
-              )}
-              {canWrite && onOpenImport && (
-                <button
-                  type="button"
-                  onClick={onOpenImport}
-                  className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <Upload size={13} /> Import Excel
-                </button>
-              )}
+              <ExportSplitButton
+                size="xs"
+                label="Export"
+                allowExport={canExport}
+                filteredCount={filtered.length}
+                totalCount={assets.length}
+                onExportExcel={handleExportAssetsExcel}
+                onExportCsv={handleExportAssetsCsv}
+              />
+              <ImportActionButton
+                size="xs"
+                allowImport={canWrite && Boolean(onOpenImport)}
+                label="Import"
+                onClick={onOpenImport}
+              />
               {canWrite && (
                 <button
                   type="button"
@@ -564,17 +639,13 @@ export default function AssetsRegisterTab({
             </>
           }
           mobileMoreItems={[
-            ...(canExport ? [{
+            ...(canExportPower ? [{
               key: 'export_excel',
               label: 'Export Excel',
               icon: Download,
-              onClick: async () => {
-                const { exportCompanyAssetsExcel } = await import('./ComplianceAssetsExcelExport');
-                await exportCompanyAssetsExcel({ assets: filtered });
-                onToast(`Exported ${filtered.length} Asset row(s) to Excel.`, 'success');
-              }
+              onClick: handleExportAssetsExcel
             }] : []),
-            ...(canWrite && onOpenImport ? [{
+            ...(canImportPower ? [{
               key: 'import_excel',
               label: 'Import Excel',
               icon: Upload,

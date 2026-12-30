@@ -16,6 +16,7 @@ import {
   UserCheck, Award, Layers
 } from 'lucide-react';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 // Column order follows the visible headers, including optional selection and report fields.
 export function PartyTable({ id, scope = '', widths, view, children }) {
@@ -365,130 +366,98 @@ export default function PartyMasterDashboard({
       {/* 2. EXECUTIVE KPI CARDS */}
       {/* ========================================================= */}
       <div className={styles.metrics}>
-        {/* Total Channel Partners */}
-        <div
+        <ExecutiveKpiCard
+          label="Total Partners"
+          value={activePartners.length}
+          tone="blue"
+          icon={Users}
           onClick={() => onSwitchTab('report')}
-          className="crm-saas-card crm-saas-card-interactive border border-solid border-line hover:border-accent px-3 py-2.5 cursor-pointer"
-        >
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-bold text-muted uppercase tracking-wide">TOTAL PARTNERS</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-500/15 text-[var(--spc-view-info)] flex items-center justify-center shrink-0">
-              <Users size={16} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-ink mt-1.5 tabular-nums">
-            {activePartners.length}
-          </div>
-          <div className="text-xs text-muted mt-1 flex items-center justify-between">
-            <span>Verified in Network</span>
-            <span className="text-[var(--spc-view-info)] font-bold inline-flex items-center gap-1">View Report <ArrowRight size={12} /></span>
-          </div>
-        </div>
+          sub={
+            <span className="inline-flex items-center justify-between gap-1 w-full">
+              <span className="truncate">Verified in Network</span>
+              <span className="font-bold inline-flex items-center gap-0.5 shrink-0">View Report <ArrowRight size={11} /></span>
+            </span>
+          }
+        />
 
-        {/* Level 1: Distributors */}
-        <div
+        <ExecutiveKpiCard
+          label="Level 1 Distributors"
+          value={distributors.length}
+          tone="sky"
+          icon={Award}
           onClick={() => onSwitchTab('s02')}
-          className="crm-saas-card crm-saas-card-interactive border border-solid border-sky-400/30 hover:border-sky-400 px-3 py-2.5 cursor-pointer"
-        >
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-bold text-sky-500 uppercase tracking-wide">LEVEL 1 DISTRIBUTORS</span>
-            <div className="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0">
-              <Award size={16} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-sky-500 mt-1.5 tabular-nums">
-            {distributors.length}
-          </div>
-          <div className="text-xs text-muted mt-1 flex items-center justify-between tabular-nums">
-            <span>{Math.round((distributors.length / (activePartners.length || 1)) * 100)}% of network</span>
-            <span className="text-sky-500 font-bold inline-flex items-center gap-1">Stage S02 <ArrowRight size={12} /></span>
-          </div>
-        </div>
+          sub={
+            <span className="inline-flex items-center justify-between gap-1 w-full tabular-nums">
+              <span className="truncate">{Math.round((distributors.length / (activePartners.length || 1)) * 100)}% of network</span>
+              <span className="font-bold inline-flex items-center gap-0.5 shrink-0">Stage S02 <ArrowRight size={11} /></span>
+            </span>
+          }
+        />
 
-        {/* Level 2: Dealers */}
-        <div
+        <ExecutiveKpiCard
+          label="Level 2 Dealers"
+          value={dealers.length}
+          tone="emerald"
+          icon={Building2}
           onClick={() => onSwitchTab('s03')}
-          className="crm-saas-card crm-saas-card-interactive border border-solid border-emerald-500/30 hover:border-emerald-500 px-3 py-2.5 cursor-pointer"
-        >
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-bold text-[var(--spc-view-success)] uppercase tracking-wide">LEVEL 2 DEALERS</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-[var(--spc-view-success)] flex items-center justify-center shrink-0">
-              <Building2 size={16} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-[var(--spc-view-success)] mt-1.5 tabular-nums">
-            {dealers.length}
-          </div>
-          <div className="text-xs text-muted mt-1 flex items-center justify-between tabular-nums">
-            <span>{Math.round((dealers.length / (activePartners.length || 1)) * 100)}% of network</span>
-            <span className="text-[var(--spc-view-success)] font-bold inline-flex items-center gap-1">Stage S03 <ArrowRight size={12} /></span>
-          </div>
-        </div>
+          sub={
+            <span className="inline-flex items-center justify-between gap-1 w-full tabular-nums">
+              <span className="truncate">{Math.round((dealers.length / (activePartners.length || 1)) * 100)}% of network</span>
+              <span className="font-bold inline-flex items-center gap-0.5 shrink-0">Stage S03 <ArrowRight size={11} /></span>
+            </span>
+          }
+        />
 
-        {/* Level 3: Sub-Dealers */}
-        <div
+        <ExecutiveKpiCard
+          label="Level 3 Sub-Dealers"
+          value={subDealers.length}
+          tone="amber"
+          icon={Layers}
           onClick={() => onSwitchTab('s04')}
-          className="crm-saas-card crm-saas-card-interactive border border-solid border-amber-500/30 hover:border-amber-500 px-3 py-2.5 cursor-pointer"
-        >
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-bold text-[var(--spc-view-warning)] uppercase tracking-wide">LEVEL 3 SUB-DEALERS</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-[var(--spc-view-warning)] flex items-center justify-center shrink-0">
-              <Layers size={16} />
-            </div>
-          </div>
-          <div className="text-3xl font-black text-[var(--spc-view-warning)] mt-1.5 tabular-nums">
-            {subDealers.length}
-          </div>
-          <div className="text-xs text-muted mt-1 flex items-center justify-between">
-            <span>Retail distribution arms</span>
-            <span className="text-[var(--spc-view-warning)] font-bold inline-flex items-center gap-1">Stage S04 <ArrowRight size={12} /></span>
-          </div>
-        </div>
+          sub={
+            <span className="inline-flex items-center justify-between gap-1 w-full">
+              <span className="truncate">Retail distribution arms</span>
+              <span className="font-bold inline-flex items-center gap-0.5 shrink-0">Stage S04 <ArrowRight size={11} /></span>
+            </span>
+          }
+        />
 
-        {/* Direct Billing vs Dist Billing */}
-        <div
+        <ExecutiveKpiCard
+          label="Billing Routes"
+          value={
+            <span className="text-[14px] leading-tight font-black tabular-nums">
+              <span className="text-emerald-600 dark:text-emerald-400">{directBillingPartners.length}</span>{' '}
+              <span className="text-[10.5px] text-muted font-semibold">Direct</span> /{' '}
+              <span className="text-sky-600 dark:text-sky-400">{distributorBilledPartners.length}</span>{' '}
+              <span className="text-[10.5px] text-muted font-semibold">Dist</span> /{' '}
+              <span className="text-amber-600 dark:text-amber-400">{dealerBilledPartners.length}</span>{' '}
+              <span className="text-[10.5px] text-muted font-semibold">Dealer</span>
+            </span>
+          }
+          tone="teal"
+          icon={Truck}
           onClick={() => onSwitchTab('s05')}
-          className="crm-saas-card crm-saas-card-interactive border border-solid border-line hover:border-emerald-500 px-3 py-2.5 cursor-pointer"
-        >
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-bold text-muted uppercase tracking-wide">BILLING ROUTES</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-[var(--spc-view-success)] flex items-center justify-center shrink-0">
-              <Truck size={16} />
-            </div>
-          </div>
-          <div className="text-[1.45rem] font-black text-ink mt-1.5 tabular-nums">
-            <span className="text-[var(--spc-view-success)]">{directBillingPartners.length}</span>{' '}
-            <span className="text-[13px] text-muted font-medium">Direct</span> /{' '}
-            <span className="text-[var(--spc-view-info)]">{distributorBilledPartners.length}</span>{' '}
-            <span className="text-[13px] text-muted font-medium">Dist</span> /{' '}
-            <span className="text-[var(--spc-view-warning)]">{dealerBilledPartners.length}</span>{' '}
-            <span className="text-[13px] text-muted font-medium">Dealer</span>
-          </div>
-          <div className="text-xs text-muted mt-1 flex items-center justify-between">
-            <span>Commercial routes</span>
-            <span className="text-[var(--spc-view-success)] font-bold">Stage S05 ➔</span>
-          </div>
-        </div>
+          sub={
+            <span className="inline-flex items-center justify-between gap-1 w-full">
+              <span className="truncate">Commercial routes</span>
+              <span className="font-bold shrink-0">Stage S05 ➔</span>
+            </span>
+          }
+        />
 
-        {/* Security Deposits / Credit Total */}
-        <div
+        <ExecutiveKpiCard
+          label="Total Security Deposits"
+          value={formatCurrency(financialTotals.totalDeposit)}
+          tone="indigo"
+          icon={ShieldCheck}
           onClick={() => onSwitchTab('s05')}
-          className="crm-saas-card crm-saas-card-interactive border border-solid border-line hover:border-indigo-500 px-3 py-2.5 cursor-pointer"
-        >
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-bold text-muted uppercase tracking-wide">TOTAL SECURITY DEPOSITS</span>
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
-              <ShieldCheck size={16} />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-indigo-500 mt-1.5 tabular-nums">
-            {formatCurrency(financialTotals.totalDeposit)}
-          </div>
-          <div className="text-xs text-muted mt-1 flex items-center justify-between tabular-nums">
-            <span>Credit Line: {formatCurrency(financialTotals.totalCredit)}</span>
-            <span className="text-indigo-500 font-bold">Terms ➔</span>
-          </div>
-        </div>
+          sub={
+            <span className="inline-flex items-center justify-between gap-1 w-full tabular-nums">
+              <span className="truncate">Credit Line: {formatCurrency(financialTotals.totalCredit)}</span>
+              <span className="font-bold shrink-0">Terms ➔</span>
+            </span>
+          }
+        />
       </div>
 
       {/* ========================================================= */}

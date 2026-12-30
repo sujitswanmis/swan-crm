@@ -1,6 +1,7 @@
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
@@ -2010,71 +2011,47 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                 </div>
 
                 {/* Top 4 KPI Cards */}
-                <div className="grid grid-cols-2 gap-2 md:gap-3.5 lg:grid-cols-4">
-                  <div className="p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line">
-                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
-                      <span>OpenAI Spend ({billing.rangeLabel || 'MTD'})</span>
-                      <BarChart3 size={14} className="shrink-0" />
-                    </div>
-                    <div className="text-lg md:text-2xl font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
-                      {oai?.status === 'ready' ? USD_FORMAT.format(oai.monthAmount || 0) : '—'}
-                    </div>
-                    <div className="text-xs md:text-[11px] text-muted mt-1">
-                      {oai?.status === 'ready'
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <ExecutiveKpiCard
+                    label={`OpenAI Spend (${billing.rangeLabel || 'MTD'})`}
+                    value={oai?.status === 'ready' ? USD_FORMAT.format(oai.monthAmount || 0) : '—'}
+                    sub={
+                      oai?.status === 'ready'
                         ? `Latest day: ${oai.latestDay ? USD_FORMAT.format(oai.latestDay.amount) : 'No bucket yet'}`
-                        : 'Connect Admin Key to sync'}
-                    </div>
-                  </div>
-
-                  <div className={`p-2.5 md:p-4 rounded-xl border border-solid ${
-                    wallet.isLowBalance
-                      ? 'bg-amber-500/10 border-amber-500/40'
-                      : 'bg-raised border-line'
-                  }`}>
-                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
-                      <span>Est. OpenAI Wallet</span>
-                      <Wallet size={14} className="shrink-0" />
-                    </div>
-                    <div className={`text-lg md:text-2xl font-bold mt-1 md:mt-1.5 tabular-nums ${wallet.isLowBalance ? 'text-amber-700 dark:text-amber-400' : 'text-ink'}`}>
-                      {wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
+                        : 'Connect Admin Key to sync'
+                    }
+                    icon={BarChart3}
+                    tone="indigo"
+                  />
+                  <ExecutiveKpiCard
+                    label="Est. OpenAI Wallet"
+                    value={
+                      wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
                         ? USD_FORMAT.format(wallet.estimatedRemainingUsd)
-                        : 'Not set'}
-                    </div>
-                    <div className="text-xs md:text-[11px] text-muted mt-1 flex items-center justify-between gap-1">
-                      <span>
-                        {wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
-                          ? (wallet.spendSinceWalletUsd !== null ? `Spent ${USD_FORMAT.format(wallet.spendSinceWalletUsd)} since check` : 'Connect Admin Key to deduct')
-                          : 'Click Setup to enter balance'}
-                      </span>
-                      {wallet.isLowBalance && <AlertTriangle size={12} className="text-amber-600 shrink-0" />}
-                    </div>
-                  </div>
-
-                  <div className="p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line">
-                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
-                      <span>CRM Chatbot Tokens</span>
-                      <Zap size={14} className="shrink-0" />
-                    </div>
-                    <div className="text-lg md:text-2xl font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
-                      {chat ? NUM_FORMAT.format(chat.totalTokens) : '0'}
-                    </div>
-                    <div className="text-xs md:text-[11px] text-muted mt-1">
-                      {chat ? `${chat.activeUsers} active users · ${chatPct}% of ${NUM_FORMAT.format(chat.totalLimit)} limit` : 'No chat usage logged'}
-                    </div>
-                  </div>
-
-                  <div className="p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line">
-                    <div className="flex items-center justify-between gap-1 text-xs text-muted">
-                      <span>AI Voice Calls ({billing.rangeLabel || 'MTD'})</span>
-                      <Mic size={14} className="shrink-0" />
-                    </div>
-                    <div className="text-lg md:text-2xl font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
-                      {voice ? NUM_FORMAT.format(voice.calls) : '0'}
-                    </div>
-                    <div className="text-xs md:text-[11px] text-muted mt-1 tabular-nums">
-                      {voice ? `${formatDurationShort(voice.plivoSeconds)} talk · Est. ${USD_FORMAT.format(voice.estimatedCostUsd || 0)}` : 'No voice usage logged'}
-                    </div>
-                  </div>
+                        : 'Not set'
+                    }
+                    sub={
+                      wallet.estimatedRemainingUsd !== null && wallet.estimatedRemainingUsd !== undefined
+                        ? (wallet.spendSinceWalletUsd !== null ? `Spent ${USD_FORMAT.format(wallet.spendSinceWalletUsd)} since check` : 'Connect Admin Key to deduct')
+                        : 'Click Setup to enter balance'
+                    }
+                    icon={wallet.isLowBalance ? AlertTriangle : Wallet}
+                    tone={wallet.isLowBalance ? 'amber' : 'emerald'}
+                  />
+                  <ExecutiveKpiCard
+                    label="CRM Chatbot Tokens"
+                    value={chat ? NUM_FORMAT.format(chat.totalTokens) : '0'}
+                    sub={chat ? `${chat.activeUsers} active users · ${chatPct}% of ${NUM_FORMAT.format(chat.totalLimit)} limit` : 'No chat usage logged'}
+                    icon={Zap}
+                    tone="violet"
+                  />
+                  <ExecutiveKpiCard
+                    label={`AI Voice Calls (${billing.rangeLabel || 'MTD'})`}
+                    value={voice ? NUM_FORMAT.format(voice.calls) : '0'}
+                    sub={voice ? `${formatDurationShort(voice.plivoSeconds)} talk · Est. ${USD_FORMAT.format(voice.estimatedCostUsd || 0)}` : 'No voice usage logged'}
+                    icon={Mic}
+                    tone="sky"
+                  />
                 </div>
 
                 {/* CRM Internal Usage Section (Always visible even without Admin Key) */}
@@ -2127,31 +2104,13 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
                       </span>
                     </div>
                     {voice ? (
-                      <div className="grid grid-cols-2 gap-2 md:gap-2.5 sm:grid-cols-3 text-xs">
-                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
-                          <div className="text-muted">Total Calls</div>
-                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.calls)}</div>
-                        </div>
-                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
-                          <div className="text-muted">LLM Tokens</div>
-                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.llmTokens)}</div>
-                        </div>
-                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
-                          <div className="text-muted">Est. Cost</div>
-                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{USD_FORMAT.format(voice.estimatedCostUsd || 0)}</div>
-                        </div>
-                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
-                          <div className="text-muted">STT Audio</div>
-                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{formatDurationShort(voice.sttSeconds)}</div>
-                        </div>
-                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
-                          <div className="text-muted">TTS Chars</div>
-                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{NUM_FORMAT.format(voice.ttsChars)}</div>
-                        </div>
-                        <div className="p-2 md:p-2.5 rounded-lg bg-raised">
-                          <div className="text-muted">Plivo Talk Time</div>
-                          <div className="text-ink font-bold text-base mt-0.5 tabular-nums">{formatDurationShort(voice.plivoSeconds)}</div>
-                        </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <ExecutiveKpiCard compact label="Total Calls" value={NUM_FORMAT.format(voice.calls)} icon={Mic} tone="indigo" />
+                        <ExecutiveKpiCard compact label="LLM Tokens" value={NUM_FORMAT.format(voice.llmTokens)} icon={Zap} tone="violet" />
+                        <ExecutiveKpiCard compact label="Est. Cost" value={USD_FORMAT.format(voice.estimatedCostUsd || 0)} icon={Wallet} tone="emerald" />
+                        <ExecutiveKpiCard compact label="STT Audio" value={formatDurationShort(voice.sttSeconds)} icon={Volume2} tone="sky" />
+                        <ExecutiveKpiCard compact label="TTS Chars" value={NUM_FORMAT.format(voice.ttsChars)} icon={FileText} tone="blue" />
+                        <ExecutiveKpiCard compact label="Plivo Talk Time" value={formatDurationShort(voice.plivoSeconds)} icon={BarChart3} tone="teal" />
                       </div>
                     ) : (
                       <div className="text-xs text-muted p-3 rounded-lg bg-raised">No AI voice usage recorded in this period.</div>
@@ -2191,36 +2150,34 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
 
                           {report.status === 'ready' ? (
                             <div className="space-y-4">
-                              <div className="grid grid-cols-2 gap-2 md:gap-2.5 sm:grid-cols-4">
-                                <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
-                                  <div className="text-muted text-xs">Latest available day</div>
-                                  <div className="text-ink font-bold text-base md:text-lg mt-1 tabular-nums">
-                                    {report.latestDay ? USD_FORMAT.format(report.latestDay.amount) : 'No report yet'}
-                                  </div>
-                                </div>
-                                <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
-                                  <div className="text-muted text-xs">{billing.rangeLabel || 'Month to date'}</div>
-                                  <div className="text-ink font-bold text-base md:text-lg mt-1 tabular-nums">
-                                    {USD_FORMAT.format(report.monthAmount || 0)}
-                                  </div>
-                                </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                <ExecutiveKpiCard
+                                  label="Latest available day"
+                                  value={report.latestDay ? USD_FORMAT.format(report.latestDay.amount) : 'No report yet'}
+                                  icon={BarChart3}
+                                  tone="sky"
+                                />
+                                <ExecutiveKpiCard
+                                  label={billing.rangeLabel || 'Month to date'}
+                                  value={USD_FORMAT.format(report.monthAmount || 0)}
+                                  icon={Wallet}
+                                  tone="emerald"
+                                />
                                 {usage?.completions && (
                                   <>
-                                    <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
-                                      <div className="text-muted text-xs">API Tokens (In / Out)</div>
-                                      <div className="text-ink font-bold text-xs md:text-sm mt-1 tabular-nums">
-                                        {NUM_FORMAT.format(usage.completions.inputTokens)} / {NUM_FORMAT.format(usage.completions.outputTokens)}
-                                      </div>
-                                      <div className="text-xs md:text-[11px] text-muted mt-0.5 tabular-nums">
-                                        Cached: {NUM_FORMAT.format(usage.completions.cachedTokens)}
-                                      </div>
-                                    </div>
-                                    <div className="p-2.5 md:p-3 bg-raised border border-solid border-line rounded-xl">
-                                      <div className="text-muted text-xs">API Requests</div>
-                                      <div className="text-ink font-bold text-base md:text-lg mt-1 tabular-nums">
-                                        {NUM_FORMAT.format(usage.completions.requests)}
-                                      </div>
-                                    </div>
+                                    <ExecutiveKpiCard
+                                      label="API Tokens (In / Out)"
+                                      value={`${NUM_FORMAT.format(usage.completions.inputTokens)} / ${NUM_FORMAT.format(usage.completions.outputTokens)}`}
+                                      sub={`Cached: ${NUM_FORMAT.format(usage.completions.cachedTokens)}`}
+                                      icon={Zap}
+                                      tone="violet"
+                                    />
+                                    <ExecutiveKpiCard
+                                      label="API Requests"
+                                      value={NUM_FORMAT.format(usage.completions.requests)}
+                                      icon={Sparkles}
+                                      tone="indigo"
+                                    />
                                   </>
                                 )}
                               </div>

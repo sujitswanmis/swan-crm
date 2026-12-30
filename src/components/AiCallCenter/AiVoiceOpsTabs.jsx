@@ -32,10 +32,15 @@ import {
   Check,
   WrapText,
   Pin,
+  Mic,
+  Clock,
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { fitCRMColumnWidths } from '@/components/common/CRMDesignSystem';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 const USD_TO_INR_RATE = 92.7;
 const ACTIVE_CALL_STATUSES = new Set(['dialing', 'ringing', 'in-progress', 'initiated']);
@@ -1112,6 +1117,7 @@ export function LiveCallsTab({ tenantId }) {
 
 // ── Call History & Knowledge Audit Trail ─────────────────────────────────
 export function CallHistoryTab({ tenantId }) {
+  const { canExport } = useDataPowers();
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -1183,7 +1189,7 @@ export function CallHistoryTab({ tenantId }) {
   });
 
   const exportToExcel = async () => {
-    if (filtered.length === 0) return;
+    if (!canExport || filtered.length === 0) return;
     setExporting(true);
     try {
       const ExcelJS = (await import('exceljs')).default;
@@ -1296,6 +1302,65 @@ export function CallHistoryTab({ tenantId }) {
     }
   };
 
+  const exportToCsv = () => {
+    if (!canExport || filtered.length === 0) return;
+    const headers = [
+      { header: 'Call ID', key: 'id' },
+      { header: 'Call UUID (Plivo)', key: 'plivo_call_uuid' },
+      { header: 'Date / Time (IST)', key: 'created_at' },
+      { header: 'Direction', key: 'direction' },
+      { header: 'Caller Number', key: 'caller_number' },
+      { header: 'Receiver Number', key: 'receiver_number' },
+      { header: 'AI Agent', key: 'agent_name' },
+      { header: 'Voice Mode', key: 'voice_mode' },
+      { header: 'Call Status', key: 'call_status' },
+      { header: 'Outcome', key: 'outcome' },
+      { header: 'Escalated', key: 'escalated' },
+      { header: 'Duration (s)', key: 'duration_seconds' },
+      { header: 'LLM Tokens', key: 'llm_tokens' },
+      { header: 'OpenAI AI (INR)', key: 'llm_cost_inr' },
+      { header: 'TTS (INR)', key: 'tts_cost_inr' },
+      { header: 'Plivo Call (INR)', key: 'plivo_cost_inr' },
+      { header: 'Est. Cost (USD)', key: 'estimated_cost_usd' },
+      { header: 'Est. Cost (INR)', key: 'estimated_cost_inr' },
+      { header: 'RAG Turns Audited', key: 'rag_turns' },
+      { header: 'AI Summary', key: 'ai_summary' },
+      { header: 'Recording URL', key: 'recording_url' },
+      { header: 'Full Transcript', key: 'transcript' },
+    ];
+    const rows = filtered.map((c) => {
+      const audits = Array.isArray(c.knowledge_audits) ? c.knowledge_audits : [];
+      const bd = c.cost_breakdown || {};
+      const effectiveTotalUsd = Number(bd.totalUsd > 0 ? bd.totalUsd : (c.estimated_cost_usd || 0));
+      return {
+        id: c.id,
+        plivo_call_uuid: resolveDisplayCallUuid(c),
+        created_at: formatIST(c.created_at),
+        direction: c.call_direction === 'incoming' ? 'Inbound' : 'Outbound',
+        caller_number: c.caller_number || '—',
+        receiver_number: c.receiver_number || '—',
+        agent_name: c.agent_name || '—',
+        voice_mode: c.voice_mode || 'xml_turn',
+        call_status: c.call_status || '—',
+        outcome: c.call_result || c.ai_outcome || '—',
+        escalated: c.transfer_required || c.escalated ? 'Yes' : 'No',
+        duration_seconds: Number(c.duration_seconds) || 0,
+        llm_tokens: Number(c.usage_summary?.llm_tokens || 0),
+        llm_cost_inr: (Number(bd.llmUsd || 0) * USD_TO_INR_RATE).toFixed(2),
+        tts_cost_inr: (Number(bd.ttsUsd || 0) * USD_TO_INR_RATE).toFixed(2),
+        plivo_cost_inr: (Number(bd.plivoUsd || 0) * USD_TO_INR_RATE).toFixed(2),
+        estimated_cost_usd: effectiveTotalUsd.toFixed(5),
+        estimated_cost_inr: (effectiveTotalUsd * USD_TO_INR_RATE).toFixed(2),
+        rag_turns: audits.length,
+        ai_summary: c.ai_summary || '—',
+        recording_url: c.recording_url || '',
+        transcript: c.transcript || '',
+      };
+    });
+    const istDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    downloadCsvRows({ filename: `AI_Call_History_${istDate}.csv`, headers, rows });
+  };
+
   const totalPages = Math.max(1, Math.ceil(filtered.length / Math.max(1, pageSize)));
   const safePage = Math.min(currentPage, totalPages);
   const paginatedCalls = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
@@ -1357,15 +1422,16 @@ export function CallHistoryTab({ tenantId }) {
           }
           actions={
             <>
-              <button
-                type="button"
+              <ExportSplitButton
+                size="sm"
+                label="Export"
+                onExportExcel={exportToExcel}
+                onExportCsv={exportToCsv}
+                filteredCount={filtered.length}
+                totalCount={calls.length}
+                exporting={exporting}
                 disabled={exporting || filtered.length === 0}
-                onClick={exportToExcel}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold border-0 cursor-pointer transition disabled:opacity-50 whitespace-nowrap"
-              >
-                {exporting ? <Loader2 size={13} className="animate-spin" /> : <FileSpreadsheet size={13} />}
-                <span className="tabular-nums">{exporting ? 'Exporting...' : `Export Excel (${filtered.length})`}</span>
-              </button>
+              />
               {hasActiveCalls && (
                 <span className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold animate-pulse whitespace-nowrap">
                   LIVE
@@ -1391,7 +1457,7 @@ export function CallHistoryTab({ tenantId }) {
             </>
           }
           mobileMoreItems={[
-            { key: 'export_excel', label: exporting ? 'Exporting...' : `Export Excel (${filtered.length})`, icon: FileSpreadsheet, disabled: exporting || filtered.length === 0, onClick: exportToExcel },
+            ...(canExport ? [{ key: 'export_excel', label: exporting ? 'Exporting...' : `Export Excel (${filtered.length})`, icon: FileSpreadsheet, disabled: exporting || filtered.length === 0, onClick: exportToExcel }] : []),
             { key: 'refresh', label: 'Refresh', icon: RefreshCw, disabled: loading, onClick: () => { setLoading(true); loadHistory(false); } }
           ]}
           viewToggle={<TableViewToggle view={viewMode} onChange={(view) => { setViewMode(view); setCurrentPage(1); }} />}
@@ -1754,32 +1820,29 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
         </div>
       </div>
 
-      {data && <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3.5 2xl:grid-cols-6">
+      {data && <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-2.5 2xl:grid-cols-6">
         <Stat
           label="Estimated total"
-          value={
-            <div className="leading-tight tabular-nums">
-              <div>{summaryCost.hasCost ? summaryCost.usd : '$0.0000'}</div>
-              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">{summaryCost.hasCost ? summaryCost.inr : '₹0.00'}</div>
-              <div className="text-[11px] font-normal text-view-muted mt-0.5">
-                AI {formatCompactInr(summary.llmCostUsd)} · TTS {formatCompactInr(summary.ttsCostUsd)} · Plivo {formatCompactInr(summary.plivoCostUsd)}
-              </div>
-            </div>
-          }
-        />
+          tone="emerald"
+          icon={Coins}
+          value={summaryCost.hasCost ? summaryCost.usd : '$0.0000'}
+          sub={<span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">{summaryCost.hasCost ? summaryCost.inr : '₹0.00'}</span>}
+        >
+          <div className="text-[10px] font-medium text-view-muted leading-tight tabular-nums">
+            AI {formatCompactInr(summary.llmCostUsd)} · TTS {formatCompactInr(summary.ttsCostUsd)} · Plivo {formatCompactInr(summary.plivoCostUsd)}
+          </div>
+        </Stat>
         <Stat
           label="Voice Calls"
-          value={
-            <div className="leading-tight tabular-nums">
-              <div>{summary.totalCalls}</div>
-              <div className="text-[11px] font-medium text-view-muted mt-0.5">{summary.totalTurns || 0} turns</div>
-            </div>
-          }
+          tone="blue"
+          icon={PhoneCall}
+          value={summary.totalCalls}
+          sub={`${summary.totalTurns || 0} turns`}
         />
-        <Stat label="LLM Tokens" value={(summary.totalTokens || 0).toLocaleString('en-IN')} />
-        <Stat label="STT / Audio Sec" value={`${summary.totalSttSeconds || 0}s`} />
-        <Stat label="TTS Characters" value={(summary.totalTtsChars || 0).toLocaleString('en-IN')} />
-        <Stat label="Plivo Call Sec" value={`${summary.totalPlivoSeconds || 0}s`} />
+        <Stat label="LLM Tokens" tone="violet" icon={Cpu} value={(summary.totalTokens || 0).toLocaleString('en-IN')} />
+        <Stat label="STT / Audio Sec" tone="sky" icon={Mic} value={`${summary.totalSttSeconds || 0}s`} />
+        <Stat label="TTS Characters" tone="amber" icon={Volume2} value={(summary.totalTtsChars || 0).toLocaleString('en-IN')} />
+        <Stat label="Plivo Call Sec" tone="teal" icon={Clock} value={`${summary.totalPlivoSeconds || 0}s`} />
       </div>}
 
       <div className="crm-saas-card min-w-0 max-w-full p-3 md:p-5">
@@ -1936,11 +1999,17 @@ export function UsageCostTab({ tenantId, onNavigateTab }) {
   );
 }
 
-const Stat = ({ label, value }) => (
-  <div className="crm-saas-card min-w-0 break-words p-2.5 md:p-4">
-    <div className="text-[11px] font-semibold uppercase tracking-wide text-view-muted">{label}</div>
-    <div className="text-base md:text-xl font-bold mt-0.5 md:mt-1 text-view-text tabular-nums">{value}</div>
-  </div>
+const Stat = ({ label, value, sub, icon, tone = 'indigo', children }) => (
+  <ExecutiveKpiCard
+    compact
+    label={label}
+    value={value}
+    sub={sub}
+    icon={icon}
+    tone={tone}
+  >
+    {children}
+  </ExecutiveKpiCard>
 );
 
 // ── Settings & Diagnostics Tab ───────────────────────────────────────────

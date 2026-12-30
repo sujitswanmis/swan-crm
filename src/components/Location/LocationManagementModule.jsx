@@ -9,8 +9,10 @@ import { ColumnResizer } from '@/utils/tableColumnResize';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Globe, MapPin, Plus, Search, CheckCircle2, FileSpreadsheet,
-  ArrowRight, Upload, Trash2, Power, RefreshCw, X, AlertCircle
+  ArrowRight, Upload, Trash2, Power, RefreshCw, X, AlertCircle,
+  Layers, Map, Landmark, Building2, Mail
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import Papa from 'papaparse';
 import {
   getLocationExplorer,
@@ -59,6 +61,8 @@ import {
   importBulkLocationsCentral
 } from '@/app/actions/centralLocationMaster';
 import { filterVisibleSubTabs, getSubItemPermissions, checkIsMasterAdmin } from '@/utils/permissionUtils';
+import { ExportSplitButton, ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 const DEFAULT_COUNTRY_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -380,6 +384,11 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
   // Global master tables (States, Districts, Tehsils, Blocks, Cities, PIN/PO, Aliases, Bulk Import, Approvals)
   // are Master Admin only so one tenant cannot corrupt shared geography for other tenants.
   const canManageGlobal = isMasterAdmin;
+  const { canExport, canImport } = useDataPowers({
+    moduleAccess,
+    userRole,
+    canImportOverride: Boolean(canManageGlobal)
+  });
   const canAdd = perms.add === true;
   const canEdit = perms.edit === true;
   const canDelete = perms.delete === true;
@@ -1114,6 +1123,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
   const getTodayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
   const openImportModal = () => {
+    if (!canImport) return;
     setImportFile(null);
     setParsedImportRows([]);
     setImportPreview(null);
@@ -1125,6 +1135,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
   // Real ExcelJS Export (SPC Workspace filename)
   const handleExportData = async () => {
+    if (!canExport) return;
     setLoading(true);
     try {
       const rows = await exportAllLocationsCentral();
@@ -1156,7 +1167,34 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
     setLoading(false);
   };
 
+  // RFC-4180 UTF-8 CSV Export matching Excel export columns & rows
+  const handleExportCsv = async () => {
+    if (!canExport) return;
+    setLoading(true);
+    try {
+      const rows = await exportAllLocationsCentral();
+      if (!rows || rows.length === 0) {
+        showNotice('error', 'No location data available to export.');
+        setLoading(false);
+        return;
+      }
+
+      const headers = Object.keys(rows[0]);
+      const fileName = `SPC_Workspace_Location_Master_${getTodayIST()}.csv`;
+      downloadCsvRows({
+        filename: fileName,
+        headers,
+        rows: rows.map(r => headers.map(h => r[h] ?? ''))
+      });
+      showNotice('success', `Exported ${rows.length} rows to ${fileName}.`);
+    } catch (err) {
+      showNotice('error', 'Export failed: ' + err.message);
+    }
+    setLoading(false);
+  };
+
   const handleDownloadTemplate = async () => {
+    if (!canImport) return;
     try {
       const headers = [
         'State Name',
@@ -1277,6 +1315,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
 
   const handleImportSubmit = async (e) => {
     if (e?.preventDefault) e.preventDefault();
+    if (!canImport) return;
     if (parsedImportRows.length === 0) {
       setImportModalError('Upload and preview a valid file before confirming upload.');
       return;
@@ -1393,22 +1432,18 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
           </p>
         </div>
         <div className="location-master__actions">
-          <button
-            type="button"
-            onClick={handleExportData}
-            className="px-3 py-[0.52rem] bg-canvas border border-solid border-line text-ink rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 text-[0.83rem]"
-          >
-            <FileSpreadsheet size={15} className="text-[var(--spc-view-info,#2563eb)]" /> Export Excel
-          </button>
-          {canManageGlobal && (
-            <button
-              type="button"
-              onClick={openImportModal}
-              className="px-3 py-[0.52rem] bg-surface border border-solid border-line text-ink rounded-lg font-semibold cursor-pointer flex items-center gap-1.5 text-[0.83rem]"
-            >
-              <Upload size={15} className="text-[var(--spc-view-info,#2563eb)]" /> Import
-            </button>
-          )}
+          <ExportSplitButton
+            onExportExcel={handleExportData}
+            onExportCsv={handleExportCsv}
+            exporting={loading}
+            label="Export"
+            size="sm"
+          />
+          <ImportActionButton
+            onClick={openImportModal}
+            label="Import"
+            size="sm"
+          />
           {canManageGlobal ? (
             <button
               type="button"
@@ -1486,38 +1521,62 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       {activeTab === 'explorer' && (
         <div className="location-master__explorer">
           <div className="location-master__metrics max-md:grid-cols-2! max-md:gap-2!">
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Zones</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-violet,#7c3aed)] mt-1 tabular-nums">{explorerData?.summary?.totalZones ?? 0}</div>
-            </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">States / UTs</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-info,#2563eb)] mt-1 tabular-nums">{explorerData?.summary?.totalStates ?? statesList.length}</div>
-            </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Districts</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-success,#10b981)] mt-1 tabular-nums">{explorerData?.summary?.totalDistricts ?? 0}</div>
-            </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Tehsils</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-warning,#f59e0b)] mt-1 tabular-nums">{explorerData?.summary?.totalSubdistricts ?? 0}</div>
-            </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Blocks</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-violet,#8b5cf6)] mt-1 tabular-nums">{explorerData?.summary?.totalBlocks ?? 0}</div>
-            </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Cities / Villages</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-cyan-600 mt-1 tabular-nums">{explorerData?.summary?.totalSettlements ?? 0}</div>
-            </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Post Offices</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-indigo-500 mt-1 tabular-nums">{explorerData?.summary?.totalPostOffices ?? 0}</div>
-            </div>
-            <div className="crm-saas-card bg-surface border border-solid border-line p-2.5 md:p-4 rounded-[10px]">
-              <div className="text-xs md:text-[0.78rem] text-muted font-semibold">Pending Requests</div>
-              <div className="text-lg md:text-[1.4rem] font-bold text-[var(--spc-view-danger,#ef4444)] mt-1 tabular-nums">{explorerData?.summary?.pendingRequests ?? 0}</div>
-            </div>
+            <ExecutiveKpiCard
+              compact
+              label="Zones"
+              value={explorerData?.summary?.totalZones ?? 0}
+              tone="violet"
+              icon={Globe}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="States / UTs"
+              value={explorerData?.summary?.totalStates ?? statesList.length}
+              tone="blue"
+              icon={Map}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Districts"
+              value={explorerData?.summary?.totalDistricts ?? 0}
+              tone="emerald"
+              icon={MapPin}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Tehsils"
+              value={explorerData?.summary?.totalSubdistricts ?? 0}
+              tone="amber"
+              icon={Layers}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Blocks"
+              value={explorerData?.summary?.totalBlocks ?? 0}
+              tone="teal"
+              icon={Landmark}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Cities / Villages"
+              value={explorerData?.summary?.totalSettlements ?? 0}
+              tone="sky"
+              icon={Building2}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Post Offices"
+              value={explorerData?.summary?.totalPostOffices ?? 0}
+              tone="indigo"
+              icon={Mail}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Pending Requests"
+              value={explorerData?.summary?.pendingRequests ?? 0}
+              tone="rose"
+              icon={AlertCircle}
+            />
           </div>
 
           <div className="location-master__panes">
@@ -2222,7 +2281,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
       )}
 
       {/* MODAL: ALL-IN-ONE IMPORT (Template → Upload → Preview → Confirm Upload) */}
-      {showImportModal && (
+      {canImport && showImportModal && (
         <div className="fixed inset-0 bg-[rgba(15,23,42,0.6)] backdrop-blur-[4px] flex items-center justify-center z-[1000] p-4">
           <div className="crm-saas-modal bg-surface border border-solid border-line rounded-2xl p-6 w-full max-w-[920px] text-ink max-h-[92vh] overflow-y-auto">
             <div className="flex justify-between items-center gap-2 mb-4 pb-3 border-0 border-b border-solid border-line">
@@ -2251,13 +2310,10 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                 <div className="text-[0.88rem] font-bold text-ink">1. Download Excel Template</div>
                 <div className="text-[0.78rem] text-muted">Use the standard .xlsx template with State, District, Tehsil, Block, Settlement & PIN columns.</div>
               </div>
-              <button
-                type="button"
+              <TemplateDownloadButton
                 onClick={handleDownloadTemplate}
-                className="px-3.5 py-2 bg-surface border border-solid border-line rounded-lg text-ink font-semibold cursor-pointer text-[0.82rem] flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <FileSpreadsheet size={15} className="text-[var(--spc-view-success,#16a34a)]" /> Download Template (.xlsx)
-              </button>
+                label="Download Template (.xlsx)"
+              />
             </div>
 
             {/* Step 2: Upload */}

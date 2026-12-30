@@ -4,6 +4,7 @@ import SubscriptionEntry from '@/components/SaaS/SubscriptionEntry';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import React, { useState, useMemo } from 'react';
 import { 
   Search, Plus, Download, Upload, Filter, User, Shield, Key, Pencil, 
@@ -23,6 +24,7 @@ import ColumnSelectorModal from '@/components/TableControls/ColumnSelectorModal'
 import MultiColumnFilterModal from '@/components/TableControls/MultiColumnFilterModal';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import orgStructureConfig from '@/config/org_structure_config.json';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
 
 function formatISTDateTime(isoString) {
   if (!isoString) return '—';
@@ -149,10 +151,12 @@ export default function UserManageTab({
   onMoveToTrash = () => {},
   onRestoreFromTrash = () => {},
   onHardDelete = () => {},
-  onOpenBulkImport = () => {},
-  onExportCSV = () => {},
+  onOpenBulkImport = undefined,
+  onExportExcel = undefined,
+  onExportCSV = undefined,
   hasChatbot = false
 }) {
+  const { canExport, canImport } = useDataPowers();
   const [selectedStatusTab, setSelectedStatusTab] = useState('All');
   const [approvalQuickFilter, setApprovalQuickFilter] = useState('all');
   const [selectedBranch, setSelectedBranch] = useState('All');
@@ -1207,112 +1211,64 @@ export default function UserManageTab({
     <div className="flex flex-col gap-2.5 w-full">
       {/* Compact 4 Clickable Workforce KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Total Workforce"
+          value={kpiSummary.total}
+          valueSuffix="Members"
+          icon={Users}
+          tone="indigo"
+          active={selectedStatusTab === 'All' && approvalQuickFilter === 'all'}
           onClick={() => {
             setSelectedStatusTab('All');
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
-            selectedStatusTab === 'All' && approvalQuickFilter === 'all'
-              ? '!border-accent bg-accent/5'
-              : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Total Workforce</div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-ink tabular-nums leading-tight">{kpiSummary.total}</span>
-              <span className="hidden md:inline text-[10.5px] font-semibold text-muted">Members</span>
-            </div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-accent/12 text-accent ring-1 ring-accent/20 flex items-center justify-center shrink-0">
-            <Users size={16} />
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Active Staff"
+          value={kpiSummary.active}
+          valueSuffix={`${activeRate}%`}
+          icon={UserCheck}
+          tone="emerald"
+          active={selectedStatusTab === 'Active'}
           onClick={() => {
             setSelectedStatusTab(selectedStatusTab === 'Active' ? 'All' : 'Active');
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
-            selectedStatusTab === 'Active'
-              ? '!border-accent bg-accent/5'
-              : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Active Staff</div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-tight">{kpiSummary.active}</span>
-              <span className="rounded-full bg-emerald-500/12 border border-solid border-emerald-500/25 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                {activeRate}%
-              </span>
-            </div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
-            <UserCheck size={16} />
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Pending Approval"
+          value={kpiSummary.pendingApproval}
+          sub={kpiSummary.pendingApproval > 0 ? 'Needs Review' : 'All Cleared'}
+          icon={Clock}
+          tone="amber"
+          active={approvalQuickFilter === 'pending'}
           onClick={() => {
             setApprovalQuickFilter(prev => prev === 'pending' ? 'all' : 'pending');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
-            approvalQuickFilter === 'pending'
-              ? '!border-accent bg-accent/5'
-              : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Pending Approval</div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-amber-700 dark:text-amber-300 tabular-nums leading-tight">{kpiSummary.pendingApproval}</span>
-              <span className="hidden md:inline text-[10.5px] font-semibold text-muted truncate">
-                {kpiSummary.pendingApproval > 0 ? 'Needs Review' : 'All Cleared'}
-              </span>
-            </div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
-            <Clock size={16} />
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Inactive / Hold / Other"
+          value={kpiSummary.nonActive}
+          sub="Archived & Hold"
+          icon={UserMinus}
+          tone="rose"
+          active={selectedStatusTab === 'InActive'}
           onClick={() => {
             setSelectedStatusTab(selectedStatusTab === 'InActive' ? 'All' : 'InActive');
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2.5 text-left cursor-pointer ${
-            selectedStatusTab === 'InActive'
-              ? '!border-accent bg-accent/5'
-              : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider truncate">Inactive / Hold / Other</div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-red-700 dark:text-red-300 tabular-nums leading-tight">{kpiSummary.nonActive}</span>
-              <span className="hidden md:inline text-[10.5px] font-semibold text-muted truncate">Archived &amp; Hold</span>
-            </div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
-            <UserMinus size={16} />
-          </div>
-        </button>
+        />
       </div>
 
       {/* Unified Compact 2-Tier Command Deck (Responsive Single-Line Controls) */}
@@ -1440,27 +1396,21 @@ export default function UserManageTab({
                 <Columns3 size={15} />
               </button>
 
-              {/* 3. Import CSV */}
-              <button
-                type="button"
-                data-flat="true"
+              {/* 3. Import */}
+              <ImportActionButton
                 onClick={onOpenBulkImport}
-                className={UFB_BTN_CLASS}
-              >
-                <Upload size={13} />
-                <span>Import</span>
-              </button>
+                label="Import"
+                size="sm"
+              />
 
-              {/* 4. Export CSV */}
-              <button
-                type="button"
-                data-flat="true"
-                onClick={onExportCSV}
-                className={UFB_BTN_CLASS}
-              >
-                <Download size={13} />
-                <span>Export</span>
-              </button>
+              {/* 4. Export */}
+              <ExportSplitButton
+                onExportExcel={onExportExcel}
+                onExportCsv={onExportCSV}
+                filteredCount={filteredUsers.length}
+                label="Export"
+                size="sm"
+              />
 
               <SubscriptionEntry role={billingRole} access={billingAccess} section="users">Manage licences</SubscriptionEntry>
             </>
@@ -1479,8 +1429,8 @@ export default function UserManageTab({
               icon: Columns3,
               onClick: () => { setShowColumnModal(true); setShowFilterModal(false); },
             },
-            { key: 'import_csv', label: 'Import CSV', icon: Upload, onClick: onOpenBulkImport },
-            { key: 'export_csv', label: 'Export CSV', icon: Download, onClick: onExportCSV },
+            ...(canImport && onOpenBulkImport ? [{ key: 'import_csv', label: 'Import', icon: Upload, onClick: onOpenBulkImport }] : []),
+            ...(canExport && (onExportExcel || onExportCSV) ? [{ key: 'export_csv', label: 'Export', icon: Download, onClick: onExportExcel || onExportCSV }] : []),
           ]}
           primaryAction={{
             label: 'Add User',

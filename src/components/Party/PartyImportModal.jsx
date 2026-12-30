@@ -14,6 +14,7 @@ import { ALL_INDIAN_STATES, INDIAN_STATE_DISTRICTS } from '@/config/indianStateD
 import { PRODUCT_GROUPS } from '@/config/productCatalog';
 import { PartyTable } from './PartyMasterDashboard';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 
 export default function PartyImportModal({
   isOpen,
@@ -44,9 +45,11 @@ export default function PartyImportModal({
   const [currentPage, setCurrentPage] = useState(1);
 
   const fileInputRef = useRef(null);
+  const { canImport } = useDataPowers();
 
   // Generate and download Excel (.xlsx) template with real dropdowns from Location Master
   const handleDownloadTemplate = async () => {
+    if (!canImport) return;
     try {
       const ExcelJS = (await import('exceljs')).default;
       const { saveAs } = await import('file-saver');
@@ -736,6 +739,7 @@ export default function PartyImportModal({
 
   // Start processing import via fast chunked server action batches (Real-time live progress)
   const handleStartImport = async () => {
+    if (!canImport) return;
     const validToImport = parsedRows.filter(r => r._isValid);
     if (validToImport.length === 0) {
       alert('No valid records to import. Please check validation issues.');
@@ -861,6 +865,7 @@ export default function PartyImportModal({
 
   // Download rejected / invalid rows with exact issue reasons as CSV
   const handleDownloadIssuesReport = async () => {
+    if (!canImport) return;
     try {
       const invalidRows = parsedRows.filter(r => !r._isValid);
       if (invalidRows.length === 0) return;
@@ -939,7 +944,7 @@ export default function PartyImportModal({
     return filteredRows.slice(start, start + pageSize);
   }, [filteredRows, safeCurrentPage, pageSize]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !canImport) return null;
 
   return (
     <div className={`${styles.dialog} crm-saas-modal-backdrop fixed inset-0 z-[1000] flex items-center justify-center p-2`}>
@@ -1109,17 +1114,10 @@ export default function PartyImportModal({
                   </div>
                 </div>
 
-                <button
-                  type="button"
+                <TemplateDownloadButton
                   onClick={handleDownloadTemplate}
-                  className={`px-3.5 py-2 rounded-lg border border-solid font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
-                    importMode === 'FULL'
-                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-                      : 'bg-sky-500/15 border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/25'
-                  }`}
-                >
-                  <Download size={14} /> {importMode === 'FULL' ? 'Download Full S01–S08 Template (.xlsx)' : 'Download Only S01 Template (.xlsx)'}
-                </button>
+                  label={importMode === 'FULL' ? 'Download Full S01–S08 Template (.xlsx)' : 'Download Only S01 Template (.xlsx)'}
+                />
               </div>
 
               {/* 3. File Upload Area */}

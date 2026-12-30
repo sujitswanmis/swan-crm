@@ -6,8 +6,10 @@ import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/component
 
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
   CheckCircle2,
+  Clock,
   CreditCard,
   Download,
   Edit3,
@@ -19,6 +21,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import {
   daysUntilIST,
   formatEmployeeDisplay,
@@ -36,6 +39,8 @@ import {
   uploadComplianceAssetDocument,
 } from '@/app/actions/complianceAssets';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 import EmployeeSearchPicker from './EmployeeSearchPicker';
@@ -121,6 +126,10 @@ export default function MonthlyBillingTab({
   syncControls = null,
 }) {
   const billsView = useComplianceView('bills');
+  const { canExport: canExportPower, canImport: canImportPower } = useDataPowers({
+    canExportOverride: canExport,
+    canImportOverride: canWrite && Boolean(onOpenImport),
+  });
   const [search, setSearch] = useState('');
   const [accountFilter, setAccountFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -195,6 +204,64 @@ export default function MonthlyBillingTab({
       );
     });
   }, [enrichedInvoices, search, accountFilter, statusFilter, startDate, endDate]);
+
+  const handleExportBillingExcel = async () => {
+    if (!canExportPower || filteredInvoices.length === 0) return;
+    const { exportMonthlyBillingExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportMonthlyBillingExcel({ billingAccounts, monthlyInvoices: filteredInvoices });
+    onToast(`Exported ${filteredInvoices.length} Monthly Bill row(s) to Excel.`, 'success');
+  };
+
+  const handleExportBillingCsv = () => {
+    if (!canExportPower || filteredInvoices.length === 0) return;
+    const headers = [
+      { header: 'Invoice ID', key: 'invoice_id' },
+      { header: 'Billable ID', key: 'billable_id' },
+      { header: 'Provider', key: 'provider_name' },
+      { header: 'Account Name', key: 'account_name' },
+      { header: 'Status', key: 'status' },
+      { header: 'Start Date', key: 'cycle_start_date' },
+      { header: 'End Date', key: 'cycle_end_date' },
+      { header: 'Due Date', key: 'due_date' },
+      { header: 'Amount (INR)', key: 'bill_amount' },
+      { header: 'Paid (INR)', key: 'paid_amount' },
+      { header: 'Outstanding (INR)', key: 'outstanding_amount' },
+      { header: 'Payment Date', key: 'payment_date' },
+      { header: 'Payment Mode', key: 'payment_mode' },
+      { header: 'UTR / Ref', key: 'payment_ref' },
+      { header: 'Payment history (date / amount / mode / reference)', key: 'payment_history' },
+      { header: 'Active SIMs', key: 'active_sim_count' },
+      { header: 'Updated By', key: 'updated_by_name' },
+      { header: 'Updated At (IST)', key: 'updated_at_ist' },
+    ];
+    const rows = (filteredInvoices || []).map((iv) => {
+      const acc = accountById.get(iv.account_id);
+      return {
+        invoice_id: iv.invoice_id || '',
+        billable_id: iv.billable_id || acc?.billable_id || '',
+        provider_name: acc?.provider_name || iv.provider_name || '',
+        account_name: acc?.account_name || iv.account_name || '',
+        status: iv.effectiveStatus || iv.status || 'OUTSTANDING',
+        cycle_start_date: iv.cycle_start_date || '',
+        cycle_end_date: iv.cycle_end_date || '',
+        due_date: iv.due_date || '',
+        bill_amount: Number(iv.bill_amount || 0),
+        paid_amount: Number(iv.paid_amount || 0),
+        outstanding_amount: Number(iv.outstanding_amount || 0),
+        payment_date: iv.payment_date || '',
+        payment_mode: iv.payment_mode || '',
+        payment_ref: iv.payment_ref || '',
+        payment_history: (iv.payment_history || []).map((p) =>
+          [p.date, Number(p.amount).toFixed(2), p.mode, p.ref].filter(Boolean).join(' / ')
+        ).join(' | '),
+        active_sim_count: iv.active_sim_count ?? '',
+        updated_by_name: iv.updated_by_name || iv.created_by_name || '',
+        updated_at_ist: formatISTDateTime(iv.updated_at || iv.created_at),
+      };
+    });
+    downloadCsvRows({ filename: `Monthly-Telecom-Bills-${todayIso}.csv`, headers, rows });
+    onToast(`Exported ${filteredInvoices.length} Monthly Bill row(s) to CSV.`, 'success');
+  };
 
   const kpis = useMemo(() => {
     let totalOutstanding = 0;
@@ -444,30 +511,46 @@ export default function MonthlyBillingTab({
 
       {/* Top KPI Cards */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-red-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
-          <div className="text-[10.5px] font-bold text-red-700 uppercase tracking-wider leading-tight">Outstanding Bills</div>
-          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-red-600 mt-1 tabular-nums break-words">{formatINR(kpis.totalOutstanding, 2)}</div>
-          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{kpis.unpaidCount} unpaid invoice(s)</div>
-        </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-orange-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
-          <div className="text-[10.5px] font-bold text-orange-700 uppercase tracking-wider leading-tight">Due / Overdue (≤ 7d)</div>
-          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-orange-600 mt-1 tabular-nums break-words">{formatINR(kpis.dueSoonAmt, 2)}</div>
-          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{kpis.dueSoonCount} immediate bill(s)</div>
-        </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-emerald-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
-          <div className="text-[10.5px] font-bold text-emerald-700 uppercase tracking-wider leading-tight">Total Paid Recorded</div>
-          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-emerald-600 mt-1 tabular-nums break-words">{formatINR(kpis.totalPaid, 2)}</div>
-          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{filteredInvoices.length} invoice cycle(s)</div>
-        </div>
-        <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-indigo-200 rounded-xl px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-md transition-all duration-150">
-          <div className="text-[10.5px] font-bold text-indigo-700 uppercase tracking-wider leading-tight">Accounts &amp; SIMs</div>
-          <div className="text-[16px] md:text-[18px] font-extrabold tracking-tight text-indigo-600 mt-1 tabular-nums break-words">
-            {billingAccounts.length} <span className="text-xs font-bold">{billingAccounts.length === 1 ? 'Account' : 'Accounts'} · {simIndex.total} SIMs</span>
+        <ExecutiveKpiCard
+          label="Outstanding Bills"
+          value={formatINR(kpis.totalOutstanding, 2)}
+          sub={`${kpis.unpaidCount} unpaid invoice(s)`}
+          icon={AlertTriangle}
+          tone="rose"
+        />
+        <ExecutiveKpiCard
+          label="Due / Overdue (≤ 7d)"
+          value={formatINR(kpis.dueSoonAmt, 2)}
+          sub={`${kpis.dueSoonCount} immediate bill(s)`}
+          icon={Clock}
+          tone="orange"
+        />
+        <ExecutiveKpiCard
+          label="Total Paid Recorded"
+          value={formatINR(kpis.totalPaid, 2)}
+          sub={`${filteredInvoices.length} invoice cycle(s)`}
+          icon={CheckCircle2}
+          tone="emerald"
+        />
+        <ExecutiveKpiCard
+          label="Accounts & SIMs"
+          value={billingAccounts.length}
+          valueSuffix={`${billingAccounts.length === 1 ? 'Account' : 'Accounts'} · ${simIndex.total} SIMs`}
+          icon={Smartphone}
+          tone="indigo"
+        >
+          <div className="text-[10.5px] font-medium text-muted truncate tabular-nums">
+            {simIndex.total - simIndex.unlinked.length} linked ·{' '}
+            <button
+              type="button"
+              disabled={!simIndex.unlinked.length}
+              className="text-indigo-600 dark:text-indigo-300 font-semibold underline cursor-pointer bg-transparent border-0 p-0 disabled:text-inherit disabled:no-underline disabled:cursor-default"
+              onClick={() => setSimDrillAccount({ unlinked: true, account_name: 'Unlinked SIMs' })}
+            >
+              {simIndex.unlinked.length} unlinked
+            </button>
           </div>
-          <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5 tabular-nums">{simIndex.total - simIndex.unlinked.length} linked · <button type="button" disabled={!simIndex.unlinked.length}
-            className="text-indigo-600 font-semibold underline cursor-pointer bg-transparent border-0 p-0 disabled:text-inherit disabled:no-underline disabled:cursor-default"
-            onClick={() => setSimDrillAccount({ unlinked: true, account_name: 'Unlinked SIMs' })}>{simIndex.unlinked.length} unlinked</button></div>
-        </div>
+        </ExecutiveKpiCard>
       </div>
 
       {/* Billing Accounts Master Strip */}
@@ -637,28 +720,22 @@ export default function MonthlyBillingTab({
         <div className="flex items-center gap-1.5 flex-wrap ml-auto">
           {syncControls}
           <div className="hidden md:inline-flex items-center gap-1.5">
-            {canExport && filteredInvoices.length > 0 && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const { exportMonthlyBillingExcel } = await import('./ComplianceAssetsExcelExport');
-                  await exportMonthlyBillingExcel({ billingAccounts, monthlyInvoices: filteredInvoices });
-                  onToast(`Exported ${filteredInvoices.length} Monthly Bill row(s) to Excel.`, 'success');
-                }}
-                className={`${UFB_BTN_CLASS} h-8`}
-              >
-                <Download size={13} /> Export Excel
-              </button>
-            )}
-            {canWrite && onOpenImport && (
-              <button
-                type="button"
-                onClick={onOpenImport}
-                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-              >
-                <Upload size={13} /> Import Portal Sheet
-              </button>
-            )}
+            <ExportSplitButton
+              size="xs"
+              label="Export"
+              allowExport={canExport}
+              disabled={filteredInvoices.length === 0}
+              filteredCount={filteredInvoices.length}
+              totalCount={monthlyInvoices.length}
+              onExportExcel={handleExportBillingExcel}
+              onExportCsv={handleExportBillingCsv}
+            />
+            <ImportActionButton
+              size="xs"
+              allowImport={canWrite && Boolean(onOpenImport)}
+              label="Import"
+              onClick={onOpenImport}
+            />
             {billsView.toggle}
           </div>
           {canWrite && (
@@ -742,17 +819,13 @@ export default function MonthlyBillingTab({
             </>
           }
           mobileMoreItems={[
-            ...(canExport && filteredInvoices.length > 0 ? [{
+            ...(canExportPower && filteredInvoices.length > 0 ? [{
               key: 'export_excel',
               label: 'Export Excel',
               icon: Download,
-              onClick: async () => {
-                const { exportMonthlyBillingExcel } = await import('./ComplianceAssetsExcelExport');
-                await exportMonthlyBillingExcel({ billingAccounts, monthlyInvoices: filteredInvoices });
-                onToast(`Exported ${filteredInvoices.length} Monthly Bill row(s) to Excel.`, 'success');
-              }
+              onClick: handleExportBillingExcel
             }] : []),
-            ...(canWrite && onOpenImport ? [{
+            ...(canImportPower ? [{
               key: 'import_portal',
               label: 'Import Portal Sheet',
               icon: Upload,

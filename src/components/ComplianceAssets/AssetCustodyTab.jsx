@@ -16,6 +16,8 @@ import {
 import EmployeeSearchPicker from './EmployeeSearchPicker';
 import SignaturePadBox from './SignaturePadBox';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
@@ -110,6 +112,10 @@ export default function AssetCustodyTab({
   syncControls = null,
 }) {
   const holdingsView = useComplianceView('holdings');
+  const { canExport: canExportPower } = useDataPowers({
+    canExportOverride: canExport,
+    canImportOverride: canWrite && !isSelfOnly && Boolean(onOpenImport),
+  });
   const deskView = useComplianceView('desk');
   const trailView = useComplianceView('trail');
   const [viewMode, setViewMode] = useState(() =>
@@ -220,6 +226,79 @@ export default function AssetCustodyTab({
       );
     });
   }, [allHolderGroups, exitOnlyFilter, userSearch]);
+
+  const handleExportCustodyExcel = async () => {
+    if (!canExportPower) return;
+    const { exportAssetCustodyExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportAssetCustodyExcel({
+      holderGroups,
+      assets,
+      custodyLogs,
+      myAssets,
+      isSelfOnly: Boolean(isSelfOnly || viewMode === 'mine'),
+    });
+    onToast('Exported Custody Report to Excel.', 'success');
+  };
+
+  const handleExportCustodyCsv = () => {
+    if (!canExportPower) return;
+    const todayIso = getISTTodayISO();
+    if (isSelfOnly || viewMode === 'mine') {
+      const headers = [
+        { header: 'Asset Tag', key: 'tag' },
+        { header: 'Asset Name', key: 'name' },
+        { header: 'Category', key: 'cat' },
+        { header: 'Serial / IMEI', key: 'serial' },
+        { header: 'Condition', key: 'cond' },
+        { header: 'Accessories', key: 'acc' },
+        { header: 'Issued At (IST)', key: 'issuedAt' },
+        { header: 'Acknowledged At (IST)', key: 'ackAt' },
+      ];
+      const rows = (myAssets || []).map((a) => ({
+        tag: a.asset_tag || '',
+        name: a.asset_name || '',
+        cat: a.asset_category || '',
+        serial: a.serial_or_imei || a.registration_no || '',
+        cond: a.condition_grade || '',
+        acc: Array.isArray(a.accessories_json) ? a.accessories_json.join(', ') : '',
+        issuedAt: formatISTDateTime(a.assigned_at),
+        ackAt: a.acknowledged_at ? formatISTDateTime(a.acknowledged_at) : 'Pending',
+      }));
+      downloadCsvRows({ filename: `My-Issued-Assets-${todayIso}.csv`, headers, rows });
+      onToast('Exported My Issued Assets to CSV.', 'success');
+      return;
+    }
+
+    const headers = [
+      { header: 'Emp ID', key: 'empCode' },
+      { header: 'Employee Name', key: 'empName' },
+      { header: 'Department', key: 'dept' },
+      { header: 'Branch', key: 'branch' },
+      { header: 'Total Items', key: 'count' },
+      { header: 'Ack Count', key: 'ack' },
+      { header: 'Pending Ack', key: 'pending' },
+      { header: 'Total Value (INR)', key: 'val' },
+      { header: 'Asset Tags', key: 'tags' },
+      { header: 'Exit Alert', key: 'exit' },
+    ];
+    const rows = (holderGroups || []).map((g) => {
+      const list = g.assets || g.items || [];
+      return {
+        empCode: g.emp_code || '',
+        empName: g.emp_name || '',
+        dept: g.department || '',
+        branch: g.branch_name || '',
+        count: list.length,
+        ack: g.ackedCount ?? g.ackCount ?? 0,
+        pending: g.pendingAckCount ?? g.pendingCount ?? 0,
+        val: Number(g.totalValue || 0),
+        tags: list.map((i) => `${i.asset_tag} (${i.asset_name})`).join(', '),
+        exit: g.hasExitAlert ? 'EXIT DUE' : 'Active',
+      };
+    });
+    downloadCsvRows({ filename: `Asset-Custody-Report-${todayIso}.csv`, headers, rows });
+    onToast('Exported Custody Report to CSV.', 'success');
+  };
 
   const toggleGroupExpand = (key, currentExpanded) => {
     setExpandOverrides((prev) => ({
@@ -586,34 +665,19 @@ export default function AssetCustodyTab({
 
         <div className="flex gap-1.5 flex-wrap ml-auto items-center">
           {syncControls}
-          {canExport && (
-            <button
-              type="button"
-              onClick={async () => {
-                const { exportAssetCustodyExcel } = await import('./ComplianceAssetsExcelExport');
-                await exportAssetCustodyExcel({
-                  holderGroups,
-                  assets,
-                  custodyLogs,
-                  myAssets,
-                  isSelfOnly: Boolean(isSelfOnly || viewMode === 'mine'),
-                });
-                onToast('Exported Custody Report to Excel.', 'success');
-              }}
-              className={`${UFB_BTN_CLASS} h-8`}
-            >
-              <Download size={13} /> Export Excel
-            </button>
-          )}
-          {canWrite && !isSelfOnly && onOpenImport && (
-            <button
-              type="button"
-              onClick={onOpenImport}
-              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-            >
-              <Upload size={13} /> Bulk Excel
-            </button>
-          )}
+          <ExportSplitButton
+            size="xs"
+            label="Export"
+            allowExport={canExport}
+            onExportExcel={handleExportCustodyExcel}
+            onExportCsv={handleExportCustodyCsv}
+          />
+          <ImportActionButton
+            size="xs"
+            allowImport={canWrite && !isSelfOnly && Boolean(onOpenImport)}
+            label="Import"
+            onClick={onOpenImport}
+          />
           {canWrite && !isSelfOnly && (
             <button
               type="button"

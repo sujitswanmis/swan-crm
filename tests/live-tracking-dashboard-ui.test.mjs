@@ -44,6 +44,7 @@ const rangeHelpers = load(rangeCode, rangeDependencies);
 const deviceStatusHelpers = load(await compile('src/components/FieldForce/trackingDeviceStatus.js'), {});
 const ui = load(uiCode, { react: React, 'lucide-react': icons, './LiveTrackingDashboard.module.css': css, '@/components/common/DateRangePicker': datePicker, './trackingDateRanges': rangeHelpers });
 const matcher = load(await compile('src/utils/routeGeometryMatcher.js'), {});
+const fleetCode = await compile('src/components/FieldForce/LiveFleetTrackingTab.jsx');
 const mapCode = await compile('src/components/Attendance/LiveFieldTrackingMap.jsx');
 const pureReact = {
   ...React,
@@ -56,6 +57,8 @@ const pureReact = {
 const mapLocation = { search: '?view=360_playback' };
 const map = load(`${mapCode}\nmodule.exports.deviceStatusForTest = computeEmployeeLiveDeviceStatus; module.exports.groupRadarEmployees = groupRadarEmployees;
 module.exports.getRadarMetrics = getRadarMetrics;
+module.exports.playbackRendererOptions = playbackRendererOptions;
+module.exports.scheduleMapUpdate = scheduleMapUpdate;
 module.exports.getVoucherMetrics = getVoucherMetrics;`, {
   react: pureReact,
   'lucide-react': icons,
@@ -337,6 +340,99 @@ test('empty routes disable play and seeking while navigation remains available',
   assert.match(output, /type="range"[^>]+disabled=""/);
   const header = html(ui.TrackingHeader, { employees: [], date, tab: '360_PLAYBACK' });
   for (const label of ['360° Route &amp; Playback', 'All-India Cluster Radar', 'Daily TA/DA Vouchers']) assert.ok(header.includes(label));
+});
+
+function zoomHarness() {
+  const events = new Map(), frames = new Map();
+  let frameId = 0;
+  const leafletMap = {
+    on(name, handler) { events.set(name, handler); },
+    off(name, handler) { assert.equal(events.get(name), handler); events.delete(name); }
+  };
+  const fleet = load(fleetCode, {
+    react: pureReact, 'react-dom': {}, 'lucide-react': icons, '@/app/actions/liveTracking': {},
+    '@/utils/branchAccess': {}, './FieldTrackingDashboardUI': ui, './LiveTrackingDashboard.module.css': css
+  }, {
+    requestAnimationFrame(fn) { frames.set(++frameId, fn); return frameId; },
+    cancelAnimationFrame(id) { frames.delete(id); }
+  });
+  return {
+    guard: fleet.createTrackingZoomGuard(leafletMap), events, frames,
+    fire: event => events.get(event)(),
+    paint() {
+      const jobs = Array.from(frames.values());
+      frames.clear();
+      jobs.forEach(fn => fn());
+    }
+  };
+}
+
+test('Field Force projects vector paths without animated canvas scaling, preserving the legacy renderer', () => {
+  const canvas = {};
+  const L = { canvas: () => canvas };
+  const options = map.playbackRendererOptions(L, true);
+  assert.equal(options.zoomAnimation, false);
+  assert.equal(options.preferCanvas, false);
+  assert.equal(options.renderer, undefined);
+  assert.equal(map.playbackRendererOptions(L, false).renderer, canvas);
+  let applied = 0;
+  map.scheduleMapUpdate(null, () => { applied++; });
+  assert.equal(applied, 1);
+});
+
+test('rapid zoom keeps layers mounted and applies only the latest queued refresh per effect', () => {
+  const { guard, fire, paint, frames } = zoomHarness();
+  const draws = [];
+  guard.schedule(() => { draws.push('initial'); });
+  fire('zoomstart');
+  const cancelOld = map.scheduleMapUpdate(guard, () => { draws.push('stale route'); });
+  fire('zoomend');
+  fire('zoomstart');
+  cancelOld();
+  const cleanup = map.scheduleMapUpdate(guard, () => {
+    draws.push('new route');
+    return () => draws.push('cleanup');
+  });
+  guard.schedule(() => { draws.push('latest position'); });
+  paint();
+  assert.equal(guard.busy, true);
+  assert.deepEqual(draws, ['initial']);
+  fire('zoomend');
+  fire('zoomend');
+  assert.equal(frames.size, 1);
+  paint();
+  assert.equal(guard.busy, false);
+  assert.deepEqual(draws, ['initial', 'new route', 'latest position']);
+  cleanup();
+  fire('zoomstart');
+  fire('zoomend');
+  paint();
+  assert.deepEqual(draws, ['initial', 'new route', 'latest position', 'cleanup']);
+  guard.dispose();
+});
+
+test('a pinch ending at the same zoom cannot leave GPS refresh suspended', () => {
+  const { guard, fire, paint } = zoomHarness();
+  let applied = 0;
+  fire('zoomstart');
+  guard.schedule(() => { applied++; });
+  fire('viewreset');
+  paint();
+  assert.equal(guard.busy, false);
+  guard.schedule(() => { applied++; });
+  assert.equal(applied, 2);
+  guard.dispose();
+});
+
+test('leaving the map cancels a pending fleet redraw and detaches zoom listeners', () => {
+  const { guard, events, frames, fire, paint } = zoomHarness();
+  fire('zoomstart');
+  guard.schedule(() => assert.fail('detached map was redrawn'));
+  fire('zoomend');
+  guard.dispose();
+  assert.equal(events.size, 0);
+  assert.equal(frames.size, 0);
+  paint();
 });
 
 test('dashboard is opt-in: Attendance retains the legacy view by default', () => {

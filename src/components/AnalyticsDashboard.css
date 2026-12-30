@@ -245,11 +245,89 @@
   align-items: center;
   gap: 0.9rem;
   padding: 0.95rem 1rem;
-  border-radius: 0.85rem;
-  border: 1px solid var(--spc-view-border);
-  background: color-mix(in srgb, var(--spc-view-surface) 94%, var(--spc-view-accent) 6%);
-  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.06);
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, #4f46e5 24%, var(--spc-view-border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #4f46e5 10%, var(--spc-view-surface)) 0%,
+    var(--spc-view-surface) 60%,
+    var(--spc-view-surface) 100%
+  );
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
   min-width: 0;
+}
+
+.an-pastel-kpi {
+  --kpi-accent: #4f46e5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.78rem 0.92rem;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--kpi-accent) 26%, var(--spc-view-border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--kpi-accent) 11%, var(--spc-view-surface)) 0%,
+    var(--spc-view-surface) 58%,
+    var(--spc-view-surface) 100%
+  );
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+  min-width: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.an-pastel-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--kpi-accent) 30%, rgba(15, 23, 42, 0.12));
+}
+
+.an-pastel-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.an-pastel-kpi-label {
+  font-size: 0.66rem;
+  font-weight: 760;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--an-report-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-pastel-kpi-icon {
+  width: 1.95rem;
+  height: 1.95rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: var(--kpi-accent);
+  color: #ffffff;
+  box-shadow: 0 4px 10px -2px color-mix(in srgb, var(--kpi-accent) 45%, transparent);
+}
+
+.an-pastel-kpi-val {
+  font-size: 1.45rem;
+  font-weight: 850;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--kpi-accent) 78%, var(--spc-view-text));
+}
+
+.an-pastel-kpi-sub {
+  font-size: 0.7rem;
+  font-weight: 550;
+  color: var(--an-report-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .an-exec-ring-wrap {

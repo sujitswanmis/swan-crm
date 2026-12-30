@@ -47,6 +47,8 @@ import {
 import EmployeeSearchPicker from './EmployeeSearchPicker';
 import CategorySearchPicker from './CategorySearchPicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
@@ -94,6 +96,10 @@ export default function ComplianceVaultTab({
   syncControls = null,
 }) {
   const vaultView = useComplianceView(mode);
+  const { canExport: canExportPower, canImport: canImportPower } = useDataPowers({
+    canExportOverride: canExport,
+    canImportOverride: canWrite && Boolean(onOpenImport),
+  });
   const isContracts = mode === 'contracts';
   const [search, setSearch] = useState('');
   const [tierFilter, setTierFilter] = useState('ALL');
@@ -175,6 +181,70 @@ export default function ComplianceVaultTab({
         );
       });
   }, [items, isContracts, search, tierFilter, categoryFilter, kindFilter, todayIso]);
+
+  const handleExportVaultExcel = async () => {
+    if (!canExportPower) return;
+    const { exportComplianceVaultExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportComplianceVaultExcel({ items: filteredItems, mode });
+    onToast(`Exported ${filteredItems.length} ${isContracts ? 'Contract' : 'License'} row(s) to Excel.`, 'success');
+  };
+
+  const handleExportVaultCsv = () => {
+    if (!canExportPower) return;
+    const headers = [
+      { header: 'Record Kind', key: 'record_kind' },
+      { header: 'Category', key: 'category' },
+      { header: 'Title', key: 'title' },
+      { header: 'Ref / License No', key: 'reference_number' },
+      { header: isContracts ? 'Counterparty / Vendor' : 'Issuing Authority', key: 'party' },
+      { header: 'Branch', key: 'branch_name' },
+      { header: 'Issue Date', key: 'issue_date' },
+      { header: 'Expiry Date', key: 'expiry_date' },
+      { header: 'Health Status', key: 'health' },
+      { header: 'Workflow Status', key: 'workflow_status' },
+      { header: 'Renewal Frequency', key: 'renewal_frequency' },
+      { header: 'Notice Days', key: 'notice_period_days' },
+      { header: 'Auto Renew', key: 'auto_renew' },
+      ...(isContracts ? [{ header: 'Contract Value (INR)', key: 'contract_value' }] : []),
+      { header: 'Renewal Est (INR)', key: 'renewal_fee_estimate' },
+      { header: 'Owner Name', key: 'owner_name' },
+      { header: 'Owner Email', key: 'owner_email' },
+      { header: 'Updated By', key: 'updated_by_name' },
+      { header: 'Updated At (IST)', key: 'updated_at_ist' },
+      { header: 'Notes', key: 'notes' },
+    ];
+    const rows = (filteredItems || []).map((it) => {
+      const h = evaluateExpiryHealth(it.expiry_date, it.workflow_status, todayIso);
+      return {
+        record_kind: it.record_kind || (isContracts ? 'CONTRACT' : 'LICENSE'),
+        category: it.category || '',
+        title: it.title || '',
+        reference_number: it.reference_number || '',
+        party: isContracts ? (it.counterparty_name || it.issuing_authority || '') : (it.issuing_authority || it.counterparty_name || ''),
+        branch_name: it.branch_name || 'Head Office',
+        issue_date: it.issue_date || '',
+        expiry_date: it.expiry_date || '',
+        health: h.label,
+        workflow_status: it.workflow_status || 'ACTIVE',
+        renewal_frequency: it.renewal_frequency || 'ANNUAL',
+        notice_period_days: Number(it.notice_period_days ?? 30),
+        auto_renew: it.auto_renew ? 'YES' : 'NO',
+        contract_value: Number(it.contract_value || 0),
+        renewal_fee_estimate: Number(it.renewal_fee_estimate || 0),
+        owner_name: it.owner_name || '',
+        owner_email: it.owner_email || '',
+        updated_by_name: it.updated_by_name || it.created_by_name || '',
+        updated_at_ist: formatISTDateTime(it.updated_at || it.created_at),
+        notes: it.notes || '',
+      };
+    });
+    downloadCsvRows({
+      filename: `${isContracts ? 'Contracts-Renewals' : 'Licenses-Compliance'}-${todayIso}.csv`,
+      headers,
+      rows,
+    });
+    onToast(`Exported ${filteredItems.length} ${isContracts ? 'Contract' : 'License'} row(s) to CSV.`, 'success');
+  };
 
   const {
     currentPage,
@@ -407,28 +477,21 @@ export default function ComplianceVaultTab({
         <div className="flex items-center gap-1.5 flex-wrap ml-auto">
           {syncControls}
           <div className="hidden md:inline-flex items-center gap-1.5">
-            {canExport && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const { exportComplianceVaultExcel } = await import('./ComplianceAssetsExcelExport');
-                  await exportComplianceVaultExcel({ items: filteredItems, mode });
-                  onToast(`Exported ${filteredItems.length} ${isContracts ? 'Contract' : 'License'} row(s) to Excel.`, 'success');
-                }}
-                className={`${UFB_BTN_CLASS} h-8`}
-              >
-                <Download size={13} /> Export Excel
-              </button>
-            )}
-            {canWrite && onOpenImport && (
-              <button
-                type="button"
-                onClick={onOpenImport}
-                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-              >
-                <Upload size={13} /> Import Excel
-              </button>
-            )}
+            <ExportSplitButton
+              size="xs"
+              label="Export"
+              allowExport={canExport}
+              filteredCount={filteredItems.length}
+              totalCount={items.filter((it) => (isContracts ? isContractKind(it.record_kind) : !isContractKind(it.record_kind))).length}
+              onExportExcel={handleExportVaultExcel}
+              onExportCsv={handleExportVaultCsv}
+            />
+            <ImportActionButton
+              size="xs"
+              allowImport={canWrite && Boolean(onOpenImport)}
+              label="Import"
+              onClick={onOpenImport}
+            />
             {canWrite && (
               <button
                 type="button"
@@ -507,17 +570,13 @@ export default function ComplianceVaultTab({
             </>
           }
           mobileMoreItems={[
-            ...(canExport ? [{
+            ...(canExportPower ? [{
               key: 'export_excel',
               label: 'Export Excel',
               icon: Download,
-              onClick: async () => {
-                const { exportComplianceVaultExcel } = await import('./ComplianceAssetsExcelExport');
-                await exportComplianceVaultExcel({ items: filteredItems, mode });
-                onToast(`Exported ${filteredItems.length} ${isContracts ? 'Contract' : 'License'} row(s) to Excel.`, 'success');
-              }
+              onClick: handleExportVaultExcel
             }] : []),
-            ...(canWrite && onOpenImport ? [{
+            ...(canImportPower ? [{
               key: 'import_excel',
               label: 'Import Excel',
               icon: Upload,

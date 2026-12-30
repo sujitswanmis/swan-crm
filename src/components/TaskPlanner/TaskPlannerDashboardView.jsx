@@ -6,6 +6,7 @@ import {
   Layers, UserCheck, MessageSquare, Phone, Users, Mail, Flame, Target,
   CalendarCheck, ArrowRight, Zap, RefreshCw, Sparkles, PieChart
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 export default function TaskPlannerDashboardView({
   tasks = [],
@@ -94,76 +95,43 @@ export default function TaskPlannerDashboardView({
     <div className="flex flex-col gap-2.5 w-full min-w-0">
       {/* Row 1: 4 Crisp High-Density KPI Cards */}
       <div className="lux-stagger grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-2.5">
-        {/* Total Tasks */}
-        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
-          <div className="flex justify-between items-center gap-2">
-            <span className="text-xs md:text-[11.5px] font-semibold text-muted">Planned Workload</span>
-            <div className="p-1 rounded-md bg-raised text-muted shrink-0">
-              <CalendarCheck size={14} />
-            </div>
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
-            <span className="text-lg md:text-xl font-bold text-ink">{stats.total}</span>
-            <span className="text-xs md:text-[11px] text-muted">
-              <strong className="text-ink">{estHours}h</strong> ({stats.totalEstMinutes}m)
-            </span>
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Planned Workload"
+          value={stats.total}
+          valueSuffix={`${estHours}h`}
+          sub={`${stats.totalEstMinutes}m estimated`}
+          icon={CalendarCheck}
+          tone="indigo"
+        />
 
-        {/* Completed Rate */}
-        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
-          <div className="flex justify-between items-center flex-wrap md:flex-nowrap gap-1 md:gap-2">
-            <span className="text-xs md:text-[11.5px] font-semibold text-[var(--task-success)]">Completed Tasks</span>
-            <span className={`${healthLabel.badgeClass} border border-solid px-1.5 py-0.5 rounded text-[10px] font-semibold truncate max-w-[130px]`}>
-              ● {healthLabel.text}
-            </span>
+        <ExecutiveKpiCard
+          label="Completed Tasks"
+          value={stats.completed}
+          valueSuffix={`(${stats.completionRate}%)`}
+          sub={`● ${healthLabel.text}`}
+          icon={CheckCircle2}
+          tone="emerald"
+        >
+          <div className="h-1.5 rounded-full overflow-hidden bg-emerald-500/15 mt-0.5">
+            <div style={{ width: `${stats.completionRate}%` }} className="h-full rounded-full bg-emerald-600 transition-all duration-300" />
           </div>
-          <div className="mt-1">
-            <div className="flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-lg md:text-xl font-bold text-[var(--task-success)]">
-                {stats.completed}
-              </span>
-              <span className="text-xs font-semibold text-[var(--task-success)]">
-                ({stats.completionRate}%)
-              </span>
-            </div>
-            <div className="h-1.5 rounded-full overflow-hidden mt-1 bg-[var(--task-success-bg)]">
-              <div style={{ width: `${stats.completionRate}%` }} className="h-full rounded-full bg-[var(--task-success)] transition-all duration-300" />
-            </div>
-          </div>
-        </div>
+        </ExecutiveKpiCard>
 
-        {/* In Progress */}
-        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
-          <div className="flex justify-between items-center gap-2">
-            <span className="text-xs md:text-[11.5px] font-semibold text-[var(--task-warning)]">In Progress</span>
-            <div className="p-1 rounded-md bg-[var(--task-warning-bg)] text-[var(--task-warning)] shrink-0">
-              <Clock size={14} />
-            </div>
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="text-lg md:text-xl font-bold text-[var(--task-warning)] tabular-nums">
-              {stats.inProgress}
-            </span>
-            <span className="text-xs md:text-[11px] text-muted">Active execution</span>
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="In Progress"
+          value={stats.inProgress}
+          sub="Active execution"
+          icon={Clock}
+          tone="amber"
+        />
 
-        {/* Carried Forward */}
-        <div className="crm-saas-card p-2.5 md:px-3.5 md:py-2.5 flex flex-col justify-between">
-          <div className="flex justify-between items-center gap-2">
-            <span className="text-xs md:text-[11.5px] font-semibold text-[var(--task-violet)]">Carried Forward</span>
-            <div className="p-1 rounded-md bg-[var(--task-violet-bg)] text-[var(--task-violet)] shrink-0">
-              <ArrowUpRight size={14} />
-            </div>
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="text-lg md:text-xl font-bold text-[var(--task-violet)] tabular-nums">
-              {stats.carriedForward}
-            </span>
-            <span className="text-xs md:text-[11px] text-muted">Rescheduled spillover</span>
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Carried Forward"
+          value={stats.carriedForward}
+          sub="Rescheduled spillover"
+          icon={ArrowUpRight}
+          tone="violet"
+        />
       </div>
 
       {/* Row 2: Balanced 2x2 Bento Analytics Grid (zero orphan gap) */}

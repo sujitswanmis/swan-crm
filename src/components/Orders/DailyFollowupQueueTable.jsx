@@ -29,6 +29,8 @@ import StandardTablePagination from '../common/StandardTablePagination';
 import { fetchPartyWorkspaceResource } from '@/utils/partyWorkspaceCache';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import { B2B_OPERATIONAL_STATUSES } from '@/components/Party/StageConfigModal';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 const resolvePartnerOperationalStatus = (party) => {
   if (!party) return { id: 'Draft', label: '📝 Draft', color: '#94a3b8', bg: 'rgba(100, 116, 139, 0.15)', border: '#64748b', substage: '' };
@@ -116,6 +118,7 @@ export default function DailyFollowupQueueTable({
   const [ledgerStartDate, setLedgerStartDate] = useState(todayISTStr);
   const [ledgerEndDate, setLedgerEndDate] = useState(todayISTStr);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const { canExport } = useDataPowers();
 
   // Pagination States
   const [queuePage, setQueuePage] = useState(1);
@@ -662,8 +665,72 @@ export default function DailyFollowupQueueTable({
     return filteredLedger.slice(start, start + ledgerPageSize);
   }, [filteredLedger, ledgerPage, ledgerPageSize]);
 
+  const LEDGER_EXPORT_COLUMNS = [
+    { header: 'Call Time (IST)', key: 'call_time', width: 22 },
+    { header: 'Party ID', key: 'party_id', width: 22 },
+    { header: 'Channel Partner', key: 'firm_name', width: 28 },
+    { header: 'Owner Name', key: 'owner_name', width: 20 },
+    { header: 'Contact Mobile', key: 'mobile', width: 16 },
+    { header: 'District', key: 'district', width: 18 },
+    { header: 'State', key: 'state', width: 18 },
+    { header: 'Calling Employee', key: 'caller', width: 20 },
+    { header: 'Call Outcome', key: 'outcome', width: 24 },
+    { header: 'Order #', key: 'order_no', width: 16 },
+    { header: 'Punched Products', key: 'products', width: 36 },
+    { header: 'Order Value (₹)', key: 'order_value', width: 18 },
+    { header: 'Billing Route', key: 'billing_route', width: 24 },
+    { header: 'Preferred Dispatch Date', key: 'dispatch_date', width: 22 },
+    { header: 'No Order Reason', key: 'no_order_reason', width: 25 },
+    { header: 'Callback Scheduled', key: 'rescheduled_time', width: 22 },
+    { header: 'Conversation Notes', key: 'notes', width: 40 }
+  ];
+
+  const buildLedgerExportRow = (log) => {
+    const p = log.party || {};
+    const items = Array.isArray(log.order_line_items) ? log.order_line_items : [];
+    const prodSummary = items.map(it => `${it.product || ''} (Qty: ${it.qty || 0}, Rate: ₹${it.rate || 0})`).join('; ');
+    const totalVal = items.reduce((sum, it) => sum + ((Number(it.qty) || 0) * (Number(it.rate) || 0)), 0);
+
+    let outcomeLabel = log.call_status;
+    if (log.call_status === 'ORDER_PLACED') outcomeLabel = 'Order Placed';
+    else if (log.call_status === 'NO_ORDER') outcomeLabel = 'Stock Full / No Order';
+    else if (log.call_status === 'RESCHEDULED') outcomeLabel = 'Callback Later';
+    else if (log.call_status === 'UNREACHABLE') outcomeLabel = 'Ringing / Unreachable';
+
+    // Party ID / Code Resolution
+    const partyIdDisplay = p.party_universal_code || p.distributor_code || p.dealer_code || p.external_sap_code || p.id || log.party_id || '—';
+
+    // Strict Masking for Mobile Number (e.g. xxxxxx4022)
+    const rawPhone = p.primary_mobile || p.contact_mobile_1_1 || '';
+    const cleanDigits = String(rawPhone).replace(/\D/g, '');
+    const maskedPhone = cleanDigits.length >= 4
+      ? `xxxxxx${cleanDigits.slice(-4)}`
+      : (rawPhone || '—');
+
+    return {
+      call_time: formatISTDateTime(log.created_at),
+      party_id: partyIdDisplay,
+      firm_name: p.firm_name || '—',
+      owner_name: p.owner_name || '—',
+      mobile: maskedPhone,
+      district: p.district_name || '—',
+      state: p.state_name || '—',
+      caller: log.assigned_caller_name || 'Admin',
+      outcome: outcomeLabel,
+      order_no: log.generated_order_no || '—',
+      products: prodSummary || '—',
+      order_value: log.is_order_placed ? totalVal : '—',
+      billing_route: log.billing_route || '—',
+      dispatch_date: log.preferred_dispatch_date || '—',
+      no_order_reason: log.no_order_reason || '—',
+      rescheduled_time: formatRescheduledDisplay(log.rescheduled_time) || '—',
+      notes: log.notes || '—'
+    };
+  };
+
   // Export Call Log Ledger to Excel
   const exportLedgerToExcel = async () => {
+    if (!canExport) return;
     if (filteredLedger.length === 0) {
       alert('No call records available to export for the selected filter.');
       return;
@@ -676,67 +743,10 @@ export default function DailyFollowupQueueTable({
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Call Log Ledger');
 
-      worksheet.columns = [
-        { header: 'Call Time (IST)', key: 'call_time', width: 22 },
-        { header: 'Party ID', key: 'party_id', width: 22 },
-        { header: 'Channel Partner', key: 'firm_name', width: 28 },
-        { header: 'Owner Name', key: 'owner_name', width: 20 },
-        { header: 'Contact Mobile', key: 'mobile', width: 16 },
-        { header: 'District', key: 'district', width: 18 },
-        { header: 'State', key: 'state', width: 18 },
-        { header: 'Calling Employee', key: 'caller', width: 20 },
-        { header: 'Call Outcome', key: 'outcome', width: 24 },
-        { header: 'Order #', key: 'order_no', width: 16 },
-        { header: 'Punched Products', key: 'products', width: 36 },
-        { header: 'Order Value (₹)', key: 'order_value', width: 18 },
-        { header: 'Billing Route', key: 'billing_route', width: 24 },
-        { header: 'Preferred Dispatch Date', key: 'dispatch_date', width: 22 },
-        { header: 'No Order Reason', key: 'no_order_reason', width: 25 },
-        { header: 'Callback Scheduled', key: 'rescheduled_time', width: 22 },
-        { header: 'Conversation Notes', key: 'notes', width: 40 }
-      ];
+      worksheet.columns = LEDGER_EXPORT_COLUMNS;
 
       filteredLedger.forEach(log => {
-        const p = log.party || {};
-        const items = Array.isArray(log.order_line_items) ? log.order_line_items : [];
-        const prodSummary = items.map(it => `${it.product || ''} (Qty: ${it.qty || 0}, Rate: ₹${it.rate || 0})`).join('; ');
-        const totalVal = items.reduce((sum, it) => sum + ((Number(it.qty) || 0) * (Number(it.rate) || 0)), 0);
-
-        let outcomeLabel = log.call_status;
-        if (log.call_status === 'ORDER_PLACED') outcomeLabel = 'Order Placed';
-        else if (log.call_status === 'NO_ORDER') outcomeLabel = 'Stock Full / No Order';
-        else if (log.call_status === 'RESCHEDULED') outcomeLabel = 'Callback Later';
-        else if (log.call_status === 'UNREACHABLE') outcomeLabel = 'Ringing / Unreachable';
-
-        // Party ID / Code Resolution
-        const partyIdDisplay = p.party_universal_code || p.distributor_code || p.dealer_code || p.external_sap_code || p.id || log.party_id || '—';
-
-        // Strict Masking for Mobile Number (e.g. xxxxxx4022)
-        const rawPhone = p.primary_mobile || p.contact_mobile_1_1 || '';
-        const cleanDigits = String(rawPhone).replace(/\D/g, '');
-        const maskedPhone = cleanDigits.length >= 4 
-          ? `xxxxxx${cleanDigits.slice(-4)}` 
-          : (rawPhone || '—');
-
-        worksheet.addRow({
-          call_time: formatISTDateTime(log.created_at),
-          party_id: partyIdDisplay,
-          firm_name: p.firm_name || '—',
-          owner_name: p.owner_name || '—',
-          mobile: maskedPhone,
-          district: p.district_name || '—',
-          state: p.state_name || '—',
-          caller: log.assigned_caller_name || 'Admin',
-          outcome: outcomeLabel,
-          order_no: log.generated_order_no || '—',
-          products: prodSummary || '—',
-          order_value: log.is_order_placed ? totalVal : '—',
-          billing_route: log.billing_route || '—',
-          dispatch_date: log.preferred_dispatch_date || '—',
-          no_order_reason: log.no_order_reason || '—',
-          rescheduled_time: formatRescheduledDisplay(log.rescheduled_time) || '—',
-          notes: log.notes || '—'
-        });
+        worksheet.addRow(buildLedgerExportRow(log));
       });
 
       // Style Header Row
@@ -759,6 +769,21 @@ export default function DailyFollowupQueueTable({
     } finally {
       setExportingExcel(false);
     }
+  };
+
+  // Export Call Log Ledger to RFC-4180 UTF-8 CSV (exact same columns & rows as Excel)
+  const exportLedgerToCsv = () => {
+    if (!canExport) return;
+    if (filteredLedger.length === 0) {
+      alert('No call records available to export for the selected filter.');
+      return;
+    }
+    const dateLabel = ledgerDatePreset === 'today' ? 'Today' : (ledgerStartDate ? `${ledgerStartDate}_to_${ledgerEndDate}` : 'All_Time');
+    downloadCsvRows({
+      filename: `Order_Desk_Call_Log_${dateLabel}.csv`,
+      headers: LEDGER_EXPORT_COLUMNS.map(col => ({ header: col.header, key: col.key })),
+      rows: filteredLedger.map(buildLedgerExportRow)
+    });
   };
 
   return (
@@ -866,25 +891,16 @@ export default function DailyFollowupQueueTable({
 
         <div className="flex items-center gap-1.5 flex-wrap shrink-0">
           {viewMode === 'LEDGER' && (
-            <button
-              type="button"
-              onClick={exportLedgerToExcel}
-              disabled={exportingExcel || filteredLedger.length === 0}
-              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--spc-view-success-fill)] hover:opacity-95 border-0 rounded-lg text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition"
-              title="Export filtered call log ledger to Excel (.xlsx)"
-            >
-              {exportingExcel ? (
-                <>
-                  <RefreshCw size={12} className="animate-spin" />
-                  <span>Exporting...</span>
-                </>
-              ) : (
-                <>
-                  <FileSpreadsheet size={12} />
-                  <span>Export Excel</span>
-                </>
-              )}
-            </button>
+            <ExportSplitButton
+              onExportExcel={exportLedgerToExcel}
+              onExportCsv={exportLedgerToCsv}
+              filteredCount={filteredLedger.length}
+              disabled={filteredLedger.length === 0}
+              exporting={exportingExcel}
+              label="Export"
+              size="xs"
+              title="Export filtered call log ledger (.xlsx / .csv)"
+            />
           )}
 
           <button

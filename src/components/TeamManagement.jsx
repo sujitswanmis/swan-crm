@@ -3,6 +3,8 @@
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
+import { ExportSplitButton, ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelTemplate } from '@/utils/excelTemplateBuilder';
 import styles from './TeamManagement.module.css';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { getTeamMembers, updateUserRole, toggleUserApproval, toggleUserPermissions, toggleReadPermissions, toggleWritePermissions, updateEmployeeDetailsAdmin, updateModuleAccess, createAccountAdmin, bulkImportEmployeesFast, cleanupDummyImportAccounts, updateEmpStatus, deleteUserAdmin, moveToTrashUser, restoreUserFromTrash, toggleSelfPasswordReset, sendAdminPasswordResetLink, impersonateUserAdmin } from '@/app/actions/team';
@@ -157,6 +159,7 @@ const WORK_LOCATION_TYPES = [
 ];
 
 export default function TeamManagement({ initialUsers = [], currentUserCompany = '', tenantId = null }) {
+  const { canExport, canImport } = useDataPowers();
   const [users, setUsers] = useState(initialUsers || []);
   const [loading, setLoading] = useState(!initialUsers || initialUsers.length === 0);
   const usersRequestRef = useRef(0);
@@ -687,6 +690,7 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
   };
 
   const handleExportTeamCSV = () => {
+    if (!canExport) return;
     if (!filteredUsers || filteredUsers.length === 0) {
       alert("No users to export.");
       return;
@@ -749,71 +753,133 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
     URL.revokeObjectURL(url);
   };
 
-  const handleDownloadTemplate = () => {
-    const headers = [
-      "Emp ID",
-      "Emp Status",
-      "Name",
-      "Email",
-      "Password",
-      "Mobile",
-      "Alternate Mobile",
-      "Company",
-      "Work Location Type",
-      "Work Location Name",
-      "Department",
-      "Sub-Department",
-      "Designation",
-      "Primary Reporting Person",
-      "Secondary Reporting Person",
-      "HOD Person"
+  const handleExportTeamExcel = async () => {
+    if (!canExport) return;
+    if (!filteredUsers || filteredUsers.length === 0) {
+      alert("No users to export.");
+      return;
+    }
+    const ExcelJS = (await import('exceljs')).default;
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Team Directory', { views: [{ state: 'frozen', ySplit: 1 }] });
+    sheet.columns = [
+      { header: 'Emp ID', key: 'emp_id', width: 14 },
+      { header: 'Emp Status', key: 'emp_status', width: 14 },
+      { header: 'Name', key: 'emp_name', width: 24 },
+      { header: 'Email', key: 'email', width: 28 },
+      { header: 'Mobile', key: 'emp_mobile', width: 16, style: { numFmt: '@' } },
+      { header: 'Alternate Mobile', key: 'emp_alt_mobile', width: 16, style: { numFmt: '@' } },
+      { header: 'Company', key: 'company', width: 16 },
+      { header: 'Work Location Type', key: 'work_location_type', width: 18 },
+      { header: 'Work Location Name', key: 'work_location_name', width: 22 },
+      { header: 'Department', key: 'emp_department', width: 20 },
+      { header: 'Sub-Department', key: 'emp_sub_department', width: 18 },
+      { header: 'Designation', key: 'emp_designation', width: 20 },
+      { header: 'Primary Reporting Person', key: 'primary_reporting_person', width: 22 },
+      { header: 'Secondary Reporting Person', key: 'secondary_reporting_person', width: 22 },
+      { header: 'HOD Person', key: 'hod_person', width: 20 },
+      { header: 'Role', key: 'role', width: 14 },
+      { header: 'Approval Status', key: 'approval_status', width: 16 }
     ];
-
-    const sampleRow = [
-      "EMP101",
-      "Active",
-      "John Doe",
-      "john.doe@example.com",
-      "Password@123",
-      "9876543210",
-      "9876543211",
-      "NSMLR",
-      "Headquarters",
-      "Delhi Main Branch",
-      "Sales",
-      "Inbound Sales",
-      "Sales Executive",
-      "Manager Name",
-      "Director Name",
-      "HOD Name"
-    ];
-
-    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-    const csvContent = "\uFEFF" + [headers.map(escapeCsv).join(','), sampleRow.map(escapeCsv).join(',')].join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const headerRow = sheet.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    headerRow.height = 24;
+    filteredUsers.forEach(u => {
+      sheet.addRow({
+        emp_id: String(u.emp_id || ''),
+        emp_status: u.emp_status || 'Active',
+        emp_name: u.emp_name || '',
+        email: u.email || '',
+        emp_mobile: String(u.emp_mobile || ''),
+        emp_alt_mobile: String(u.emp_alt_mobile || ''),
+        company: u.company || 'All',
+        work_location_type: u.work_location_type || '',
+        work_location_name: u.work_location_name || '',
+        emp_department: u.emp_department || '',
+        emp_sub_department: u.emp_sub_department || '',
+        emp_designation: u.emp_designation || '',
+        primary_reporting_person: u.primary_reporting_person || '',
+        secondary_reporting_person: u.secondary_reporting_person || '',
+        hod_person: u.hod_person || '',
+        role: u.role || 'agent',
+        approval_status: u.is_approved ? 'Approved' : 'Pending'
+      });
+    });
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", "Team_Import_Template.csv");
+    link.setAttribute("download", `Team_Directory_${new Date().toISOString().slice(0, 10)}.xlsx`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadTemplate = async () => {
+    if (!canImport) return;
+    await downloadExcelTemplate({
+      filename: 'Team_Import_Template.xlsx',
+      sheetName: 'Team Members',
+      columns: [
+        { header: 'Emp ID', key: 'emp_id', format: 'text' },
+        { header: 'Emp Status', key: 'emp_status' },
+        { header: 'Name', key: 'emp_name', required: true },
+        { header: 'Email', key: 'email', required: true, width: 28 },
+        { header: 'Password', key: 'password' },
+        { header: 'Mobile', key: 'mobile', format: 'text' },
+        { header: 'Alternate Mobile', key: 'alt_mobile', format: 'text' },
+        { header: 'Company', key: 'company' },
+        { header: 'Work Location Type', key: 'work_location_type' },
+        { header: 'Work Location Name', key: 'work_location_name' },
+        { header: 'Department', key: 'department' },
+        { header: 'Sub-Department', key: 'sub_department' },
+        { header: 'Designation', key: 'designation' },
+        { header: 'Primary Reporting Person', key: 'primary_reporting_person' },
+        { header: 'Secondary Reporting Person', key: 'secondary_reporting_person' },
+        { header: 'HOD Person', key: 'hod_person' }
+      ],
+      sampleRows: [
+        {
+          emp_id: 'EMP101',
+          emp_status: 'Active',
+          emp_name: 'John Doe',
+          email: 'john.doe@example.com',
+          password: 'Password@123',
+          mobile: '9876543210',
+          alt_mobile: '9876543211',
+          company: 'NSMLR',
+          work_location_type: 'Headquarters',
+          work_location_name: 'Delhi Main Branch',
+          department: 'Sales',
+          sub_department: 'Inbound Sales',
+          designation: 'Sales Executive',
+          primary_reporting_person: 'Manager Name',
+          secondary_reporting_person: 'Director Name',
+          hod_person: 'HOD Name'
+        }
+      ],
+      instructions: [
+        'Columns marked with * (Name, Email) are required for each employee.',
+        'Mobile numbers and Employee IDs are formatted as text so leading zeroes and full digits are preserved.',
+        'Remove the sample row before uploading real employee data.'
+      ]
+    });
+  };
+
   const handleProcessImportCSV = async () => {
+    if (!canImport) return;
     if (!importFile) {
-      alert("Please select a CSV file to import.");
+      alert("Please select an Excel (.xlsx) or CSV (.csv) file to import.");
       return;
     }
     setImporting(true);
-    const reader = new FileReader();
-    reader.onload = async (e) => {
+    const processParsedRows = async (parsedRows) => {
       try {
-        const text = e.target.result;
-        const parsedRows = parseCSV(text);
-        if (parsedRows.length <= 1) {
-          alert("CSV file is empty or missing data rows.");
+        if (!parsedRows || parsedRows.length <= 1) {
+          alert("File is empty or missing data rows.");
           setImporting(false);
           return;
         }
@@ -981,10 +1047,52 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
 
         fetchUsers(false);
       } catch (err) {
-        alert("Error reading CSV file: " + err.message);
+        alert("Error reading import file: " + err.message);
         setImportProgress(prev => ({ ...prev, active: false }));
       }
       setImporting(false);
+    };
+
+    const lowerName = (importFile.name || '').toLowerCase();
+    if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+      try {
+        const ExcelJS = (await import('exceljs')).default;
+        const workbook = new ExcelJS.Workbook();
+        await workbook.xlsx.load(await importFile.arrayBuffer());
+        const sheet = workbook.worksheets[0];
+        const parsedRows = [];
+        if (sheet) {
+          sheet.eachRow({ includeEmpty: false }, (row) => {
+            const values = [];
+            row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+              let val = cell.value;
+              if (val && typeof val === 'object') {
+                val = val.text ?? val.result ?? (Array.isArray(val.richText) ? val.richText.map(t => t.text).join('') : '');
+              }
+              values[colNumber - 1] = val !== null && val !== undefined ? String(val).trim() : '';
+            });
+            parsedRows.push(values);
+          });
+        }
+        await processParsedRows(parsedRows);
+      } catch (err) {
+        alert("Error reading Excel file: " + err.message);
+        setImportProgress(prev => ({ ...prev, active: false }));
+        setImporting(false);
+      }
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const text = e.target.result;
+        await processParsedRows(parseCSV(text));
+      } catch (err) {
+        alert("Error reading CSV file: " + err.message);
+        setImportProgress(prev => ({ ...prev, active: false }));
+        setImporting(false);
+      }
     };
     reader.readAsText(importFile);
   };
@@ -1547,22 +1655,18 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
                 <Trash2 size={14} /> Clean Dummy Accounts
               </button>
             )}
-            <button
-              type="button"
-              onClick={handleExportTeamCSV}
-              className={UFB_BTN_CLASS}
-              title="Export team data to CSV"
-            >
-              <Download size={15} /> Export CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowImportModal(true)}
-              className="h-9 px-3 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              title="Import team members from CSV"
-            >
-              <Upload size={15} /> Import CSV
-            </button>
+            <ExportSplitButton
+              onExportExcel={handleExportTeamExcel}
+              onExportCsv={handleExportTeamCSV}
+              filteredCount={filteredUsers.length}
+              totalCount={users.length}
+              disabled={!filteredUsers || filteredUsers.length === 0}
+            />
+            <ImportActionButton
+              onClick={() => { if (canImport) setShowImportModal(true); }}
+              label="Import"
+              title="Import team members from Excel (.xlsx) or CSV"
+            />
           </>
         }
         mobileMoreItems={[
@@ -1573,8 +1677,13 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
             danger: true,
             onClick: handleCleanupDummyAccounts
           }] : []),
-          { key: 'export_csv', label: 'Export CSV', icon: Download, onClick: handleExportTeamCSV },
-          { key: 'import_csv', label: 'Import CSV', icon: Upload, onClick: () => setShowImportModal(true) }
+          ...(canExport ? [
+            { key: 'export_excel', label: 'Export Excel', icon: FileSpreadsheet, onClick: handleExportTeamExcel },
+            { key: 'export_csv', label: 'Export CSV', icon: Download, onClick: handleExportTeamCSV }
+          ] : []),
+          ...(canImport ? [
+            { key: 'import_csv', label: 'Import', icon: Upload, onClick: () => setShowImportModal(true) }
+          ] : [])
         ]}
         viewToggle={<TableViewToggle view={teamView} onChange={setTeamView} style={{ marginLeft: 0 }} />}
         primaryAction={{
@@ -2782,8 +2891,8 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
         </div>
       )}
 
-      {/* Import CSV Modal with Live Real-time Progress Dashboard */}
-      {showImportModal && (
+      {/* Import Excel / CSV Modal with Live Real-time Progress Dashboard */}
+      {showImportModal && canImport && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
           <div className="card" style={{ padding: '2rem', width: '100%', maxWidth: '520px', borderRadius: '16px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', border: '1px solid var(--border-light)' }}>
             
@@ -2797,7 +2906,7 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
                 ) : (
                   <Upload size={22} style={{ color: '#0284c7' }} />
                 )}
-                {importProgress.complete ? 'Import Completed!' : importProgress.active ? 'Importing Team Members...' : 'Import Team Members from CSV'}
+                {importProgress.complete ? 'Import Completed!' : importProgress.active ? 'Importing Team Members...' : 'Import Team Members (Excel / CSV)'}
               </h3>
             </div>
 
@@ -2805,25 +2914,21 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
             {!importProgress.active && !importProgress.complete && (
               <>
                 <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', lineHeight: '1.5' }}>
-                  Upload a `.csv` file containing employee details. Download the sample CSV template first to verify column headers.
+                  Upload an Excel (`.xlsx`) or `.csv` file containing employee details. Download the formatted template first to verify column headers.
                 </p>
 
-                <div style={{ marginBottom: '1.25rem' }}>
-                  <button
-                    type="button"
+                <div style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'flex-start' }}>
+                  <TemplateDownloadButton
                     onClick={handleDownloadTemplate}
-                    className="btn-action-secondary"
-                    style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', cursor: 'pointer', border: '1px dashed var(--border-light)', fontSize: '0.88rem', fontWeight: 500 }}
-                  >
-                    <FileSpreadsheet size={18} style={{ color: '#0284c7' }} /> Download Sample CSV Template
-                  </button>
+                    label="Download Template (.xlsx)"
+                  />
                 </div>
 
                 <div style={{ marginBottom: '1.75rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, marginBottom: '0.5rem' }}>Select CSV File *</label>
+                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, marginBottom: '0.5rem' }}>Select Excel / CSV File *</label>
                   <input
                     type="file"
-                    accept=".csv"
+                    accept=".csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
                     onChange={e => setImportFile(e.target.files[0])}
                     style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.88rem' }}
                   />

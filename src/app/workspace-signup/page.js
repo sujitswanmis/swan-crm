@@ -639,7 +639,7 @@ export default function WorkspaceSignupPage() {
     // Option B: Direct Cashfree PG Checkout + Atomic Auto-Activation for intent=buy
     if (intentMode === 'buy') {
       if (pubCatalog?.isPreview) {
-        setErrorMsg('Published pricing catalog is pending. Master Admin must publish plans before online checkout.');
+        setErrorMsg('Online checkout is opening shortly. Please start a 3-day free trial or contact sales for immediate activation.');
         return;
       }
       setSubmitting(true);
@@ -786,47 +786,66 @@ export default function WorkspaceSignupPage() {
           overflow: 'hidden',
         }}
       >
+        <style dangerouslySetInnerHTML={{ __html: `
+          .ws-header { padding: 1.15rem 1.5rem; }
+          .ws-body { padding: 1.25rem 1.5rem 1.1rem; }
+          .ws-header-top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.85rem; }
+          .ws-logo-plate { display: inline-grid; place-items: center; padding: 0.32rem 0.6rem; border: 1px solid #e4dcd0; border-radius: 0.65rem; background: #ffffff; flex-shrink: 0; }
+          .ws-logo-img { display: block; width: 4.5rem; height: 2.35rem; object-fit: contain; }
+          .ws-title-block { min-width: 0; }
+          .ws-back-btn { justify-self: end; }
+          .ws-back-short { display: none; }
+          .ws-step-label-short { display: none; }
+          .ws-quick-nav { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+          .ws-quick-nav::-webkit-scrollbar { display: none; }
+          @media (max-width: 639.98px) {
+            .ws-header { padding: 0.9rem 1rem; }
+            .ws-body { padding: 0.95rem 1rem 1rem; }
+            .ws-header-top { grid-template-columns: auto 1fr; gap: 0.6rem 0.75rem; }
+            .ws-logo-plate { padding: 0.24rem 0.45rem; }
+            .ws-logo-img { width: 3.6rem; height: 1.9rem; }
+            .ws-back-btn { grid-column: 2; grid-row: 1; padding: 0.38rem 0.68rem !important; font-size: 0.75rem !important; }
+            .ws-back-full { display: none; }
+            .ws-back-short { display: inline; }
+            .ws-title-block { grid-column: 1 / -1; grid-row: 2; }
+            .ws-approval-chip { display: none !important; }
+            .ws-quick-nav { width: 100%; margin-left: 0 !important; flex-wrap: nowrap !important; overflow-x: auto; padding-bottom: 2px; }
+          }
+          @media (max-width: 519.98px) {
+            .ws-step-label-full { display: none; }
+            .ws-step-label-short { display: inline; }
+          }
+        ` }} />
         {/* Brand Header (Matches /login SPC Pearl & Midnight Themes) */}
         <header
+          className="ws-header"
           style={{
-            padding: '1.15rem 1.5rem',
             borderBottom: '1px solid var(--login-line)',
             background: 'var(--login-raised)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
-              <div
-                style={{
-                  display: 'inline-grid',
-                  placeItems: 'center',
-                  padding: '0.32rem 0.6rem',
-                  border: '1px solid #e4dcd0',
-                  borderRadius: '0.65rem',
-                  background: '#ffffff',
-                  flexShrink: 0,
-                }}
-              >
-                <img
-                  src="/supuja-logo.png"
-                  alt="SuPuja Creations"
-                  style={{ display: 'block', width: '4.5rem', height: '2.35rem', objectFit: 'contain' }}
-                />
+          <div className="ws-header-top">
+            <div className="ws-logo-plate">
+              <img
+                src="/supuja-logo.png"
+                alt="SuPuja Creations"
+                className="ws-logo-img"
+              />
+            </div>
+            <div className="ws-title-block">
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--login-accent)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
+                SPC Workspace • Company Registration
               </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--login-accent)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                  SPC Workspace • Company Registration
-                </div>
-                <h1 style={{ margin: '0.1rem 0 0 0', fontSize: 'clamp(1.1rem, 2.2vw, 1.38rem)', fontWeight: 800, color: 'var(--login-text)', lineHeight: 1.2 }}>
-                  {intentMode === 'buy'
-                    ? `Buy ${pubCatalog?.plans?.find(p => p.id === selectedPlanId)?.name || purchase?.quote?.name || 'Custom'} Plan — Workspace Checkout`
-                    : `Start ${trialDays}-Day Free Trial${pubCatalog?.plans?.find(p => p.id === selectedPlanId)?.name ? ` — ${pubCatalog.plans.find(p => p.id === selectedPlanId).name}` : ''}`}
-                </h1>
-              </div>
+              <h1 style={{ margin: '0.1rem 0 0 0', fontSize: 'clamp(1.1rem, 2.2vw, 1.38rem)', fontWeight: 800, color: 'var(--login-text)', lineHeight: 1.2 }}>
+                {intentMode === 'buy'
+                  ? `Buy ${pubCatalog?.plans?.find(p => p.id === selectedPlanId)?.name || purchase?.quote?.name || 'Custom'} Plan — Workspace Checkout`
+                  : `Start ${trialDays}-Day Free Trial${pubCatalog?.plans?.find(p => p.id === selectedPlanId)?.name ? ` — ${pubCatalog.plans.find(p => p.id === selectedPlanId).name}` : ''}`}
+              </h1>
             </div>
 
             <Link
               href="/login"
+              className="ws-back-btn"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -843,11 +862,13 @@ export default function WorkspaceSignupPage() {
                 flexShrink: 0,
               }}
             >
-              <ArrowLeft size={14} /> Back to Login
+              <ArrowLeft size={14} />
+              <span className="ws-back-full">Back to Login</span>
+              <span className="ws-back-short">Login</span>
             </Link>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.75rem', fontSize: '0.74rem' }}>
+          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.7rem', fontSize: '0.74rem' }}>
             <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--login-accent-soft)', color: 'var(--login-accent)', border: '1px solid var(--login-line)', padding: '0.22rem 0.65rem', borderRadius: '999px', fontWeight: 700 }}>
                 <Clock size={12} /> {intentMode === 'buy' ? (purchase?.quote?.cycle || `${billingCycleMonths}m`) : trialDays + '-day trial'}
@@ -855,11 +876,11 @@ export default function WorkspaceSignupPage() {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--login-accent-soft)', color: 'var(--login-accent)', border: '1px solid var(--login-line)', padding: '0.22rem 0.65rem', borderRadius: '999px', fontWeight: 700 }}>
                 <Users size={12} /> {intentMode === 'buy' ? orderUsers : trialSeats} seats · {formatBranchLabel(intentMode === 'buy' ? orderBranches : (policy?.branches || 1))}
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--login-surface)', color: 'var(--login-muted)', border: '1px solid var(--login-line)', padding: '0.22rem 0.65rem', borderRadius: '999px', fontWeight: 600 }}>
-                <ShieldCheck size={12} /> {intentMode === 'buy' ? 'Instant Activation After Payment' : 'Manual Admin Approval Required'}
+              <span className="ws-approval-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', background: 'var(--login-surface)', color: 'var(--login-muted)', border: '1px solid var(--login-line)', padding: '0.22rem 0.65rem', borderRadius: '999px', fontWeight: 600 }}>
+                <ShieldCheck size={12} /> {intentMode === 'buy' ? 'Instant Activation After Payment' : 'Quick Team Verification'}
               </span>
             </div>
-            <nav aria-label="Quick plan actions" style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center', marginLeft: 'auto' }}>
+            <nav className="ws-quick-nav" aria-label="Quick plan actions" style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center', marginLeft: 'auto' }}>
               {[
                 ['pricing', 'Pricing'],
                 ['compare', 'Compare Plans'],
@@ -880,6 +901,7 @@ export default function WorkspaceSignupPage() {
                     fontWeight: 700,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
                   {label}
@@ -890,7 +912,7 @@ export default function WorkspaceSignupPage() {
         </header>
 
         {/* Form Body */}
-        <div style={{ padding: '1.25rem 1.5rem 1.1rem' }}>
+        <div className="ws-body">
           {verifyingOrder ? (
             <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
               <strong style={{ fontSize: '1.05rem', color: 'var(--login-text)' }}>Verifying your payment &amp; activating workspace…</strong>
@@ -973,9 +995,9 @@ export default function WorkspaceSignupPage() {
               {/* 3-Step Guided Wizard Progress Bar */}
               <nav aria-label="Signup steps" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.45rem' }}>
                 {[
-                  { num: 1, label: 'Mode & Plan' },
-                  { num: 2, label: 'Business & OTP' },
-                  { num: 3, label: 'Location & Finish' },
+                  { num: 1, label: 'Mode & Plan', short: 'Plan' },
+                  { num: 2, label: 'Business & OTP', short: 'Account' },
+                  { num: 3, label: 'Location & Finish', short: 'Finish' },
                 ].map(step => {
                   const isActive = signupStep === step.num;
                   const isDone = signupStep > step.num;
@@ -989,8 +1011,8 @@ export default function WorkspaceSignupPage() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: '0.4rem',
-                        padding: '0.52rem 0.5rem',
+                        gap: '0.35rem',
+                        padding: '0.5rem 0.4rem',
                         borderRadius: '0.7rem',
                         border: `1.5px solid ${isActive ? 'var(--login-accent)' : isDone ? 'color-mix(in srgb, var(--login-success) 55%, var(--login-line))' : 'var(--login-line)'}`,
                         background: isActive ? 'var(--login-accent-soft)' : isDone ? 'color-mix(in srgb, var(--login-success) 8%, var(--login-surface))' : 'var(--login-surface)',
@@ -999,8 +1021,6 @@ export default function WorkspaceSignupPage() {
                         fontWeight: 800,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
                       }}
                     >
                       {isDone ? (
@@ -1023,7 +1043,8 @@ export default function WorkspaceSignupPage() {
                           {step.num}
                         </span>
                       )}
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.label}</span>
+                      <span className="ws-step-label-full">{step.label}</span>
+                      <span className="ws-step-label-short">{step.short}</span>
                     </button>
                   );
                 })}
@@ -1095,7 +1116,7 @@ export default function WorkspaceSignupPage() {
                             {
                               id: 'trial',
                               title: `Start ${trialDays}-Day Free Trial`,
-                              subtitle: `${trialSeats} ${Number(trialSeats) === 1 ? 'user' : 'users'} · ${formatBranchLabel(policy?.branches || 1)} · ₹0 due today · Admin approval`,
+                              subtitle: `${trialSeats} ${Number(trialSeats) === 1 ? 'user' : 'users'} · ${formatBranchLabel(policy?.branches || 1)} · ₹0 due today · Quick verification`,
                             },
                             {
                               id: 'buy',
@@ -1268,7 +1289,7 @@ export default function WorkspaceSignupPage() {
                               </div>
                               {pubCatalog.isPreview && (
                                 <div style={{ fontSize: '0.72rem', color: 'var(--login-text)', background: 'color-mix(in srgb, #f59e0b 14%, var(--login-surface))', border: '1px solid color-mix(in srgb, #f59e0b 40%, transparent)', padding: '0.48rem 0.68rem', borderRadius: '0.5rem' }}>
-                                  Preview catalog active — online checkout unlocks once Master Admin publishes the live catalog and completes GST settings.
+                                  Online checkout is opening shortly. Start a {trialDays}-day free trial now or click Contact Sales for immediate activation.
                                 </div>
                               )}
                               <div style={{ fontSize: '0.73rem', textAlign: 'right' }}>
@@ -1328,12 +1349,6 @@ export default function WorkspaceSignupPage() {
                                   </button>
                                 ))}
                               </div>
-
-                              {pubCatalog?.isPreview && (
-                                <div style={{ fontSize: '0.72rem', padding: '0.45rem 0.65rem', borderRadius: '0.5rem', background: 'color-mix(in srgb, #f59e0b 12%, var(--login-surface))', border: '1px solid color-mix(in srgb, #f59e0b 35%, transparent)', color: 'var(--login-text)' }}>
-                                  Preview catalog active — submitting creates a standard {trialDays}-day trial request until Master Admin publishes the live catalog.
-                                </div>
-                              )}
 
                               {planMode === 'fixed' && (
                                 <>
@@ -2079,7 +2094,7 @@ export default function WorkspaceSignupPage() {
 
                         {(() => {
                           const blockedReasons = [];
-                          if (intentMode === 'buy' && pubCatalog?.isPreview) blockedReasons.push('live catalog publish pending');
+                          if (intentMode === 'buy' && pubCatalog?.isPreview) blockedReasons.push('online checkout opening shortly');
                           if (intentMode !== 'buy' && policy?.enabled === false) blockedReasons.push('trials paused');
                           if (regionType === 'INTERNATIONAL' && countryName.trim().length < 2) blockedReasons.push('enter country');
                           if (!isEmailVerified) blockedReasons.push('verify Email OTP');
@@ -2141,7 +2156,7 @@ export default function WorkspaceSignupPage() {
                           <ShieldCheck size={12} style={{ verticalAlign: 'middle', marginRight: '4px', color: 'var(--login-accent)' }} />
                           {intentMode === 'buy'
                             ? 'Workspace, GST Tax Invoice & Payment Receipt activate automatically once Cashfree confirms payment.'
-                            : 'Trial starts after Master Admin approval.'}
+                            : 'Trial activates after quick verification by our team.'}
                         </p>
                       </div>
                     )}

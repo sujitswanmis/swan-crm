@@ -53,6 +53,7 @@ import { getUserPendingAlerts } from '@/app/actions/userAlerts';
 import { storePendingModuleFilter, buildNotificationUrl, mapLeadStatusToStageCode } from '@/utils/notificationDeepLink';
 import UserNotificationPreferencesModal from '@/components/common/UserNotificationPreferencesModal';
 import ProfileDevicesModal from './ProfileDevicesModal';
+import { DataPowerProvider } from '@/components/common/TableDataActions';
 import { getOrCreateClientDeviceId } from '@/utils/deviceSessionId';
 import { getTransferredLeads } from '@/app/actions/partyHandoff';
 
@@ -2246,6 +2247,15 @@ export default function CRMContainer({
   const [cloudSyncCheckError, setCloudSyncCheckError] = useState(null);
   const [leadSyncPhase, setLeadSyncPhase] = useState(null); // 'leads' | 'notes' | null
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
+  const [visitedCoreAnalytics, setVisitedCoreAnalytics] = useState(
+    () => activeTab === 'dashboard' && !getAnalyticsChannelPage(dashboardSubTab) && !getAnalyticsModulePage(dashboardSubTab)
+  );
+
+  useEffect(() => {
+    if (activeTab === 'dashboard' && !getAnalyticsChannelPage(dashboardSubTab) && !getAnalyticsModulePage(dashboardSubTab)) {
+      setVisitedCoreAnalytics(true);
+    }
+  }, [activeTab, dashboardSubTab]);
 
   useEffect(() => {
     if (activeTab) {
@@ -7836,6 +7846,7 @@ export default function CRMContainer({
   }
 
   return (
+    <DataPowerProvider moduleAccess={moduleAccess} userRole={userRole} userEmail={userEmail}>
     <div className={`app-layout ${shellStyles.workspace}`} data-navigation-position={navigation.position} data-mobile-nav={navigation.mobile || undefined}>
       <ResponsiveTableResizer />
       <SubscriptionExpiredModal
@@ -12639,7 +12650,7 @@ export default function CRMContainer({
               {/* Dashboard */}
               <KeepAliveTab 
                 isActive={activeTab === 'dashboard' && !activeAnalyticsChannelPage && !activeAnalyticsModulePage}
-                isVisited={planAllows('dashboard', dashboardSubTab) && isTabPermitted('dashboard', moduleAccess, userRole) && visitedTabs.has('dashboard')}
+                isVisited={planAllows('dashboard', dashboardSubTab) && isTabPermitted('dashboard', moduleAccess, userRole) && visitedCoreAnalytics}
               >
                 <ErrorBoundary>
                   <AnalyticsDashboard 
@@ -12652,6 +12663,7 @@ export default function CRMContainer({
                     moduleAccess={moduleAccess}
                     isSyncing={isSyncing}
                     syncLoadedCount={syncLoadedCount}
+                    isVisible={activeTab === 'dashboard' && !activeAnalyticsChannelPage && !activeAnalyticsModulePage}
                     initialSubTab={(selectedAnalyticsChannelPage || selectedAnalyticsModulePage) ? undefined : dashboardSubTab}
                     onSubTabChange={(tab) => handleAnalyticsSubTabChange(tab)}
                     tenantId={effectiveTenantId}
@@ -13911,5 +13923,6 @@ export default function CRMContainer({
         />
       )}
     </div>
+    </DataPowerProvider>
   );
 }

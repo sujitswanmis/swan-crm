@@ -19,7 +19,10 @@ import {
   MapPin,
   Settings,
   FileSpreadsheet,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { createFieldTask, updateFieldTask } from '@/app/actions/fieldTasks';
 import { createClient as createBrowserSupabase } from '@/utils/supabase/client';
 import {
@@ -34,6 +37,8 @@ import {
   mergeFieldTasksDelta,
 } from '@/utils/fieldTasksLocalCache';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { TableViewToggle } from '@/components/common/MobileTableView';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
@@ -370,6 +375,7 @@ export default function FieldTaskManager({
   adminCompanyFilter = 'All',
 }) {
   const effectiveUserId = currentUser?.id || currentUserId || null;
+  const { canExport } = useDataPowers();
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const [isCreating, setIsCreating] = useState(false);
@@ -1008,6 +1014,7 @@ export default function FieldTaskManager({
   }, [filteredTasks, effectivePage, pageSize]);
 
   const handleExportExcel = async () => {
+    if (!canExport) return;
     if (filteredTasks.length === 0) {
       alert('No field tasks available to export in this filtered view.');
       return;
@@ -1092,6 +1099,64 @@ export default function FieldTaskManager({
     } finally {
       setExportingExcel(false);
     }
+  };
+
+  const handleExportCsv = () => {
+    if (!canExport) return;
+    if (filteredTasks.length === 0) {
+      alert('No field tasks available to export in this filtered view.');
+      return;
+    }
+    const headers = [
+      { header: 'Task ID', key: 'task_code' },
+      { header: 'Task Type / Purpose', key: 'task_type' },
+      { header: 'Customer / Party', key: 'party_name' },
+      { header: 'Contact Mobile', key: 'party_phone' },
+      { header: 'Address', key: 'party_address' },
+      { header: 'Priority', key: 'priority' },
+      { header: 'Status', key: 'status' },
+      { header: 'Assigned To', key: 'assigned_to_name' },
+      { header: 'Assigned By', key: 'assigned_by_name' },
+      { header: 'Scheduled Start (IST)', key: 'scheduled_start' },
+      { header: 'Scheduled End (IST)', key: 'scheduled_end' },
+      { header: 'Delay Status', key: 'delay_status' },
+      { header: 'Delay Duration', key: 'delay_duration' },
+      { header: 'Check-In (IST)', key: 'check_in' },
+      { header: 'Check-Out (IST)', key: 'check_out' },
+      { header: 'Check Duration', key: 'check_duration' },
+      { header: 'Created (IST)', key: 'created_at' },
+      { header: 'Stage', key: 'stage' },
+      { header: 'Instructions / Description', key: 'instructions' },
+    ];
+    const rows = filteredTasks.map((t) => {
+      const dInfo = computeFieldTaskDelay(t, nowTimestamp);
+      const cDur = computeTaskCheckDuration(t, nowTimestamp);
+      const stageVal = t.form_details?.task_stage || t.form_details?.lead_status || t.form_details?.lead_status_at_assign || '';
+      const instructions = String(t.form_details?.description || t.form_details?.issue_description || '').trim();
+      return {
+        task_code: t.task_code || '—',
+        task_type: t.task_type || '—',
+        party_name: t.party_name || '—',
+        party_phone: t.party_phone || '—',
+        party_address: t.party_address || '—',
+        priority: String(t.priority || 'MEDIUM').toUpperCase(),
+        status: String(t.status || 'SCHEDULED').toUpperCase(),
+        assigned_to_name: t.assigned_to_name || '—',
+        assigned_by_name: t.assigned_by_name || '—',
+        scheduled_start: formatISTDateTime(t.scheduled_start_time),
+        scheduled_end: t.scheduled_end_time ? formatISTDateTime(t.scheduled_end_time) : '—',
+        delay_status: dInfo.label,
+        delay_duration: dInfo.durationText,
+        check_in: t.actual_start_time ? formatISTDateTime(t.actual_start_time) : '—',
+        check_out: t.actual_end_time ? formatISTDateTime(t.actual_end_time) : '—',
+        check_duration: cDur.text,
+        created_at: formatISTDateTime(t.created_at),
+        stage: stageVal || '—',
+        instructions: instructions || '—',
+      };
+    });
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    downloadCsvRows({ filename: `Field_Tasks_${viewScope}_${todayStr}.csv`, headers, rows });
   };
 
   const openEditModal = (task) => {
@@ -1277,16 +1342,17 @@ export default function FieldTaskManager({
         {!isCreating && (
           <div className="flex items-center gap-2 flex-wrap max-sm:[&>button]:px-2">
             {/* Export Excel Button */}
-            <button
-              type="button"
-              onClick={handleExportExcel}
+            <ExportSplitButton
+              size="sm"
+              label="Export"
+              onExportExcel={handleExportExcel}
+              onExportCsv={handleExportCsv}
+              filteredCount={filteredTasks.length}
+              totalCount={tasks.length}
+              exporting={exportingExcel}
               disabled={exportingExcel || filteredTasks.length === 0}
-              className="px-3.5 py-2 bg-surface hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/35 rounded-md cursor-pointer font-semibold text-[13px] inline-flex items-center gap-1.5 shadow-xs transition disabled:opacity-60 disabled:cursor-not-allowed"
-              title={`Export ${filteredTasks.length} filtered field tasks to Excel (.xlsx)`}
-            >
-              <FileSpreadsheet size={14} className="text-emerald-600 dark:text-emerald-400" />
-              <span>{exportingExcel ? 'Exporting...' : 'Export Excel'}</span>
-            </button>
+              title={`Export ${filteredTasks.length} filtered field tasks to Excel or CSV`}
+            />
 
             <button
               type="button"
@@ -1558,21 +1624,22 @@ export default function FieldTaskManager({
           {/* Summary KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
             {[
-              { key: 'total', label: 'Total Tasks', value: summaryStats.total, cls: 'bg-surface border-line text-ink hover:bg-raised', onClick: () => { setStatusFilter('ALL'); setPriorityFilter('ALL'); } },
-              { key: 'scheduled', label: 'Scheduled / Pending', value: summaryStats.scheduled, cls: 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300 hover:bg-blue-500/15', onClick: () => { setStatusFilter('SCHEDULED'); setPriorityFilter('ALL'); } },
-              { key: 'in_progress', label: 'In Progress', value: summaryStats.inProgress, cls: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15', onClick: () => { setStatusFilter('IN_PROGRESS'); setPriorityFilter('ALL'); } },
-              { key: 'completed', label: 'Completed', value: summaryStats.completed, cls: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15', onClick: () => { setStatusFilter('COMPLETED'); setPriorityFilter('ALL'); } },
-              { key: 'critical', label: 'Critical / Urgent', value: summaryStats.urgentCritical, cls: 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300 hover:bg-red-500/15', onClick: () => { setPriorityFilter('CRITICAL'); setStatusFilter('ALL'); } },
+              { key: 'total', label: 'Total Tasks', value: summaryStats.total, tone: 'indigo', icon: Layers, active: statusFilter === 'ALL' && priorityFilter === 'ALL', onClick: () => { setStatusFilter('ALL'); setPriorityFilter('ALL'); } },
+              { key: 'scheduled', label: 'Scheduled / Pending', value: summaryStats.scheduled, tone: 'blue', icon: Calendar, active: statusFilter === 'SCHEDULED' && priorityFilter === 'ALL', onClick: () => { setStatusFilter('SCHEDULED'); setPriorityFilter('ALL'); } },
+              { key: 'in_progress', label: 'In Progress', value: summaryStats.inProgress, tone: 'amber', icon: Clock, active: statusFilter === 'IN_PROGRESS' && priorityFilter === 'ALL', onClick: () => { setStatusFilter('IN_PROGRESS'); setPriorityFilter('ALL'); } },
+              { key: 'completed', label: 'Completed', value: summaryStats.completed, tone: 'emerald', icon: CheckCircle2, active: statusFilter === 'COMPLETED' && priorityFilter === 'ALL', onClick: () => { setStatusFilter('COMPLETED'); setPriorityFilter('ALL'); } },
+              { key: 'critical', label: 'Critical / Urgent', value: summaryStats.urgentCritical, tone: 'rose', icon: AlertTriangle, active: priorityFilter === 'CRITICAL' && statusFilter === 'ALL', onClick: () => { setPriorityFilter('CRITICAL'); setStatusFilter('ALL'); }, className: 'last:max-sm:col-span-2' },
             ].map((kpi) => (
-              <button
+              <ExecutiveKpiCard
                 key={kpi.key}
-                type="button"
+                label={kpi.label}
+                value={kpi.value}
+                icon={kpi.icon}
+                tone={kpi.tone}
+                active={kpi.active}
                 onClick={kpi.onClick}
-                className={`last:max-sm:col-span-2 border border-solid rounded-lg p-2.5 md:px-3 md:py-2.5 text-left cursor-pointer flex flex-wrap items-center justify-between gap-1 transition-colors ${kpi.cls}`}
-              >
-                <span className="text-xs font-semibold text-muted">{kpi.label}</span>
-                <span className="text-[1.35rem] font-extrabold tabular-nums">{kpi.value}</span>
-              </button>
+                className={kpi.className || ''}
+              />
             ))}
           </div>
 

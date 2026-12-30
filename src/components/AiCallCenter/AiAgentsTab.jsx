@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getTenantProducts } from '@/app/actions/tenantProducts';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 const OPENAI_REALTIME_TTS_OPTION = {
   id: 'openai_realtime',
@@ -1023,19 +1024,32 @@ export default function AiAgentsTab({ tenantId, userCompany, onNavigateTab }) {
       {/* Knowledge Availability Status Summary */}
       <div className="crm-saas-card p-3 md:p-5">
         <h4 className="text-sm font-bold text-view-text m-0 mb-2.5 md:mb-3">Shared Knowledge Base Availability for Voice Calls</h4>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3.5 text-xs lux-stagger">
-          <div className="p-2.5 md:p-4 rounded-xl bg-emerald-500/12 border border-solid border-emerald-500/25 text-emerald-700 dark:text-emerald-400">
-            <div className="font-bold text-lg tabular-nums">{voiceEligibleDocs.length}</div>
-            <div className="mt-0.5 font-medium">Active, Public &amp; Voice-Approved Docs</div>
-          </div>
-          <div className="p-2.5 md:p-4 rounded-xl bg-amber-500/12 border border-solid border-amber-500/25 text-amber-700 dark:text-amber-400">
-            <div className="font-bold text-lg tabular-nums">{internalOrUnapprovedDocs.length}</div>
-            <div className="mt-0.5 font-medium">Protected / Internal Docs (Blocked from External Callers)</div>
-          </div>
-          <div className="col-span-2 md:col-span-1 p-2.5 md:p-4 rounded-xl bg-raised border border-solid border-line text-ink">
-            <div className="font-bold text-lg tabular-nums">{docs.filter((d) => (d.indexingStatus || 'indexed') === 'indexed').length}</div>
-            <div className="mt-0.5 font-medium text-muted">Total Indexed Docs Shared Across Chat &amp; Voice</div>
-          </div>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-2.5 lux-stagger">
+          <ExecutiveKpiCard
+            label="Voice-Approved Docs"
+            value={voiceEligibleDocs.length}
+            sub="Active, Public & Voice-Approved Docs"
+            title="Active, Public & Voice-Approved Docs"
+            tone="emerald"
+            icon={ShieldCheck}
+          />
+          <ExecutiveKpiCard
+            label="Protected / Internal Docs"
+            value={internalOrUnapprovedDocs.length}
+            sub="Blocked from External Callers"
+            title="Protected / Internal Docs (Blocked from External Callers)"
+            tone="amber"
+            icon={ShieldAlert}
+          />
+          <ExecutiveKpiCard
+            label="Total Indexed Docs"
+            value={docs.filter((d) => (d.indexingStatus || 'indexed') === 'indexed').length}
+            sub="Shared Across Chat & Voice"
+            title="Total Indexed Docs Shared Across Chat & Voice"
+            tone="indigo"
+            icon={BookOpen}
+            className="col-span-2 md:col-span-1"
+          />
         </div>
       </div>
     </div>

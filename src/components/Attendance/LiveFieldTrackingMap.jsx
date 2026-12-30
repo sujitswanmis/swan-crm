@@ -25,7 +25,7 @@ import {
   TrackingMapToolbar, TrackingRouteDock, TrackingPlaybackControls, TrackingRangeOverview
 } from '@/components/FieldForce/FieldTrackingDashboardUI';
 import trackingStyles from '@/components/FieldForce/LiveTrackingDashboard.module.css';
-import LiveFleetTrackingTab, { resolveDisplayBranchName } from '@/components/FieldForce/LiveFleetTrackingTab';
+import LiveFleetTrackingTab, { createTrackingZoomGuard, resolveDisplayBranchName } from '@/components/FieldForce/LiveFleetTrackingTab';
 import FieldComplianceReportTab from '@/components/FieldForce/FieldComplianceReportTab';
 import { deriveTrackingDeviceStatus } from '@/components/FieldForce/trackingDeviceStatus';
 import {
@@ -34,6 +34,19 @@ import {
 } from '@/components/FieldForce/trackingDateRanges';
 
 const EMPTY_TRACKING_RANGE_ENTRIES = Object.freeze({});
+
+function playbackRendererOptions(L, fieldForce) {
+  // Keep one SVG path per stroke instead of scaling a raster snapshot and
+  // clearing its canvas while Leaflet projects the next zoom level.
+  if (fieldForce) return { preferCanvas: false, zoomAnimation: false };
+  const renderer = L.canvas?.({ padding: 0.5, tolerance: 8 });
+  return { preferCanvas: true, ...(renderer ? { renderer } : {}) };
+}
+
+function scheduleMapUpdate(guard, update) {
+  return guard ? guard.schedule(update) : update();
+}
+
 const getFieldForce360Route = (userId, date) => getEmployee360Route(userId, date, { rejectUnsupportedDetours: true, includeActivityDetails: true });
 
 const isValidExecUuid = (v) => Boolean(v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v).trim()));
@@ -893,6 +906,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   // Interactive Leaflet Map Refs & Dynamic Trail Refs
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
+  const zoomGuardRef = useRef(null);
   const rangeOverviewGroupRef = useRef(null);
   const rangeOverviewMapRef = useRef(null);
   const rangeOverviewDayLayersRef = useRef(new Map());
@@ -1449,17 +1463,13 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     }
 
     try {
-      const canvasRenderer = typeof window.L.canvas === 'function'
-        ? window.L.canvas({ padding: 0.5, tolerance: 8 })
-        : undefined;
       const map = window.L.map(mapContainerRef.current, {
         center: [30.9010, 75.8573],
         zoom: 12,
         zoomControl: true,
         zoomSnap: 0.5,
         zoomDelta: 0.5,
-        preferCanvas: true,
-        ...(canvasRenderer ? { renderer: canvasRenderer } : {}),
+        ...playbackRendererOptions(window.L, isFieldForcePresentation),
         fadeAnimation: true,
         markerZoomAnimation: true
       });
@@ -1512,7 +1522,18 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     } catch (err) {
       console.warn('Map initialization notice:', err);
     }
-  }, [leafletReady, activeMainTab]);
+  }, [leafletReady, activeMainTab, isFieldForcePresentation]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!isFieldForcePresentation || !map?.on) return;
+    const guard = createTrackingZoomGuard(map);
+    zoomGuardRef.current = guard;
+    return () => {
+      guard.dispose();
+      zoomGuardRef.current = null;
+    };
+  }, [leafletReady, activeMainTab, isFieldForcePresentation]);
 
   // Swap Leaflet TileLayer cleanly when Map Style changes (Street / Satellite / Light)
   useEffect(() => {
@@ -1601,13 +1622,13 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       const focusPts = getFilteredRouteCoords(nextFilter);
       try {
         if (map && focusPts.length === 1) {
-          map.flyTo(focusPts[0], 15, { duration: 0.55 });
+          map.flyTo(focusPts[0], 15, { duration: 0.55, animate: !isFieldForcePresentation });
         } else if (map && focusPts.length > 1) {
-          map.flyToBounds(focusPts, { padding: [55, 55], maxZoom: 16, duration: 0.55 });
+          map.flyToBounds(focusPts, { padding: [55, 55], maxZoom: 16, duration: 0.55, animate: !isFieldForcePresentation });
         }
       } catch (_) {}
     }
-  }, [routeData, routeSplitInfo, getFilteredRouteCoords]);
+  }, [routeData, routeSplitInfo, getFilteredRouteCoords, isFieldForcePresentation]);
 
   const handleToggleFullscreen = useCallback(async () => {
     const next = !isMapFullscreen;
@@ -1896,7 +1917,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       }
 
       // Keep in view if animating
-      if (isPlaying && mapInstanceRef.current) {
+      if (isPlaying && mapInstanceRef.current && !zoomGuardRef.current?.busy) {
         if (!mapInstanceRef.current.getBounds().contains([lat, lng])) {
           mapInstanceRef.current.panTo([lat, lng], { animate: true, duration: 0.25 });
         }
@@ -2007,7 +2028,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   }, [isPlaying, playbackSpeed, routeData, updateRunnerPosition]);
 
   // Update Route Polyline, Directional Chevrons, Turnaround Beacon & Markers on Map
-  useEffect(() => {
+  useEffect(() => scheduleMapUpdate(zoomGuardRef.current, () => {
     // Invalidate previews for a previous selection before drawing this one.
     estimateSeqRef.current++;
     if (!mapInstanceRef.current || !markersGroupRef.current || !window.L) return;
@@ -2162,19 +2183,21 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
           drawDirectionalChevrons(orderedSegments.filter(s => s.tripLeg === 'RETURN'), 'RETURN');
         }
 
-        // 3. Traveled dynamic glowing polyline (changes dynamically during playback)
-        const runnerInitIdx =
-          activeFilter === 'RETURN' && hasReturnTrip
-            ? turnaroundIdx
-            : 0;
-        const isInitReturn = hasReturnTrip && runnerInitIdx > turnaroundIdx;
-        const traveledTrail = window.L.polyline([coords[runnerInitIdx] || coords[0]], {
-          ...basePolylineOpts,
-          color: validPoints[runnerInitIdx]?.isOffline ? '#ea580c' : isInitReturn ? '#ec4899' : '#2563eb',
-          weight: 6,
-          opacity: 0
-        }).addTo(markersGroupRef.current);
-        traveledTrailRef.current = traveledTrail;
+        const legStart = activeFilter === 'RETURN' && hasReturnTrip ? turnaroundIdx : 0;
+        const legEnd = activeFilter === 'GOING' && hasReturnTrip ? turnaroundIdx : coords.length - 1;
+        const runnerInitIdx = isFieldForcePresentation
+          ? Math.max(legStart, Math.min(legEnd, Math.floor(progressRef.current)))
+          : legStart;
+        // Field Force already paints both route legs. A second, independently
+        // simplified copy of the full trail can split away from them on zoom.
+        if (!isFieldForcePresentation) {
+          traveledTrailRef.current = window.L.polyline([coords[runnerInitIdx] || coords[0]], {
+            ...basePolylineOpts,
+            color: validPoints[runnerInitIdx]?.isOffline ? '#ea580c' : '#2563eb',
+            weight: 6,
+            opacity: 0
+          }).addTo(markersGroupRef.current);
+        }
 
         // 5. Start Marker / Punch In Marker (Green Pin + Hover Tooltip)
         const isSinglePunch = coords.length === 1;
@@ -2403,13 +2426,17 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     return () => {
       estCancelled = true;
     };
-  }, [routeData, leafletReady, activeMainTab, effectiveTripFilter, routeSplitInfo, renderEstimatedGapPreview, restoreOfflineGapChords, isFieldForcePresentation]);
+  }), [routeData, leafletReady, activeMainTab, effectiveTripFilter, routeSplitInfo, renderEstimatedGapPreview, restoreOfflineGapChords, isFieldForcePresentation]);
 
   // Presentation-only latest-position following; route geometry and refresh cadence stay unchanged.
   useEffect(() => {
     if (!isFieldForcePresentation || trackingViewMode !== 'latest' || activeMainTab !== '360_PLAYBACK' || !leafletReady) return;
     if (routeData?.userId !== selectedUserId || routeData?.date !== selectedDate || !routeData?.polyline?.length) return;
+    let cancelUpdate;
     const frame = requestAnimationFrame(() => {
+      cancelUpdate = scheduleMapUpdate(zoomGuardRef.current, followLatest);
+    });
+    function followLatest() {
       const ping = routeData.lastConfirmedPosition || routeData.lastPing;
       const latestIndex = routeData.lastConfirmedPosition
         ? Math.max(0, routeData.polyline.findLastIndex(p => Date.parse(p.time) <= Date.parse(ping.recorded_at)))
@@ -2424,8 +2451,11 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
         runnerMarkerRef.current?.setLatLng([Number(lat), Number(lng)]);
         mapInstanceRef.current?.panTo([Number(lat), Number(lng)]);
       }
-    });
-    return () => cancelAnimationFrame(frame);
+    }
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelUpdate?.();
+    };
   }, [isFieldForcePresentation, trackingViewMode, activeMainTab, leafletReady, routeData, selectedUserId, selectedDate, updateRunnerPosition]);
 
   // -------------------------------------------------------------
@@ -2675,7 +2705,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
     }
     setSelectedTimelineEvent(index);
     try {
-      mapInstanceRef.current?.flyTo([Number(event.lat), Number(event.lng)], 16, { duration: 0.4 });
+      mapInstanceRef.current?.setView([Number(event.lat), Number(event.lng)], 16, { animate: false });
     } catch (_) {}
   }, [presentationRoute, handlePresentationSeek]);
 
@@ -2769,7 +2799,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
   }, [hasTrackingRange, rangePlaybackActive, leafletReady, loadingRoute, selectedDate, presentationRoute, isPlaying, trackingRangeDates, rangeEntries, rangeIsLoading, updateRunnerPosition, stopRangePlayback]);
 
   // Retain unchanged day layers while range results arrive, instead of redrawing all 90 days.
-  useEffect(() => {
+  useEffect(() => scheduleMapUpdate(zoomGuardRef.current, () => {
     const map = mapInstanceRef.current;
     if (!hasTrackingRange || !showAllRangeDays || !leafletReady || !map || typeof window === 'undefined' || !window.L) {
       rangeOverviewGroupRef.current?.clearLayers();
@@ -2809,7 +2839,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       }
       rangeOverviewDayLayersRef.current.set(date, { signature, group });
     }
-  }, [hasTrackingRange, showAllRangeDays, leafletReady, selectedDate, trackingRangeDates, rangeEntries, activeMainTab]);
+  }), [hasTrackingRange, showAllRangeDays, leafletReady, selectedDate, trackingRangeDates, rangeEntries, activeMainTab]);
 
   useEffect(() => {
     if (!hasTrackingRange || !showAllRangeDays || rangeIsLoading || rangePlaybackActive || isPlaying || !leafletReady || rangeLastFitKeyRef.current === rangeKey) return undefined;

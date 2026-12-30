@@ -18,6 +18,8 @@ import {
   deleteBroadcastDraft
 } from '@/app/actions/broadcastNotifications';
 import { NOTIFICATION_TYPES } from '@/components/common/BroadcastNotificationReceiver';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import LivePlacementPreview from './LivePlacementPreview';
 import MasterDataTable from './MasterDataTable';
 import { NOTIFICATION_PLACEMENTS, NOTIFICATION_SIZES, NOTIFICATION_ANIMATIONS, NOTIFICATION_ANIMATION_SPEEDS, RECOMMENDED_NOTIFICATION_PLACEMENTS, normalizeNotificationPresentation } from '@/utils/notificationPresentation';
@@ -138,6 +140,64 @@ function exportToCsv(filename, rows) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+async function exportToExcel(filename, rows) {
+  if (!rows || !rows.length) return;
+  const ExcelJS = (await import('exceljs')).default;
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Broadcast Report', { views: [{ state: 'frozen', ySplit: 1 }] });
+  sheet.columns = [
+    { header: 'Employee ID', key: 'emp_id', width: 14 },
+    { header: 'Employee Name', key: 'user_name', width: 24 },
+    { header: 'Email', key: 'email', width: 28 },
+    { header: 'Company', key: 'workspace_name', width: 18 },
+    { header: 'Branch', key: 'location_name', width: 18 },
+    { header: 'Department', key: 'department', width: 18 },
+    { header: 'Role', key: 'role', width: 14 },
+    { header: 'Status', key: 'status', width: 14 },
+    { header: 'Action Response', key: 'action_label', width: 20 },
+    { header: 'Employee Feedback', key: 'feedback_text', width: 32 },
+    { header: 'Query Status', key: 'query_status', width: 16 },
+    { header: 'Admin Reply', key: 'admin_reply', width: 30 },
+    { header: 'Sent At (IST)', key: 'sent_at', width: 22 },
+    { header: 'Delivered At (IST)', key: 'delivered_at', width: 22 },
+    { header: 'Read At (IST)', key: 'read_at', width: 22 }
+  ];
+  const headerRow = sheet.getRow(1);
+  headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+  headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+  headerRow.height = 24;
+  for (const r of rows) {
+    sheet.addRow({
+      emp_id: r.emp_id || '',
+      user_name: r.user_name || '',
+      email: r.email || '',
+      workspace_name: r.workspace_name || '',
+      location_name: r.location_name || '',
+      department: r.department || '',
+      role: r.role || '',
+      status: r.read_at ? 'Read' : r.delivered_at ? 'Delivered' : 'Pending',
+      action_label: r.action_label || '',
+      feedback_text: r.feedback_text || '',
+      query_status: r.query_status || 'open',
+      admin_reply: r.admin_reply || '',
+      sent_at: ist(r.sent_at),
+      delivered_at: ist(r.delivered_at),
+      read_at: ist(r.read_at || r.responded_at)
+    });
+  }
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', `${filename}.xlsx`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 async function readNotifications(params, signal) {
@@ -209,6 +269,7 @@ function ReportTable({ columns, rows, storageKey, maxHeight = '420px', activeMet
 }
 
 export default function BroadcastNotificationPanel() {
+  const { canExport } = useDataPowers();
   const [studioMode, setStudioMode] = useState('compose'); // 'compose' | 'history'
   const [step, setStep] = useState(1); // 1: Audience, 2: Compose, 3: Delivery, 4: Review
 
@@ -2194,46 +2255,86 @@ export default function BroadcastNotificationPanel() {
                         <Square size={13} /> Cancel Broadcast
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="primary export-btn"
-                      onClick={() => exportToCsv(`Broadcast_Report_${reportId}`, reportRows)}
-                    >
-                      <Download size={14} /> Export CSV
-                    </button>
+                    <ExportSplitButton
+                      onExportExcel={() => {
+                        if (!canExport) return;
+                        return exportToExcel(`Broadcast_Report_${reportId}`, reportRows);
+                      }}
+                      onExportCsv={() => {
+                        if (!canExport) return;
+                        exportToCsv(`Broadcast_Report_${reportId}`, reportRows);
+                      }}
+                      filteredCount={reportRows.length}
+                      disabled={!reportRows || reportRows.length === 0}
+                    />
                   </div>
                 </div>
 
                 {/* Scorecards */}
-                <div className="report-scorecards-grid">
-                  <div className={`scorecard ${reportMetric === 'total' ? 'active' : ''}`} onClick={() => setReportMetric('total')}>
-                    <span className="sc-count tabular-nums text-ink">{reportMetrics.total}</span>
-                    <span className="sc-label">Targeted</span>
-                  </div>
-                  <div className={`scorecard ${reportMetric === 'delivered' ? 'active' : ''}`} onClick={() => setReportMetric('delivered')}>
-                    <span className="sc-count tabular-nums text-ink">{reportMetrics.delivered}</span>
-                    <span className="sc-label">Delivered</span>
-                  </div>
-                  <div className={`scorecard ${reportMetric === 'viewed' ? 'active' : ''}`} onClick={() => setReportMetric('viewed')}>
-                    <span className="sc-count tabular-nums text-ink">{reportMetrics.viewed}</span>
-                    <span className="sc-label">Viewed</span>
-                  </div>
-                  <div className={`scorecard ${reportMetric === 'read' ? 'active' : ''}`} onClick={() => setReportMetric('read')}>
-                    <span className="sc-count tabular-nums text-emerald-600 dark:text-emerald-400">{reportMetrics.read}</span>
-                    <span className="sc-label">Acknowledged</span>
-                  </div>
-                  <div className={`scorecard ${reportMetric === 'pending' ? 'active' : ''}`} onClick={() => setReportMetric('pending')}>
-                    <span className="sc-count tabular-nums text-orange-600 dark:text-orange-400">{reportMetrics.pending}</span>
-                    <span className="sc-label">Pending</span>
-                  </div>
-                  <div className={`scorecard ${reportMetric === 'feedback' ? 'active' : ''}`} onClick={() => setReportMetric('feedback')}>
-                    <span className="sc-count tabular-nums text-indigo-600 dark:text-indigo-400">{reportMetrics.feedback}</span>
-                    <span className="sc-label">Feedback Received</span>
-                  </div>
-                  <div className={`scorecard ${reportMetric === 'unresolved' ? 'active' : ''}`} onClick={() => setReportMetric('unresolved')}>
-                    <span className="sc-count tabular-nums text-rose-600 dark:text-rose-400">{reportMetrics.unresolved}</span>
-                    <span className="sc-label">Unresolved Queries</span>
-                  </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-3">
+                  <ExecutiveKpiCard
+                    compact
+                    label="Targeted"
+                    value={reportMetrics.total}
+                    icon={Users}
+                    tone="indigo"
+                    active={reportMetric === 'total'}
+                    onClick={() => setReportMetric('total')}
+                  />
+                  <ExecutiveKpiCard
+                    compact
+                    label="Delivered"
+                    value={reportMetrics.delivered}
+                    icon={Send}
+                    tone="blue"
+                    active={reportMetric === 'delivered'}
+                    onClick={() => setReportMetric('delivered')}
+                  />
+                  <ExecutiveKpiCard
+                    compact
+                    label="Viewed"
+                    value={reportMetrics.viewed}
+                    icon={Eye}
+                    tone="sky"
+                    active={reportMetric === 'viewed'}
+                    onClick={() => setReportMetric('viewed')}
+                  />
+                  <ExecutiveKpiCard
+                    compact
+                    label="Acknowledged"
+                    value={reportMetrics.read}
+                    icon={CheckCircle2}
+                    tone="emerald"
+                    active={reportMetric === 'read'}
+                    onClick={() => setReportMetric('read')}
+                  />
+                  <ExecutiveKpiCard
+                    compact
+                    label="Pending"
+                    value={reportMetrics.pending}
+                    icon={Clock}
+                    tone="orange"
+                    active={reportMetric === 'pending'}
+                    onClick={() => setReportMetric('pending')}
+                  />
+                  <ExecutiveKpiCard
+                    compact
+                    label="Feedback Received"
+                    value={reportMetrics.feedback}
+                    icon={MessageSquare}
+                    tone="violet"
+                    active={reportMetric === 'feedback'}
+                    onClick={() => setReportMetric('feedback')}
+                  />
+                  <ExecutiveKpiCard
+                    compact
+                    label="Unresolved Queries"
+                    value={reportMetrics.unresolved}
+                    icon={AlertCircle}
+                    tone="rose"
+                    active={reportMetric === 'unresolved'}
+                    onClick={() => setReportMetric('unresolved')}
+                  />
                 </div>
 
                 {/* Employee Response Table Filter & Search */}

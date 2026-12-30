@@ -309,18 +309,21 @@ export async function exportAssetCustodyExcel({
       { header: 'Asset Tags', key: 'tags', width: 34 },
       { header: 'Exit Alert', key: 'exit', width: 16 },
     ],
-    (holderGroups || []).map((g) => ({
-      empCode: g.emp_code || '',
-      empName: g.emp_name || '',
-      dept: g.department || '',
-      branch: g.branch_name || '',
-      count: g.items?.length || 0,
-      ack: g.ackCount || 0,
-      pending: g.pendingCount || 0,
-      val: Number(g.totalValue || 0),
-      tags: (g.items || []).map((i) => `${i.asset_tag} (${i.asset_name})`).join(', '),
-      exit: g.hasExitAlert ? 'EXIT DUE' : 'Active',
-    })),
+    (holderGroups || []).map((g) => {
+      const list = g.assets || g.items || [];
+      return {
+        empCode: g.emp_code || '',
+        empName: g.emp_name || '',
+        dept: g.department || '',
+        branch: g.branch_name || '',
+        count: list.length,
+        ack: g.ackedCount ?? g.ackCount ?? 0,
+        pending: g.pendingAckCount ?? g.pendingCount ?? 0,
+        val: Number(g.totalValue || 0),
+        tags: list.map((i) => `${i.asset_tag} (${i.asset_name})`).join(', '),
+        exit: g.hasExitAlert ? 'EXIT DUE' : 'Active',
+      };
+    }),
     '0F766E'
   );
 

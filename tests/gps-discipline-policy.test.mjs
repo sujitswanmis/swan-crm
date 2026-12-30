@@ -255,6 +255,28 @@ test('offline or missing confirmation suspends the timer and reconnection does n
   assert.equal(stale.totalOffMinutes, 31);
 });
 
+test('repeated OFF confirmations across silent periods neither fill gaps nor trigger a third toggle', () => {
+  const events = [...samples(1, 4), ...samples(69, 72), ...samples(80, 83)];
+  const stats = computeDutyGpsOffStats({ events, deviceHealth: offHealth(83), inTimeMs: BASE_IN_MS, nowMs: msAfter(83) });
+  assert.equal(stats.offCount, 1);
+  assert.equal(stats.totalOffSeconds, 540);
+  assert.equal(stats.intervals.length, 3);
+  assert.equal(stats.continuousOffSeconds, 180);
+  const observed = computeDutyGpsOffStats({ events: [...samples(1, 7),
+    { event_type: 'GPS_ON', recorded_at: minAfter(263) }], inTimeMs: BASE_IN_MS, nowMs: msAfter(264) });
+  assert.equal(observed.totalOffSeconds, 360);
+  assert.equal(observed.offCount, 1);
+});
+
+test('only confirmed recovery enables the next OFF count within a shift', () => {
+  const events = [...samples(1, 2), { event_type: 'NET_OFFLINE', recorded_at: minAfter(2) },
+    ...samples(10, 11), { event_type: 'GPS_ON', recorded_at: minAfter(20) }, ...samples(21, 22),
+    { event_type: 'SAMPLE', gps_enabled: true, recorded_at: minAfter(30) }, ...samples(31, 32)];
+  const stats = computeDutyGpsOffStats({ events, inTimeMs: BASE_IN_MS, nowMs: msAfter(32) });
+  assert.equal(stats.totalOffSeconds, 240);
+  assert.equal(stats.offCount, 3);
+});
+
 test('permission and provider recover independently, overlap is counted once', () => {
   for (const recovery of ['GPS_ON', 'PERM_ALL_TIME']) {
     const events = ['GPS_OFF','PERM_DENIED',recovery].map((event_type, i) => ({ event_type, recorded_at: minAfter(i) }));

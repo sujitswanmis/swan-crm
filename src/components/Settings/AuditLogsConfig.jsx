@@ -8,6 +8,8 @@ import {
   Moon, Sun
 } from 'lucide-react';
 import { getAuditLogs, getAuditLogFilters } from '@/app/actions/audit';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 
 const DEFAULT_COLUMNS = [
@@ -21,6 +23,7 @@ const DEFAULT_COLUMNS = [
 ];
 
 export default function AuditLogsConfig() {
+  const { canExport } = useDataPowers();
   const todayIST = computeDateRange('today').startDate;
   const [logs, setLogs] = useState([]);
   const [stats, setStats] = useState({
@@ -281,6 +284,7 @@ export default function AuditLogsConfig() {
 
   // Export to CSV
   const handleExportCSV = () => {
+    if (!canExport) return;
     if (!logs || logs.length === 0) {
       alert('No logs available to export for the current filters.');
       return;
@@ -306,6 +310,53 @@ export default function AuditLogsConfig() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Export to Excel (.xlsx)
+  const handleExportExcel = async () => {
+    if (!canExport) return;
+    if (!logs || logs.length === 0) {
+      alert('No logs available to export for the current filters.');
+      return;
+    }
+    const ExcelJS = (await import('exceljs')).default;
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Audit Logs', { views: [{ state: 'frozen', ySplit: 1 }] });
+    sheet.columns = [
+      { header: 'Timestamp', key: 'time', width: 22 },
+      { header: 'Employee Name', key: 'user', width: 24 },
+      { header: 'Email', key: 'email', width: 28 },
+      { header: 'Module', key: 'module', width: 18 },
+      { header: 'Action', key: 'action', width: 18 },
+      { header: 'Target / Details', key: 'target', width: 42 },
+      { header: 'IP / Source', key: 'ip', width: 18 }
+    ];
+    const headerRow = sheet.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    headerRow.height = 24;
+    logs.forEach(l => {
+      sheet.addRow({
+        time: l.time || '',
+        user: l.user || '',
+        email: l.email || '',
+        module: l.module || '',
+        action: l.action || '',
+        target: l.target || '',
+        ip: l.ip || ''
+      });
+    });
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `Audit_Logs_${new Date().toISOString().split('T')[0]}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Format action badge classes (theme-safe across light, dark & custom themes)
@@ -370,40 +421,32 @@ export default function AuditLogsConfig() {
             {refreshing ? 'Refreshing...' : 'Refresh Logs'}
           </button>
 
-          <button
-            type="button"
-            onClick={handleExportCSV}
+          <ExportSplitButton
+            onExportExcel={handleExportExcel}
+            onExportCsv={handleExportCSV}
+            filteredCount={logs.length}
             disabled={logs.length === 0}
-            className={`crm-saas-btn-primary border-0 flex items-center gap-2 px-4 py-2 text-[0.85rem] font-semibold ${
-              logs.length === 0 ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-            }`}
-          >
-            <Download size={16} />
-            Export CSV
-          </button>
+          />
         </div>
       </div>
 
       {/* KPI Metric Summary Cards */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        
-        {/* Total System Events */}
-        <div
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <ExecutiveKpiCard
+          label="Total System Events"
+          value={stats.totalEvents.toLocaleString()}
+          icon={Activity}
+          tone="blue"
           onClick={handleResetFilters}
-          className="crm-saas-card crm-saas-card-interactive bg-view-surface border border-solid border-view-border rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer"
           title="Click to view all enterprise system logs (reset filters)"
-        >
-          <div className="bg-[var(--spc-view-info-bg)] border border-solid border-[var(--spc-view-info-border)] p-3 rounded-xl text-[var(--spc-view-info)] shrink-0">
-            <Activity size={22} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[0.8rem] text-view-muted font-medium">Total System Events</div>
-            <div className="text-[1.35rem] font-bold text-view-text tabular-nums">{stats.totalEvents.toLocaleString()}</div>
-          </div>
-        </div>
-
-        {/* Activities Today */}
-        <div
+        />
+        <ExecutiveKpiCard
+          label="Activities Today"
+          value={stats.todayEvents.toLocaleString()}
+          sub={dateRangeQuick === 'today' ? 'FILTERED' : undefined}
+          icon={Clock}
+          tone="emerald"
+          active={dateRangeQuick === 'today'}
           onClick={() => {
             const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
             if (dateRangeQuick === 'today') {
@@ -417,92 +460,40 @@ export default function AuditLogsConfig() {
             }
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer border-solid ${
-            dateRangeQuick === 'today'
-              ? 'bg-[var(--spc-view-success-bg)] border-2 border-[var(--spc-view-success)] shadow-card-hover'
-              : 'bg-view-surface border border-view-border'
-          }`}
           title="Click to quickly filter Today's events in IST"
-        >
-          <div className="bg-[var(--spc-view-success-bg)] border border-solid border-[var(--spc-view-success-border)] p-3 rounded-xl text-[var(--spc-view-success)] shrink-0">
-            <Clock size={22} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[0.8rem] text-view-muted font-medium flex items-center gap-1.5 flex-wrap">
-              <span>Activities Today</span>
-              {dateRangeQuick === 'today' && (
-                <span className="text-[0.65rem] font-bold bg-[var(--spc-view-success-fill)] text-white px-1.5 py-0.5 rounded">FILTERED</span>
-              )}
-            </div>
-            <div className="text-[1.35rem] font-bold text-[var(--spc-view-success)] tabular-nums">{stats.todayEvents.toLocaleString()}</div>
-          </div>
-        </div>
-
-        {/* 🌙 Off-Hours & Night Shift Events Quick KPI */}
-        <div
+        />
+        <ExecutiveKpiCard
+          label="Off-Hours / Night"
+          value={(stats.offHoursEvents || stats.nightEvents || 0).toLocaleString()}
+          sub={selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night' ? 'FILTERED' : undefined}
+          icon={Moon}
+          tone="violet"
+          active={selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night'}
           onClick={() => {
             setSelectedTimeOfDay(prev => prev === 'off_hours' ? 'all' : 'off_hours');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer border-solid ${
-            selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night'
-              ? 'bg-[var(--spc-view-violet-bg)] border-2 border-[var(--spc-view-violet)] shadow-card-hover'
-              : 'bg-view-surface border border-view-border'
-          }`}
           title="Click to quickly filter Off-Hours activities (≥19:00 to ≤09:00)"
-        >
-          <div className="bg-[var(--spc-view-violet-bg)] border border-solid border-[var(--spc-view-violet-border)] p-3 rounded-xl text-[var(--spc-view-violet)] shrink-0">
-            <Moon size={22} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[0.8rem] text-view-muted font-medium flex items-center gap-1.5 flex-wrap">
-              <span>Off-Hours / Night</span>
-              {(selectedTimeOfDay === 'off_hours' || selectedTimeOfDay === 'night') && (
-                <span className="text-[0.65rem] font-bold bg-violet-600 text-white px-1.5 py-0.5 rounded">FILTERED</span>
-              )}
-            </div>
-            <div className="text-[1.35rem] font-bold text-[var(--spc-view-violet)] tabular-nums">{(stats.offHoursEvents || stats.nightEvents || 0).toLocaleString()}</div>
-          </div>
-        </div>
-
-        {/* Registered Users */}
-        <div className="crm-saas-card bg-view-surface border border-solid border-view-border rounded-2xl px-5 py-4 flex items-center gap-4">
-          <div className="bg-sky-500/10 border border-solid border-sky-500/25 p-3 rounded-xl text-[var(--spc-view-info)] shrink-0">
-            <Users size={22} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[0.8rem] text-view-muted font-medium">Registered Users</div>
-            <div className="text-[1.35rem] font-bold text-view-text tabular-nums">{stats.uniqueUsers}</div>
-          </div>
-        </div>
-
-        {/* Delete / Critical Events */}
-        <div
+        />
+        <ExecutiveKpiCard
+          label="Registered Users"
+          value={stats.uniqueUsers}
+          icon={Users}
+          tone="sky"
+        />
+        <ExecutiveKpiCard
+          label="Delete / Critical"
+          value={stats.deleteEvents.toLocaleString()}
+          sub={selectedAction === 'delete' ? 'FILTERED' : undefined}
+          icon={AlertTriangle}
+          tone="rose"
+          active={selectedAction === 'delete'}
           onClick={() => {
             setSelectedAction(prev => prev === 'delete' ? 'all' : 'delete');
             setCurrentPage(1);
           }}
-          className={`crm-saas-card crm-saas-card-interactive rounded-2xl px-5 py-4 flex items-center gap-4 cursor-pointer border-solid ${
-            selectedAction === 'delete'
-              ? 'bg-[var(--spc-view-danger-bg)] border-2 border-[var(--spc-view-danger)] shadow-card-hover'
-              : 'bg-view-surface border border-view-border'
-          }`}
           title="Click to quickly filter Delete / Critical events"
-        >
-          <div className="bg-[var(--spc-view-danger-bg)] border border-solid border-[var(--spc-view-danger-border)] p-3 rounded-xl text-[var(--spc-view-danger)] shrink-0">
-            <AlertTriangle size={22} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[0.8rem] text-view-muted font-medium flex items-center gap-1.5 flex-wrap">
-              <span>Delete / Critical</span>
-              {selectedAction === 'delete' && (
-                <span className="text-[0.65rem] font-bold bg-[var(--spc-view-danger-fill)] text-white px-1.5 py-0.5 rounded">FILTERED</span>
-              )}
-            </div>
-            <div className="text-[1.35rem] font-bold text-[var(--spc-view-danger)] tabular-nums">{stats.deleteEvents.toLocaleString()}</div>
-          </div>
-        </div>
-
+        />
       </div>
 
       {/* Error Message */}

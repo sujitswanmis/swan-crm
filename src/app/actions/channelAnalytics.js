@@ -40,7 +40,7 @@ const REPORTS = {
 const PRESETS = new Set(COMPLAINT_DATE_PRESETS.map(([id]) => id));
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const PAGE_SIZE = 500;
-const LOOKUP_SIZE = 100;
+const LOOKUP_SIZE = 300;
 const DAY_MS = 86_400_000;
 const MAX_DENSE_TREND_DAYS = 90;
 const STAGES = {
@@ -224,13 +224,19 @@ async function authorizeReport(db, user, page, tenantId, viewerId, branchFilter)
 }
 
 async function lookup(db, table, fields, ids, tenantIds, key = 'id') {
-  const rows = [];
+  if (!ids.length) return [];
+  const batches = [];
   for (let offset = 0; offset < ids.length; offset += LOOKUP_SIZE) {
     const batch = ids.slice(offset, offset + LOOKUP_SIZE);
     let query = db.from(table).select(fields).in(key, batch);
     if (tenantIds) query = query.in('tenant_id', tenantIds);
-    const data = checked(await query);
-    rows.push(...(data || []));
+    batches.push(query);
+  }
+  const results = await Promise.all(batches);
+  const rows = [];
+  for (const res of results) {
+    const data = checked(res);
+    if (data?.length) rows.push(...data);
   }
   return rows;
 }
@@ -440,32 +446,43 @@ async function readReportRows(db, page, tenantId, range, filterBatch) {
   }
 }
 
-async function readOpenCallbacks(db, tenantId, now) {
+async function readAllOrderSchedules(db, tenantId) {
   const schedules = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const batch = checked(await db.from('party_order_schedules')
-      .select('id,party_id,assigned_caller_id,next_due_date,is_active')
-      .eq('tenant_id', tenantId).not('last_followup_at', 'is', null)
+      .select('id,party_id,assigned_caller_id,next_due_date,last_followup_at,is_active')
+      .eq('tenant_id', tenantId)
       .order('id').range(offset, offset + PAGE_SIZE - 1));
     schedules.push(...batch.filter(row => row.is_active !== false && row.party_id));
     if (batch.length < PAGE_SIZE) break;
   }
+  return schedules;
+}
 
+async function readOpenCallbacks(db, tenantId, now, allSchedules) {
+  const schedules = allSchedules.filter(row => row.last_followup_at != null);
   const latest = new Map();
   const { table, columns } = REPORTS.order_followup;
+  const chunks = [];
   for (let offset = 0; offset < schedules.length; offset += LOOKUP_SIZE) {
-    const ids = schedules.slice(offset, offset + LOOKUP_SIZE).map(row => row.party_id);
+    chunks.push(schedules.slice(offset, offset + LOOKUP_SIZE).map(row => row.party_id));
+  }
+  await Promise.all(chunks.map(async ids => {
+    const chunkLatest = new Map();
     for (let start = 0; ; start += PAGE_SIZE) {
       const batch = checked(await db.from(table).select(columns)
         .eq('tenant_id', tenantId).in('party_id', ids)
         .order('created_at', { ascending: false, nullsFirst: false })
         .order('id', { ascending: false }).range(start, start + PAGE_SIZE - 1));
       for (const row of batch) {
-        if (!latest.has(row.party_id) && callOutcome(row)) latest.set(row.party_id, row);
+        if (!chunkLatest.has(row.party_id) && callOutcome(row)) chunkLatest.set(row.party_id, row);
       }
-      if (batch.length < PAGE_SIZE || ids.every(id => latest.has(id))) break;
+      if (batch.length < PAGE_SIZE || ids.every(id => chunkLatest.has(id))) break;
     }
-  }
+    for (const [partyId, row] of chunkLatest) {
+      if (!latest.has(partyId)) latest.set(partyId, row);
+    }
+  }));
 
   const today = getComplaintISTDay(now);
   return schedules.flatMap(schedule => {
@@ -516,50 +533,51 @@ async function optionalCallData(label, load) {
   }
 }
 
-async function readDueUncalledSchedules(db, tenantId, now) {
+function extractDueUncalledSchedules(allSchedules, now) {
   const today = getComplaintISTDay(now);
   const dueRows = [];
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const batch = checked(await db.from('party_order_schedules')
-      .select('id,party_id,assigned_caller_id,next_due_date,last_followup_at,is_active')
-      .eq('tenant_id', tenantId)
-      .order('id').range(offset, offset + PAGE_SIZE - 1));
-    for (const row of batch) {
-      if (row.is_active === false || !row.party_id) continue;
-      const dueDay = getComplaintISTDay(row.next_due_date);
-      if (!dueDay || dueDay > today) continue;
-      const lastDay = row.last_followup_at ? getComplaintISTDay(row.last_followup_at) : '';
-      if (lastDay && lastDay >= dueDay) continue;
-      dueRows.push({
-        id: row.id,
-        party_id: row.party_id,
-        assigned_caller_id: row.assigned_caller_id || null,
-        dueDay,
-        bucket: dueDay < today ? 'overdue' : 'today',
-      });
-    }
-    if (batch.length < PAGE_SIZE) break;
+  for (const row of allSchedules) {
+    const dueDay = getComplaintISTDay(row.next_due_date);
+    if (!dueDay || dueDay > today) continue;
+    const lastDay = row.last_followup_at ? getComplaintISTDay(row.last_followup_at) : '';
+    if (lastDay && lastDay >= dueDay) continue;
+    dueRows.push({
+      id: row.id,
+      party_id: row.party_id,
+      assigned_caller_id: row.assigned_caller_id || null,
+      dueDay,
+      bucket: dueDay < today ? 'overdue' : 'today',
+    });
   }
   return dueRows;
 }
 
-async function loadOrderDesk(db, scope, filters, range, now, watermark = null) {
+async function loadOrderDesk(db, scope, filters, range, now, watermark = null, watermarkPromise = null) {
   const { preset, workScope, employeeIds, detail } = filters;
   const previousRange = detail ? null : previousCallPeriod(preset, range);
   const readActivity = dateRange => readReportRows(db, 'order_followup', scope.tenant.id, dateRange);
-  const [current, previous, callbacks, dueSchedulesRaw] = await Promise.all([
+  const needSchedules = detail?.kind !== 'outcome';
+  const [current, previous, allSchedules] = await Promise.all([
     detail?.kind === 'queue' ? [] : readActivity(range),
     previousRange ? optionalCallData('comparison', () => readActivity(previousRange)) : null,
-    detail?.kind === 'outcome' ? [] : optionalCallData('callbacks', () => readOpenCallbacks(db, scope.tenant.id, now)),
-    detail ? null : optionalCallData('due schedules', () => readDueUncalledSchedules(db, scope.tenant.id, now)),
+    needSchedules ? optionalCallData('schedules', () => readAllOrderSchedules(db, scope.tenant.id)) : null,
   ]);
-  const parties = await getCallParties(db, [...current, ...(previous || []), ...(callbacks || []), ...(dueSchedulesRaw || [])], scope);
+  const callbacks = detail?.kind === 'outcome'
+    ? []
+    : (allSchedules ? await optionalCallData('callbacks', () => readOpenCallbacks(db, scope.tenant.id, now, allSchedules)) : null);
+  const dueSchedulesRaw = (!detail && allSchedules) ? extractDueUncalledSchedules(allSchedules, now) : null;
+  const needDueLookups = Boolean(dueSchedulesRaw && (!scope.unrestricted || workScope !== 'all'));
+  const parties = await getCallParties(
+    db,
+    [...current, ...(previous || []), ...(callbacks || []), ...(needDueLookups ? dueSchedulesRaw : [])],
+    scope
+  );
   const visible = rows => rows.filter(row => callOutcome(row) && (scope.unrestricted || parties.get(row.party_id)?.visible));
   const activity = visible(current);
   const comparison = visible(previous || []);
   const queue = visible(callbacks || []);
   const dueSchedules = (dueSchedulesRaw || []).filter(row => scope.unrestricted || parties.get(row.party_id)?.visible);
-  const all = [...activity, ...comparison, ...queue, ...dueSchedules];
+  const all = [...activity, ...comparison, ...queue, ...(needDueLookups ? dueSchedules : [])];
   const attribution = await optionalCallData('employee attribution', () => getReportOwners(db, 'order_followup', all, scope));
   if (!attribution && workScope !== 'all') throw new Error('Employee attribution unavailable.');
   const { owners = [], employees = [] } = attribution || {};
@@ -611,7 +629,7 @@ async function loadOrderDesk(db, scope, filters, range, now, watermark = null) {
   }
   const callbackCounts = { overdue: 0, today: 0, upcoming: 0 };
   for (const row of openCallbacks) callbackCounts[row.bucket]++;
-  const scopedDue = inScope(dueSchedules);
+  const scopedDue = (workScope === 'all' || !needDueLookups) ? dueSchedules : inScope(dueSchedules);
   const dueCounts = dueSchedulesRaw
     ? {
         overdue: scopedDue.filter(r => r.bucket === 'overdue').length,
@@ -622,9 +640,10 @@ async function loadOrderDesk(db, scope, filters, range, now, watermark = null) {
   const records = filtered.slice().reverse().slice(0, 5000).map(record);
   const callingGroups = [breakdown(callerCounts, 'Calls by caller'), breakdown(branchCounts, 'Calls by branch')];
   if (noOrderCounts.size > 0) callingGroups.push(breakdown(noOrderCounts, 'No order reasons'));
+  const resolvedWatermark = watermarkPromise ? await watermarkPromise : watermark;
   return {
     success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable: !attribution,
-    watermark, syncedAt: now.toISOString(),
+    watermark: resolvedWatermark, syncedAt: now.toISOString(),
     ...result,
     records,
     calling: {
@@ -908,13 +927,18 @@ export async function getChannelAnalytics(input) {
     const range = getComplaintDateRange(preset, startDate, endDate, now);
     if (range.error) return { success: false, error: range.error };
     let watermark = null;
+    let watermarkPromise = null;
     if (detail === null) {
-      watermark = await computeReportWatermark(db, page, scope.tenant.id, range, scope, now);
-      if (ifNoneMatch && watermark && watermark === ifNoneMatch) {
-        return { success: true, unchanged: true, watermark, syncedAt: now.toISOString() };
+      if (ifNoneMatch) {
+        watermark = await computeReportWatermark(db, page, scope.tenant.id, range, scope, now);
+        if (watermark && watermark === ifNoneMatch) {
+          return { success: true, unchanged: true, watermark, syncedAt: now.toISOString() };
+        }
+      } else {
+        watermarkPromise = computeReportWatermark(db, page, scope.tenant.id, range, scope, now);
       }
     }
-    if (page === 'order_followup') return await loadOrderDesk(db, scope, { preset, workScope, employeeIds, detail }, range, now, watermark);
+    if (page === 'order_followup') return await loadOrderDesk(db, scope, { preset, workScope, employeeIds, detail }, range, now, watermark, watermarkPromise);
     const activity = await readReportRows(db, page, scope.tenant.id, range, batch => filterToBranch(db, page, batch, scope));
     let attribution;
     let employeeFilterUnavailable = false;
@@ -999,7 +1023,8 @@ export async function getChannelAnalytics(input) {
         };
       });
     }
-    return { success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable, records, watermark, syncedAt: now.toISOString(), ...assembleReport(page, filtered, range, now) };
+    const resolvedWatermark = watermarkPromise ? await watermarkPromise : watermark;
+    return { success: true, branchLabel: scope.branchLabel, range, employees, employeeFilterUnavailable, records, watermark: resolvedWatermark, syncedAt: now.toISOString(), ...assembleReport(page, filtered, range, now) };
   } catch (error) {
     console.error('Channel analytics read failed:', error?.code || 'report_load_failed');
     return { success: false, error: 'The report could not be loaded. Try refreshing.' };

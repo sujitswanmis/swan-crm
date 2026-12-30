@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { TrendingUp, BarChart3, Building2, Users, Wallet, Receipt, Percent, RotateCcw } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import { listMasterCoupons, saveMasterCoupon } from '@/app/actions/saasCoupons';
 import { listMasterSalesPipeline, updateSalesEnquiryStage, updateMasterTrialPolicy, createShareableSalesQuotation } from '@/app/actions/saasSales';
 import { getMasterReferralOverview, updateMasterReferralSettings, saveMasterPartner, createMasterReferralCode, reviewCommission } from '@/app/actions/saasReferrals';
@@ -14,6 +17,7 @@ const fmt = paise => new Intl.NumberFormat('en-IN', {
 }).format(Number(paise || 0) / 100);
 
 export default function SaasMasterGrowthPanel() {
+  const { canExport } = useDataPowers();
   const [tab, setTab] = useState('analytics');
   const [metrics, setMetrics] = useState(null);
   const [coupons, setCoupons] = useState([]);
@@ -62,7 +66,7 @@ export default function SaasMasterGrowthPanel() {
   }, [load]);
 
   function exportAnalyticsCsv() {
-    if (!metrics) return;
+    if (!canExport || !metrics) return;
     const rows = [
       ['Metric', 'Value'],
       ['MRR (INR)', (metrics.mrrPaise / 100).toFixed(2)],
@@ -80,6 +84,40 @@ export default function SaasMasterGrowthPanel() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = `SPC-SaaS-Analytics-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  async function exportAnalyticsExcel() {
+    if (!canExport || !metrics) return;
+    const rows = [
+      ['MRR (INR)', (metrics.mrrPaise / 100).toFixed(2)],
+      ['ARR (INR)', (metrics.arrPaise / 100).toFixed(2)],
+      ['ARPA (INR)', (metrics.arpaPaise / 100).toFixed(2)],
+      ['ARPU (INR)', (metrics.arpuPaise / 100).toFixed(2)],
+      ['Paid Tenants', metrics.paidTenantCount],
+      ['Purchased Seats', metrics.totalSeatsPurchased],
+      ['Collected Revenue (INR)', (metrics.collectedPaise / 100).toFixed(2)],
+      ['GST Liability (INR)', (metrics.gstLiabilityPaise / 100).toFixed(2)],
+      ['Discounts Given (INR)', (metrics.discountPaise / 100).toFixed(2)],
+      ['Refunds & Credit Notes (INR)', (metrics.refundedPaise / 100).toFixed(2)],
+    ];
+    const ExcelJS = (await import('exceljs')).default;
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('SaaS Analytics', { views: [{ state: 'frozen', ySplit: 1 }] });
+    sheet.columns = [
+      { header: 'Metric', key: 'metric', width: 32 },
+      { header: 'Value', key: 'value', width: 20 }
+    ];
+    const headerRow = sheet.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    headerRow.height = 24;
+    rows.forEach(([metric, value]) => sheet.addRow({ metric, value }));
+    const buffer = await workbook.xlsx.writeBuffer();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    a.download = `SPC-SaaS-Analytics-${new Date().toISOString().slice(0, 10)}.xlsx`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -158,17 +196,21 @@ export default function SaasMasterGrowthPanel() {
             <label>Plan ID<input placeholder="e.g. pro" value={filters.planId} onChange={e => setFilters({ ...filters, planId: e.target.value.trim().toLowerCase() })} /></label>
             <label>Cycle<select value={filters.cycleMonths} onChange={e => setFilters({ ...filters, cycleMonths: e.target.value })}><option value="">All</option><option value="1">1m</option><option value="3">3m</option><option value="6">6m</option><option value="12">12m</option></select></label>
             <button type="button" onClick={() => load(filters)}>Apply Filters</button>
-            <button type="button" onClick={exportAnalyticsCsv}>Export CSV</button>
+            <ExportSplitButton
+              onExportExcel={exportAnalyticsExcel}
+              onExportCsv={exportAnalyticsCsv}
+              disabled={!metrics}
+            />
           </div>
-          <div className={s.grid}>
-            <article className={s.card}><small>Normalized MRR</small><strong>{fmt(metrics.mrrPaise)}</strong></article>
-            <article className={s.card}><small>ARR (MRR × 12)</small><strong>{fmt(metrics.arrPaise)}</strong></article>
-            <article className={s.card}><small>ARPA (Paid Tenants)</small><strong>{fmt(metrics.arpaPaise)}</strong><span>{metrics.paidTenantCount} paid workspace(s)</span></article>
-            <article className={s.card}><small>ARPU (Seats Purchased)</small><strong>{fmt(metrics.arpuPaise)}</strong><span>{metrics.totalSeatsPurchased} seat(s)</span></article>
-            <article className={s.card}><small>Collected Revenue (incl. GST)</small><strong>{fmt(metrics.collectedPaise)}</strong></article>
-            <article className={s.card}><small>GST Liability</small><strong>{fmt(metrics.gstLiabilityPaise)}</strong></article>
-            <article className={s.card}><small>Discounts Given</small><strong>{fmt(metrics.discountPaise)}</strong></article>
-            <article className={s.card}><small>Refunds / Credit Notes</small><strong>{fmt(metrics.refundedPaise)}</strong></article>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <ExecutiveKpiCard label="Normalized MRR" value={fmt(metrics.mrrPaise)} icon={TrendingUp} tone="emerald" />
+            <ExecutiveKpiCard label="ARR (MRR × 12)" value={fmt(metrics.arrPaise)} icon={BarChart3} tone="teal" />
+            <ExecutiveKpiCard label="ARPA (Paid Tenants)" value={fmt(metrics.arpaPaise)} sub={`${metrics.paidTenantCount} paid workspace(s)`} icon={Building2} tone="indigo" />
+            <ExecutiveKpiCard label="ARPU (Seats Purchased)" value={fmt(metrics.arpuPaise)} sub={`${metrics.totalSeatsPurchased} seat(s)`} icon={Users} tone="sky" />
+            <ExecutiveKpiCard label="Collected Revenue (incl. GST)" value={fmt(metrics.collectedPaise)} icon={Wallet} tone="emerald" />
+            <ExecutiveKpiCard label="GST Liability" value={fmt(metrics.gstLiabilityPaise)} icon={Receipt} tone="blue" />
+            <ExecutiveKpiCard label="Discounts Given" value={fmt(metrics.discountPaise)} icon={Percent} tone="amber" />
+            <ExecutiveKpiCard label="Refunds / Credit Notes" value={fmt(metrics.refundedPaise)} icon={RotateCcw} tone="rose" />
           </div>
           <div className={s.line}>
             <small>Plan mix: {Object.entries(metrics.planDistribution || {}).map(([k, v]) => `${k}:${v}`).join(' · ') || 'None'}</small>

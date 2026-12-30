@@ -43,6 +43,8 @@ import { filterVisibleSubTabs, getSubItemPermissions, enforcePolicyPlatformSafet
 import { MODULES_CONFIG } from '@/config/modulesConfig';
 import { ROLE_PRESETS } from './utils/rolePresets';
 import { getUserBranchAccess, matchesUserBranchMembership } from '@/utils/branchAccess';
+import { useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
 
 const USER_MANAGEMENT_TABS = [
   { id: 'user_manage', label: 'User Manage', icon: Users },
@@ -70,6 +72,12 @@ export default function UserManagementContainer({
   moduleAccess = {},
   branchAccess = null
 }) {
+  const { canExport, canImport } = useDataPowers({
+    moduleAccess,
+    userRole,
+    userEmail: userEmail || ''
+  });
+
   const visibleSubpages = useMemo(() => {
     return filterVisibleSubTabs(moduleAccess, userRole, 'user_management_new', USER_MANAGEMENT_TABS);
   }, [moduleAccess, userRole]);
@@ -1074,12 +1082,11 @@ export default function UserManagementContainer({
     });
   };
 
-  // Handler: Export CSV
-  const handleExportCSV = () => {
+  const buildUsersExportData = () => {
     const internalUsers = users.filter(u => u.role !== 'customer');
     if (internalUsers.length === 0) {
       alert('No user records to export.');
-      return;
+      return null;
     }
 
     const headers = [
@@ -1090,31 +1097,43 @@ export default function UserManagementContainer({
     ];
 
     const rows = internalUsers.map(u => [
-      `"${u.emp_id || ''}"`,
-      `"${(u.emp_name || '').replace(/"/g, '""')}"`,
-      `"${u.email || ''}"`,
-      `"${u.role || 'agent'}"`,
-      `"${u.emp_status || 'Active'}"`,
-      `"${u.approval_status || (u.is_approved ? 'Approved' : 'Pending')}"`,
-      `"${u.emp_department || ''}"`,
-      `"${u.emp_sub_department || ''}"`,
-      `"${u.emp_designation || ''}"`,
-      `"${u.emp_mobile || ''}"`,
-      `"${u.emp_alt_mobile || ''}"`,
-      `"${u.company || currentUserCompany || ''}"`,
-      `"${u.work_location_type || 'Headquarters'}"`,
-      `"${u.work_location_name || ''}"`,
-      `"${u.primary_reporting_person || ''}"`,
-      `"${u.hod_person || ''}"`,
-      `"${u.status_effective_date || u.module_access?.status_effective_date || ''}"`,
-      `"${(u.status_remarks || u.module_access?.status_remarks || '').replace(/"/g, '""')}"`,
-      `"${u.last_updated_at || u.module_access?.last_updated_at || u.updated_at || ''}"`,
-      `"${(u.last_updated_by || u.module_access?.last_updated_by || '').replace(/"/g, '""')}"`,
-      `"${(u.last_update_details || u.module_access?.last_update_details || '').replace(/"/g, '""')}"`,
-      `"${u.created_at || ''}"`
+      u.emp_id || '',
+      u.emp_name || '',
+      u.email || '',
+      u.role || 'agent',
+      u.emp_status || 'Active',
+      u.approval_status || (u.is_approved ? 'Approved' : 'Pending'),
+      u.emp_department || '',
+      u.emp_sub_department || '',
+      u.emp_designation || '',
+      u.emp_mobile || '',
+      u.emp_alt_mobile || '',
+      u.company || currentUserCompany || '',
+      u.work_location_type || 'Headquarters',
+      u.work_location_name || '',
+      u.primary_reporting_person || '',
+      u.hod_person || '',
+      u.status_effective_date || u.module_access?.status_effective_date || '',
+      u.status_remarks || u.module_access?.status_remarks || '',
+      u.last_updated_at || u.module_access?.last_updated_at || u.updated_at || '',
+      u.last_updated_by || u.module_access?.last_updated_by || '',
+      u.last_update_details || u.module_access?.last_update_details || '',
+      u.created_at || ''
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    return { headers, rows };
+  };
+
+  // Handler: Export CSV
+  const handleExportCSV = () => {
+    if (!canExport) return;
+    const data = buildUsersExportData();
+    if (!data) return;
+
+    const csvRows = data.rows.map(row =>
+      row.map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',')
+    );
+    const csvContent = 'data:text/csv;charset=utf-8,' + [data.headers.join(','), ...csvRows].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
@@ -1122,6 +1141,20 @@ export default function UserManagementContainer({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Handler: Export Excel (.xlsx)
+  const handleExportExcel = async () => {
+    if (!canExport) return;
+    const data = buildUsersExportData();
+    if (!data) return;
+
+    await downloadExcelRows({
+      filename: `supuja_workplace_users_${Date.now()}.xlsx`,
+      sheetName: 'Users',
+      headers: data.headers,
+      rows: data.rows
+    });
   };
 
   const [userManageView, setUserManageView] = useTableViewPreference('UserManagement/tabs/UserManageTab-1');
@@ -1307,8 +1340,9 @@ export default function UserManagementContainer({
             onMoveToTrash={handleMoveToTrash}
             onRestoreFromTrash={handleRestoreFromTrash}
             onHardDelete={handleHardDelete}
-            onOpenBulkImport={() => setBulkImportModalOpen(true)}
-            onExportCSV={handleExportCSV}
+            onOpenBulkImport={canImport ? () => setBulkImportModalOpen(true) : undefined}
+            onExportExcel={canExport ? handleExportExcel : undefined}
+            onExportCSV={canExport ? handleExportCSV : undefined}
           />
         )}
 
@@ -1419,7 +1453,7 @@ export default function UserManagementContainer({
       />
 
       <BulkImportExportModal
-        isOpen={bulkImportModalOpen}
+        isOpen={bulkImportModalOpen && canImport}
         onClose={() => setBulkImportModalOpen(false)}
         onImportComplete={() => fetchUsers(false)}
       />

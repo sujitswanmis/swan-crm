@@ -2,6 +2,9 @@
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import attendanceStyles from './AttendanceWorkspace.module.css';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
@@ -532,6 +535,7 @@ export default function AttendanceModule({
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'Admin';
   const isHodOrManager = isAdmin || userRole === 'manager' || userRole === 'hod' || moduleAccess?.attendance?.is_manager === true;
+  const { canExport: canExportDataPower } = useDataPowers({ moduleAccess, userRole });
   const allowMultiPunch = Boolean(
     moduleAccess?.allow_multi_punch || 
     moduleAccess?.attendance?.allow_multi_punch ||
@@ -1628,6 +1632,7 @@ export default function AttendanceModule({
   // Leave Adjustment in Monthly Payroll Report (User Requested!)
   const [adjustLeavesInReport, setAdjustLeavesInReport] = useState(true);
   const [showLeaveAdjustPromptModal, setShowLeaveAdjustPromptModal] = useState(false);
+  const [monthlyMatrixExportFormat, setMonthlyMatrixExportFormat] = useState('csv');
 
   // CPL (Compensatory Off) Grant Modal State
   const [cplGrantModal, setCplGrantModal] = useState({
@@ -1978,6 +1983,7 @@ export default function AttendanceModule({
 
   // Export Leave Balances Roster CSV
   const handleExportLeaveRosterCSV = () => {
+    if (!canExportDataPower) return;
     if (!teamLeaveReportData || !teamLeaveReportData.roster || teamLeaveReportData.roster.length === 0) {
       alert('No leave report data available to export.');
       return;
@@ -2043,8 +2049,75 @@ export default function AttendanceModule({
     document.body.removeChild(link);
   };
 
+  // Export Leave Balances Roster Excel
+  const handleExportLeaveRosterExcel = async () => {
+    if (!canExportDataPower) return;
+    if (!teamLeaveReportData || !teamLeaveReportData.roster || teamLeaveReportData.roster.length === 0) {
+      alert('No leave report data available to export.');
+      return;
+    }
+
+    const headers = [
+      'Emp Code',
+      'Employee Name',
+      'Email',
+      'Department',
+      'Role',
+      'Joining Date',
+      'Tenure (Months)',
+      'CL Quota',
+      'CL Availed',
+      'CL Balance',
+      'SL Quota',
+      'SL Availed',
+      'SL Balance',
+      'EL Quota',
+      'EL Availed',
+      'EL Balance',
+      'EL Lock Status',
+      'CPL Earned',
+      'CPL Availed',
+      'CPL Balance',
+      'LWP Availed (Days)',
+      'Total Leaves Taken'
+    ];
+
+    const rows = (teamLeaveReportData.roster || []).map(r => [
+      r.empCode || '',
+      r.empName || '',
+      r.email || '',
+      r.department || '',
+      r.role || '',
+      r.doj || '—',
+      r.tenureMonths || 0,
+      r.cl?.quota ?? 8,
+      r.cl?.availed ?? 0,
+      r.cl?.balance ?? 8,
+      r.sl?.quota ?? 6,
+      r.sl?.availed ?? 0,
+      r.sl?.balance ?? 6,
+      r.el?.quota ?? 15,
+      r.el?.availed ?? 0,
+      r.el?.balance ?? 15,
+      r.el?.status === 'LOCKED' ? 'LOCKED (1-Yr Probation)' : 'UNLOCKED',
+      r.cpl?.earned ?? 0,
+      r.cpl?.availed ?? 0,
+      r.cpl?.balance ?? 0,
+      r.lwp?.availed ?? 0,
+      r.totalLeavesAvailed ?? 0
+    ]);
+
+    await downloadExcelRows({
+      filename: `Leave_Balances_Ledger_Report_${teamLeaveReportData.year || new Date().getFullYear()}.xlsx`,
+      sheetName: 'Leave Balances',
+      headers,
+      rows
+    });
+  };
+
   // Export Leave History Audit CSV
   const handleExportLeaveHistoryCSV = () => {
+    if (!canExportDataPower) return;
     if (!teamLeaveReportData || !teamLeaveReportData.history || teamLeaveReportData.history.length === 0) {
       alert('No leave application history found.');
       return;
@@ -2092,6 +2165,56 @@ export default function AttendanceModule({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Export Leave History Audit Excel
+  const handleExportLeaveHistoryExcel = async () => {
+    if (!canExportDataPower) return;
+    if (!teamLeaveReportData || !teamLeaveReportData.history || teamLeaveReportData.history.length === 0) {
+      alert('No leave application history found.');
+      return;
+    }
+
+    const headers = [
+      'Request ID',
+      'Employee Name',
+      'Email',
+      'Department',
+      'Leave Type',
+      'From Date',
+      'To Date',
+      'Total Days',
+      'Reason',
+      'Status',
+      'Applied At (IST)',
+      'Approver Name',
+      'Approver Remarks',
+      'Action At (IST)'
+    ];
+
+    const rows = (teamLeaveReportData.history || []).map(r => [
+      r.id || '',
+      r.emp_name || '',
+      r.email || '',
+      r.department || '',
+      r.leave_type || '',
+      r.from_date || '',
+      r.to_date || '',
+      r.total_days || 1,
+      r.reason || '',
+      r.status || 'PENDING',
+      formatDateIST(r.applied_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
+      r.approver_name || '—',
+      r.approver_remarks || '',
+      r.action_at ? formatDateIST(r.action_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : '—'
+    ]);
+
+    await downloadExcelRows({
+      filename: `Leave_Applications_Audit_Report_${teamLeaveReportData.year || new Date().getFullYear()}.xlsx`,
+      sheetName: 'Leave Audit Log',
+      headers,
+      rows
+    });
   };
 
   // Handle Apply Leave submit
@@ -4658,6 +4781,7 @@ export default function AttendanceModule({
 
   // Export Column-wise Monthly Timesheet to CSV (Option A: 4 rows per employee: Status, In Time, Out Time, Work Duration)
   const handleExportMonthlyTimesheetCSV = () => {
+    if (!canExportDataPower) return;
     const rowsToExport = timesheetRows || [];
     if (rowsToExport.length === 0) return;
 
@@ -4797,8 +4921,127 @@ export default function AttendanceModule({
     URL.revokeObjectURL(url);
   };
 
+  // Export Column-wise Monthly Timesheet to Excel
+  const handleExportMonthlyTimesheetExcel = async () => {
+    if (!canExportDataPower) return;
+    const rowsToExport = timesheetRows || [];
+    if (rowsToExport.length === 0) return;
+
+    const datesHeaders = (monthlyMatrixData?.monthDates || []).map(d => `${d.dayNumber} (${d.dayNameShort})`);
+    const headers = [
+      'Emp ID',
+      'Employee Name',
+      'Email',
+      'Department',
+      'Metric',
+      ...datesHeaders,
+      'Total Present',
+      'Total Half Days',
+      'Paid Week Offs',
+      'Paid Holidays',
+      'Total Absent',
+      'Total Working Hours Logged',
+      'Average Daily Hours'
+    ];
+
+    const exportRows = [];
+
+    rowsToExport.forEach(r => {
+      const avgHours = (r.summary?.totalMinutesWorked && r.summary?.totalPresent)
+        ? formatMinutesToHours(Math.round(r.summary.totalMinutesWorked / r.summary.totalPresent))
+        : '0h';
+
+      const statusDayValues = (r.days || []).map(d => {
+        if (!d) return '—';
+        return d.code === 'WO' ? 'Week Off' : (d.code === 'H' ? 'Holiday' : (d.code === 'A' ? 'Absent' : (d.code === 'R' ? 'PR' : (d.code || '—'))));
+      });
+      exportRows.push([
+        r.emp_id || '',
+        r.emp_name || '',
+        r.email || '',
+        r.department || '',
+        'Status',
+        ...statusDayValues,
+        r.summary?.totalPresent || 0,
+        (r.summary?.totalHalfDays || 0) + (r.summary?.totalShortLeaves || 0),
+        r.summary?.totalSundays || 0,
+        r.summary?.totalHolidays || 0,
+        r.summary?.totalAbsent || 0,
+        '—',
+        '—'
+      ]);
+
+      const inDayValues = (r.days || []).map(d => {
+        if (!d) return '—';
+        const inStr = d.record?.in_time ? formatPunchTime(d.record.in_time) : '';
+        return inStr || '—';
+      });
+      exportRows.push([
+        r.emp_id || '',
+        r.emp_name || '',
+        r.email || '',
+        r.department || '',
+        'In Time',
+        ...inDayValues,
+        '—', '—', '—', '—', '—', '—', '—'
+      ]);
+
+      const outDayValues = (r.days || []).map(d => {
+        if (!d) return '—';
+        const outStr = d.record?.out_time ? formatPunchTime(d.record.out_time) : '';
+        if (outStr) return outStr;
+        if (d.record?.in_time) return 'Working...';
+        return '—';
+      });
+      exportRows.push([
+        r.emp_id || '',
+        r.emp_name || '',
+        r.email || '',
+        r.department || '',
+        'Out Time',
+        ...outDayValues,
+        '—', '—', '—', '—', '—', '—', '—'
+      ]);
+
+      const durationDayValues = (r.days || []).map(d => {
+        if (!d) return '—';
+        const durStr = d.record?.total_working_minutes > 0 ? formatMinutesToHours(d.record.total_working_minutes) : '';
+        if (durStr) return durStr;
+        if (d.record?.in_time) return '0h 00m';
+        return '—';
+      });
+      exportRows.push([
+        r.emp_id || '',
+        r.emp_name || '',
+        r.email || '',
+        r.department || '',
+        'Work Duration',
+        ...durationDayValues,
+        '—', '—', '—', '—', '—',
+        r.summary?.totalHoursFormatted || '0h',
+        avgHours
+      ]);
+    });
+
+    const searchSuffix = teamSearchQuery ? `_${teamSearchQuery.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+    const filterSuffix = attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? '_PunchedOnly' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? '_InactiveOnly' : '');
+    const monthName = new Date(matrixYear, matrixMonth - 1, 1).toLocaleString('en-US', { month: 'long' });
+    const periodSuffix = (monthlyMatrixData?.startDay && monthlyMatrixData?.endDay && (monthlyMatrixData.startDay !== 1 || monthlyMatrixData.endDay !== monthlyMatrixData.daysInMonth))
+      ? `_Day${monthlyMatrixData.startDay}to${monthlyMatrixData.endDay}`
+      : '';
+    const empSuffix = timesheetEmployeeFilter !== 'ALL' ? `_${timesheetEmployeeFilter.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+
+    await downloadExcelRows({
+      filename: `Monthly_Timesheet_${monthName}_${matrixYear}${periodSuffix}${empSuffix}${filterSuffix}${searchSuffix}.xlsx`,
+      sheetName: 'Monthly Timesheet',
+      headers,
+      rows: exportRows
+    });
+  };
+
   // Export Daily / Range Team Attendance to CSV (Filter & Search aware)
   const handleExportCSV = () => {
+    if (!canExportDataPower) return;
     const recordsToExport = filteredTeamRecords || [];
     if (recordsToExport.length === 0) return;
     const isRange = teamStartDate !== teamEndDate;
@@ -4842,15 +5085,72 @@ export default function AttendanceModule({
     document.body.removeChild(link);
   };
 
+  // Export Daily / Range Team Attendance to Excel (Filter & Search aware)
+  const handleExportExcel = async () => {
+    if (!canExportDataPower) return;
+    const recordsToExport = filteredTeamRecords || [];
+    if (recordsToExport.length === 0) return;
+    const isRange = teamStartDate !== teamEndDate;
+    const headers = isRange
+      ? ['Emp ID', 'Employee Name', 'Email', 'Department', 'Date', 'In Time', 'Out Time', 'Duration', 'Status', 'Regularized', 'Remarks']
+      : ['Emp ID', 'Employee Name', 'Email', 'Department', 'In Time', 'Out Time', 'Duration', 'Status', 'Regularized', 'Remarks'];
+
+    const rows = recordsToExport.map(r => {
+      const base = [
+        r.emp_code || '',
+        r.emp_name || '',
+        r.email || '',
+        r.department || ''
+      ];
+      if (isRange) {
+        base.push(r.attendance_date || '');
+      }
+      base.push(
+        r.in_time ? formatTimeIST(r.in_time) : '',
+        r.out_time ? formatTimeIST(r.out_time) : '',
+        formatMinutesToHours(r.total_working_minutes),
+        r.status || 'ABSENT',
+        r.is_regularized ? 'Yes' : 'No',
+        r.remarks || ''
+      );
+      return base;
+    });
+
+    const searchSuffix = teamSearchQuery ? `_${teamSearchQuery.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+    const filterSuffix = attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? '_PunchedOnly' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? '_InactiveOnly' : '');
+    const fileName = isRange
+      ? `Team_Attendance_Report_${teamStartDate}_to_${teamEndDate}${filterSuffix}${searchSuffix}.xlsx`
+      : `Team_Attendance_Report_${teamStartDate}${filterSuffix}${searchSuffix}.xlsx`;
+
+    await downloadExcelRows({
+      filename: fileName,
+      sheetName: 'Team Attendance',
+      headers,
+      rows
+    });
+  };
+
   // 1-Click Export Monthly Matrix: Opens User Prompt Modal to ask if Leaves should be adjusted
   const handleExportMonthlyMatrixCSV = () => {
+    if (!canExportDataPower) return;
     const rowsToExport = filteredMatrixRows || [];
     if (rowsToExport.length === 0) return;
+    setMonthlyMatrixExportFormat('csv');
+    setShowLeaveAdjustPromptModal(true);
+  };
+
+  // 1-Click Export Monthly Matrix Excel: Opens User Prompt Modal to ask if Leaves should be adjusted
+  const handleExportMonthlyMatrixExcel = () => {
+    if (!canExportDataPower) return;
+    const rowsToExport = filteredMatrixRows || [];
+    if (rowsToExport.length === 0) return;
+    setMonthlyMatrixExportFormat('xlsx');
     setShowLeaveAdjustPromptModal(true);
   };
 
   // Actual CSV Generator executing user's choice: withLeavesAdjusted (true/false)
   const executeExportMonthlyMatrixCSV = (withLeavesAdjusted) => {
+    if (!canExportDataPower) return;
     const rowsToExport = filteredMatrixRows || [];
     if (rowsToExport.length === 0) return;
     
@@ -4920,6 +5220,77 @@ export default function AttendanceModule({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+
+  // Actual Excel Generator executing user's choice: withLeavesAdjusted (true/false)
+  const executeExportMonthlyMatrixExcel = async (withLeavesAdjusted) => {
+    if (!canExportDataPower) return;
+    const rowsToExport = filteredMatrixRows || [];
+    if (rowsToExport.length === 0) return;
+
+    const datesHeaders = (monthlyMatrixData?.monthDates || []).map(d => `${d.dayNumber} (${d.dayNameShort})`);
+    const headers = [
+      'Emp ID',
+      'Employee Name',
+      'Email',
+      'Department',
+      'Leave Adjusted in Salary',
+      ...datesHeaders,
+      'Total Present',
+      'Total Absent',
+      'Total Half Days',
+      'Total Short Leaves',
+      'Paid Holidays',
+      'Paid Week Offs',
+      'Approved Leaves (Days)',
+      'Total Payable Days',
+      'Total Hours Logged'
+    ];
+
+    const rows = rowsToExport.map(r => {
+      const dayCodes = (r.days || []).map(d => d.code === 'R' ? 'PR' : d.code);
+      const approvedLeavesCount = r.summary?.totalApprovedLeaves || 0;
+
+      let payableDays = r.summary?.totalPayableDays || 0;
+      if (!withLeavesAdjusted && r.summary?.leavesAdjusted) {
+        payableDays = Math.max(0, payableDays - (r.summary?.totalLeavePayableDays || 0));
+      } else if (withLeavesAdjusted && !r.summary?.leavesAdjusted) {
+        payableDays += (r.summary?.totalLeavePayableDays || approvedLeavesCount);
+      }
+
+      return [
+        r.emp_id || '',
+        r.emp_name || '',
+        r.email || '',
+        r.department || '',
+        withLeavesAdjusted ? 'YES (Paid Leaves Included)' : 'NO (Raw Attendance Only)',
+        ...dayCodes,
+        r.summary?.totalPresent || 0,
+        r.summary?.totalAbsent || 0,
+        r.summary?.totalHalfDays || 0,
+        r.summary?.totalShortLeaves || 0,
+        r.summary?.totalHolidays || 0,
+        r.summary?.totalSundays || 0,
+        approvedLeavesCount,
+        payableDays,
+        r.summary?.totalHoursFormatted || '0h'
+      ];
+    });
+
+    const searchSuffix = teamSearchQuery ? `_${teamSearchQuery.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+    const filterSuffix = attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? '_PunchedOnly' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? '_InactiveOnly' : '');
+    const monthName = new Date(matrixYear, matrixMonth - 1, 1).toLocaleString('en-US', { month: 'long' });
+    const periodSuffix = (monthlyMatrixData?.startDay && monthlyMatrixData?.endDay && (monthlyMatrixData.startDay !== 1 || monthlyMatrixData.endDay !== monthlyMatrixData.daysInMonth))
+      ? `_Day${monthlyMatrixData.startDay}to${monthlyMatrixData.endDay}`
+      : '';
+    const adjustTag = withLeavesAdjusted ? '_LeaveAdjusted' : '_RawAttendance';
+
+    await downloadExcelRows({
+      filename: `Monthly_Attendance_Matrix_${monthName}_${matrixYear}${periodSuffix}${adjustTag}${filterSuffix}${searchSuffix}.xlsx`,
+      sheetName: 'Monthly Matrix',
+      headers,
+      rows
+    });
   };
 
   // Helper formatting for status badges
@@ -6508,59 +6879,43 @@ export default function AttendanceModule({
         <div className="flex flex-col gap-2.5">
           {/* Leave Balance Summary KPI Cards (compact uniform row) */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 lux-stagger">
-            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-emerald-600 rounded-xl p-2.5 sm:p-3">
-              <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-muted">Casual Leave (CL)</span>
-                <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 px-1.5 py-0.5 rounded">Paid</span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
-                <div className="text-lg sm:text-xl font-extrabold text-ink">
-                  {leaveBalance?.cl?.remaining ?? 12} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cl?.quota ?? 12} days left</span>
-                </div>
-                <span className="text-[11px] text-muted">Availed: {leaveBalance?.cl?.availed ?? 0}d</span>
-              </div>
-            </div>
+            <ExecutiveKpiCard
+              label="Casual Leave (CL)"
+              value={leaveBalance?.cl?.remaining ?? 12}
+              valueSuffix={`/ ${leaveBalance?.cl?.quota ?? 12} days left`}
+              sub={`Paid · Availed: ${leaveBalance?.cl?.availed ?? 0}d`}
+              icon={Calendar}
+              tone="emerald"
+            />
 
-            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-blue-600 rounded-xl p-2.5 sm:p-3">
-              <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-muted">Sick Leave (SL)</span>
-                <span className="text-[10.5px] font-bold text-blue-700 dark:text-blue-300 bg-blue-500/12 px-1.5 py-0.5 rounded">Paid</span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
-                <div className="text-lg sm:text-xl font-extrabold text-ink">
-                  {leaveBalance?.sl?.remaining ?? 7} <span className="text-xs font-medium text-muted">/ {leaveBalance?.sl?.quota ?? 7} days left</span>
-                </div>
-                <span className="text-[11px] text-muted">Availed: {leaveBalance?.sl?.availed ?? 0}d</span>
-              </div>
-            </div>
+            <ExecutiveKpiCard
+              label="Sick Leave (SL)"
+              value={leaveBalance?.sl?.remaining ?? 7}
+              valueSuffix={`/ ${leaveBalance?.sl?.quota ?? 7} days left`}
+              sub={`Paid · Availed: ${leaveBalance?.sl?.availed ?? 0}d`}
+              icon={AlertCircle}
+              tone="blue"
+            />
 
             {leaveBalance?.el && (
-              <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-amber-600 rounded-xl p-2.5 sm:p-3">
-                <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-muted">Earned Leave (EL)</span>
-                  <span className="text-[10.5px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/12 px-1.5 py-0.5 rounded">Privilege</span>
-                </div>
-                <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
-                  <div className="text-lg sm:text-xl font-extrabold text-ink">
-                    {leaveBalance?.el?.remaining ?? 15} <span className="text-xs font-medium text-muted">/ {leaveBalance?.el?.quota ?? 15} days left</span>
-                  </div>
-                  <span className="text-[11px] text-muted">Availed: {leaveBalance?.el?.availed ?? 0}d</span>
-                </div>
-              </div>
+              <ExecutiveKpiCard
+                label="Earned Leave (EL)"
+                value={leaveBalance?.el?.remaining ?? 15}
+                valueSuffix={`/ ${leaveBalance?.el?.quota ?? 15} days left`}
+                sub={`Privilege · Availed: ${leaveBalance?.el?.availed ?? 0}d`}
+                icon={Award}
+                tone="amber"
+              />
             )}
 
-            <div className="crm-saas-card bg-view-surface border border-solid border-line border-t-[3px] border-t-indigo-600 rounded-xl p-2.5 sm:p-3">
-              <div data-panel-toolbar="" className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-muted">Compensatory Off (CPL)</span>
-                <span className="text-[10.5px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 px-1.5 py-0.5 rounded">Comp-Off</span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2 flex-wrap tabular-nums">
-                <div className="text-lg sm:text-xl font-extrabold text-ink">
-                  {leaveBalance?.cpl?.balance ?? 0} <span className="text-xs font-medium text-muted">/ {leaveBalance?.cpl?.earned ?? 0} days earned</span>
-                </div>
-                <span className="text-[11px] text-muted">Availed: {leaveBalance?.cpl?.availed ?? 0}d</span>
-              </div>
-            </div>
+            <ExecutiveKpiCard
+              label="Compensatory Off (CPL)"
+              value={leaveBalance?.cpl?.balance ?? 0}
+              valueSuffix={`/ ${leaveBalance?.cpl?.earned ?? 0} days earned`}
+              sub={`Comp-Off · Availed: ${leaveBalance?.cpl?.availed ?? 0}d`}
+              icon={Clock}
+              tone="indigo"
+            />
           </div>
 
           {/* Leave Applications Table */}
@@ -6590,34 +6945,13 @@ export default function AttendanceModule({
           <div className="crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
             {/* KPI Summary Cards */}
             <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 md:gap-2 mb-2.5 md:mb-3 lux-stagger">
-              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">DAYS PRESENT</span>
-                <span className="text-base md:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{historySummary.totalPresent || 0}</span>
-              </div>
-              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">ABSENT</span>
-                <span className="text-base md:text-lg font-extrabold text-red-600 dark:text-red-400 tabular-nums">{historySummary.totalAbsent || 0}</span>
-              </div>
-              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">HALF DAYS</span>
-                <span className="text-base md:text-lg font-extrabold text-orange-600 dark:text-orange-400 tabular-nums">{historySummary.totalHalfDay || 0}</span>
-              </div>
-              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">LATE IN</span>
-                <span className="text-base md:text-lg font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{historySummary.totalLate || 0}</span>
-              </div>
-              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">MISSED PUNCH</span>
-                <span className="text-base md:text-lg font-extrabold text-red-500 dark:text-red-400 tabular-nums">{historySummary.totalMissedPunches || 0}</span>
-              </div>
-              <div className="py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">REGULARIZED</span>
-                <span className="text-base md:text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">{historySummary.totalRegularized || 0}</span>
-              </div>
-              <div className="col-span-2 md:col-span-1 py-2 px-2.5 md:p-2.5 rounded-xl bg-canvas border border-solid border-line text-center">
-                <span className="text-xs md:text-[10.5px] text-muted block font-semibold tracking-wide">TOTAL HOURS</span>
-                <span className="text-base md:text-lg font-extrabold text-accent tabular-nums">{historySummary.totalHoursFormatted || '0h'}</span>
-              </div>
+              <ExecutiveKpiCard label="DAYS PRESENT" value={historySummary.totalPresent || 0} icon={CheckCircle2} tone="emerald" compact />
+              <ExecutiveKpiCard label="ABSENT" value={historySummary.totalAbsent || 0} icon={XCircle} tone="rose" compact />
+              <ExecutiveKpiCard label="HALF DAYS" value={historySummary.totalHalfDay || 0} icon={Clock} tone="orange" compact />
+              <ExecutiveKpiCard label="LATE IN" value={historySummary.totalLate || 0} icon={AlertTriangle} tone="amber" compact />
+              <ExecutiveKpiCard label="MISSED PUNCH" value={historySummary.totalMissedPunches || 0} icon={AlertCircle} tone="rose" compact />
+              <ExecutiveKpiCard label="REGULARIZED" value={historySummary.totalRegularized || 0} icon={ShieldCheck} tone="indigo" compact />
+              <ExecutiveKpiCard label="TOTAL HOURS" value={historySummary.totalHoursFormatted || '0h'} icon={Clock} tone="sky" compact className="col-span-2 md:col-span-1" />
             </div>
 
             {/* Attendance History Table */}
@@ -7281,38 +7615,47 @@ export default function AttendanceModule({
                   </>
                 }
                 actions={
-                  <button
-                    type="button"
-                    onClick={
+                  <ExportSplitButton
+                    onExportExcel={
+                      teamReportView === 'DAILY'
+                        ? handleExportExcel
+                        : (teamReportView === 'MONTHLY_TIMESHEET'
+                          ? handleExportMonthlyTimesheetExcel
+                          : handleExportMonthlyMatrixExcel)
+                    }
+                    onExportCsv={
                       teamReportView === 'DAILY'
                         ? handleExportCSV
                         : (teamReportView === 'MONTHLY_TIMESHEET'
                           ? handleExportMonthlyTimesheetCSV
                           : handleExportMonthlyMatrixCSV)
                     }
-                    className="h-9 flex items-center justify-center gap-1.5 px-3 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-[13px] font-semibold cursor-pointer shadow-xs transition-colors whitespace-nowrap"
-                  >
-                    <Download size={14} className="shrink-0" /> {
-                      teamReportView === 'DAILY'
-                        ? (teamStartDate !== teamEndDate ? 'Export Range CSV' : 'Export Daily CSV')
-                        : (teamReportView === 'MONTHLY_TIMESHEET'
-                          ? 'Export Timesheet CSV'
-                          : 'Export Monthly Excel / CSV')
-                    }
-                  </button>
+                    label="Export"
+                    size="sm"
+                  />
                 }
-                mobileMoreItems={[
+                mobileMoreItems={canExportDataPower ? [
                   {
-                    key: 'export_attendance',
+                    key: 'export_attendance_excel',
+                    label: teamReportView === 'DAILY'
+                      ? (teamStartDate !== teamEndDate ? 'Export Range Excel' : 'Export Daily Excel')
+                      : (teamReportView === 'MONTHLY_TIMESHEET' ? 'Export Timesheet Excel' : 'Export Monthly Excel'),
+                    icon: FileSpreadsheet,
+                    onClick: teamReportView === 'DAILY'
+                      ? handleExportExcel
+                      : (teamReportView === 'MONTHLY_TIMESHEET' ? handleExportMonthlyTimesheetExcel : handleExportMonthlyMatrixExcel)
+                  },
+                  {
+                    key: 'export_attendance_csv',
                     label: teamReportView === 'DAILY'
                       ? (teamStartDate !== teamEndDate ? 'Export Range CSV' : 'Export Daily CSV')
-                      : (teamReportView === 'MONTHLY_TIMESHEET' ? 'Export Timesheet CSV' : 'Export Monthly Excel / CSV'),
+                      : (teamReportView === 'MONTHLY_TIMESHEET' ? 'Export Timesheet CSV' : 'Export Monthly CSV'),
                     icon: Download,
                     onClick: teamReportView === 'DAILY'
                       ? handleExportCSV
                       : (teamReportView === 'MONTHLY_TIMESHEET' ? handleExportMonthlyTimesheetCSV : handleExportMonthlyMatrixCSV)
                   }
-                ]}
+                ] : []}
                 primaryAction={(isAdmin || isHodOrManager) ? {
                   label: 'Add Manual Attendance',
                   mobileLabel: 'Manual',
@@ -7328,48 +7671,24 @@ export default function AttendanceModule({
           {/* ========================================================================= */}
           {teamReportView === 'DAILY' && (
             <>
-              {/* Summary KPIs (Slim 1-line pill strip) */}
+              {/* Summary KPIs (Compact 9-card executive strip) */}
               <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-9 gap-1.5 lux-stagger">
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
-                    {teamStartDate !== teamEndDate ? 'Records' : 'Total'}
-                  </span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-ink tabular-nums shrink-0">
-                    {teamStartDate !== teamEndDate ? teamFilteredSummary.totalRecords : teamFilteredSummary.totalEmployees}
-                  </span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Present</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">{teamFilteredSummary.totalPresent}</span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Late In</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">{teamFilteredSummary.totalLate}</span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Half Day</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">{teamFilteredSummary.totalHalfDay}</span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Absent</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">{teamFilteredSummary.totalAbsent}</span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Week Off</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-purple-600 dark:text-purple-400 tabular-nums shrink-0">{teamFilteredSummary.totalWeekOff}</span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Reg</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums shrink-0">{teamFilteredSummary.totalRegularized}</span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">LWP</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-yellow-600 dark:text-yellow-400 tabular-nums shrink-0">{teamFilteredSummary.totalLwp || 0}</span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">CPL</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-teal-600 dark:text-teal-400 tabular-nums shrink-0">{teamFilteredSummary.totalCpl || 0}</span>
-                </div>
+                <ExecutiveKpiCard
+                  label={teamStartDate !== teamEndDate ? 'Records' : 'Total'}
+                  value={teamStartDate !== teamEndDate ? teamFilteredSummary.totalRecords : teamFilteredSummary.totalEmployees}
+                  icon={Users}
+                  tone="indigo"
+                  compact
+                  className="shrink-0 w-[112px] md:w-auto"
+                />
+                <ExecutiveKpiCard label="Present" value={teamFilteredSummary.totalPresent} icon={CheckCircle2} tone="emerald" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="Late In" value={teamFilteredSummary.totalLate} icon={AlertTriangle} tone="amber" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="Half Day" value={teamFilteredSummary.totalHalfDay} icon={Clock} tone="orange" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="Absent" value={teamFilteredSummary.totalAbsent} icon={XCircle} tone="rose" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="Week Off" value={teamFilteredSummary.totalWeekOff} icon={Calendar} tone="violet" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="Reg" value={teamFilteredSummary.totalRegularized} icon={ShieldCheck} tone="indigo" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="LWP" value={teamFilteredSummary.totalLwp || 0} icon={AlertCircle} tone="amber" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="CPL" value={teamFilteredSummary.totalCpl || 0} icon={Award} tone="teal" compact className="shrink-0 w-[112px] md:w-auto" />
               </div>
 
               {/* Master Team Attendance Table */}
@@ -7621,55 +7940,35 @@ export default function AttendanceModule({
                   }
                   actions={
                     <>
-                      <button
-                        type="button"
-                        onClick={handleExportLeaveRosterCSV}
-                        className="h-9 flex items-center gap-1.5 px-3 rounded-lg border border-solid border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
-                      >
-                        <Download size={14} /> Export Balances CSV
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleExportLeaveHistoryCSV}
-                        className="h-9 flex items-center gap-1.5 px-3 rounded-lg border border-solid border-violet-500/35 bg-violet-500/12 hover:bg-violet-500/20 text-violet-700 dark:text-violet-300 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
-                      >
-                        <Download size={14} /> Export Audit Log CSV
-                      </button>
+                      <ExportSplitButton
+                        onExportExcel={handleExportLeaveRosterExcel}
+                        onExportCsv={handleExportLeaveRosterCSV}
+                        label="Export Balances"
+                        size="sm"
+                      />
+                      <ExportSplitButton
+                        onExportExcel={handleExportLeaveHistoryExcel}
+                        onExportCsv={handleExportLeaveHistoryCSV}
+                        label="Export Audit"
+                        size="sm"
+                      />
                     </>
                   }
-                  mobileMoreItems={[
-                    { key: 'export_balances', label: 'Export Balances CSV', icon: Download, onClick: handleExportLeaveRosterCSV },
-                    { key: 'export_audit', label: 'Export Audit Log CSV', icon: Download, onClick: handleExportLeaveHistoryCSV }
-                  ]}
+                  mobileMoreItems={canExportDataPower ? [
+                    { key: 'export_balances_excel', label: 'Export Balances Excel', icon: FileSpreadsheet, onClick: handleExportLeaveRosterExcel },
+                    { key: 'export_balances_csv', label: 'Export Balances CSV', icon: Download, onClick: handleExportLeaveRosterCSV },
+                    { key: 'export_audit_excel', label: 'Export Audit Excel', icon: FileSpreadsheet, onClick: handleExportLeaveHistoryExcel },
+                    { key: 'export_audit_csv', label: 'Export Audit CSV', icon: Download, onClick: handleExportLeaveHistoryCSV }
+                  ] : []}
                 />
               </div>
 
-              {/* KPI Summary Pills (Slim 1-line strip) */}
+              {/* KPI Summary Strip */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 lux-stagger">
-                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Total Employees</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-ink tabular-nums shrink-0">
-                    {teamLeaveReportData?.kpis?.totalEmployees ?? 0}
-                  </span>
-                </div>
-                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line border-l-4 border-l-emerald-600 flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Leaves Availed</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
-                    {teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} <span className="text-[11px] font-medium text-muted">d</span>
-                  </span>
-                </div>
-                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line border-l-4 border-l-amber-500 flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Pending Approvals</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">
-                    {teamLeaveReportData?.kpis?.pendingApprovals ?? 0}
-                  </span>
-                </div>
-                <div className="crm-saas-card px-2.5 py-1.5 bg-view-surface rounded-lg border border-solid border-line border-l-4 border-l-indigo-600 flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Active CPL Pool</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums shrink-0">
-                    {teamLeaveReportData?.kpis?.activeCplPool ?? 0} <span className="text-[11px] font-medium text-muted">d</span>
-                  </span>
-                </div>
+                <ExecutiveKpiCard label="Total Employees" value={teamLeaveReportData?.kpis?.totalEmployees ?? 0} icon={Users} tone="indigo" compact />
+                <ExecutiveKpiCard label="Leaves Availed" value={teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} valueSuffix="d" icon={Calendar} tone="emerald" compact />
+                <ExecutiveKpiCard label="Pending Approvals" value={teamLeaveReportData?.kpis?.pendingApprovals ?? 0} icon={Clock} tone="amber" compact />
+                <ExecutiveKpiCard label="Active CPL Pool" value={teamLeaveReportData?.kpis?.activeCplPool ?? 0} valueSuffix="d" icon={Award} tone="violet" compact />
               </div>
 
               {/* Table 1: All-Employee Leave Balance Ledger */}
@@ -7897,49 +8196,51 @@ export default function AttendanceModule({
           {/* ========================================================================= */}
           {teamReportView === 'MONTHLY_MATRIX' && (
             <>
-              {/* Monthly Matrix Summary KPIs (Slim 1-line pill strip) */}
+              {/* Monthly Matrix Summary KPIs (Compact 5-card strip) */}
               <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-5 gap-1.5 lux-stagger">
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
-                    {attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'Punched' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'Zero Punch' : 'Employees')}
-                  </span>
-                  <span className={`text-sm md:text-[15px] font-extrabold tabular-nums shrink-0 ${attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'text-emerald-600 dark:text-emerald-400' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'text-red-600 dark:text-red-400' : 'text-ink')}`}>
-                    {filteredMatrixRows.length}
-                    {attendanceFilterMode !== 'ALL' && (
-                      <span className="text-[11px] font-semibold text-muted ml-1">
-                        / {monthlyMatrixData?.summary?.totalEmployees || monthlyMatrixData?.rows?.length || 0}
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
-                    {monthlyMatrixData?.periodDays && monthlyMatrixData.periodDays !== monthlyMatrixData.daysInMonth 
-                      ? `Period (${monthlyMatrixData.startDay || 1}-${monthlyMatrixData.endDay || 15})`
-                      : 'Days'}
-                  </span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-accent tabular-nums shrink-0">
-                    {monthlyMatrixData?.periodDays || monthlyMatrixData?.daysInMonth || new Date(matrixYear, matrixMonth, 0).getDate()}
-                  </span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Working</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
-                    {(monthlyMatrixData?.monthDates || []).filter(d => !d.isSunday && !d.isHoliday).length}
-                  </span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Sundays</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-muted tabular-nums shrink-0">
-                    {(monthlyMatrixData?.monthDates || []).filter(d => d.isSunday).length}
-                  </span>
-                </div>
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Holidays</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
-                    {monthlyMatrixData?.summary?.totalHolidaysCount ?? (monthlyMatrixData?.monthDates || []).filter(d => d.isHoliday).length}
-                  </span>
-                </div>
+                <ExecutiveKpiCard
+                  label={attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'Punched' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'Zero Punch' : 'Employees')}
+                  value={filteredMatrixRows.length}
+                  valueSuffix={attendanceFilterMode !== 'ALL' ? `/ ${monthlyMatrixData?.summary?.totalEmployees || monthlyMatrixData?.rows?.length || 0}` : undefined}
+                  icon={Users}
+                  tone={attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'emerald' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'rose' : 'indigo')}
+                  compact
+                  className="shrink-0 w-[135px] md:w-auto"
+                />
+                <ExecutiveKpiCard
+                  label={monthlyMatrixData?.periodDays && monthlyMatrixData.periodDays !== monthlyMatrixData.daysInMonth
+                    ? `Period (${monthlyMatrixData.startDay || 1}-${monthlyMatrixData.endDay || 15})`
+                    : 'Days'}
+                  value={monthlyMatrixData?.periodDays || monthlyMatrixData?.daysInMonth || new Date(matrixYear, matrixMonth, 0).getDate()}
+                  icon={Calendar}
+                  tone="sky"
+                  compact
+                  className="shrink-0 w-[135px] md:w-auto"
+                />
+                <ExecutiveKpiCard
+                  label="Working"
+                  value={(monthlyMatrixData?.monthDates || []).filter(d => !d.isSunday && !d.isHoliday).length}
+                  icon={CheckCircle2}
+                  tone="emerald"
+                  compact
+                  className="shrink-0 w-[135px] md:w-auto"
+                />
+                <ExecutiveKpiCard
+                  label="Sundays"
+                  value={(monthlyMatrixData?.monthDates || []).filter(d => d.isSunday).length}
+                  icon={Calendar}
+                  tone="slate"
+                  compact
+                  className="shrink-0 w-[135px] md:w-auto"
+                />
+                <ExecutiveKpiCard
+                  label="Holidays"
+                  value={monthlyMatrixData?.summary?.totalHolidaysCount ?? (monthlyMatrixData?.monthDates || []).filter(d => d.isHoliday).length}
+                  icon={Sparkles}
+                  tone="blue"
+                  compact
+                  className="shrink-0 w-[135px] md:w-auto"
+                />
               </div>
 
               {/* Legend Bar & Sunday Policy Explanation */}
@@ -8162,58 +8463,30 @@ export default function AttendanceModule({
           {/* ========================================================================= */}
           {teamReportView === 'MONTHLY_TIMESHEET' && (
             <>
-              {/* Summary KPIs (Slim 1-line pill strip) */}
+              {/* Summary KPIs (Compact 7-card strip) */}
               <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-7 gap-1.5 lux-stagger">
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Employees</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-ink tabular-nums shrink-0" title={`${timesheetSummary.totalEntries} Day Entries`}>
-                    {timesheetSummary.totalEmployees}
-                  </span>
-                </div>
-
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">
-                    {monthlyMatrixData?.periodDays ? `Period (${monthlyMatrixData?.startDay || 1}-${monthlyMatrixData?.endDay || 15})` : 'Days'}
-                  </span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-accent tabular-nums shrink-0">
-                    {timesheetSummary.periodDays}
-                  </span>
-                </div>
-
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Hours</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-blue-600 dark:text-blue-400 tabular-nums shrink-0">
-                    {timesheetSummary.totalHoursFormatted}
-                  </span>
-                </div>
-
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Present</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
-                    {timesheetSummary.presentCount}
-                  </span>
-                </div>
-
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">HD / SL</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-orange-600 dark:text-orange-400 tabular-nums shrink-0">
-                    {timesheetSummary.halfDayCount}
-                  </span>
-                </div>
-
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">WO / H</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
-                    {timesheetSummary.weekOffCount + timesheetSummary.holidayCount}
-                  </span>
-                </div>
-
-                <div className="crm-saas-card shrink-0 px-2.5 py-1.5 rounded-lg bg-surface border border-solid border-line flex items-center justify-between gap-2 text-left">
-                  <span className="text-[10.5px] text-muted font-semibold uppercase tracking-wide whitespace-nowrap">Absent</span>
-                  <span className="text-sm md:text-[15px] font-extrabold text-red-500 dark:text-red-400 tabular-nums shrink-0">
-                    {timesheetSummary.absentCount}
-                  </span>
-                </div>
+                <ExecutiveKpiCard
+                  label="Employees"
+                  value={timesheetSummary.totalEmployees}
+                  title={`${timesheetSummary.totalEntries} Day Entries`}
+                  icon={Users}
+                  tone="indigo"
+                  compact
+                  className="shrink-0 w-[118px] md:w-auto"
+                />
+                <ExecutiveKpiCard
+                  label={monthlyMatrixData?.periodDays ? `Period (${monthlyMatrixData?.startDay || 1}-${monthlyMatrixData?.endDay || 15})` : 'Days'}
+                  value={timesheetSummary.periodDays}
+                  icon={Calendar}
+                  tone="sky"
+                  compact
+                  className="shrink-0 w-[118px] md:w-auto"
+                />
+                <ExecutiveKpiCard label="Hours" value={timesheetSummary.totalHoursFormatted} icon={Clock} tone="blue" compact className="shrink-0 w-[118px] md:w-auto" />
+                <ExecutiveKpiCard label="Present" value={timesheetSummary.presentCount} icon={CheckCircle2} tone="emerald" compact className="shrink-0 w-[118px] md:w-auto" />
+                <ExecutiveKpiCard label="HD / SL" value={timesheetSummary.halfDayCount} icon={AlertTriangle} tone="orange" compact className="shrink-0 w-[118px] md:w-auto" />
+                <ExecutiveKpiCard label="WO / H" value={timesheetSummary.weekOffCount + timesheetSummary.holidayCount} icon={Calendar} tone="violet" compact className="shrink-0 w-[118px] md:w-auto" />
+                <ExecutiveKpiCard label="Absent" value={timesheetSummary.absentCount} icon={XCircle} tone="rose" compact className="shrink-0 w-[118px] md:w-auto" />
               </div>
 
               {/* Status Guide & Instructions */}
@@ -10804,7 +11077,11 @@ export default function AttendanceModule({
                 type="button"
                 onClick={() => {
                   setShowLeaveAdjustPromptModal(false);
-                  executeExportMonthlyMatrixCSV(true);
+                  if (monthlyMatrixExportFormat === 'xlsx') {
+                    executeExportMonthlyMatrixExcel(true);
+                  } else {
+                    executeExportMonthlyMatrixCSV(true);
+                  }
                 }}
                 className="flex items-center justify-between px-5 py-3.5 rounded-xl border-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer shadow-sm transition-colors"
               >
@@ -10819,7 +11096,11 @@ export default function AttendanceModule({
                 type="button"
                 onClick={() => {
                   setShowLeaveAdjustPromptModal(false);
-                  executeExportMonthlyMatrixCSV(false);
+                  if (monthlyMatrixExportFormat === 'xlsx') {
+                    executeExportMonthlyMatrixExcel(false);
+                  } else {
+                    executeExportMonthlyMatrixCSV(false);
+                  }
                 }}
                 className="crm-saas-btn-secondary flex items-center justify-between px-5 py-3.5 rounded-xl border border-solid border-line font-semibold text-sm cursor-pointer"
               >

@@ -16,6 +16,8 @@ import {
 } from '@/lib/complianceAssets';
 import { runComplianceAlertCheck, saveComplianceItem } from '@/app/actions/complianceAssets';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
@@ -40,6 +42,10 @@ export default function AlertsCalendarTab({
   syncControls = null,
 }) {
   const watchView = useComplianceView('watch');
+  const { canExport: canExportPower } = useDataPowers({
+    canExportOverride: canExport,
+    canImportOverride: canWrite && Boolean(onOpenImport),
+  });
   const dispatchView = useComplianceView('dispatch');
   const [running, setRunning] = useState(false);
   const [search, setSearch] = useState('');
@@ -120,6 +126,41 @@ export default function AlertsCalendarTab({
     );
   }, [alertLogs, logSearch]);
 
+  const handleExportAlertsExcel = async () => {
+    if (!canExportPower) return;
+    const { exportAlertsCalendarExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportAlertsCalendarExcel({ upcomingTimeline, alertLogs: filteredAlertLogs });
+    onToast('Exported 90-Day Watchlist & Alert Logs Excel.', 'success');
+  };
+
+  const handleExportAlertsCsv = () => {
+    if (!canExportPower) return;
+    const headers = [
+      { header: 'Source Type', key: 'source' },
+      { header: 'Title / Asset', key: 'title' },
+      { header: 'Category', key: 'category' },
+      { header: 'Branch', key: 'branch' },
+      { header: 'Expiry Date', key: 'expiry' },
+      { header: 'Health Status', key: 'health' },
+      { header: 'Days Left', key: 'days' },
+      { header: 'Owner', key: 'owner' },
+      { header: 'Workflow Status', key: 'status' },
+    ];
+    const rows = (upcomingTimeline || []).map((it) => ({
+      source: it._isAsset ? 'Asset' : (it.record_kind || 'Compliance'),
+      title: it.title || '',
+      category: it.category || '',
+      branch: it.branch_name || '',
+      expiry: it.expiry_date || '',
+      health: it.health?.label || '',
+      days: it.health?.daysLeft ?? '',
+      owner: it.owner_name || it.owner_email || 'Admin',
+      status: it.workflow_status || '',
+    }));
+    downloadCsvRows({ filename: `Compliance-Alerts-Calendar-${todayIso}.csv`, headers, rows });
+    onToast('Exported 90-Day Watchlist to CSV.', 'success');
+  };
+
   const watchPag = useComplianceTablePagination(upcomingTimeline, `watch|${day}|${search}|${typeFilter}`);
   const logPag = useComplianceTablePagination(filteredAlertLogs, `alog|${logSearch}`);
   const watchResize = useTableColumnResize('crm_comp_alerts_watch_widths', WATCH_DEFAULT_WIDTHS, WATCH_MIN_WIDTHS);
@@ -172,28 +213,21 @@ export default function AlertsCalendarTab({
         </div>
         <div className="flex gap-1.5 flex-wrap items-center">
           {syncControls}
-          {canExport && (
-            <button
-              type="button"
-              onClick={async () => {
-                const { exportAlertsCalendarExcel } = await import('./ComplianceAssetsExcelExport');
-                await exportAlertsCalendarExcel({ upcomingTimeline, alertLogs: filteredAlertLogs });
-                onToast('Exported 90-Day Watchlist & Alert Logs Excel.', 'success');
-              }}
-              className={`${UFB_BTN_CLASS} h-8`}
-            >
-              <Download size={13} /> Export Excel
-            </button>
-          )}
-          {onOpenImport && (
-            <button
-              type="button"
-              onClick={onOpenImport}
-              className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-            >
-              <Upload size={13} /> Import Excel
-            </button>
-          )}
+          <ExportSplitButton
+            size="xs"
+            label="Export"
+            allowExport={canExport}
+            filteredCount={upcomingTimeline.length}
+            totalCount={timeline.length}
+            onExportExcel={handleExportAlertsExcel}
+            onExportCsv={handleExportAlertsCsv}
+          />
+          <ImportActionButton
+            size="xs"
+            allowImport={canWrite && Boolean(onOpenImport)}
+            label="Import"
+            onClick={onOpenImport}
+          />
           {canWrite && (
             <button
               type="button"

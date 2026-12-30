@@ -1,6 +1,7 @@
 'use client';
 
 import { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { CRMTabs } from '@/components/common/CRMDesignSystem';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -1548,19 +1549,32 @@ Thank you for choosing ${sellerProfile.company_name}!`;
       {/* TAB 1: PRICING & DISCOUNTS */}
       {activeTab === 'pricing' && (
         <div className="flex flex-col min-w-0 gap-4">
-          <dl className={`${styles.statGrid} m-0`}>
-            {[
-              [Building, 'Workspaces', tenants.length],
-              [Sliders, 'Active modules', catalog.filter(item => item.is_active !== false).length],
-              [Calendar, 'Billing cycles', cycles.length],
-              [Clock, 'Expired or due in 15 days', expiringCnt],
-            ].map(([Icon, label, value]) => (
-              <div key={label} className={styles.stat}>
-                <dt className="flex items-center gap-2 min-w-0"><span className={styles.symbol}><Icon size={18} /></span>{label}</dt>
-                <dd className="shrink-0 tabular-nums">{loading ? '…' : value}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <ExecutiveKpiCard
+              label="Workspaces"
+              value={loading ? '…' : tenants.length}
+              icon={Building}
+              tone="indigo"
+            />
+            <ExecutiveKpiCard
+              label="Active modules"
+              value={loading ? '…' : catalog.filter(item => item.is_active !== false).length}
+              icon={Sliders}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Billing cycles"
+              value={loading ? '…' : cycles.length}
+              icon={Calendar}
+              tone="violet"
+            />
+            <ExecutiveKpiCard
+              label="Expired or due in 15 days"
+              value={loading ? '…' : expiringCnt}
+              icon={Clock}
+              tone={expiringCnt > 0 ? 'amber' : 'emerald'}
+            />
+          </div>
           <SaasPlanManager />
           <SaasMasterBillingControl />
           <SaasMasterGrowthPanel />
@@ -3104,46 +3118,35 @@ Thank you for choosing ${sellerProfile.company_name}!`;
             const totalPendingValue = pendingInvoices.reduce((acc, i) => acc + (Number(i.total_payable) || Number(i.amount) || 0), 0);
 
             return (
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4 mb-6">
-                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-emerald-600`}>
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Paid Revenue</div>
-                  <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                    ₹{totalPaidRevenue.toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
-                    {paidInvoices.length} Paid Invoices
-                  </div>
-                </div>
-
-                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-blue-600`}>
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total GST Collected</div>
-                  <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
-                    ₹{totalGstCollected.toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-[11.5px] text-muted mt-0.5">
-                    18% IGST / CGST+SGST
-                  </div>
-                </div>
-
-                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Pending Proforma Pipeline</div>
-                  <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
-                    ₹{totalPendingValue.toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
-                    {pendingInvoices.length} Unpaid Estimates
-                  </div>
-                </div>
-
-                <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-purple-600`}>
-                  <div className="text-xs text-muted font-semibold uppercase tracking-wide">Total Ledger Records</div>
-                  <div className="text-2xl font-extrabold text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
-                    {masterInvoices.length}
-                  </div>
-                  <div className="text-[11.5px] text-muted mt-0.5 tabular-nums">
-                    Across {tenants.length} Workspaces
-                  </div>
-                </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                <ExecutiveKpiCard
+                  label="Total Paid Revenue"
+                  value={`₹${totalPaidRevenue.toLocaleString('en-IN')}`}
+                  sub={`${paidInvoices.length} Paid Invoices`}
+                  icon={DollarSign}
+                  tone="emerald"
+                />
+                <ExecutiveKpiCard
+                  label="Total GST Collected"
+                  value={`₹${totalGstCollected.toLocaleString('en-IN')}`}
+                  sub="18% IGST / CGST+SGST"
+                  icon={Receipt}
+                  tone="blue"
+                />
+                <ExecutiveKpiCard
+                  label="Pending Proforma Pipeline"
+                  value={`₹${totalPendingValue.toLocaleString('en-IN')}`}
+                  sub={`${pendingInvoices.length} Unpaid Estimates`}
+                  icon={Clock}
+                  tone="amber"
+                />
+                <ExecutiveKpiCard
+                  label="Total Ledger Records"
+                  value={masterInvoices.length}
+                  sub={`Across ${tenants.length} Workspaces`}
+                  icon={FileText}
+                  tone="violet"
+                />
               </div>
             );
           })()}
@@ -3415,27 +3418,35 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             return (
               <>
-                <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-5 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Total Pending Queue</div>
-                    <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{allPending.length}</div>
-                    <div className="text-xs text-muted tabular-nums">Pipeline: ₹{totalPendingSum.toLocaleString('en-IN')}</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-indigo-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Module Add-on Requests</div>
-                    <div className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">{moduleReqs.length}</div>
-                    <div className="text-xs text-muted">Per-user module activations</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-sky-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Extra Seat Requests</div>
-                    <div className="text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1 tabular-nums">{seatReqs.length}</div>
-                    <div className="text-xs text-muted">Workspace capacity expansions</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-emerald-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Renewal Proformas</div>
-                    <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{renewalReqs.length}</div>
-                    <div className="text-xs text-muted">Auto &amp; manual renewal PIs</div>
-                  </div>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3 mb-4 md:mb-5">
+                  <ExecutiveKpiCard
+                    label="Total Pending Queue"
+                    value={allPending.length}
+                    sub={`Pipeline: ₹${totalPendingSum.toLocaleString('en-IN')}`}
+                    icon={Clock}
+                    tone="amber"
+                  />
+                  <ExecutiveKpiCard
+                    label="Module Add-on Requests"
+                    value={moduleReqs.length}
+                    sub="Per-user module activations"
+                    icon={Sliders}
+                    tone="indigo"
+                  />
+                  <ExecutiveKpiCard
+                    label="Extra Seat Requests"
+                    value={seatReqs.length}
+                    sub="Workspace capacity expansions"
+                    icon={Users}
+                    tone="sky"
+                  />
+                  <ExecutiveKpiCard
+                    label="Renewal Proformas"
+                    value={renewalReqs.length}
+                    sub="Auto & manual renewal PIs"
+                    icon={RefreshCw}
+                    tone="emerald"
+                  />
                 </div>
 
                 <div className={`crm-saas-card min-w-0 ${styles.compact} p-5`}>
@@ -3610,27 +3621,35 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             return (
               <div className="flex flex-col gap-6">
-                <div className="grid grid-cols-2 gap-2 md:gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-amber-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Expiring Within 15 Days</div>
-                    <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{expiringSoon.length}</div>
-                    <div className="text-xs text-muted">Workspaces needing renewal</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-red-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Expired Workspaces</div>
-                    <div className="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1 tabular-nums">{expired.length}</div>
-                    <div className="text-xs text-muted">Locked pending payment/trial</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-blue-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Active Trial Accounts</div>
-                    <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">{onTrial.length}</div>
-                    <div className="text-xs text-muted">Currently evaluating CRM</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-violet-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Trial &amp; Extension Logs</div>
-                    <div className="text-2xl font-extrabold text-violet-600 dark:text-violet-400 mt-1 tabular-nums">{auditEvents.length}</div>
-                    <div className="text-xs text-muted">Recorded non-payment grants</div>
-                  </div>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+                  <ExecutiveKpiCard
+                    label="Expiring Within 15 Days"
+                    value={expiringSoon.length}
+                    sub="Workspaces needing renewal"
+                    icon={Clock}
+                    tone="amber"
+                  />
+                  <ExecutiveKpiCard
+                    label="Expired Workspaces"
+                    value={expired.length}
+                    sub="Locked pending payment/trial"
+                    icon={AlertTriangle}
+                    tone="rose"
+                  />
+                  <ExecutiveKpiCard
+                    label="Active Trial Accounts"
+                    value={onTrial.length}
+                    sub="Currently evaluating CRM"
+                    icon={Activity}
+                    tone="blue"
+                  />
+                  <ExecutiveKpiCard
+                    label="Trial & Extension Logs"
+                    value={auditEvents.length}
+                    sub="Recorded non-payment grants"
+                    icon={FileText}
+                    tone="violet"
+                  />
                 </div>
 
                 {/* Expiry & Renewal Radar */}
@@ -3858,27 +3877,36 @@ Thank you for choosing ${sellerProfile.company_name}!`;
 
             return (
               <div className="flex flex-col gap-6">
-                <div className="grid grid-cols-2 gap-2 md:gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))]">
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-emerald-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Est. Monthly Run Rate (MRR)</div>
-                    <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">₹{estMrr.toLocaleString('en-IN')}</div>
-                    <div className="text-xs text-muted tabular-nums">Est. ARR: ₹{estArr.toLocaleString('en-IN')} / yr</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-blue-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">User Seat Utilization</div>
-                    <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">{totalActiveUsers} / {totalSeatLimit}</div>
-                    <div className="text-xs text-muted tabular-nums">{totalSeatLimit > 0 ? Math.round((totalActiveUsers / totalSeatLimit) * 100) : 0}% active across {clientTenants.length} clients</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-sky-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">Total Calling Quotas</div>
-                    <div className="text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1 tabular-nums">{totalCallingSeats} Seats</div>
-                    <div className="text-xs text-muted">Managed + BYOC client agents</div>
-                  </div>
-                  <div className={`crm-saas-card min-w-0 ${styles.compact} p-4 border-l-4 border-l-violet-600`}>
-                    <div className="text-xs font-bold text-muted uppercase">SMTP Server Quotas</div>
-                    <div className="text-2xl font-extrabold text-violet-600 dark:text-violet-400 mt-1 tabular-nums">{totalSmtpAccounts}</div>
-                    <div className="text-xs text-muted">Outbound client email limits</div>
-                  </div>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+                  <ExecutiveKpiCard
+                    label="Est. Monthly Run Rate (MRR)"
+                    value={`₹${estMrr.toLocaleString('en-IN')}`}
+                    sub={`Est. ARR: ₹${estArr.toLocaleString('en-IN')} / yr`}
+                    icon={BarChart3}
+                    tone="emerald"
+                  />
+                  <ExecutiveKpiCard
+                    label="User Seat Utilization"
+                    value={`${totalActiveUsers} / ${totalSeatLimit}`}
+                    sub={`${totalSeatLimit > 0 ? Math.round((totalActiveUsers / totalSeatLimit) * 100) : 0}% active across ${clientTenants.length} clients`}
+                    icon={Users}
+                    tone="blue"
+                  />
+                  <ExecutiveKpiCard
+                    label="Total Calling Quotas"
+                    value={totalCallingSeats}
+                    valueSuffix="Seats"
+                    sub="Managed + BYOC client agents"
+                    icon={Phone}
+                    tone="sky"
+                  />
+                  <ExecutiveKpiCard
+                    label="SMTP Server Quotas"
+                    value={totalSmtpAccounts}
+                    sub="Outbound client email limits"
+                    icon={Mail}
+                    tone="violet"
+                  />
                 </div>
 
                 {/* Workspace Quotas & Utilization */}

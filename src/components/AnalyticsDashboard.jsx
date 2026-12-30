@@ -313,7 +313,8 @@ export default function AnalyticsDashboard({
   initialSubTab = '',
   tenantId = null,
   userCompany = '',
-  adminCompanyFilter = 'All'
+  adminCompanyFilter = 'All',
+  isVisible = true
 }) {
   const [activeTab, setActiveTabState] = useState(() => {
     let initial = initialSubTab;
@@ -970,14 +971,19 @@ export default function AnalyticsDashboard({
       : 100
   ), [kpis]);
 
+  const scopedLeadIdsKey = useMemo(() => {
+    if (selectedEmployeeEmails.length === 0 || (filteredLeadsSync || []).length > 500) return '';
+    return filteredLeadsSync.map(l => l.id).join(',');
+  }, [selectedEmployeeEmails.length, filteredLeadsSync]);
+
   // Load server-side metrics (e.g. WhatsApp stats)
   useEffect(() => {
+    if (!isVisible) return;
     let isCancelled = false;
     async function loadMetrics() {
       setLoading(true);
-      const totalLeadsCount = (filteredLeadsSync || []).length;
-      const isGlobalQuery = selectedEmployeeEmails.length === 0 || totalLeadsCount > 500;
-      const leadIds = isGlobalQuery ? [] : filteredLeadsSync.map(l => l.id);
+      const isGlobalQuery = !scopedLeadIdsKey;
+      const leadIds = isGlobalQuery ? [] : scopedLeadIdsKey.split(',');
 
       const periodLabel = isAllTime
         ? 'All Time'
@@ -1009,7 +1015,7 @@ export default function AnalyticsDashboard({
     }
     loadMetrics();
     return () => { isCancelled = true; };
-  }, [filteredLeadsSync.length, isAllTime, datePreset, startDate, endDate, selectedEmployee, tenantId, userCompany, adminCompanyFilter]);
+  }, [isVisible, scopedLeadIdsKey, isAllTime, datePreset, startDate, endDate, selectedEmployee, tenantId, userCompany, adminCompanyFilter]);
 
   const fetchAssignedWork = async () => {
     setLoadingAssignedWork(true);
@@ -1036,8 +1042,9 @@ export default function AnalyticsDashboard({
   };
 
   useEffect(() => { 
+    if (!isVisible) return;
     fetchAssignedWork(); 
-  }, [userEmail, effectiveTargetEmail, selectedEmployee, startDate, endDate, isAllTime, tenantId, userCompany, adminCompanyFilter]);
+  }, [isVisible, userEmail, effectiveTargetEmail, selectedEmployee, startDate, endDate, isAllTime, tenantId, userCompany, adminCompanyFilter]);
 
   // Load attendance, checklist compliance, recruitment summaries
   const fetchDashboardSummaries = async () => {
@@ -1061,8 +1068,9 @@ export default function AnalyticsDashboard({
   };
 
   useEffect(() => {
+    if (!isVisible) return;
     fetchDashboardSummaries();
-  }, [startDate, endDate, isAllTime, tenantId, userCompany, adminCompanyFilter]);
+  }, [isVisible, startDate, endDate, isAllTime, tenantId, userCompany, adminCompanyFilter]);
 
   // Working days in current selected period (Mon–Sat, excluding Sundays)
   const attendanceWorkingDays = useMemo(() => {
@@ -2255,19 +2263,19 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* KPI 1: Leads Active */}
-              <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-blue-500">
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">
+              <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
+                <div className="an-pastel-kpi-top">
+                  <span className="an-pastel-kpi-label">
                     {isAllTime ? 'Total Leads' : `Leads (${dateFilterLabel})`}
                   </span>
-                  <span className="an-exec-kpi-icon" style={{ background: 'var(--an-report-info-bg)', color: 'var(--an-report-info)' }}>
+                  <span className="an-pastel-kpi-icon">
                     <Target size={14} />
                   </span>
                 </div>
-                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                <div className="an-pastel-kpi-val md:text-3xl!">
                   {kpis.total.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] flex gap-2 flex-wrap items-center text-[var(--an-report-muted)]">
+                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
                   <span className="font-bold text-[var(--an-report-info)]">{kpis.newLeads} New</span>
                   <span className="font-bold text-[var(--an-report-success)]">{kpis.won} Won</span>
                   {!isAllTime && <span>({leads.length.toLocaleString('en-IN')} CRM)</span>}
@@ -2278,17 +2286,17 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* KPI 2: Follow-ups (Stage-matched + CRM-wide Overdue & Today) */}
-              <div className={`an-exec-kpi-card an-card-hover border-l-4 ${kpis.overdueFollowups > 0 ? 'border-l-red-500' : 'border-l-amber-500'}`}>
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">Follow-ups</span>
-                  <span className="an-exec-kpi-icon" style={{ background: kpis.overdueFollowups > 0 ? 'var(--an-report-danger-bg)' : 'var(--an-report-warning-bg)', color: kpis.overdueFollowups > 0 ? 'var(--an-report-danger)' : 'var(--an-report-warning)' }}>
+              <div className="an-pastel-kpi" style={{ '--kpi-accent': kpis.overdueFollowups > 0 ? '#e11d48' : '#d97706' }}>
+                <div className="an-pastel-kpi-top">
+                  <span className="an-pastel-kpi-label">Follow-ups</span>
+                  <span className="an-pastel-kpi-icon">
                     <CalendarClock size={14} />
                   </span>
                 </div>
-                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                <div className="an-pastel-kpi-val md:text-3xl!">
                   {kpis.followUps.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
                   <span className={`font-bold ${kpis.overdueFollowups > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-muted)]'}`}>
                     {kpis.overdueFollowups.toLocaleString('en-IN')} Overdue
                   </span>
@@ -2300,17 +2308,17 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* KPI 3: Pipeline & WhatsApp (consolidated, zero duplication) */}
-              <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-emerald-500">
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">Pipeline &amp; WA</span>
-                  <span className="an-exec-kpi-icon" style={{ background: 'var(--an-report-success-bg)', color: 'var(--an-report-success)' }}>
+              <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
+                <div className="an-pastel-kpi-top">
+                  <span className="an-pastel-kpi-label">Pipeline &amp; WA</span>
+                  <span className="an-pastel-kpi-icon">
                     <MessageSquare size={14} />
                   </span>
                 </div>
-                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                <div className="an-pastel-kpi-val md:text-3xl!">
                   {kpis.inPipeline.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
                   <span className="font-semibold text-[var(--an-report-success)]">{kpis.won} Won</span>
                   <span className="font-bold text-[var(--an-report-info)]">WA: {loading ? '…' : metrics.whatsappStats.period.toLocaleString('en-IN')}</span>
                 </div>
@@ -2320,21 +2328,21 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* KPI 4: Delegated Tasks (active/overdue always visible) */}
-              <div className={`an-exec-kpi-card an-card-hover border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-purple-500'}`}>
-                <div className="flex justify-between items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] truncate">Delegated Tasks</span>
-                  <span className="an-exec-kpi-icon" style={{ background: 'var(--an-report-violet-bg)', color: 'var(--an-report-violet)' }}>
+              <div className="an-pastel-kpi" style={{ '--kpi-accent': delegation.overdue > 0 ? '#e11d48' : '#7c3aed' }}>
+                <div className="an-pastel-kpi-top">
+                  <span className="an-pastel-kpi-label">Delegated Tasks</span>
+                  <span className="an-pastel-kpi-icon">
                     {loadingAssignedWork ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
                   </span>
                 </div>
-                <div className="text-2xl md:text-3xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
+                <div className="an-pastel-kpi-val md:text-3xl!">
                   {loadingAssignedWork ? '—' : (delegation.active !== undefined ? delegation.active : delegation.pending + delegation.inProgress)}
                 </div>
-                <div className="text-[11px] flex gap-2 flex-wrap items-center">
+                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
                   <span className={delegation.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : 'text-[var(--an-report-muted)] font-medium'}>
-                    {delegation.overdue > 0 ? `${delegation.overdue} Overdue` : `${delegation.pending + delegation.inProgress} Open`}
+                    {loadingAssignedWork ? 'Loading…' : (delegation.overdue > 0 ? `${delegation.overdue} Overdue` : `${delegation.pending + delegation.inProgress} Open`)}
                   </span>
-                  <span className="font-semibold text-[var(--an-report-success)]">{delegation.completed} Done</span>
+                  {!loadingAssignedWork && <span className="font-semibold text-[var(--an-report-success)]">{delegation.completed} Done</span>}
                 </div>
                 <button type="button" onClick={() => setActiveTab('delegation')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-violet)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
                   <span>Task Manager</span> <ArrowRight size={12} />
@@ -2859,25 +2867,37 @@ export default function AnalyticsDashboard({
                     <div className="text-xs font-semibold text-[var(--spc-view-text)] mt-0.5">{activeReps.length} active of {filteredScorecard.length}</div>
                   </div>
                 </div>
-                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-emerald-500">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Star Performers</span>
-                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-success)] leading-none">{stars}</div>
-                  <span className="text-[11px] text-[var(--an-report-muted)]">Score ≥ 80%</span>
+                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
+                  <div className="an-pastel-kpi-top">
+                    <span className="an-pastel-kpi-label">Star Performers</span>
+                    <span className="an-pastel-kpi-icon"><Award size={14} /></span>
+                  </div>
+                  <div className="an-pastel-kpi-val">{stars}</div>
+                  <span className="an-pastel-kpi-sub">Score ≥ 80%</span>
                 </div>
-                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-blue-500">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">On Track</span>
-                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-info)] leading-none">{onTrack}</div>
-                  <span className="text-[11px] text-[var(--an-report-muted)]">Score 60% – 79%</span>
+                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0284c7' }}>
+                  <div className="an-pastel-kpi-top">
+                    <span className="an-pastel-kpi-label">On Track</span>
+                    <span className="an-pastel-kpi-icon"><TrendingUp size={14} /></span>
+                  </div>
+                  <div className="an-pastel-kpi-val">{onTrack}</div>
+                  <span className="an-pastel-kpi-sub">Score 60% – 79%</span>
                 </div>
-                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-amber-500">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Needs Attention</span>
-                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-warning)] leading-none">{needsAttn}</div>
-                  <span className="text-[11px] text-[var(--an-report-muted)]">Active &lt; 60%</span>
+                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#d97706' }}>
+                  <div className="an-pastel-kpi-top">
+                    <span className="an-pastel-kpi-label">Needs Attention</span>
+                    <span className="an-pastel-kpi-icon"><AlertTriangle size={14} /></span>
+                  </div>
+                  <div className="an-pastel-kpi-val">{needsAttn}</div>
+                  <span className="an-pastel-kpi-sub">Active &lt; 60%</span>
                 </div>
-                <div className="an-exec-kpi-card an-card-hover border-l-4 border-l-slate-400">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Inactive / Pending</span>
-                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-muted)] leading-none">{Math.max(0, filteredScorecard.length - activeReps.length)}</div>
-                  <span className="text-[11px] text-[var(--an-report-muted)]">No logs in period</span>
+                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#64748b' }}>
+                  <div className="an-pastel-kpi-top">
+                    <span className="an-pastel-kpi-label">Inactive / Pending</span>
+                    <span className="an-pastel-kpi-icon"><Clock size={14} /></span>
+                  </div>
+                  <div className="an-pastel-kpi-val">{Math.max(0, filteredScorecard.length - activeReps.length)}</div>
+                  <span className="an-pastel-kpi-sub">No logs in period</span>
                 </div>
               </div>
             );
@@ -3130,41 +3150,56 @@ export default function AnalyticsDashboard({
         <div className="an-phase-body">
           {/* Header Metric Cards */}
           <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-purple-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Total Tasks</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1 leading-none">{delegation.total}</div>
-              <div className="text-xs text-[var(--text-secondary)]">In current scope</div>
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#7c3aed' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Total Tasks</span>
+                <span className="an-pastel-kpi-icon"><CheckSquare size={14} /></span>
+              </div>
+              <div className="an-pastel-kpi-val md:text-3xl!">{loadingAssignedWork ? '—' : delegation.total}</div>
+              <div className="an-pastel-kpi-sub">{loadingAssignedWork ? 'Loading…' : 'In current scope'}</div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-blue-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">In Progress / Active</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1 leading-none">
-                {delegation.active !== undefined ? delegation.active : Math.max(0, delegation.total - delegation.completed)}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">In Progress / Active</span>
+                <span className="an-pastel-kpi-icon"><Clock size={14} /></span>
               </div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                {(delegation.inProgress || 0)} In-Progress · {(delegation.pending || 0)} Pending{(delegation.submitted ? ` · ${delegation.submitted} Review` : '')}{(delegation.reopened ? ` · ${delegation.reopened} Reopened` : '')}{(delegation.cancelled ? ` · ${delegation.cancelled} Cancelled` : '')}
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingAssignedWork ? '—' : (delegation.active !== undefined ? delegation.active : Math.max(0, delegation.total - delegation.completed))}
               </div>
-            </div>
-
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-emerald-500 rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Completed</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1 leading-none">{delegation.completed}</div>
-              <div className="text-xs text-[var(--an-report-success)] font-semibold">
-                {delegation.total > 0 ? `${Math.round((delegation.completed / delegation.total) * 100)}% Done` : '0%'}
+              <div className="an-pastel-kpi-sub">
+                {loadingAssignedWork ? 'Loading…' : `${delegation.inProgress || 0} In-Prog · ${delegation.pending || 0} Pending${delegation.submitted ? ` · ${delegation.submitted} Rev` : ''}${delegation.reopened ? ` · ${delegation.reopened} Reopen` : ''}`}
               </div>
             </div>
 
-            <div className={`card an-card-hover p-2.5 md:p-4 border-l-4 ${delegation.overdue > 0 ? 'border-l-red-500' : 'border-l-emerald-500'} rounded-xl bg-[var(--bg-surface)] shadow-sm`}>
-              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Overdue Tasks</div>
-              <div className={`text-xl md:text-3xl font-extrabold tabular-nums my-1 leading-none ${delegation.overdue > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>{delegation.overdue}</div>
-              <div className={`text-xs font-semibold ${delegation.overdue > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>
-                {delegation.overdue > 0 ? 'Action required' : 'All on time'}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Completed</span>
+                <span className="an-pastel-kpi-icon"><CheckCircle2 size={14} /></span>
+              </div>
+              <div className="an-pastel-kpi-val md:text-3xl!">{loadingAssignedWork ? '—' : delegation.completed}</div>
+              <div className="an-pastel-kpi-sub">
+                {loadingAssignedWork ? 'Loading…' : (delegation.total > 0 ? `${Math.round((delegation.completed / delegation.total) * 100)}% Done` : '0% Done')}
               </div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-amber-500 rounded-xl bg-[var(--bg-surface)] shadow-sm max-md:col-span-2">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">Priority Split</div>
-              <div className="text-xs flex flex-col gap-1.5 mt-2 tabular-nums">
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': delegation.overdue > 0 ? '#e11d48' : '#059669' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Overdue Tasks</span>
+                <span className="an-pastel-kpi-icon">{delegation.overdue > 0 ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}</span>
+              </div>
+              <div className="an-pastel-kpi-val md:text-3xl!">{loadingAssignedWork ? '—' : delegation.overdue}</div>
+              <div className="an-pastel-kpi-sub">
+                {loadingAssignedWork ? 'Loading…' : (delegation.overdue > 0 ? 'Action required' : 'All on time')}
+              </div>
+            </div>
+
+            <div className="an-pastel-kpi max-md:col-span-2" style={{ '--kpi-accent': '#d97706' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Priority Split</span>
+                <span className="an-pastel-kpi-icon"><Zap size={14} /></span>
+              </div>
+              <div className="text-xs flex flex-col gap-1 mt-0.5 tabular-nums">
                 <span className="inline-flex items-center gap-1.5 text-[var(--an-report-danger)] font-bold"><span className="w-2 h-2 rounded-full bg-red-500 shrink-0" /> High: {delegation.priorityBreakdown?.high || 0}</span>
                 <span className="inline-flex items-center gap-1.5 text-[var(--an-report-warning)] font-semibold"><span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" /> Medium: {delegation.priorityBreakdown?.medium || 0}</span>
                 <span className="inline-flex items-center gap-1.5 text-[var(--an-report-success)] font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" /> Low: {delegation.priorityBreakdown?.low || 0}</span>
@@ -3285,41 +3320,53 @@ export default function AnalyticsDashboard({
       {activeTab === 'checklist' && (
         <div className="flex flex-col gap-5">
           {/* Header Metric Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3.5 lux-stagger">
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Scheduled Slots</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1 leading-none">
-                {checklistAggregates.assignedTotal}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Scheduled Slots</span>
+                <span className="an-pastel-kpi-icon"><CalendarCheck size={14} /></span>
               </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
-                {checklistAggregates.distinctSlots} unique slot templates{checklistAggregates.workingDays > 1 ? ` · ${checklistAggregates.workingDays} working days` : ''}
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : checklistAggregates.assignedTotal}
               </div>
-            </div>
-
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Completed</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1 leading-none">
-                {checklistAggregates.completedTotal}
-              </div>
-              <div className="text-xs text-[var(--an-report-success)] font-semibold">
-                {checklistAggregates.compliance}% Compliance
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : `${checklistAggregates.distinctSlots} unique templates${checklistAggregates.workingDays > 1 ? ` · ${checklistAggregates.workingDays}d` : ''}`}
               </div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-warning)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Pending Slots</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-warning)] my-1 leading-none">
-                {checklistAggregates.pendingTotal}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Completed</span>
+                <span className="an-pastel-kpi-icon"><CheckCircle2 size={14} /></span>
               </div>
-              <div className="text-xs text-[var(--an-report-warning)] font-semibold">Awaiting submission</div>
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : checklistAggregates.completedTotal}
+              </div>
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : `${checklistAggregates.compliance}% Compliance`}
+              </div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-l-[var(--an-report-danger)] rounded-xl bg-[var(--bg-surface)] shadow-sm">
-              <div className="text-xs md:text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Completed Late</div>
-              <div className={`text-xl md:text-3xl font-extrabold tabular-nums my-1 leading-none ${checklistAggregates.completedLate > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-success)]'}`}>
-                {checklistAggregates.completedLate}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#d97706' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Pending Slots</span>
+                <span className="an-pastel-kpi-icon"><Clock size={14} /></span>
               </div>
-              <div className="text-xs text-[var(--an-report-muted)]">Past deadline cutoff</div>
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : checklistAggregates.pendingTotal}
+              </div>
+              <div className="an-pastel-kpi-sub">{loadingSummaries ? 'Loading…' : 'Awaiting submission'}</div>
+            </div>
+
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': checklistAggregates.completedLate > 0 ? '#e11d48' : '#059669' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Completed Late</span>
+                <span className="an-pastel-kpi-icon">{checklistAggregates.completedLate > 0 ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}</span>
+              </div>
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : checklistAggregates.completedLate}
+              </div>
+              <div className="an-pastel-kpi-sub">{loadingSummaries ? 'Loading…' : 'Past deadline cutoff'}</div>
             </div>
           </div>
 
@@ -3557,47 +3604,58 @@ export default function AnalyticsDashboard({
       {activeTab === 'attendance' && (
         <div className="flex flex-col gap-5">
           {/* Header Metric Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 lux-stagger">
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Approved Staff</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--text-primary)] my-1">{attendanceStats.total}</div>
-              <div className="text-xs text-[var(--an-report-muted)]">Active team members</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Approved Staff</span>
+                <span className="an-pastel-kpi-icon"><Users size={14} /></span>
+              </div>
+              <div className="an-pastel-kpi-val md:text-3xl!">{attendanceStats.total}</div>
+              <div className="an-pastel-kpi-sub">Active team members</div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
-                {isAttendanceRange ? 'Period Presence Rate' : 'Effective Present'}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">
+                  {isAttendanceRange ? 'Period Presence Rate' : 'Effective Present'}
+                </span>
+                <span className="an-pastel-kpi-icon"><UserCheck size={14} /></span>
               </div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
-                {isAttendanceRange ? `${attendanceStats.effectivePercent}%` : attendanceStats.effectivePresent}
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : (isAttendanceRange ? `${attendanceStats.effectivePercent}%` : attendanceStats.effectivePresent)}
               </div>
-              <div className="text-xs text-[var(--an-report-success)]  font-semibold">
-                {isAttendanceRange ? `${attendanceStats.totalPresentLogs || 0} Total Present Logs` : `${attendanceStats.effectivePercent}% Presence Rate`}
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : (isAttendanceRange ? `${attendanceStats.totalPresentLogs || 0} Total Present Logs` : `${attendanceStats.effectivePercent}% Presence Rate`)}
               </div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="inline-flex items-center gap-1 text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
-                {!isAttendanceRange && <Zap size={12} className="text-[var(--an-report-info)]" />}
-                {isAttendanceRange ? 'Working Days in Period' : 'Active on CRM'}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0284c7' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">
+                  {isAttendanceRange ? 'Working Days in Period' : 'Active on CRM'}
+                </span>
+                <span className="an-pastel-kpi-icon"><Zap size={14} /></span>
               </div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)]  my-1">
-                {isAttendanceRange ? `${attendanceWorkingDays} Days` : attendanceStats.crmActiveOnly}
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {isAttendanceRange ? `${attendanceWorkingDays}d` : attendanceStats.crmActiveOnly}
               </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
+              <div className="an-pastel-kpi-sub">
                 {isAttendanceRange ? 'Mon–Sat in selected period' : 'Working without punch'}
               </div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-danger)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">
-                {isAttendanceRange ? 'Active Punched Staff' : 'Absent'}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': (!isAttendanceRange && attendanceStats.absent > 0) ? '#e11d48' : '#059669' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">
+                  {isAttendanceRange ? 'Active Punched Staff' : 'Absent'}
+                </span>
+                <span className="an-pastel-kpi-icon">{(!isAttendanceRange && attendanceStats.absent > 0) ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}</span>
               </div>
-              <div className={`text-xl md:text-3xl font-extrabold tabular-nums my-1 ${isAttendanceRange ? 'text-[var(--an-report-success)] ' : (attendanceStats.absent > 0 ? 'text-[var(--an-report-danger)] ' : 'text-[var(--an-report-success)] ')}`}>
-                {isAttendanceRange ? `${attendanceStats.punched} / ${attendanceStats.total}` : attendanceStats.absent}
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : (isAttendanceRange ? `${attendanceStats.punched} / ${attendanceStats.total}` : attendanceStats.absent)}
               </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
-                {isAttendanceRange ? `${attendanceStats.absent} Staff with zero punches` : 'No punch or activity'}
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : (isAttendanceRange ? `${attendanceStats.absent} Staff with zero punches` : 'No punch or activity')}
               </div>
             </div>
           </div>
@@ -3795,23 +3853,24 @@ export default function AnalyticsDashboard({
           {/* Quick Stats Grid */}
           <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
             {[
-              { label: isAllTime ? 'Total Leads in CRM' : `Leads Active (${dateFilterLabel})`, value: kpis.total, color: '#3b82f6', icon: Database },
-              { label: isAllTime ? 'Fresh / New Leads' : 'New Leads Created', value: kpis.newLeads, color: '#06b6d4', icon: Zap },
-              { label: 'In Active Pipeline', value: kpis.inPipeline, color: '#8b5cf6', icon: Target },
-              { label: isAllTime ? 'Follow-ups Pending' : 'Follow-ups in Period', value: kpis.followUps, color: '#f59e0b', icon: Clock },
-              { label: isAllTime ? 'Deals Won / Converted' : 'Deals Won in Period', value: kpis.won, color: '#10b981', icon: CheckCircle2 },
-              { label: `WhatsApp Sent (${dateFilterLabel})`, value: loading ? '…' : metrics.whatsappStats.period, color: '#25D366', icon: MessageSquare }
+              { label: isAllTime ? 'Total Leads in CRM' : `Leads Active (${dateFilterLabel})`, value: kpis.total, color: '#4f46e5', sub: 'Filtered scope', icon: Database },
+              { label: isAllTime ? 'Fresh / New Leads' : 'New Leads Created', value: kpis.newLeads, color: '#0284c7', sub: 'Created in period', icon: Zap },
+              { label: 'In Active Pipeline', value: kpis.inPipeline, color: '#7c3aed', sub: 'Open stages', icon: Target },
+              { label: isAllTime ? 'Follow-ups Pending' : 'Follow-ups in Period', value: kpis.followUps, color: '#d97706', sub: `${kpis.todayFollowups} due today`, icon: Clock },
+              { label: isAllTime ? 'Deals Won / Converted' : 'Deals Won in Period', value: kpis.won, color: '#059669', sub: 'Stage 08 · Party', icon: CheckCircle2 },
+              { label: `WhatsApp Sent (${dateFilterLabel})`, value: loading ? '—' : metrics.whatsappStats.period, color: '#16a34a', sub: loading ? 'Loading…' : `${metrics.whatsappStats.total.toLocaleString('en-IN')} total`, icon: MessageSquare }
             ].map(card => {
               const Icon = card.icon;
               return (
-                <div key={card.label} className="card an-card-hover p-2.5 md:p-3.5 flex flex-col gap-1 md:gap-1.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs md:text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider">{card.label}</span>
-                    <Icon size={14} style={{ color: phaseInk(card.color) }} />
+                <div key={card.label} className="an-pastel-kpi" style={{ '--kpi-accent': card.color }}>
+                  <div className="an-pastel-kpi-top">
+                    <span className="an-pastel-kpi-label">{card.label}</span>
+                    <span className="an-pastel-kpi-icon"><Icon size={14} /></span>
                   </div>
-                  <div className="text-xl md:text-2xl font-extrabold tabular-nums" style={{ color: phaseInk(card.color) }}>
+                  <div className="an-pastel-kpi-val">
                     {typeof card.value === 'number' ? card.value.toLocaleString('en-IN') : card.value}
                   </div>
+                  <span className="an-pastel-kpi-sub">{card.sub}</span>
                 </div>
               );
             })}
@@ -4118,54 +4177,69 @@ export default function AnalyticsDashboard({
           </div>
 
           {/* Top KPI Metric Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 md:gap-3.5 lux-stagger">
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-info)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Open Positions</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1">
-                {scopedRecruitment.openPositions}
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 md:gap-3.5 lux-stagger">
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Open Positions</span>
+                <span className="an-pastel-kpi-icon"><Briefcase size={14} /></span>
               </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
-                {scopedRecruitment.totalVacancies} Total vacancies
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : scopedRecruitment.openPositions}
               </div>
-            </div>
-
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Total Candidates</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
-                {scopedRecruitment.totalCandidates}
-              </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
-                {scopedRecruitment.newInPeriod} In period ({dateFilterLabel})
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : `${scopedRecruitment.totalVacancies} Total vacancies`}
               </div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-violet)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">In Interview</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-violet)] my-1">
-                {scopedRecruitment.inInterview}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#7c3aed' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Total Candidates</span>
+                <span className="an-pastel-kpi-icon"><Users size={14} /></span>
               </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
-                Stages S03 & Scheduling
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : scopedRecruitment.totalCandidates}
               </div>
-            </div>
-
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Shortlisted</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
-                {scopedRecruitment.shortlisted}
-              </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
-                Stage S07 Qualified
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : `${scopedRecruitment.newInPeriod} In period (${dateFilterLabel})`}
               </div>
             </div>
 
-            <div className="card an-card-hover p-2.5 md:p-4 border-l-4 border-[var(--an-report-success)] rounded-xl bg-[var(--bg-surface)] border-t border-r border-b border-[var(--border-light)] shadow-sm max-md:col-span-2">
-              <div className="text-xs md:text-[0.72rem] font-bold text-[var(--an-report-muted)] uppercase tracking-wider">Offers & Joined</div>
-              <div className="text-xl md:text-3xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
-                {scopedRecruitment.hired}
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0284c7' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">In Interview</span>
+                <span className="an-pastel-kpi-icon"><CalendarClock size={14} /></span>
               </div>
-              <div className="text-xs text-[var(--an-report-muted)]">
-                LOI Accepted & Joined
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : scopedRecruitment.inInterview}
+              </div>
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : 'Stages S03 & Scheduling'}
+              </div>
+            </div>
+
+            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0d9488' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Shortlisted</span>
+                <span className="an-pastel-kpi-icon"><UserCheck size={14} /></span>
+              </div>
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : scopedRecruitment.shortlisted}
+              </div>
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : 'Stage S07 Qualified'}
+              </div>
+            </div>
+
+            <div className="an-pastel-kpi max-md:col-span-2" style={{ '--kpi-accent': '#059669' }}>
+              <div className="an-pastel-kpi-top">
+                <span className="an-pastel-kpi-label">Offers &amp; Joined</span>
+                <span className="an-pastel-kpi-icon"><CheckCircle2 size={14} /></span>
+              </div>
+              <div className="an-pastel-kpi-val md:text-3xl!">
+                {loadingSummaries ? '—' : scopedRecruitment.hired}
+              </div>
+              <div className="an-pastel-kpi-sub">
+                {loadingSummaries ? 'Loading…' : 'LOI Accepted & Joined'}
               </div>
             </div>
           </div>

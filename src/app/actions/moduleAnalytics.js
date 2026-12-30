@@ -1,5 +1,6 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import { getAdminClient } from '@/utils/supabase/adminClient';
 import { requireAuthenticatedUser } from '@/lib/serverAuthGuard';
 import { COMPLAINT_DATE_PRESETS, getComplaintDateRange, getComplaintISTDay } from '@/utils/complaintFilters';
@@ -109,6 +110,159 @@ function inRange(dateVal, range) {
   return Boolean(d && d >= range.startDate && d <= range.endDate);
 }
 
+const applyAiTenantFilter = (query, tid) => (
+  tid === '00000000-0000-0000-0000-000000000001'
+    ? query.or(`tenant_id.eq.${tid},tenant_id.is.null`)
+    : query.eq('tenant_id', tid)
+);
+
+async function computeModuleWatermark(db, page, tid, range, todayIST) {
+  try {
+    const hash = createHash('sha256');
+    const bucket5m = Math.floor(Date.now() / 300_000);
+    hash.update(`mv1|${page}|${tid}|${range.startDate || ''}|${range.endDate || ''}|${todayIST}|b:${bucket5m}`);
+
+    const countOnly = (table, filterFn) => {
+      let q = db.from(table).select('id', { count: 'exact', head: true });
+      if (filterFn) q = filterFn(q);
+      return q;
+    };
+    const latestCol = (table, col, filterFn) => {
+      let q = db.from(table).select(col);
+      if (filterFn) q = filterFn(q);
+      return q.order(col, { ascending: false, nullsFirst: false }).limit(1);
+    };
+
+    if (page === 'call-center-analytics') {
+      const { data: roleRows } = await db.from('user_roles').select('user_id').eq('tenant_id', tid).limit(2000);
+      const uids = (roleRows || []).map(r => r.user_id).filter(Boolean);
+      if (!uids.length) {
+        hash.update('|0');
+        return hash.digest('hex');
+      }
+      const { data: agents } = await db.from('call_agents').select('id').in('user_id', uids).limit(1000);
+      const aids = (agents || []).map(a => a.id).filter(Boolean);
+      if (!aids.length) {
+        hash.update(`|r:${uids.length}|a:0`);
+        return hash.digest('hex');
+      }
+      const [cRes, lRes] = await Promise.all([
+        countOnly('call_sessions', q => q.in('agent_id', aids)),
+        latestCol('call_sessions', 'created_at', q => q.in('agent_id', aids)),
+      ]);
+      if (cRes.error || lRes.error) return null;
+      hash.update(`|a:${aids.length}|c:${cRes.count ?? 0}|l:${lRes.data?.[0]?.created_at || ''}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'ai-voice-analytics') {
+      const [cRes, lRes, campRes] = await Promise.all([
+        countOnly('ai_call_logs', q => applyAiTenantFilter(q, tid)),
+        latestCol('ai_call_logs', 'created_at', q => applyAiTenantFilter(q, tid)),
+        countOnly('ai_campaigns', q => applyAiTenantFilter(q, tid)),
+      ]);
+      if (cRes.error || lRes.error || campRes.error) return null;
+      hash.update(`|c:${cRes.count ?? 0}|l:${lRes.data?.[0]?.created_at || ''}|camp:${campRes.count ?? 0}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'field-force-analytics') {
+      const [cRes, lRes] = await Promise.all([
+        countOnly('field_tasks', q => q.eq('tenant_id', tid)),
+        latestCol('field_tasks', 'updated_at', q => q.eq('tenant_id', tid)),
+      ]);
+      if (cRes.error || lRes.error) return null;
+      hash.update(`|c:${cRes.count ?? 0}|u:${lRes.data?.[0]?.updated_at || ''}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'task-planner-analytics') {
+      const [cRes, lRes] = await Promise.all([
+        countOnly('task_planner_items', q => q.eq('tenant_id', tid)),
+        latestCol('task_planner_items', 'updated_at', q => q.eq('tenant_id', tid)),
+      ]);
+      if (cRes.error || lRes.error) return null;
+      hash.update(`|c:${cRes.count ?? 0}|u:${lRes.data?.[0]?.updated_at || ''}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'sales-targets-analytics') {
+      const [locRes, assignRes, tgtRes, lRes] = await Promise.all([
+        countOnly('sales_target_locations', q => q.eq('tenant_id', tid)),
+        countOnly('sales_target_location_assignments', q => q.eq('tenant_id', tid)),
+        countOnly('salesperson_area_targets', q => q.eq('tenant_id', tid)),
+        latestCol('salesperson_area_targets', 'updated_at', q => q.eq('tenant_id', tid)),
+      ]);
+      if (locRes.error || assignRes.error || tgtRes.error || lRes.error) return null;
+      hash.update(`|l:${locRes.count ?? 0}|a:${assignRes.count ?? 0}|t:${tgtRes.count ?? 0}|u:${lRes.data?.[0]?.updated_at || ''}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'finance-gst-analytics') {
+      const [dRes, duRes, pRes, plRes] = await Promise.all([
+        countOnly('fin_documents', q => q.eq('tenant_id', tid)),
+        latestCol('fin_documents', 'updated_at', q => q.eq('tenant_id', tid)),
+        countOnly('fin_payments', q => q.eq('tenant_id', tid)),
+        latestCol('fin_payments', 'created_at', q => q.eq('tenant_id', tid)),
+      ]);
+      if (dRes.error || duRes.error || pRes.error || plRes.error) return null;
+      hash.update(`|d:${dRes.count ?? 0}|du:${duRes.data?.[0]?.updated_at || ''}|p:${pRes.count ?? 0}|pl:${plRes.data?.[0]?.created_at || ''}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'payroll-analytics') {
+      const [rRes, ruRes, pRes, aRes] = await Promise.all([
+        countOnly('payroll_runs', q => q.eq('tenant_id', tid)),
+        latestCol('payroll_runs', 'updated_at', q => q.eq('tenant_id', tid)),
+        countOnly('payroll_employee_profiles', q => q.eq('tenant_id', tid)),
+        countOnly('payroll_advances_loans', q => q.eq('tenant_id', tid)),
+      ]);
+      if (rRes.error || ruRes.error || pRes.error || aRes.error) return null;
+      hash.update(`|r:${rRes.count ?? 0}|ru:${ruRes.data?.[0]?.updated_at || ''}|p:${pRes.count ?? 0}|a:${aRes.count ?? 0}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'compliance-assets-analytics') {
+      const [cRes, cuRes, aRes, auRes] = await Promise.all([
+        countOnly('compliance_items', q => q.eq('tenant_id', tid).eq('is_archived', false)),
+        latestCol('compliance_items', 'updated_at', q => q.eq('tenant_id', tid)),
+        countOnly('company_assets', q => q.eq('tenant_id', tid).eq('is_archived', false)),
+        latestCol('company_assets', 'updated_at', q => q.eq('tenant_id', tid)),
+      ]);
+      if (cRes.error || cuRes.error || aRes.error || auRes.error) return null;
+      hash.update(`|c:${cRes.count ?? 0}|cu:${cuRes.data?.[0]?.updated_at || ''}|a:${aRes.count ?? 0}|au:${auRes.data?.[0]?.updated_at || ''}`);
+      return hash.digest('hex');
+    }
+
+    if (page === 'messaging-analytics') {
+      const [waCountRes, waLastRes, emRes] = await Promise.all([
+        db.from('whatsapp_message_logs')
+          .select('id, lead:leads!inner(tenant_id)', { count: 'exact', head: true })
+          .eq('lead.tenant_id', tid)
+          .not('status', 'ilike', '[CAMPAIGN_SUMMARY]%'),
+        db.from('whatsapp_message_logs')
+          .select('created_at, lead:leads!inner(tenant_id)')
+          .eq('lead.tenant_id', tid)
+          .not('status', 'ilike', '[CAMPAIGN_SUMMARY]%')
+          .order('created_at', { ascending: false, nullsFirst: false })
+          .limit(1),
+        db.from('system_settings')
+          .select('updated_at')
+          .ilike('key', 'messaging_email_campaigns%')
+          .order('updated_at', { ascending: false, nullsFirst: false })
+          .limit(1),
+      ]);
+      if (waCountRes.error || waLastRes.error || emRes.error) return null;
+      hash.update(`|w:${waCountRes.count ?? 0}|wl:${waLastRes.data?.[0]?.created_at || ''}|e:${emRes.data?.[0]?.updated_at || ''}`);
+      return hash.digest('hex');
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getModuleAnalytics({
   page,
   tenantId = null,
@@ -117,9 +271,13 @@ export async function getModuleAnalytics({
   preset = 'this_month',
   startDate = '',
   endDate = '',
+  ifNoneMatch = null,
 } = {}) {
   await requireAuthenticatedUser();
 
+  if (ifNoneMatch !== null && (typeof ifNoneMatch !== 'string' || ifNoneMatch.length > 128)) {
+    return { success: false, error: 'Invalid cache watermark.' };
+  }
   if (!SUPPORTED_PAGES.has(page)) {
     return { success: false, error: 'Unsupported analytics module page.' };
   }
@@ -139,6 +297,19 @@ export async function getModuleAnalytics({
     const trend = createTrendAccumulator(range);
     const nowMs = now.getTime();
     const syncedAt = now.toISOString();
+
+    let watermark = null;
+    let watermarkPromise = null;
+    if (ifNoneMatch) {
+      watermark = await computeModuleWatermark(db, page, tid, range, todayIST);
+      if (watermark && watermark === ifNoneMatch) {
+        return { success: true, unchanged: true, watermark, syncedAt };
+      }
+    } else {
+      watermarkPromise = computeModuleWatermark(db, page, tid, range, todayIST);
+    }
+
+    const result = await (async () => {
 
     // ------------------------------------------------------------------
     // 1. CALL CENTER & TELECALLING
@@ -166,7 +337,7 @@ export async function getModuleAnalytics({
 
       let sessions = [];
       if (agentIds.length) {
-        let q = db.from('call_sessions').select('id, agent_id, customer_number, direction, status, talk_duration_sec, ringing_duration_sec, created_at').in('agent_id', agentIds);
+        let q = db.from('call_sessions').select('id, agent_id, customer_number, call_direction, status, talk_duration_sec, ringing_duration_sec, created_at').in('agent_id', agentIds);
         if (rangeStartIso) q = q.gte('created_at', rangeStartIso);
         if (rangeEndIso) q = q.lte('created_at', rangeEndIso);
         const { data } = await q.order('created_at', { ascending: false }).limit(3000);
@@ -188,7 +359,7 @@ export async function getModuleAnalytics({
 
         trend.add(s.created_at, 1, isAns ? 1 : 0);
         addCount(byStatus, formatHumanLabel(st));
-        addCount(byDir, formatHumanLabel(s.direction || 'outbound'));
+        addCount(byDir, formatHumanLabel(s.call_direction || 'outbound'));
         addCount(byAgent, agentMap.get(s.agent_id) || 'Unknown Agent');
       }
 
@@ -226,7 +397,7 @@ export async function getModuleAnalytics({
           time: s.created_at,
           agent: agentMap.get(s.agent_id) || '—',
           customer: s.customer_number || '—',
-          direction: formatHumanLabel(s.direction || 'outbound'),
+          direction: formatHumanLabel(s.call_direction || 'outbound'),
           duration: Number(s.talk_duration_sec) || 0,
           status: formatHumanLabel(s.status || 'unknown'),
         })),
@@ -237,17 +408,18 @@ export async function getModuleAnalytics({
     // 2. AI VOICE CALL CENTER
     // ------------------------------------------------------------------
     if (page === 'ai-voice-analytics') {
-      let logQ = db.from('ai_call_logs').select('*').eq('tenant_id', tid);
+      let logQ = applyAiTenantFilter(db.from('ai_call_logs').select('*'), tid);
       if (rangeStartIso) logQ = logQ.gte('created_at', rangeStartIso);
       if (rangeEndIso) logQ = logQ.lte('created_at', rangeEndIso);
 
       const [logRes, campRes] = await Promise.all([
         logQ.order('created_at', { ascending: false }).limit(2000),
-        db.from('ai_campaigns').select('id, name, status, created_at').eq('tenant_id', tid).limit(500),
+        applyAiTenantFilter(db.from('ai_campaigns').select('id, campaign_name, status, created_at'), tid).limit(500),
       ]);
 
       const logs = logRes.data || [];
       const campaigns = campRes.data || [];
+      const campNameMap = new Map(campaigns.map(c => [c.id, c.campaign_name || 'AI Campaign']));
       const activeCamps = campaigns.filter(c => ['active', 'running', 'in_progress'].includes(String(c.status || '').toLowerCase())).length;
 
       let completed = 0, failed = 0, totalSec = 0;
@@ -298,7 +470,7 @@ export async function getModuleAnalytics({
           id: l.id,
           time: l.created_at,
           phone: l.receiver_number || l.caller_number || l.phone_number || l.customer_number || '—',
-          agent: l.agent_name || l.campaign_name || (l.call_direction ? formatHumanLabel(l.call_direction) : 'AI Voice'),
+          agent: campNameMap.get(l.campaign_id) || l.agent_name || l.campaign_name || (l.call_direction ? formatHumanLabel(l.call_direction) : 'AI Voice'),
           duration: Number(l.duration_seconds ?? l.duration ?? 0) || 0,
           status: formatHumanLabel(l.call_status || l.status || 'unknown'),
           summary: String(l.ai_summary || l.summary || '—').slice(0, 90),
@@ -842,6 +1014,13 @@ export async function getModuleAnalytics({
     }
 
     return { success: false, error: 'Unsupported analytics module page.' };
+    })();
+
+    if (result?.success) {
+      const resolvedWatermark = watermarkPromise ? await watermarkPromise : watermark;
+      return { ...result, watermark: resolvedWatermark };
+    }
+    return result;
   } catch (err) {
     console.error('getModuleAnalytics error:', page, err?.message || err);
     return { success: false, error: 'Unable to load module analytics. Please retry.' };

@@ -7,8 +7,11 @@ import {
   QrCode, Power, Download, KeyRound, AlertTriangle, X, Sparkles, Building2
 } from 'lucide-react';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { managePartySaleLink, bulkGeneratePartySaleLinks } from '@/app/actions/partySalePortal';
 import { partyCode, endCustomerDealerCompany } from '@/utils/endCustomerTransfer';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows, downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 function getPartyS08Status(party) {
   if (!party || typeof party !== 'object') return '';
@@ -53,6 +56,7 @@ export default function PartySaleLinksPanel({
   canManage = true,
   onRefresh
 }) {
+  const { canExport } = useDataPowers();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | ACTIVE | DISABLED | NOT_GENERATED | PIN_RESET
   const [tierFilter, setTierFilter] = useState('ALL');
@@ -188,24 +192,27 @@ export default function PartySaleLinksPanel({
     window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
+  const getExportData = () => {
+    const headers = ['Party Name', 'Party Code', 'Tier', 'Company', 'Location', 'Link Status', 'Portal URL', '4-Digit PIN', 'PIN Reset Requested'];
+    const rows = filtered.map(r => [
+      r.name, r.code, r.tier, r.company, r.location, r.linkStatus,
+      r.link?.relativeUrl ? buildFullUrl(r.link.relativeUrl) : '',
+      r.link?.history_pin || '',
+      r.link?.pin_reset_requested_at ? formatIST(r.link.pin_reset_requested_at) : ''
+    ]);
+    return { headers, rows, baseName: `Party_Sale_Links_${tenantId}` };
+  };
+
+  const exportToExcel = async () => {
+    if (!canExport) return;
+    const { headers, rows, baseName } = getExportData();
+    await downloadExcelRows({ filename: `${baseName}.xlsx`, sheetName: 'Party Sale Links', headers, rows });
+  };
+
   const exportLinksCsv = () => {
-    const header = ['Party Name', 'Party Code', 'Tier', 'Company', 'Location', 'Link Status', 'Portal URL', '4-Digit PIN', 'PIN Reset Requested'];
-    const lines = [header.join(',')];
-    for (const r of filtered) {
-      const vals = [
-        r.name, r.code, r.tier, r.company, r.location, r.linkStatus,
-        r.link?.relativeUrl ? buildFullUrl(r.link.relativeUrl) : '',
-        r.link?.history_pin || '',
-        r.link?.pin_reset_requested_at ? formatIST(r.link.pin_reset_requested_at) : ''
-      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
-      lines.push(vals.join(','));
-    }
-    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `Party_Sale_Links_${tenantId}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    if (!canExport) return;
+    const { headers, rows, baseName } = getExportData();
+    downloadCsvRows({ filename: `${baseName}.csv`, headers, rows });
   };
 
   const downloadQrPng = () => {
@@ -221,26 +228,46 @@ export default function PartySaleLinksPanel({
     <div className="flex flex-col gap-3">
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-        <button type="button" onClick={() => setStatusFilter('ALL')} className={`crm-saas-card p-3 text-left border border-solid cursor-pointer ${statusFilter === 'ALL' ? 'border-blue-500/60 bg-blue-500/5' : 'border-line'}`}>
-          <span className="block text-[11px] font-semibold text-muted uppercase">Total Parties</span>
-          <strong className="block text-xl font-extrabold text-ink mt-0.5 tabular-nums">{counts.total}</strong>
-        </button>
-        <button type="button" onClick={() => setStatusFilter('ACTIVE')} className={`crm-saas-card p-3 text-left border border-solid cursor-pointer ${statusFilter === 'ACTIVE' ? 'border-emerald-500/60 bg-emerald-500/5' : 'border-line'}`}>
-          <span className="block text-[11px] font-semibold text-muted uppercase">Links Active</span>
-          <strong className="block text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{counts.active}</strong>
-        </button>
-        <button type="button" onClick={() => setStatusFilter('NOT_GENERATED')} className={`crm-saas-card p-3 text-left border border-solid cursor-pointer ${statusFilter === 'NOT_GENERATED' ? 'border-sky-500/60 bg-sky-500/5' : 'border-line'}`}>
-          <span className="block text-[11px] font-semibold text-muted uppercase">Not Generated</span>
-          <strong className="block text-xl font-extrabold text-sky-600 dark:text-sky-400 mt-0.5 tabular-nums">{counts.missing}</strong>
-        </button>
-        <button type="button" onClick={() => setStatusFilter('DISABLED')} className={`crm-saas-card p-3 text-left border border-solid cursor-pointer ${statusFilter === 'DISABLED' ? 'border-slate-500/60 bg-slate-500/5' : 'border-line'}`}>
-          <span className="block text-[11px] font-semibold text-muted uppercase">Disabled</span>
-          <strong className="block text-xl font-extrabold text-muted mt-0.5 tabular-nums">{counts.disabled}</strong>
-        </button>
-        <button type="button" onClick={() => setStatusFilter('PIN_RESET')} className={`crm-saas-card p-3 text-left border border-solid cursor-pointer ${statusFilter === 'PIN_RESET' ? 'border-red-500/60 bg-red-500/5' : 'border-line'}`}>
-          <span className="block text-[11px] font-semibold text-muted uppercase">PIN Reset Alerts</span>
-          <strong className="block text-xl font-extrabold text-red-600 dark:text-red-400 mt-0.5 tabular-nums">{counts.pinResets}</strong>
-        </button>
+        <ExecutiveKpiCard
+          label="Total Parties"
+          value={counts.total}
+          tone="indigo"
+          icon={Building2}
+          onClick={() => setStatusFilter('ALL')}
+          active={statusFilter === 'ALL'}
+        />
+        <ExecutiveKpiCard
+          label="Links Active"
+          value={counts.active}
+          tone="emerald"
+          icon={Link2}
+          onClick={() => setStatusFilter('ACTIVE')}
+          active={statusFilter === 'ACTIVE'}
+        />
+        <ExecutiveKpiCard
+          label="Not Generated"
+          value={counts.missing}
+          tone="sky"
+          icon={AlertTriangle}
+          onClick={() => setStatusFilter('NOT_GENERATED')}
+          active={statusFilter === 'NOT_GENERATED'}
+        />
+        <ExecutiveKpiCard
+          label="Disabled"
+          value={counts.disabled}
+          tone="slate"
+          icon={Power}
+          onClick={() => setStatusFilter('DISABLED')}
+          active={statusFilter === 'DISABLED'}
+        />
+        <ExecutiveKpiCard
+          label="PIN Reset Alerts"
+          value={counts.pinResets}
+          tone="rose"
+          icon={KeyRound}
+          onClick={() => setStatusFilter('PIN_RESET')}
+          active={statusFilter === 'PIN_RESET'}
+        />
       </div>
 
       {errorMsg && <p role="alert" className="m-0 text-xs text-red-500">{errorMsg}</p>}
@@ -272,10 +299,13 @@ export default function PartySaleLinksPanel({
             <option value="DISABLED">Disabled</option>
             <option value="PIN_RESET">PIN Reset Requested</option>
           </select>
-          <button type="button" onClick={exportLinksCsv} className="px-3 py-1.5 bg-canvas hover:bg-raised border border-solid border-line rounded-lg text-ink text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-            <Download size={13} />
-            Export CSV
-          </button>
+          <ExportSplitButton
+            onExportExcel={exportToExcel}
+            onExportCsv={exportLinksCsv}
+            filteredCount={filtered.length}
+            label="Export"
+            size="xs"
+          />
           {canManage && counts.missing > 0 && (
             <button type="button" disabled={bulkBusy} onClick={handleBulkGenerate} className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 border-0 rounded-lg text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
               <Sparkles size={13} />

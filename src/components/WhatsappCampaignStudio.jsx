@@ -11,6 +11,7 @@ import {
   Trash2, ChevronDown
 } from 'lucide-react';
 import { crmStyles, useCRMPageSize } from '@/components/common/CRMDesignSystem';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { 
   getCampaignAudienceStats, 
   getCampaignAudiencePreview, 
@@ -1084,48 +1085,33 @@ export default function WhatsappCampaignStudio({
         )}
 
         {/* Quick Stats Metrics Cards */}
-        <div className="grid grid-cols-2 gap-2 md:gap-[0.85rem] md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(37, 99, 235, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
-              📢
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Total Campaigns</div>
-              <div className="text-base md:text-[1.15rem] font-extrabold tabular-nums" style={{ color: 'var(--text-primary)' }}>{campaignsList.length}</div>
-            </div>
-          </div>
-
-          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
-              ✅
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Delivered Messages</div>
-              <div className="text-base md:text-[1.15rem] font-extrabold tabular-nums" style={{ color: '#059669' }}>
-                {campaignsList.reduce((acc, c) => acc + (c.sentCount || 0), 0).toLocaleString()}
-              </div>
-            </div>
-          </div>
-
-          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(245, 158, 11, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
-              🛡️
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Anti-Spam Daily Cap</div>
-              <div className="text-xs md:text-[0.88rem] font-extrabold" style={{ color: 'var(--text-primary)' }}>Max 3 msgs/day per contact</div>
-            </div>
-          </div>
-
-          <div className="p-2.5 md:px-[1.15rem] md:py-[0.9rem] gap-2 md:gap-[0.85rem] flex items-center" style={{ borderRadius: '10px', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)' }}>
-            <div className="w-8 h-8 md:w-10 md:h-10 shrink-0" style={{ borderRadius: '8px', backgroundColor: 'rgba(139, 92, 246, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.15rem' }}>
-              🔄
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>Smart Auto-Retry</div>
-              <div className="text-xs md:text-[0.88rem] font-extrabold" style={{ color: 'var(--text-primary)' }}>3 Attempts over 3 Days</div>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <ExecutiveKpiCard
+            label="Total Campaigns"
+            value={campaignsList.length}
+            icon={Megaphone}
+            tone="blue"
+          />
+          <ExecutiveKpiCard
+            label="Delivered Messages"
+            value={campaignsList.reduce((acc, c) => acc + (c.sentCount || 0), 0).toLocaleString()}
+            icon={CheckCircle2}
+            tone="emerald"
+          />
+          <ExecutiveKpiCard
+            label="Anti-Spam Daily Cap"
+            value="Max 3 msgs/day"
+            sub="per contact"
+            icon={ShieldCheck}
+            tone="amber"
+          />
+          <ExecutiveKpiCard
+            label="Smart Auto-Retry"
+            value="3 Attempts"
+            sub="over 3 Days"
+            icon={RefreshCw}
+            tone="violet"
+          />
         </div>
 
         {/* Table Filters Bar */}

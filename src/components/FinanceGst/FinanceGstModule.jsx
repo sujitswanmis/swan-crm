@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import WorkspaceDataTable from '@/components/common/WorkspaceDataTable';
 import UniversalFilterBar from '@/components/common/UniversalFilterBar';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import {
   IndianRupee,
   FileText,
@@ -1141,32 +1142,39 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                 label: `Sales (${monthKey})`,
                 value: formatINR(summary.monthSalesTotal),
                 sub: `Taxable: ${formatINR(summary.monthSalesTaxable)}`,
-                accentCls: 'border-l-blue-600',
+                icon: IndianRupee,
+                tone: 'blue',
               },
               {
                 label: `Purchases + Expenses (${monthKey})`,
                 value: formatINR((summary.monthPurchaseTotal || 0) + (summary.monthExpenseTotal || 0)),
                 sub: `Pur: ${formatINR(summary.monthPurchaseTotal)} | Exp: ${formatINR(summary.monthExpenseTotal)}`,
-                accentCls: 'border-l-violet-600',
+                icon: ShoppingCart,
+                tone: 'violet',
               },
               {
                 label: `Output GST vs Eligible ITC`,
                 value: formatINR(summary.netGstPayable),
                 sub: `Out: ${formatINR(summary.totalOutputGst)} − ITC: ${formatINR(summary.totalEligibleItc)}`,
-                accentCls: 'border-l-teal-600',
+                icon: Landmark,
+                tone: 'teal',
               },
               {
                 label: 'Customer Receivable (Aana Baaki)',
                 value: formatINR(summary.totalReceivable),
                 sub: `Vendor Payable (Dena Baaki): ${formatINR(summary.totalPayable)}`,
-                accentCls: 'border-l-rose-600',
+                icon: CreditCard,
+                tone: 'rose',
               },
             ].map((kpi) => (
-              <div key={kpi.label} className={`crm-saas-card crm-saas-card-interactive p-2.5 md:p-4 border-l-4 ${kpi.accentCls}`}>
-                <div className="text-xs text-muted font-semibold leading-tight">{kpi.label}</div>
-                <div className="text-[16px] sm:text-[19px] md:text-[22px] font-extrabold text-ink mt-1 tabular-nums break-words">{kpi.value}</div>
-                <div className="text-xs md:text-[11.5px] text-muted mt-1 tabular-nums leading-snug">{kpi.sub}</div>
-              </div>
+              <ExecutiveKpiCard
+                key={kpi.label}
+                label={kpi.label}
+                value={kpi.value}
+                sub={kpi.sub}
+                icon={kpi.icon}
+                tone={kpi.tone}
+              />
             ))}
           </div>
 
@@ -1645,49 +1653,47 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
           </div>
 
           <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] md:gap-3 lux-stagger">
-            <div className="crm-saas-card p-2.5 md:p-4">
-              <div className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide leading-tight">
-                GSTR-1 PREP (OUTWARD SALES)
-              </div>
-              <div className="text-[17px] md:text-[22px] font-extrabold text-ink mt-1.5 tabular-nums break-words">
-                {formatINR(summary.monthSalesTotal)}
-              </div>
-              <div className="text-xs text-muted mt-1.5 leading-relaxed tabular-nums">
+            <ExecutiveKpiCard
+              label="GSTR-1 PREP (OUTWARD SALES)"
+              value={formatINR(summary.monthSalesTotal)}
+              icon={FileText}
+              tone="blue"
+            >
+              <div className="text-xs text-muted mt-0.5 leading-relaxed tabular-nums">
                 Taxable: {formatINR(summary.monthSalesTaxable)}
                 <br />
                 Output CGST: {formatINR(summary.monthOutputCgst)} | SGST: {formatINR(summary.monthOutputSgst)}
                 <br />
                 Output IGST: {formatINR(summary.monthOutputIgst)}
               </div>
-            </div>
-            <div className="crm-saas-card p-2.5 md:p-4">
-              <div className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wide leading-tight">
-                GSTR-2B / INPUT ITC (ELIGIBLE ONLY)
-              </div>
-              <div className="text-[17px] md:text-[22px] font-extrabold text-ink mt-1.5 tabular-nums break-words">
-                {formatINR(summary.totalEligibleItc)}
-              </div>
-              <div className="text-xs text-muted mt-1.5 leading-relaxed tabular-nums">
+            </ExecutiveKpiCard>
+            <ExecutiveKpiCard
+              label="GSTR-2B / INPUT ITC (ELIGIBLE ONLY)"
+              value={formatINR(summary.totalEligibleItc)}
+              icon={Receipt}
+              tone="violet"
+            >
+              <div className="text-xs text-muted mt-0.5 leading-relaxed tabular-nums">
                 ITC CGST: {formatINR(summary.monthInputItcCgst)} | SGST: {formatINR(summary.monthInputItcSgst)}
                 <br />
                 ITC IGST: {formatINR(summary.monthInputItcIgst)}
                 <br />
                 <em>Ineligible / Pending Review bills are excluded automatically.</em>
               </div>
-            </div>
-            <div className="crm-saas-card p-2.5 md:p-4 col-span-2 md:col-span-1">
-              <div className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wide leading-tight">
-                ESTIMATED NET GST PAYABLE (GSTR-3B)
-              </div>
-              <div className="text-[17px] md:text-[22px] font-extrabold text-ink mt-1.5 tabular-nums break-words">
-                {formatINR(summary.netGstPayable)}
-              </div>
-              <div className="text-xs text-muted mt-1.5 leading-relaxed tabular-nums">
+            </ExecutiveKpiCard>
+            <ExecutiveKpiCard
+              label="ESTIMATED NET GST PAYABLE (GSTR-3B)"
+              value={formatINR(summary.netGstPayable)}
+              icon={FileSpreadsheet}
+              tone="teal"
+              className="col-span-2 md:col-span-1"
+            >
+              <div className="text-xs text-muted mt-0.5 leading-relaxed tabular-nums">
                 Output GST ({formatINR(summary.totalOutputGst)}) − Eligible ITC ({formatINR(summary.totalEligibleItc)}).
                 <br />
                 <strong className="text-ink">Note:</strong> Final statutory return must always be verified by your CA before portal filing.
               </div>
-            </div>
+            </ExecutiveKpiCard>
           </div>
         </div>
       )}

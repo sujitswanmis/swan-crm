@@ -2,12 +2,13 @@
 
 import styles from '@/components/Sales/SalesWorkspace.module.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Upload, Download, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { X, Upload } from 'lucide-react';
 import { bulkImportEndCustomers, getEndCustomerTransferContext } from '@/app/actions/endCustomers';
 import { downloadEndCustomerFile, parseEndCustomerFile, validateEndCustomerRows, IMPORT_BATCH_SIZE, MAX_IMPORT_ROWS } from '@/utils/endCustomerTransfer';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import MobileTableView from '@/components/common/MobileTableView';
+import { TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 
 const WIDTHS = { row: 65, status: 110, name: 180, mobile: 145, dealer: 230, product: 220, messages: 320 };
 const COLUMNS = [['row', 'File Row'], ['status', 'Status'], ['name', 'Full Name'], ['mobile', 'Mobile 1'], ['dealer', 'Dealer'], ['product', 'Product Model'], ['messages', 'Validation / Result']];
@@ -15,6 +16,7 @@ const btnCls = 'crm-saas-btn-secondary border border-solid border-line-strong px
 const stickyHeaderCls = 'sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)]';
 
 export default function ImportEndCustomersModal({ salesView = false, format, tenantId, customers = [], onClose, onImported }) {
+  const { canImport: hasImportPower } = useDataPowers();
   const [context, setContext] = useState(null);
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState([]);
@@ -69,28 +71,31 @@ export default function ImportEndCustomersModal({ salesView = false, format, ten
     onClose();
   };
 
+  const effectiveCanImport = Boolean(hasImportPower && context?.canImport);
+
   const readFile = async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !context || importing || busy) return;
+    if (!file || !context || !effectiveCanImport || importing || busy) return;
     setBusy(true); setError(''); setWarning(''); setRows([]); setProgress(null); setPage(1); setFilter('all'); setFileName(file.name);
     try {
-      const parsed = await parseEndCustomerFile(file, format);
+      const detectedFormat = /\.(csv)$/i.test(file.name) ? 'csv' : 'xlsx';
+      const parsed = await parseEndCustomerFile(file, detectedFormat);
       if (alive.current) setRows(validateEndCustomerRows(parsed, { ...context, existingCustomers: customers }));
     } catch (err) { if (alive.current) setError(err.message || 'File could not be read.'); }
     finally { if (alive.current) setBusy(false); }
   };
 
   const downloadTemplate = async () => {
-    if (!context || busy || importing) return;
+    if (!hasImportPower || !context || busy || importing) return;
     setBusy(true); setError('');
-    try { await downloadEndCustomerFile(format, [], { ...context, template: true }); }
+    try { await downloadEndCustomerFile('xlsx', [], { ...context, template: true }); }
     catch (err) { setError(err.message || 'Template could not be downloaded.'); }
     finally { if (alive.current) setBusy(false); }
   };
 
   const startImport = async () => {
-    if (!candidates.length || !context?.canImport || importInFlight.current || busy) return;
+    if (!candidates.length || !effectiveCanImport || importInFlight.current || busy) return;
     importInFlight.current = true;
     setImporting(true); setError(''); setWarning(''); setFilter('all'); setPage(1);
     let completed = 0;
@@ -132,23 +137,24 @@ export default function ImportEndCustomersModal({ salesView = false, format, ten
       >
         <div className="flex justify-between items-center gap-4">
           <div>
-            <h2 id="end-customer-import-title" className="m-0 text-[1.15rem] font-bold text-ink">Import End Customers — {format === 'xlsx' ? 'Excel' : 'CSV'}</h2>
-            <p className="my-1.5 text-muted text-[0.82rem]">Download the template, fill customer details, then upload and review before importing.</p>
+            <h2 id="end-customer-import-title" className="m-0 text-[1.15rem] font-bold text-ink">Import End Customers</h2>
+            <p className="my-1.5 text-muted text-[0.82rem]">Download the Excel template, fill customer details, then upload an Excel (.xlsx / .xls) or CSV (.csv) file to review before importing.</p>
           </div>
           <button type="button" aria-label="Close import" disabled={importing || busy} onClick={close} className={btnCls}><X size={18} /></button>
         </div>
         <div className="flex flex-wrap items-center gap-3 my-4">
-          <button type="button" onClick={downloadTemplate} disabled={loading || busy || importing || !context} className={btnCls}><Download size={15} />Download {format === 'xlsx' ? 'Excel' : 'CSV'} Template</button>
-          <label className={`${btnCls} ${loading || busy || importing || !context?.canImport ? 'opacity-50 cursor-not-allowed' : ''}`}>
-            <Upload size={15} />Choose {format === 'xlsx' ? 'Excel (.xlsx)' : 'CSV'} File
-            <input aria-label={`Upload ${format === 'xlsx' ? 'Excel' : 'CSV'} file`} type="file" accept={format === 'xlsx' ? '.xlsx' : '.csv'} onChange={readFile} disabled={loading || busy || importing || !context?.canImport} className="w-full sm:max-w-[230px] border-0 bg-transparent text-xs" />
+          <TemplateDownloadButton label="Download Template (.xlsx)" onClick={downloadTemplate} disabled={loading || busy || importing || !context} />
+          <label className={`${btnCls} ${loading || busy || importing || !effectiveCanImport ? 'opacity-50 cursor-not-allowed' : ''}`}>
+            <Upload size={15} />Choose Excel (.xlsx / .xls) or CSV File
+            <input aria-label="Upload Excel or CSV file" type="file" accept=".xlsx,.xls,.csv" onChange={readFile} disabled={loading || busy || importing || !effectiveCanImport} className="w-full sm:max-w-[230px] border-0 bg-transparent text-xs" />
           </label>
           {fileName && <span className="text-[0.8rem] break-words text-ink">{fileName}</span>}
         </div>
         <p className="m-0 mb-2 text-muted text-[0.8rem] tabular-nums">Required: Full Name, Mobile 1, Product Model. Maximum {MAX_IMPORT_ROWS} rows / 5 MB. Dealer and product selections must match this workspace. Dates use IST.</p>
         {loading && <p role="status" className="m-0 my-1.5 text-muted text-sm">Loading master lists…</p>}
         {busy && <p role="status" className="m-0 my-1.5 text-muted text-sm">Preparing file…</p>}
-        {context && !context.canImport && <p role="alert" className="m-0 my-1.5 text-amber-500 text-sm">You can download templates, but do not have permission to add end customers.</p>}
+        {!hasImportPower && <p role="alert" className="m-0 my-1.5 text-amber-500 text-sm">You do not have permission to import end customers.</p>}
+        {hasImportPower && context && !context.canImport && <p role="alert" className="m-0 my-1.5 text-amber-500 text-sm">You can download templates, but do not have permission to add end customers.</p>}
         {error && <p role="alert" className="m-0 my-1.5 text-red-500 text-sm break-words">{error}</p>}
         {warning && <p role="status" className="m-0 my-1.5 text-muted text-sm">{warning}</p>}
         {progress && <div aria-live="polite" className="mb-3">
@@ -191,7 +197,7 @@ export default function ImportEndCustomersModal({ salesView = false, format, ten
         </>}
         <div className="flex justify-end gap-2.5 mt-5">
           <button type="button" onClick={close} disabled={importing || busy} className={btnCls}>{importedCount.current ? 'Done' : 'Cancel'}</button>
-          <button type="button" onClick={startImport} disabled={loading || busy || importing || !context?.canImport || !candidates.length} className="crm-saas-btn-primary border-0 px-3.5 py-2 text-[0.82rem] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed tabular-nums">
+          <button type="button" onClick={startImport} disabled={loading || busy || importing || !effectiveCanImport || !candidates.length} className="crm-saas-btn-primary border-0 px-3.5 py-2 text-[0.82rem] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed tabular-nums">
             {importing ? 'Importing…' : `Import ${candidates.length} Valid Record${candidates.length === 1 ? '' : 's'}`}
           </button>
         </div>

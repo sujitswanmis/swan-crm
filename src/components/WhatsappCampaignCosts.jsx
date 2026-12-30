@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { RefreshCw, Search, Wallet, X } from 'lucide-react';
+import { RefreshCw, Search, Wallet, X, Send, CheckCircle2, CheckCheck, Eye, XCircle } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { CRMToolbar, crmStyles } from '@/components/common/CRMDesignSystem';
 import { officialCosts } from '@/app/actions/whatsappOfficialOperations';
 import { fastSnapshot, rememberSnapshot, readSnapshot, writeSnapshot } from '@/utils/whatsappOfficialCache';
@@ -175,8 +176,23 @@ export default function WhatsappCampaignCosts({target,scope,isActive,scopeContro
       {note && <p role="alert">{note}</p>}
       {busy && <small role="status">{fastSnapshot(key)?.asOf ? 'Refreshing saved report…' : 'Loading report…'}</small>}
       {data && <>
-        <div className="wao-grid wao-metrics">{['attempts', 'accepted', 'delivered', 'reads', 'failed'].map(label =>
-          <article key={label}><small>{label}</small><strong>{number(totals[label])}</strong></article>)}</div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 my-3">
+          {[
+            ['attempts', Send, 'indigo'],
+            ['accepted', CheckCircle2, 'blue'],
+            ['delivered', CheckCheck, 'teal'],
+            ['reads', Eye, 'emerald'],
+            ['failed', XCircle, totals.failed > 0 ? 'rose' : 'slate'],
+          ].map(([label, Icon, tone]) => (
+            <ExecutiveKpiCard
+              key={label}
+              label={label}
+              value={number(totals[label])}
+              icon={Icon}
+              tone={tone}
+            />
+          ))}
+        </div>
         <p>Reported charge · <strong>{totals.credits == null ? 'Unavailable' : number(totals.credits) + ' credits'}</strong> · {totals.charged} of {totals.attempts} attempts with billing data</p>
         {totals.credits != null && <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.84rem', marginBottom: '8px' }}>
           Estimate per credit (₹)

@@ -5,7 +5,7 @@ import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/component
 
 import React, { useState, useMemo } from 'react';
 import { Wrench, Plus, X, Save, CheckCircle2, Download, Upload, Edit3 } from 'lucide-react';
-import { formatINR, formatISTDate, getISTTodayISO } from '@/lib/complianceAssets';
+import { formatINR, formatISTDate, formatISTDateTime, getISTTodayISO } from '@/lib/complianceAssets';
 import {
   addAssetMaintenanceLog,
   uploadComplianceAssetDocument,
@@ -14,6 +14,8 @@ import {
   updateAssetMaintenanceStatus,
 } from '@/app/actions/complianceAssets';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
@@ -52,6 +54,10 @@ export default function MaintenanceLogsTab({
   syncControls = null,
 }) {
   const serviceView = useComplianceView('service');
+  const { canExport: canExportPower, canImport: canImportPower } = useDataPowers({
+    canExportOverride: canExport,
+    canImportOverride: canWrite && Boolean(onOpenImport),
+  });
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -90,6 +96,53 @@ export default function MaintenanceLogsTab({
       );
     });
   }, [maintenanceLogs, search, statusFilter, typeFilter, assetById]);
+
+  const handleExportMaintenanceExcel = async () => {
+    if (!canExportPower) return;
+    const { exportMaintenanceLogsExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportMaintenanceLogsExcel({ maintenanceLogs: filteredLogs, assets });
+    onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to Excel.`, 'success');
+  };
+
+  const handleExportMaintenanceCsv = () => {
+    if (!canExportPower) return;
+    const todayIso = getISTTodayISO();
+    const headers = [
+      { header: 'Asset Tag', key: 'tag' },
+      { header: 'Asset Name', key: 'name' },
+      { header: 'Service Date', key: 'date' },
+      { header: 'Service Type', key: 'type' },
+      { header: 'Vendor', key: 'vendor' },
+      { header: 'Cost (INR)', key: 'cost' },
+      { header: 'Odometer (km)', key: 'km' },
+      { header: 'Next Due Date', key: 'next' },
+      { header: 'Invoice Ref', key: 'inv' },
+      { header: 'Status', key: 'status' },
+      { header: 'Recorded By', key: 'recBy' },
+      { header: 'Logged At (IST)', key: 'recAt' },
+      { header: 'Notes', key: 'desc' },
+    ];
+    const rows = (filteredLogs || []).map((m) => {
+      const asset = assetById.get(m.asset_id);
+      return {
+        tag: asset?.asset_tag || '',
+        name: asset?.asset_name || '',
+        date: m.service_date || '',
+        type: m.service_type || '',
+        vendor: m.vendor_name || '',
+        cost: Number(m.cost_amount || 0),
+        km: m.odometer_km || '',
+        next: m.next_due_date || '',
+        inv: m.invoice_ref || '',
+        status: m.status || '',
+        recBy: m.recorded_by_name || '',
+        recAt: formatISTDateTime(m.created_at),
+        desc: m.description || '',
+      };
+    });
+    downloadCsvRows({ filename: `Asset-Maintenance-Logs-${todayIso}.csv`, headers, rows });
+    onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to CSV.`, 'success');
+  };
 
   const {
     currentPage,
@@ -211,28 +264,21 @@ export default function MaintenanceLogsTab({
         <div className="flex items-center gap-1.5 flex-wrap ml-auto">
           {syncControls}
           <div className="hidden md:inline-flex items-center gap-1.5">
-            {canExport && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const { exportMaintenanceLogsExcel } = await import('./ComplianceAssetsExcelExport');
-                  await exportMaintenanceLogsExcel({ maintenanceLogs: filteredLogs, assets });
-                  onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to Excel.`, 'success');
-                }}
-                className={`${UFB_BTN_CLASS} h-8`}
-              >
-                <Download size={13} /> Export Excel
-              </button>
-            )}
-            {canWrite && onOpenImport && (
-              <button
-                type="button"
-                onClick={onOpenImport}
-                className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-              >
-                <Upload size={13} /> Import Excel
-              </button>
-            )}
+            <ExportSplitButton
+              size="xs"
+              label="Export"
+              allowExport={canExport}
+              filteredCount={filteredLogs.length}
+              totalCount={maintenanceLogs.length}
+              onExportExcel={handleExportMaintenanceExcel}
+              onExportCsv={handleExportMaintenanceCsv}
+            />
+            <ImportActionButton
+              size="xs"
+              allowImport={canWrite && Boolean(onOpenImport)}
+              label="Import"
+              onClick={onOpenImport}
+            />
             {serviceView.toggle}
           </div>
           {canWrite && (
@@ -283,17 +329,13 @@ export default function MaintenanceLogsTab({
             </>
           }
           mobileMoreItems={[
-            ...(canExport ? [{
+            ...(canExportPower ? [{
               key: 'export_excel',
               label: 'Export Excel',
               icon: Download,
-              onClick: async () => {
-                const { exportMaintenanceLogsExcel } = await import('./ComplianceAssetsExcelExport');
-                await exportMaintenanceLogsExcel({ maintenanceLogs: filteredLogs, assets });
-                onToast(`Exported ${filteredLogs.length} Maintenance Log(s) to Excel.`, 'success');
-              }
+              onClick: handleExportMaintenanceExcel
             }] : []),
-            ...(canWrite && onOpenImport ? [{
+            ...(canImportPower ? [{
               key: 'import_excel',
               label: 'Import Excel',
               icon: Upload,

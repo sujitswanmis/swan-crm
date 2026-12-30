@@ -6,7 +6,9 @@ import styles from './DelegationTaskModule.module.css';
 import { useCRMPageSize, useCRMResizableTable } from '@/components/common/CRMDesignSystem';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Clock, AlertTriangle, CheckCircle2, AlertCircle, Plus,
@@ -229,24 +231,44 @@ function DelegationScopePicker({ label, options, value, onChange, showLabel = fa
 }
 
 function DelegationMetrics({ label, metrics }) {
+  const toneMap = {
+    success: 'emerald',
+    warning: 'amber',
+    danger: 'rose',
+    accent: 'blue',
+  };
   return (
-    <dl className={`${styles.metrics} lux-stagger max-md:grid-cols-2!`} aria-label={label}>
-      {metrics.map(metric => (
-        <div key={metric.label} className={`${styles.metric} max-md:py-2! max-md:px-2.5! max-md:min-h-0! max-md:gap-0.5!`} data-tone={metric.tone}>
-          <dt className={`${styles.metricLabel} max-md:text-xs!`}>{metric.label}</dt>
-          <dd className={`${styles.metricValue} max-md:text-base!`}>
-            {metric.value}
-            {metric.status && <span className={styles.metricStatus}>{metric.status}</span>}
-          </dd>
-          {metric.progress !== undefined && (
-            <dd className={styles.metricProgress} aria-hidden="true">
-              <span style={{ width: `${metric.progress}%` }} />
-            </dd>
-          )}
-          <dd className={`${styles.metricDetail} max-md:text-xs!`}>{metric.subtext}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 lux-stagger" aria-label={label}>
+      {metrics.map(metric => {
+        const resolvedTone = metric.kpiTone || toneMap[metric.tone] || 'indigo';
+        const barColor =
+          resolvedTone === 'emerald'
+            ? 'bg-emerald-500'
+            : resolvedTone === 'amber'
+              ? 'bg-amber-500'
+              : resolvedTone === 'rose'
+                ? 'bg-rose-500'
+                : 'bg-indigo-500';
+        return (
+          <ExecutiveKpiCard
+            key={metric.label}
+            label={metric.label}
+            value={metric.value}
+            valueSuffix={metric.valueSuffix || metric.status}
+            sub={metric.subtext}
+            icon={metric.icon}
+            tone={resolvedTone}
+            compact
+          >
+            {metric.progress !== undefined && (
+              <div className="w-full h-1.5 bg-slate-500/15 rounded-full overflow-hidden mt-0.5" aria-hidden="true">
+                <div className={`h-full rounded-full transition-all duration-300 ${barColor}`} style={{ width: `${metric.progress}%` }} />
+              </div>
+            )}
+          </ExecutiveKpiCard>
+        );
+      })}
+    </div>
   );
 }
 
@@ -530,6 +552,7 @@ export default function DelegationTaskModule({
   isMasterAdmin = false
 }) {
   const isAdmin = userRole === 'admin' || userRole === 'Admin';
+  const { canExport } = useDataPowers({ moduleAccess, userRole, userEmail });
   const isManager = isAdmin || userRole === 'manager' || userRole === 'hod' || moduleAccess?.delegation?.is_manager === true;
   const canAccessToMe = moduleAccess?.delegation?.sub_items?.to_me?.view !== false;
   const canAccessByMe = moduleAccess?.delegation?.sub_items?.by_me?.view !== false;
@@ -2404,12 +2427,8 @@ export default function DelegationTaskModule({
     }
   };
 
-  const handleExportTasksCsv = () => {
+  const buildTasksExportData = () => {
     const list = filteredTasks || [];
-    if (list.length === 0) {
-      showNotification('No tasks match the current filter to export.', true);
-      return;
-    }
     const headers = [
       'Task Code', 'Title', 'Description', 'Priority', 'Category', 'Status',
       'Delegated By', 'Delegated By Email', 'Assigned To', 'Assigned To Email', 'Department',
@@ -2442,12 +2461,60 @@ export default function DelegationTaskModule({
         t.feedback_remarks || ''
       ];
     });
-    const dateKey = getISTDateKey(new Date());
-    downloadCsvFile(`delegation-tasks-${activeTab}-${dateKey}.csv`, headers, rows);
-    showNotification(`📥 Exported ${list.length} tasks to CSV.`);
+    return { list, headers, rows };
   };
 
-  const handleExportLeaderboardCsv = () => {
+  const downloadExcelSheet = async (filename, sheetName, headers, rows) => {
+    const ExcelMod = await import('exceljs/dist/exceljs.min.js');
+    const ExcelJS = ExcelMod.default || ExcelMod;
+    const { saveAs } = await import('file-saver');
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet(sheetName);
+    worksheet.addRow(headers);
+    const hdr = worksheet.getRow(1);
+    hdr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    hdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    hdr.alignment = { vertical: 'middle', horizontal: 'center' };
+    hdr.height = 24;
+    rows.forEach((r) => worksheet.addRow(r));
+    worksheet.views = [{ state: 'frozen', ySplit: 1 }];
+    worksheet.columns.forEach((col, i) => {
+      const base = String(headers[i] || '').length + 5;
+      col.width = Math.min(42, Math.max(14, base));
+    });
+    const buffer = await workbook.xlsx.writeBuffer();
+    saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
+  };
+
+  const handleExportTasksCsv = () => {
+    if (!canExport) return;
+    const { list, headers, rows } = buildTasksExportData();
+    if (list.length === 0) {
+      showNotification('No tasks match the current filter to export.', true);
+      return;
+    }
+    const dateKey = getISTDateKey(new Date());
+    downloadCsvFile(`delegation-tasks-${activeTab}-${dateKey}.csv`, headers, rows);
+    showNotification(`Exported ${list.length} tasks to CSV.`);
+  };
+
+  const handleExportTasksExcel = async () => {
+    if (!canExport) return;
+    const { list, headers, rows } = buildTasksExportData();
+    if (list.length === 0) {
+      showNotification('No tasks match the current filter to export.', true);
+      return;
+    }
+    try {
+      const dateKey = getISTDateKey(new Date());
+      await downloadExcelSheet(`delegation-tasks-${activeTab}-${dateKey}.xlsx`, 'Delegation Tasks', headers, rows);
+      showNotification(`Exported ${list.length} tasks to Excel.`);
+    } catch (err) {
+      showNotification(`Excel export failed: ${err?.message || 'Unknown error'}`, true);
+    }
+  };
+
+  const buildLeaderboardExportData = () => {
     const rowsData = (dashboardAnalytics?.leaderboard || []).filter((emp) => {
       if (leaderboardTier === 'ACTIVE' && !emp.isParticipating) return false;
       if (leaderboardTier !== 'ALL' && leaderboardTier !== 'ACTIVE' && emp.badge !== leaderboardTier) return false;
@@ -2461,10 +2528,6 @@ export default function DelegationTaskModule({
       }
       return true;
     });
-    if (rowsData.length === 0) {
-      showNotification('No leaderboard records match the current filter.', true);
-      return;
-    }
     const headers = [
       'Rank', 'Employee', 'Email', 'Department', 'Assigned (To)', 'Delegated (By)',
       'In Progress', 'Review Wait', 'Completed', 'Completed On Time', 'Overdue',
@@ -2487,9 +2550,35 @@ export default function DelegationTaskModule({
       emp.onTimeRate !== null && emp.onTimeRate !== undefined ? `${emp.onTimeRate}%` : '-',
       emp.badge || ''
     ]);
+    return { rowsData, headers, rows };
+  };
+
+  const handleExportLeaderboardCsv = () => {
+    if (!canExport) return;
+    const { rowsData, headers, rows } = buildLeaderboardExportData();
+    if (rowsData.length === 0) {
+      showNotification('No leaderboard records match the current filter.', true);
+      return;
+    }
     const dateKey = getISTDateKey(new Date());
     downloadCsvFile(`delegation-leaderboard-${dateKey}.csv`, headers, rows);
-    showNotification(`📥 Exported ${rowsData.length} leaderboard records to CSV.`);
+    showNotification(`Exported ${rowsData.length} leaderboard records to CSV.`);
+  };
+
+  const handleExportLeaderboardExcel = async () => {
+    if (!canExport) return;
+    const { rowsData, headers, rows } = buildLeaderboardExportData();
+    if (rowsData.length === 0) {
+      showNotification('No leaderboard records match the current filter.', true);
+      return;
+    }
+    try {
+      const dateKey = getISTDateKey(new Date());
+      await downloadExcelSheet(`delegation-leaderboard-${dateKey}.xlsx`, 'Leaderboard', headers, rows);
+      showNotification(`Exported ${rowsData.length} leaderboard records to Excel.`);
+    } catch (err) {
+      showNotification(`Excel export failed: ${err?.message || 'Unknown error'}`, true);
+    }
   };
 
   // ==========================================
@@ -2651,14 +2740,14 @@ export default function DelegationTaskModule({
         </div>
 
         <div className="flex items-center flex-wrap gap-1.5 w-full md:w-auto md:ml-auto shrink-0">
-          <button
-            type="button"
-            className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-            onClick={isDashboard ? handleExportLeaderboardCsv : handleExportTasksCsv}
-            title={isDashboard ? 'Export Leaderboard to CSV' : 'Export Filtered Tasks to CSV'}
-          >
-            <Download size={12} aria-hidden="true" /> Export CSV
-          </button>
+          <ExportSplitButton
+            size="xs"
+            onExportExcel={isDashboard ? handleExportLeaderboardExcel : handleExportTasksExcel}
+            onExportCsv={isDashboard ? handleExportLeaderboardCsv : handleExportTasksCsv}
+            filteredCount={isDashboard ? undefined : filteredTasks.length}
+            totalCount={isDashboard ? undefined : tasks.length}
+            title={isDashboard ? 'Export Leaderboard' : 'Export Filtered Tasks'}
+          />
           <button
             type="button"
             className="px-2.5 py-1 bg-surface border border-solid border-line rounded-lg text-ink hover:bg-raised inline-flex items-center gap-1 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
@@ -2746,35 +2835,44 @@ export default function DelegationTaskModule({
               value: `${dashboardAnalytics.completionRate}%`,
               subtext: `${dashboardAnalytics.completed} of ${dashboardAnalytics.totalTasks} tasks closed`,
               progress: dashboardAnalytics.completionRate,
+              icon: Award,
               ...completionStatus
             },
             {
               label: 'Total delegated',
               value: dashboardAnalytics.totalTasks,
-              subtext: 'Across selected filters'
+              subtext: 'Across selected filters',
+              icon: Layers,
+              kpiTone: 'indigo'
             },
             {
               label: 'Active',
               value: dashboardAnalytics.inProgress + dashboardAnalytics.pending,
               subtext: `${dashboardAnalytics.inProgress} in progress · ${dashboardAnalytics.pending} pending`,
+              icon: TrendingUp,
               tone: 'accent'
             },
             {
               label: 'In review',
               value: dashboardAnalytics.submitted,
               subtext: 'Waiting for rating',
+              icon: Clock,
               tone: 'warning'
             },
             {
               label: 'Overdue',
               value: dashboardAnalytics.overdueActive,
               subtext: 'Past deadline',
+              icon: AlertTriangle,
               tone: 'danger'
             },
             {
               label: 'Average rating',
-              value: <>{dashboardAnalytics.avgRating} <small>/ 5.0</small></>,
-              subtext: `${dashboardAnalytics.ratedTasksCount} verified sign-offs`
+              value: dashboardAnalytics.avgRating,
+              valueSuffix: '/ 5.0',
+              subtext: `${dashboardAnalytics.ratedTasksCount} verified sign-offs`,
+              icon: Star,
+              kpiTone: 'violet'
             }
           ]} />
 

@@ -4,6 +4,7 @@ import MobileTableView, { useTableViewPreference } from '@/components/common/Mob
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 import DateRangePicker from '@/components/common/DateRangePicker';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Monitor, Smartphone, Laptop, LogOut, Search, ShieldCheck, 
@@ -404,90 +405,56 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
     <div className="flex flex-col gap-2.5 w-full">
       {/* 5 Clickable Quick Metric & Filter KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Online Working"
+          value={counts.Online}
+          icon={Zap}
+          tone="emerald"
+          active={statusFilter === 'Online'}
           onClick={() => { setStatusFilter(prev => prev === 'Online' ? 'All' : 'Online'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
-            statusFilter === 'Online' ? '!border-accent ring-2 ring-accent/15' : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Online Working</div>
-            <div className="mt-0.5 text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums leading-tight">{counts.Online}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-solid border-emerald-500/25 flex items-center justify-center shrink-0">
-            <Zap size={16} />
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Logged In Today"
+          value={counts.Present}
+          icon={UserCheck}
+          tone="sky"
+          active={statusFilter === 'Present'}
           onClick={() => { setStatusFilter(prev => prev === 'Present' ? 'All' : 'Present'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
-            statusFilter === 'Present' ? '!border-accent ring-2 ring-accent/15' : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Logged In Today</div>
-            <div className="mt-0.5 text-lg font-extrabold text-sky-700 dark:text-sky-300 tabular-nums leading-tight">{counts.Present}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-sky-500/12 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/25 flex items-center justify-center shrink-0">
-            <UserCheck size={16} />
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Multi-Login"
+          value={counts.MultiLogin}
+          icon={AlertTriangle}
+          tone="amber"
+          active={statusFilter === 'MultiLogin'}
           onClick={() => { setStatusFilter(prev => prev === 'MultiLogin' ? 'All' : 'MultiLogin'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
-            statusFilter === 'MultiLogin' ? '!border-accent ring-2 ring-accent/15' : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Multi-Login</div>
-            <div className="mt-0.5 text-lg font-extrabold text-amber-700 dark:text-amber-300 tabular-nums leading-tight">{counts.MultiLogin}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-solid border-amber-500/25 flex items-center justify-center shrink-0">
-            <AlertTriangle size={16} />
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Shift Ended / Out"
+          value={counts.LoggedOut}
+          icon={Clock}
+          tone="slate"
+          active={statusFilter === 'LoggedOut'}
           onClick={() => { setStatusFilter(prev => prev === 'LoggedOut' ? 'All' : 'LoggedOut'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer ${
-            statusFilter === 'LoggedOut' ? '!border-accent ring-2 ring-accent/15' : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Shift Ended / Out</div>
-            <div className="mt-0.5 text-lg font-extrabold text-ink tabular-nums leading-tight">{counts.LoggedOut}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-slate-500/12 text-muted border border-solid border-line flex items-center justify-center shrink-0">
-            <Clock size={16} />
-          </div>
-        </button>
+        />
 
-        <button
-          type="button"
+        <ExecutiveKpiCard
           data-flat="true"
+          label="Not Logged In"
+          value={counts.Absent}
+          icon={UserX}
+          tone="rose"
+          active={statusFilter === 'Absent'}
           onClick={() => { setStatusFilter(prev => prev === 'Absent' ? 'All' : 'Absent'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive px-2.5 py-2 md:px-3 flex items-center justify-between gap-1.5 md:gap-2 text-left cursor-pointer col-span-2 sm:col-span-1 ${
-            statusFilter === 'Absent' ? '!border-accent ring-2 ring-accent/15' : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <div className="text-[11px] md:text-[10.5px] font-semibold text-muted uppercase tracking-wider leading-tight">Not Logged In</div>
-            <div className="mt-0.5 text-lg font-extrabold text-red-700 dark:text-red-300 tabular-nums leading-tight">{counts.Absent}</div>
-          </div>
-          <div className="w-7 h-7 md:w-8 md:h-8 rounded-lg bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/25 flex items-center justify-center shrink-0">
-            <UserX size={16} />
-          </div>
-        </button>
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {successMsg && (

@@ -14,6 +14,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { formatINR, formatISTDate, getMonthLabel } from '@/lib/payrollCalculations';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 const STATUS_CHIP_CLASSES = {
   DRAFT: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border border-solid border-slate-500/25',
@@ -57,57 +58,41 @@ export default function PayrollDashboardTab({
     <div className="flex flex-col gap-4">
       {/* KPI Cards */}
       <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(215px,1fr))] gap-2 md:gap-3">
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
-          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">Latest Net Payout</span>
-            <IndianRupee size={18} className="shrink-0 text-teal-700 dark:text-teal-400" />
-          </div>
-          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
-            {formatINR(latestRun?.total_net_pay || 0)}
-          </div>
-          <div className="mt-1 text-[11px] tabular-nums text-muted">
-            {latestRun ? `${getMonthLabel(latestRun.year, latestRun.month)} · ${latestRun.status}` : 'No payroll run generated yet'}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Latest Net Payout"
+          value={formatINR(latestRun?.total_net_pay || 0)}
+          sub={latestRun ? `${getMonthLabel(latestRun.year, latestRun.month)} · ${latestRun.status}` : 'No payroll run generated yet'}
+          icon={IndianRupee}
+          tone="teal"
+        />
 
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
-          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">Gross & Employer Statutory</span>
-            <ShieldCheck size={18} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
-          </div>
-          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
-            {formatINR(Number(latestRun?.total_gross || 0) + Number(latestRun?.total_employer_statutory || 0))}
-          </div>
-          <div className="mt-1 text-[11px] tabular-nums text-muted">
-            Gross {formatINR(latestRun?.total_gross || 0)} + ER PF/ESI {formatINR(latestRun?.total_employer_statutory || 0)}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Gross & Employer Statutory"
+          value={formatINR(Number(latestRun?.total_gross || 0) + Number(latestRun?.total_employer_statutory || 0))}
+          sub={`Gross ${formatINR(latestRun?.total_gross || 0)} + ER PF/ESI ${formatINR(latestRun?.total_employer_statutory || 0)}`}
+          icon={ShieldCheck}
+          tone="indigo"
+        />
 
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
-          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">CTC Configured Staff</span>
-            <Users size={18} className="shrink-0 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
-            {configuredCount} / {Math.max(employees.length, profiles.length)}
-          </div>
-          <div className={`mt-1 text-[11px] tabular-nums ${unconfiguredEmps > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
-            {unconfiguredEmps > 0 ? `${unconfiguredEmps} employees need CTC setup` : 'All active staff CTC ready'}
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="CTC Configured Staff"
+          value={`${configuredCount} / ${Math.max(employees.length, profiles.length)}`}
+          sub={
+            <span className={unconfiguredEmps > 0 ? 'text-amber-700 dark:text-amber-300 font-semibold' : 'text-emerald-700 dark:text-emerald-300 font-semibold'}>
+              {unconfiguredEmps > 0 ? `${unconfiguredEmps} employees need CTC setup` : 'All active staff CTC ready'}
+            </span>
+          }
+          icon={Users}
+          tone="blue"
+        />
 
-        <div className="min-w-0 rounded-xl border border-solid border-line bg-surface p-2.5 md:p-4">
-          <div className="mb-1.5 md:mb-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] md:text-xs leading-tight font-semibold text-muted">Active Staff Advances / Loans</span>
-            <Wallet size={18} className="shrink-0 text-amber-600 dark:text-amber-400" />
-          </div>
-          <div className="text-[17px] md:text-[22px] leading-tight font-extrabold tabular-nums text-ink">
-            {formatINR(totalLoanOutstanding)}
-          </div>
-          <div className="mt-1 text-[11px] tabular-nums text-muted">
-            {activeLoans.length} active EMI plans auto-linked
-          </div>
-        </div>
+        <ExecutiveKpiCard
+          label="Active Staff Advances / Loans"
+          value={formatINR(totalLoanOutstanding)}
+          sub={`${activeLoans.length} active EMI plans auto-linked`}
+          icon={Wallet}
+          tone="amber"
+        />
       </div>
 
       {/* Action / Readiness Alerts */}

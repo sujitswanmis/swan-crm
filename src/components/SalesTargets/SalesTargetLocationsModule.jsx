@@ -14,6 +14,7 @@ import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
+import { ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 import { formatBranchStandard } from '@/utils/branchAccess';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { INDIAN_STATES, getDistrictsForState } from '@/constants/indianLocations';
@@ -208,6 +209,11 @@ export default function SalesTargetLocationsModule({
     () => getSubItemPermissions(moduleAccess, userRole, 'sales_target_locations', activeTab),
     [moduleAccess, userRole, activeTab]
   );
+  const { canImport } = useDataPowers({
+    moduleAccess,
+    userRole,
+    canImportOverride: Boolean(tabPerms.add)
+  });
 
   const effectiveTenantId = useMemo(() => {
     if (tenantId && tenantId !== 'default') return tenantId;
@@ -627,6 +633,7 @@ export default function SalesTargetLocationsModule({
 
   // Bulk Upload Template & Parsing
   const handleDownloadBulkTemplate = async (kind) => {
+    if (!canImport) return;
     try {
       const ExcelJS = (await import('exceljs')).default;
       const { saveAs } = await import('file-saver');
@@ -683,6 +690,7 @@ export default function SalesTargetLocationsModule({
   };
 
   const handleBulkFileChange = async (e) => {
+    if (!canImport) return;
     const file = e.target.files?.[0];
     if (!file) return;
     setBulkFileName(file.name);
@@ -726,6 +734,7 @@ export default function SalesTargetLocationsModule({
   };
 
   const handleExecuteBulkUpload = async () => {
+    if (!canImport) return;
     if (bulkRows.length === 0) return;
     setBulkImporting(true);
     try {
@@ -1258,24 +1267,20 @@ export default function SalesTargetLocationsModule({
                 >
                   <Sparkles size={14} /> Sync Existing Cities
                 </button>
-                <button
-                  type="button"
+                <ImportActionButton
                   onClick={() => { setShowBulkModal('locations'); setBulkRows([]); setBulkFileName(''); }}
-                  className={UFB_BTN_CLASS}
-                >
-                  <Upload size={14} /> Bulk Upload
-                </button>
+                  label="Import"
+                  title="Import location names from Excel (.xlsx) or CSV"
+                />
               </>
             )}
 
             {activeTab === 'targets' && tabPerms.add && (
-              <button
-                type="button"
+              <ImportActionButton
                 onClick={() => { setShowBulkModal('targets'); setBulkRows([]); setBulkFileName(''); }}
-                className={UFB_BTN_CLASS}
-              >
-                <Upload size={14} /> Bulk Upload Targets
-              </button>
+                label="Import"
+                title="Import salesperson area targets from Excel (.xlsx) or CSV"
+              />
             )}
           </>
         }
@@ -1283,9 +1288,9 @@ export default function SalesTargetLocationsModule({
           activeTab === 'locations' && tabPerms.add
             ? [
                 { key: 'sync_cities', label: 'Sync Existing Cities', icon: Sparkles, onClick: handleOpenBackfill },
-                { key: 'bulk_upload', label: 'Bulk Upload', icon: Upload, onClick: () => { setShowBulkModal('locations'); setBulkRows([]); setBulkFileName(''); } }
+                ...(canImport ? [{ key: 'bulk_upload', label: 'Bulk Upload', icon: Upload, onClick: () => { setShowBulkModal('locations'); setBulkRows([]); setBulkFileName(''); } }] : [])
               ]
-            : activeTab === 'targets' && tabPerms.add
+            : activeTab === 'targets' && canImport
               ? [{ key: 'bulk_targets', label: 'Bulk Upload Targets', icon: Upload, onClick: () => { setShowBulkModal('targets'); setBulkRows([]); setBulkFileName(''); } }]
               : null
         }
@@ -1998,7 +2003,7 @@ export default function SalesTargetLocationsModule({
       )}
 
       {/* Modal 4: Bulk Upload (Locations or Area Targets) */}
-      {showBulkModal && (
+      {canImport && showBulkModal && (
         <div className="fixed inset-0 bg-slate-900/55 z-[99990] flex items-center justify-center p-4">
           <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl p-5 w-full max-w-[620px] flex flex-col gap-[0.9rem] text-ink shadow-xl">
             <div className="flex justify-between items-center">
@@ -2008,13 +2013,10 @@ export default function SalesTargetLocationsModule({
               <button type="button" onClick={() => setShowBulkModal(null)} className="bg-transparent border-0 text-muted hover:text-ink cursor-pointer p-1 inline-flex items-center rounded-md"><X size={18} /></button>
             </div>
             <div className="flex gap-[0.65rem] flex-wrap">
-              <button
-                type="button"
+              <TemplateDownloadButton
                 onClick={() => handleDownloadBulkTemplate(showBulkModal)}
-                className="px-[0.9rem] py-2 rounded-[7px] border border-solid border-[var(--spc-view-success-border,#0f766e)] bg-[var(--spc-view-success-bg,rgba(15,118,110,0.08))] text-[var(--spc-view-success,#0f766e)] font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:opacity-90 transition"
-              >
-                <Download size={14} /> Download Excel Template (.xlsx)
-              </button>
+                label="Download Excel Template (.xlsx)"
+              />
               <label className="px-[0.9rem] py-2 rounded-[7px] border border-solid border-line bg-raised text-ink font-semibold text-[0.82rem] cursor-pointer inline-flex items-center gap-[0.35rem] hover:border-accent/50 transition">
                 <FileSpreadsheet size={14} /> Choose Excel / CSV File
                 <input type="file" accept=".xlsx,.xls,.csv" onChange={handleBulkFileChange} className="hidden border-0" />

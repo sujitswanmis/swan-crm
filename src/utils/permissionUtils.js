@@ -670,3 +670,33 @@ export function filterVisibleSubTabs(moduleAccess, userRole, moduleId, tabsList 
 export function canViewIntegrations(moduleAccess, userRole) {
   return INTEGRATION_TABS.some(tab => getSubItemPermissions(moduleAccess, userRole, 'settings', tab.id).view);
 }
+
+/**
+ * CRM-wide Export Data Additional Power guard.
+ * Enforces Manage Access -> Additional Powers (`can_export_data`).
+ * - Master Admin: always allowed.
+ * - Explicit `can_export_data === true`: allowed.
+ * - Explicit `can_export_data === false`: denied (even for Tenant Admin).
+ * - Legacy combined `can_import_export === true`: allowed.
+ * - Tenant Admin role without explicit false: allowed.
+ * - All other users without explicit power: denied.
+ */
+export function canUserExportData(moduleAccess, userRole, userEmail = '') {
+  if (checkIsMasterAdmin(moduleAccess, userRole, userEmail)) return true;
+  if (moduleAccess?.can_export_data === true) return true;
+  if (moduleAccess?.can_export_data === false) return false;
+  if (moduleAccess?.can_import_export === true) return true;
+  return checkIsAdminRole(userRole);
+}
+
+/**
+ * CRM-wide Import Data Additional Power guard.
+ * Enforces Manage Access -> Additional Powers (`can_import_data`).
+ */
+export function canUserImportData(moduleAccess, userRole, userEmail = '') {
+  if (checkIsMasterAdmin(moduleAccess, userRole, userEmail)) return true;
+  if (moduleAccess?.can_import_data === true) return true;
+  if (moduleAccess?.can_import_data === false) return false;
+  if (moduleAccess?.can_import_export === true) return true;
+  return checkIsAdminRole(userRole);
+}

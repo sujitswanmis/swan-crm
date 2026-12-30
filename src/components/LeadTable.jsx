@@ -44,6 +44,8 @@ import {
   upsertSingleFieldAssignmentCache
 } from '@/utils/leadMetaLocalDb';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
+import { ExportSplitButton, ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows, downloadExcelTemplate } from '@/utils/excelTemplateBuilder';
 import './LeadTable.css';
 
 const LeadFormModal = dynamic(() => import('./LeadFormModal'));
@@ -2040,6 +2042,7 @@ export default function LeadTable({
 }) {
   // Authenticated Supabase client — used for realtime, CSV import, etc.
   const supabase = useMemo(() => createClient(), []);
+  const { canExport: strictCanExport, canImport: strictCanImport } = useDataPowers({ moduleAccess, userRole });
   const primaryLeadAssignees = useMemo(() => getPrimaryClaimAssignees(teamMembers, {
     user_id: userId, emp_name: userName
   }), [teamMembers, userId, userName]);
@@ -2394,6 +2397,17 @@ export default function LeadTable({
     });
   }, []);
   const fileInputRef = React.useRef(null);
+  const [showLeadImportModal, setShowLeadImportModal] = useState(false);
+  const [leadImportDragOver, setLeadImportDragOver] = useState(false);
+
+  useEffect(() => {
+    if (!showLeadImportModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowLeadImportModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLeadImportModal]);
   const [columnFilters, setColumnFilters] = useState(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -3625,10 +3639,10 @@ export default function LeadTable({
     return activeColumnUniqueValues.filter(v => v.toLowerCase().includes(query));
   }, [activeColumnUniqueValues, filterSearchText, activeFilterColumn]);
 
-  const downloadRowsAsCsv = (targetLeads, suffix = '') => {
+  const buildLeadExportData = (targetLeads) => {
     if (!targetLeads || targetLeads.length === 0) {
       alert('No data to export');
-      return;
+      return null;
     }
     const headers = [
       'Lead ID', 'Lead Date', 'Our Company', 'Lead Source', 'Source Name',
@@ -3643,63 +3657,72 @@ export default function LeadTable({
     ];
 
     const tmMap = teamMemberMapRef.current;
-    const csvContent = [
-      headers.map(escapeCsvValue).join(','),
-      ...targetLeads.map(d => {
-        const bContact = [d.business_contact_1, d.business_contact_2, d.business_alt_1, d.business_alt_2].filter(Boolean).join(' | ');
-        const bMail = [d.business_email_1, d.business_email_2, d.business_alt_email_1, d.business_alt_email_2].filter(Boolean).join(' | ');
-        const cpName = [d.name, d.cp2_name, d.cp3_name].filter(Boolean).join(' | ');
-        const cpMobile = [
-          d.phone, d.cp1_mobile_1, d.cp1_mobile_2, d.cp1_alt_1, d.cp1_alt_2,
-          d.cp2_mobile_1, d.cp2_mobile_2, d.cp2_alt_1, d.cp2_alt_2,
-          d.cp3_mobile_1, d.cp3_mobile_2, d.cp3_alt_1, d.cp3_alt_2
-        ].filter(Boolean).join(' | ');
-        const cpMail = [
-          d.email, d.cp1_email_2,
-          d.cp2_email_1, d.cp2_email_2,
-          d.cp3_email_1, d.cp3_email_2
-        ].filter(Boolean).join(' | ');
-        const assignedName = d.assigned_to ? (tmMap?.get(d.assigned_to) || d.assigned_to) : 'Unassigned';
+    const rows = targetLeads.map(d => {
+      const bContact = [d.business_contact_1, d.business_contact_2, d.business_alt_1, d.business_alt_2].filter(Boolean).join(' | ');
+      const bMail = [d.business_email_1, d.business_email_2, d.business_alt_email_1, d.business_alt_email_2].filter(Boolean).join(' | ');
+      const cpName = [d.name, d.cp2_name, d.cp3_name].filter(Boolean).join(' | ');
+      const cpMobile = [
+        d.phone, d.cp1_mobile_1, d.cp1_mobile_2, d.cp1_alt_1, d.cp1_alt_2,
+        d.cp2_mobile_1, d.cp2_mobile_2, d.cp2_alt_1, d.cp2_alt_2,
+        d.cp3_mobile_1, d.cp3_mobile_2, d.cp3_alt_1, d.cp3_alt_2
+      ].filter(Boolean).join(' | ');
+      const cpMail = [
+        d.email, d.cp1_email_2,
+        d.cp2_email_1, d.cp2_email_2,
+        d.cp3_email_1, d.cp3_email_2
+      ].filter(Boolean).join(' | ');
+      const assignedName = d.assigned_to ? (tmMap?.get(d.assigned_to) || d.assigned_to) : 'Unassigned';
 
-        return [
-          escapeCsvValue(d.lead_ref_id || d.id),
-          escapeCsvValue(d.lead_date || ''),
-          escapeCsvValue(d.our_company || ''),
-          escapeCsvValue(d.source || ''),
-          escapeCsvValue(d.source_name || ''),
-          escapeCsvValue(d.entry_by || ''),
-          escapeCsvValue(d.created_by || ''),
-          escapeCsvValue(assignedName),
-          escapeCsvValue(d.business_type || ''),
-          escapeCsvValue(d.company || ''),
-          escapeCsvValue(d.business_gst || ''),
-          escapeCsvValue(d.client_status || ''),
-          escapeCsvValue(bContact),
-          escapeCsvValue(bMail),
-          escapeCsvValue(cpName),
-          escapeCsvValue(cpMobile),
-          escapeCsvValue(cpMail),
-          escapeCsvValue(d.state_name || ''),
-          escapeCsvValue(d.district_name || ''),
-          escapeCsvValue(d.pin_code || ''),
-          escapeCsvValue(d.city_name || ''),
-          escapeCsvValue(d.tehsil_name || ''),
-          escapeCsvValue(d.block_name || ''),
-          escapeCsvValue(d.priority || ''),
-          escapeCsvValue(d.address || ''),
-          escapeCsvValue(d.requirement || ''),
-          escapeCsvValue(d.investment || ''),
-          escapeCsvValue(d.buying_timeline || ''),
-          escapeCsvValue(d.status || ''),
-          escapeCsvValue((hydratedNotesSummary[String(d.id)]?.last_status ?? d.last_status) || ''),
-          escapeCsvValue(formatISTDateTimeDisplay(hydratedNotesSummary[String(d.id)]?.last_timestamp ?? d.last_timestamp)),
-          escapeCsvValue(formatISTDateTimeDisplay(d.next_follow_up_date)),
-          escapeCsvValue((hydratedNotesSummary[String(d.id)]?.latest_remark ?? d.latest_remark) || ''),
-          escapeCsvValue((hydratedNotesSummary[String(d.id)]?.latest_emp_name ?? d.latest_emp_name) || ''),
-          Number((hydratedNotesSummary[String(d.id)]?.completion_count ?? d.completion_count) || 0),
-          escapeCsvValue(formatFollowUpDuration(hydratedNotesSummary[String(d.id)]?.last_follow_up_duration ?? d.last_follow_up_duration))
-        ].join(',');
-      })
+      return [
+        d.lead_ref_id || d.id,
+        d.lead_date || '',
+        d.our_company || '',
+        d.source || '',
+        d.source_name || '',
+        d.entry_by || '',
+        d.created_by || '',
+        assignedName,
+        d.business_type || '',
+        d.company || '',
+        d.business_gst || '',
+        d.client_status || '',
+        bContact,
+        bMail,
+        cpName,
+        cpMobile,
+        cpMail,
+        d.state_name || '',
+        d.district_name || '',
+        d.pin_code || '',
+        d.city_name || '',
+        d.tehsil_name || '',
+        d.block_name || '',
+        d.priority || '',
+        d.address || '',
+        d.requirement || '',
+        d.investment || '',
+        d.buying_timeline || '',
+        d.status || '',
+        (hydratedNotesSummary[String(d.id)]?.last_status ?? d.last_status) || '',
+        formatISTDateTimeDisplay(hydratedNotesSummary[String(d.id)]?.last_timestamp ?? d.last_timestamp),
+        formatISTDateTimeDisplay(d.next_follow_up_date),
+        (hydratedNotesSummary[String(d.id)]?.latest_remark ?? d.latest_remark) || '',
+        (hydratedNotesSummary[String(d.id)]?.latest_emp_name ?? d.latest_emp_name) || '',
+        Number((hydratedNotesSummary[String(d.id)]?.completion_count ?? d.completion_count) || 0),
+        formatFollowUpDuration(hydratedNotesSummary[String(d.id)]?.last_follow_up_duration ?? d.last_follow_up_duration)
+      ];
+    });
+
+    return { headers, rows };
+  };
+
+  const downloadRowsAsCsv = (targetLeads, suffix = '') => {
+    const data = buildLeadExportData(targetLeads);
+    if (!data) return;
+
+    const csvContent = [
+      data.headers.map(escapeCsvValue).join(','),
+      ...data.rows.map(row => row.map(escapeCsvValue).join(','))
     ].join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -3715,8 +3738,7 @@ export default function LeadTable({
   };
 
   const exportToCSV = () => {
-    const canExport = (userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_export_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.export);
-    if (!canExport) {
+    if (!strictCanExport) {
       alert('Permission Denied: You do not have permission to export leads data.');
       return;
     }
@@ -3727,89 +3749,243 @@ export default function LeadTable({
     downloadRowsAsCsv(allFilteredRows, '');
   };
 
-  const handleFileUpload = (e) => {
-    const canImport = (userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_import_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.import);
-    if (!canImport) {
+  const exportToExcel = async () => {
+    if (!strictCanExport) {
+      alert('Permission Denied: You do not have permission to export leads data.');
+      return;
+    }
+    const allFilteredRows = leadProfile.mobile
+      ? mobileFilteredData
+      : table.getFilteredRowModel().rows.map(r => r.original);
+    const data = buildLeadExportData(allFilteredRows);
+    if (!data) return;
+
+    const istToday = formatISTDateKey(new Date().toISOString()) || 'export';
+    await downloadExcelRows({
+      filename: `leads_export_${istToday}.xlsx`,
+      sheetName: 'Leads',
+      headers: data.headers,
+      rows: data.rows
+    });
+  };
+
+  const handleDownloadLeadTemplate = async () => {
+    if (!strictCanImport) return;
+    const todayIST = formatISTDateKey(new Date().toISOString()) || '2026-01-01';
+    await downloadExcelTemplate({
+      filename: 'leads_import_template.xlsx',
+      sheetName: 'Leads',
+      columns: [
+        { header: 'Lead Date', key: 'lead_date' },
+        { header: 'Our Company', key: 'our_company' },
+        { header: 'Lead Source', key: 'source' },
+        { header: 'Source Name', key: 'source_name' },
+        { header: 'Business Type', key: 'business_type' },
+        { header: 'Business Name', key: 'company', required: true },
+        { header: 'Business GST', key: 'business_gst' },
+        { header: 'Client Status', key: 'client_status' },
+        { header: 'Business Contact 1', key: 'business_contact_1' },
+        { header: 'CP Name in AIO', key: 'name', required: true },
+        { header: 'CP Mobile in AIO', key: 'phone', required: true },
+        { header: 'CP Mail in AIO', key: 'email' },
+        { header: 'State', key: 'state_name' },
+        { header: 'District', key: 'district_name' },
+        { header: 'Location Name', key: 'city_name' },
+        { header: 'PIN Code', key: 'pin_code' },
+        { header: 'Full Address', key: 'address' },
+        { header: 'Status', key: 'status' },
+        { header: 'Lead Priority Type', key: 'priority' },
+        { header: 'Deal Value', key: 'deal_value' },
+        { header: 'Requirement', key: 'requirement' },
+        { header: 'Investment', key: 'investment' },
+        { header: 'Buying Timeline', key: 'buying_timeline' }
+      ],
+      sampleRows: [
+        {
+          lead_date: todayIST,
+          our_company: userCompany || 'NSMLR',
+          source: 'IndiaMART',
+          source_name: 'Portal Enquiry',
+          business_type: 'Dealer',
+          company: 'Sample Agro Traders',
+          business_gst: '03ABCDE1234F1Z5',
+          client_status: 'None',
+          business_contact_1: '9876543210',
+          name: 'Rajesh Sharma',
+          phone: '9876543210',
+          email: 'rajesh@sampleagro.in',
+          state_name: 'Punjab',
+          district_name: 'Ludhiana',
+          city_name: 'Khanna',
+          pin_code: '141401',
+          address: 'GT Road, Near Bus Stand',
+          status: '1;01>New Stage>New Lead',
+          priority: 'LP03: Medium',
+          deal_value: 250000,
+          requirement: 'Rotavator 7ft',
+          investment: '5-10 Lakhs',
+          buying_timeline: 'Within 30 Days'
+        }
+      ],
+      instructions: [
+        'Columns marked with * are required for clean lead creation.',
+        'Mobile, GST, and PIN Code columns are pre-formatted as Text (@) so Excel preserves exact digits.',
+        'Replace or delete the sample row before uploading.',
+        'Save as .xlsx or .csv and upload via the Import dialog.'
+      ]
+    });
+  };
+
+  const importParsedLeadRows = async (rows, sourceLabel = 'file') => {
+    const importedLeads = [];
+    const todayIST = formatISTDateKey(new Date().toISOString());
+    const dateStr = todayIST.replace(/-/g, '');
+    const { count: baseCount } = await supabase.from('leads').select('*', { count: 'exact', head: true });
+    let seqCounter = baseCount || 0;
+
+    for (const row of rows) {
+      seqCounter++;
+      const seq = String(seqCounter).padStart(7, '0');
+      const rawCompany = String(row['Business Name'] || row['Company'] || row['company'] || '').trim();
+      const rawName = String(row['CP Name in AIO'] || row['Name'] || row['name'] || rawCompany || 'Unknown').split('|')[0].trim();
+      const rawPhone = String(row['CP Mobile in AIO'] || row['Phone'] || row['phone'] || '').split('|')[0];
+      const rawBizPhone = String(row['Business Contact in AIO'] || row['Business Contact 1'] || '').split('|')[0];
+      const rawEmail = String(row['CP Mail in AIO'] || row['Email'] || row['email'] || '').split('|')[0].trim();
+      const newLead = {
+        lead_ref_id: `${dateStr}${seq}`,
+        lead_date: String(row['Lead Date'] || todayIST).trim(),
+        our_company: String(row['Our Company'] || userCompany || 'NSMLR').trim(),
+        entry_by: userName || 'Staff',
+        created_by: userName || 'Staff',
+        name: rawName,
+        company: rawCompany,
+        business_type: String(row['Business Type'] || '').trim(),
+        business_gst: String(row['Business GST'] || '').trim().toUpperCase(),
+        client_status: String(row['Client Status'] || 'None').trim(),
+        phone: cleanContactFieldForSave(rawPhone) || '',
+        business_contact_1: cleanContactFieldForSave(rawBizPhone) || '',
+        email: rawEmail,
+        status: String(row['Status'] || row['status'] || '1;01>New Stage>New Lead').trim(),
+        priority: String(row['Lead Priority Type'] || row['Priority'] || row['priority'] || 'LP03: Medium').trim(),
+        deal_value: Number(row['Deal Value'] || row['deal_value'] || 0) || 0,
+        source: String(row['Lead Source'] || row['Source'] || row['source'] || 'Other').trim(),
+        source_name: String(row['Source Name'] || '').trim(),
+        state_name: String(row['State'] || '').trim(),
+        district_name: String(row['District'] || '').trim(),
+        city_name: String(row['Location Name'] || '').trim(),
+        pin_code: String(row['PIN Code'] || '').trim(),
+        address: String(row['Full Address'] || '').trim(),
+        requirement: String(row['Requirement'] || '').trim(),
+        investment: String(row['Investment'] || '').trim(),
+        buying_timeline: String(row['Buying Timeline'] || '').trim(),
+      };
+
+      const { data: ins, error } = await supabase.from('leads').insert([newLead]).select();
+      if (!error && ins && ins.length > 0) {
+        importedLeads.push(ins[0]);
+      }
+    }
+
+    if (importedLeads.length > 0) {
+      const processed = processLeads(importedLeads, teamMembers);
+      setData(curr => [...processed, ...curr]);
+      upsertLeadsLocally(processed).catch(() => {});
+      if (onLeadsChange) onLeadsChange(processed);
+    }
+
+    setIsImporting(false);
+    setShowLeadImportModal(false);
+    try {
+      await logAuditAction('Import Leads', `Imported ${importedLeads.length} leads via ${sourceLabel} file`);
+    } catch (e) {
+      console.error('Audit Log failed', e);
+    }
+    alert(`Successfully imported ${importedLeads.length} leads!`);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleFileUpload = async (e) => {
+    if (!strictCanImport) {
       alert('Permission Denied: You do not have permission to import leads data.');
       return;
     }
-    const file = e.target.files[0];
+    const file = e?.target?.files?.[0] || (typeof File !== 'undefined' && e instanceof File ? e : null);
     if (!file) return;
     setIsImporting(true);
-    
+
+    const lowerName = String(file.name || '').toLowerCase();
+    if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+      try {
+        const ExcelJS = (await import('exceljs')).default;
+        const workbook = new ExcelJS.Workbook();
+        const arrayBuffer = await file.arrayBuffer();
+        await workbook.xlsx.load(arrayBuffer);
+        const worksheet = workbook.worksheets[0];
+        if (!worksheet) {
+          throw new Error('No worksheet found in the Excel file.');
+        }
+
+        const worksheetHeaders = [];
+        worksheet.getRow(1).eachCell((cell, colNumber) => {
+          const rawHeader = cell.value !== null && cell.value !== undefined ? String(cell.value).trim() : '';
+          worksheetHeaders[colNumber] = rawHeader.replace(/\s*\*$/, '').trim();
+        });
+
+        const rows = [];
+        worksheet.eachRow((row, rowNumber) => {
+          if (rowNumber === 1) return;
+          const rowData = {};
+          row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+            const header = worksheetHeaders[colNumber];
+            if (!header) return;
+            let val = cell.value;
+            if (val instanceof Date) {
+              val = val.toISOString().split('T')[0];
+            } else if (val && typeof val === 'object') {
+              if (val.text !== undefined) val = val.text;
+              else if (val.result !== undefined) val = val.result;
+              else if (Array.isArray(val.richText)) val = val.richText.map(t => t.text || '').join('');
+              else val = String(val);
+            }
+            rowData[header] = val !== null && val !== undefined ? String(val).trim() : '';
+          });
+          if (Object.values(rowData).some(v => v !== '')) {
+            rows.push(rowData);
+          }
+        });
+
+        if (rows.length === 0) {
+          setIsImporting(false);
+          alert('The selected Excel file has no data rows.');
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          return;
+        }
+
+        await importParsedLeadRows(rows, 'Excel');
+      } catch (err) {
+        setIsImporting(false);
+        alert('Error parsing Excel file: ' + (err?.message || err));
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+      return;
+    }
+
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
       complete: async (results) => {
-        const rows = results.data;
-        const importedLeads = [];
-        const todayIST = formatISTDateKey(new Date().toISOString());
-        const dateStr = todayIST.replace(/-/g, '');
-        const { count: baseCount } = await supabase.from('leads').select('*', { count: 'exact', head: true });
-        let seqCounter = baseCount || 0;
-        
-        for (const row of rows) {
-          seqCounter++;
-          const seq = String(seqCounter).padStart(7, '0');
-          const rawCompany = (row['Business Name'] || row['Company'] || row['company'] || '').trim();
-          const rawName = (row['CP Name in AIO'] || row['Name'] || row['name'] || rawCompany || 'Unknown').split('|')[0].trim();
-          const rawPhone = (row['CP Mobile in AIO'] || row['Phone'] || row['phone'] || '').split('|')[0];
-          const rawBizPhone = (row['Business Contact in AIO'] || row['Business Contact 1'] || '').split('|')[0];
-          const rawEmail = (row['CP Mail in AIO'] || row['Email'] || row['email'] || '').split('|')[0].trim();
-          const newLead = {
-            lead_ref_id: `${dateStr}${seq}`,
-            lead_date: (row['Lead Date'] || todayIST).trim(),
-            our_company: (row['Our Company'] || userCompany || 'NSMLR').trim(),
-            entry_by: userName || 'Staff',
-            created_by: userName || 'Staff',
-            name: rawName,
-            company: rawCompany,
-            business_type: (row['Business Type'] || '').trim(),
-            business_gst: (row['Business GST'] || '').trim().toUpperCase(),
-            client_status: (row['Client Status'] || 'None').trim(),
-            phone: cleanContactFieldForSave(rawPhone) || '',
-            business_contact_1: cleanContactFieldForSave(rawBizPhone) || '',
-            email: rawEmail,
-            status: (row['Status'] || row['status'] || '1;01>New Stage>New Lead').trim(),
-            priority: (row['Lead Priority Type'] || row['Priority'] || row['priority'] || 'LP03: Medium').trim(),
-            deal_value: Number(row['Deal Value'] || row['deal_value'] || 0) || 0,
-            source: (row['Lead Source'] || row['Source'] || row['source'] || 'Other').trim(),
-            source_name: (row['Source Name'] || '').trim(),
-            state_name: (row['State'] || '').trim(),
-            district_name: (row['District'] || '').trim(),
-            city_name: (row['Location Name'] || '').trim(),
-            pin_code: (row['PIN Code'] || '').trim(),
-            address: (row['Full Address'] || '').trim(),
-            requirement: (row['Requirement'] || '').trim(),
-            investment: (row['Investment'] || '').trim(),
-            buying_timeline: (row['Buying Timeline'] || '').trim(),
-          };
-          
-          const { data: ins, error } = await supabase.from('leads').insert([newLead]).select();
-          if (!error && ins && ins.length > 0) {
-            importedLeads.push(ins[0]);
-          }
-        }
-        
-        if (importedLeads.length > 0) {
-          const processed = processLeads(importedLeads, teamMembers);
-          setData(curr => [...processed, ...curr]);
-          upsertLeadsLocally(processed).catch(() => {});
-          if (onLeadsChange) onLeadsChange(processed);
-        }
-
-        setIsImporting(false);
         try {
-          await logAuditAction('Import Leads', `Imported ${importedLeads.length} leads via CSV file`);
-        } catch (e) {
-          console.error('Audit Log failed', e);
+          await importParsedLeadRows(results.data || [], 'CSV');
+        } catch (err) {
+          setIsImporting(false);
+          alert('Error importing CSV: ' + (err?.message || err));
+          if (fileInputRef.current) fileInputRef.current.value = '';
         }
-        alert(`Successfully imported ${importedLeads.length} leads!`);
-        if (fileInputRef.current) fileInputRef.current.value = '';
       },
       error: (error) => {
         setIsImporting(false);
         alert('Error parsing CSV: ' + error.message);
+        if (fileInputRef.current) fileInputRef.current.value = '';
       }
     });
   };
@@ -4072,8 +4248,8 @@ export default function LeadTable({
           ? (rawStatusFilter.length === 1 ? rawStatusFilter[0] : (rawStatusFilter.length > 1 ? '__multiple__' : ''))
           : (rawStatusFilter ?? '');
         const activeRuleCount = Object.keys(filterRules).filter(k => filterRules[k]?.value && filterRules[k].value.trim() !== '').length;
-        const canImport = userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_import_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.import;
-        const canExport = userRole === 'admin' || userRole === 'Admin' || moduleAccess?.can_export_data === true || canImportExport || moduleAccess?.can_import_export === true || globalRolePermissions?.export;
+        const canImport = strictCanImport;
+        const canExport = strictCanExport;
 
         const columnModalNode = (
           <ErrorBoundary fallback={null}>
@@ -4149,16 +4325,16 @@ export default function LeadTable({
           },
           ...(canImport ? [{
             key: 'import_csv',
-            label: isImporting ? 'Importing…' : 'Import CSV',
+            label: isImporting ? 'Importing…' : 'Import',
             icon: Upload,
             disabled: isImporting,
-            onClick: () => fileInputRef.current?.click()
+            onClick: () => setShowLeadImportModal(true)
           }] : []),
           ...(canExport ? [{
             key: 'export_csv',
-            label: 'Export CSV',
+            label: 'Export',
             icon: Download,
-            onClick: exportToCSV
+            onClick: exportToExcel
           }] : [])
         ];
 
@@ -4242,17 +4418,23 @@ export default function LeadTable({
                   {!isMobile && filterModalNode}
                 </div>
 
-                {canImport && (
-                  <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isImporting} className="lead-data-control">
-                    {isImporting ? '⏳ Importing...' : '⬆️ Import CSV'}
-                  </button>
-                )}
+                <ImportActionButton
+                  onClick={() => setShowLeadImportModal(true)}
+                  disabled={isImporting}
+                  loading={isImporting}
+                  label="Import"
+                  size="sm"
+                  title="Import leads from Excel (.xlsx) or CSV"
+                />
 
-                {canExport && (
-                  <button type="button" onClick={exportToCSV} className="lead-data-control">
-                    📥 Export CSV
-                  </button>
-                )}
+                <ExportSplitButton
+                  onExportExcel={exportToExcel}
+                  onExportCsv={exportToCSV}
+                  filteredCount={leadProfile.mobile ? mobileFilteredData.length : table.getFilteredRowModel().rows.length}
+                  label="Export"
+                  size="sm"
+                  title="Export filtered leads to Excel or CSV"
+                />
               </>
             }
             mobileMoreItems={mobileMoreItems}
@@ -4267,11 +4449,101 @@ export default function LeadTable({
                 {canImport && (
                   <input
                     type="file"
-                    accept=".csv"
+                    accept=".xlsx,.xls,.csv"
                     className="hidden"
                     ref={fileInputRef}
                     onChange={handleFileUpload}
                   />
+                )}
+                {canImport && showLeadImportModal && (
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="lead-import-modal-title"
+                    className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs z-[10000] flex justify-center items-center p-4"
+                    onClick={(e) => {
+                      if (!isImporting && e.target === e.currentTarget) setShowLeadImportModal(false);
+                    }}
+                  >
+                    <div className="bg-surface text-ink border border-solid border-line rounded-2xl max-w-[500px] w-full shadow-2xl overflow-hidden">
+                      <div className="px-5 py-4 border-0 border-b border-solid border-line bg-raised flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 id="lead-import-modal-title" className="m-0 text-[15px] font-bold text-ink">
+                            Import Leads
+                          </h3>
+                          <p className="m-0 mt-0.5 text-xs text-muted">
+                            Download the Excel template or upload an .xlsx / .xls / .csv file.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isImporting}
+                          onClick={() => setShowLeadImportModal(false)}
+                          aria-label="Close import dialog"
+                          className="border-0 cursor-pointer p-1.5 rounded-lg bg-surface hover:bg-canvas text-muted hover:text-ink transition-colors shrink-0 disabled:opacity-50"
+                        >
+                          <span aria-hidden="true" className="text-base leading-none">&times;</span>
+                        </button>
+                      </div>
+
+                      <div className="p-5 flex flex-col gap-4">
+                        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-solid border-line bg-canvas">
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-ink">Step 1: Download Template</div>
+                            <div className="text-[11px] text-muted mt-0.5">Exact Lead columns with a sample row.</div>
+                          </div>
+                          <TemplateDownloadButton
+                            onClick={handleDownloadLeadTemplate}
+                            label="Download Template (.xlsx)"
+                            disabled={isImporting}
+                          />
+                        </div>
+
+                        <div
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (!isImporting) setLeadImportDragOver(true);
+                          }}
+                          onDragLeave={() => setLeadImportDragOver(false)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setLeadImportDragOver(false);
+                            if (isImporting) return;
+                            const dropped = e.dataTransfer?.files?.[0];
+                            if (dropped) handleFileUpload(dropped);
+                          }}
+                          onClick={() => {
+                            if (!isImporting) fileInputRef.current?.click();
+                          }}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (!isImporting && (e.key === 'Enter' || e.key === ' ')) {
+                              e.preventDefault();
+                              fileInputRef.current?.click();
+                            }
+                          }}
+                          className={`flex flex-col items-center justify-center gap-2 p-7 rounded-xl border-2 border-dashed text-center transition-colors ${
+                            isImporting
+                              ? 'border-line bg-canvas/40 cursor-wait opacity-75'
+                              : leadImportDragOver
+                                ? 'border-accent bg-accent/10 cursor-pointer'
+                                : 'border-line bg-canvas/60 hover:border-accent/60 hover:bg-raised cursor-pointer'
+                          }`}
+                        >
+                          <div className="w-10 h-10 rounded-full bg-accent/12 text-accent flex items-center justify-center">
+                            <Upload size={18} />
+                          </div>
+                          <div className="text-sm font-semibold text-ink">
+                            {isImporting ? 'Importing leads...' : 'Drop Excel (.xlsx / .xls) or CSV file here'}
+                          </div>
+                          <div className="text-xs text-muted">
+                            {isImporting ? 'Please wait while rows are saved.' : 'or click to browse from your computer'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 )}
                 {isMobile && columnModalNode}
                 {isMobile && filterModalNode}

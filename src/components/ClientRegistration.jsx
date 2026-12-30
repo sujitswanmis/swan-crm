@@ -32,6 +32,7 @@ import { getUserBranchAccess, matchesCompanyToken } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
 import { getSalesTargetLocations } from '@/app/actions/salesTargetLocations';
+import { ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 
 const IMPORT_FIELDS = [
   { key: 'lead_date', label: 'Lead Date', standardHeaders: ['Lead Date', 'leaddate', 'date'] },
@@ -414,6 +415,8 @@ export default function ClientRegistration({
   const supabase = createClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const bulkFileInputRef = useRef(null);
+  const { canImport } = useDataPowers({ moduleAccess, userRole });
   const [uploadModal, setUploadModal] = useState(null);
   const [availableBranches, setAvailableBranches] = useState([]);
 
@@ -544,6 +547,17 @@ export default function ClientRegistration({
   const [csvRows, setCsvRows] = useState([]);
   const [mapping, setMapping] = useState({});
   const [showImporter, setShowImporter] = useState(false);
+  const [showImportPickerModal, setShowImportPickerModal] = useState(false);
+  const [importPickerDragOver, setImportPickerDragOver] = useState(false);
+
+  useEffect(() => {
+    if (!showImportPickerModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowImportPickerModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showImportPickerModal]);
   const [importerStep, setImporterStep] = useState('mapping'); // 'mapping' | 'preview'
   const [previewRows, setPreviewRows] = useState([]);
   const [duplicatesCount, setDuplicatesCount] = useState(0);
@@ -1834,6 +1848,7 @@ export default function ClientRegistration({
   };
 
   const handleDownloadTemplate = async () => {
+    if (!canImport) return;
     try {
       const ExcelJS = (await import('exceljs')).default;
       const { saveAs } = await import('file-saver');
@@ -2179,6 +2194,7 @@ export default function ClientRegistration({
   };
 
   const handleDownloadCsvTemplate = async () => {
+    if (!canImport) return;
     try {
       const { saveAs } = await import('file-saver');
       const headers = IMPORT_FIELDS.map(f => f.label);
@@ -2198,8 +2214,10 @@ export default function ClientRegistration({
   };
 
   const handleFileUpload = async (e) => {
-    const file = e.target.files[0];
+    if (!canImport) return;
+    const file = e?.target?.files?.[0] || (typeof File !== 'undefined' && e instanceof File ? e : null);
     if (!file) return;
+    setShowImportPickerModal(false);
 
     try {
       let headers = [];
@@ -2275,7 +2293,7 @@ export default function ClientRegistration({
       console.error(err);
       alert('Error parsing file: ' + err.message);
     } finally {
-      e.target.value = null; // Clear file input
+      if (e?.target) e.target.value = null; // Clear file input
     }
   };
 
@@ -2588,6 +2606,7 @@ export default function ClientRegistration({
   };
 
   const handleConfirmImport = async () => {
+    if (!canImport) return;
     const totalRowsInFile = csvRows.length || allMappedData.length || (filteredImportData.length + blockedDuplicatesImportData.length);
     if (filteredImportData.length === 0 && blockedDuplicatesImportData.length === 0) {
       alert("No valid new client rows to import.");
@@ -3055,29 +3074,106 @@ export default function ClientRegistration({
               )}
             </div>
 
-            <div className="reg-mobile-tools flex gap-1.5 items-center flex-wrap shrink-0 md:ml-auto">
-              <div className="inline-flex items-center gap-0.5 border border-solid border-line rounded-lg p-0.5 bg-canvas">
-                <button 
+            {canImport && (
+              <div className="reg-mobile-tools flex gap-1.5 items-center flex-wrap shrink-0 md:ml-auto">
+                <ImportActionButton
+                  onClick={() => setShowImportPickerModal(true)}
+                  label="Import"
+                  size="xs"
+                  title="Import leads from Excel (.xlsx / .xls) or CSV (.csv)"
+                />
+                <input
+                  ref={bulkFileInputRef}
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {canImport && showImportPickerModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reg-import-picker-title"
+            className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs z-[10000] flex justify-center items-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowImportPickerModal(false);
+            }}
+          >
+            <div className="bg-surface text-ink border border-solid border-line rounded-2xl max-w-[500px] w-full shadow-2xl overflow-hidden">
+              <div className="px-5 py-4 border-0 border-b border-solid border-line bg-raised flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 id="reg-import-picker-title" className="m-0 text-[15px] font-bold text-ink">
+                    Import Leads
+                  </h3>
+                  <p className="m-0 mt-0.5 text-xs text-muted">
+                    Download the formatted Excel template or upload your sheet to map &amp; preview.
+                  </p>
+                </div>
+                <button
                   type="button"
-                  onClick={handleDownloadTemplate}
-                  className="px-2 py-1 bg-transparent border-0 rounded-md cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
-                  title="Download Excel Template"
+                  onClick={() => setShowImportPickerModal(false)}
+                  aria-label="Close import dialog"
+                  className="border-0 cursor-pointer p-1.5 rounded-lg bg-surface hover:bg-canvas text-muted hover:text-ink transition-colors shrink-0"
                 >
-                  <Download size={12} /> .xlsx
-                </button>
-                <button 
-                  type="button"
-                  onClick={handleDownloadCsvTemplate}
-                  className="px-2 py-1 bg-transparent border-0 rounded-md cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink hover:bg-surface whitespace-nowrap"
-                  title="Download CSV Template"
-                >
-                  <Download size={12} /> .csv
+                  <X size={16} />
                 </button>
               </div>
-              <label className="px-2.5 py-1 bg-canvas border border-solid border-line rounded-lg cursor-pointer inline-flex items-center gap-1.5 text-xs font-semibold text-ink hover:border-accent whitespace-nowrap">
-                <Upload size={13} className="text-accent" /> Bulk Upload
-                <input type="file" accept=".csv,.xlsx,.xls" onChange={handleFileUpload} className="hidden" />
-              </label>
+
+              <div className="p-5 flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-solid border-line bg-canvas">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-ink">Step 1: Download Template</div>
+                    <div className="text-[11px] text-muted mt-0.5">Includes dropdown validations &amp; column formatting.</div>
+                  </div>
+                  <TemplateDownloadButton
+                    onClick={handleDownloadTemplate}
+                    label="Download Template (.xlsx)"
+                  />
+                </div>
+
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setImportPickerDragOver(true);
+                  }}
+                  onDragLeave={() => setImportPickerDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setImportPickerDragOver(false);
+                    const dropped = e.dataTransfer?.files?.[0];
+                    if (dropped) handleFileUpload(dropped);
+                  }}
+                  onClick={() => bulkFileInputRef.current?.click()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      bulkFileInputRef.current?.click();
+                    }
+                  }}
+                  className={`flex flex-col items-center justify-center gap-2 p-7 rounded-xl border-2 border-dashed cursor-pointer text-center transition-colors ${
+                    importPickerDragOver
+                      ? 'border-accent bg-accent/10'
+                      : 'border-line bg-canvas/60 hover:border-accent/60 hover:bg-raised'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-full bg-accent/12 text-accent flex items-center justify-center">
+                    <Upload size={18} />
+                  </div>
+                  <div className="text-sm font-semibold text-ink">
+                    Drop Excel (.xlsx / .xls) or CSV file here
+                  </div>
+                  <div className="text-xs text-muted">
+                    or click to browse from your computer
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -3843,7 +3939,7 @@ export default function ClientRegistration({
       </div>
 
       {/* Bulk Importer Modal */}
-      {showImporter && (
+      {canImport && showImporter && (
         <div className="crm-saas-modal-backdrop z-[1000]">
           <div className="crm-saas-modal w-[96vw] max-w-[1400px] h-[92vh] flex flex-col overflow-hidden">
             {/* Modal Header */}

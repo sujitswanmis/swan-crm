@@ -3,10 +3,12 @@
 import { MobileTableView, useComplianceView } from './ComplianceRecordTiles';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, History, Users, X } from 'lucide-react';
+import { History, Users, X } from 'lucide-react';
 import { formatEmployeeDisplay, formatISTDate, formatISTDateTime } from '@/lib/complianceAssets';
 import { getSingleAssetCustodyHistory } from '@/app/actions/complianceAssets';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
@@ -45,6 +47,7 @@ export default function AssetCustodyHistoryModal({
   canExport = false,
   onClose,
 }) {
+  const { canExport: canExportPower } = useDataPowers({ canExportOverride: canExport });
   const historyView = useComplianceView('history');
   const assetId = asset?.id || '';
   const [remoteLogs, setRemoteLogs] = useState(null);
@@ -107,6 +110,46 @@ export default function AssetCustodyHistoryModal({
   const histTotalMinWidth = Object.values(histResize.colWidths).reduce((sum, w) => sum + (Number(w) || 100), 0);
   const pageStartIdx = (histPag.currentPage - 1) * (histPag.pageSize === 100000 ? 0 : histPag.pageSize);
 
+  const handleExportHistoryExcel = async () => {
+    if (!canExportPower || logs.length === 0) return;
+    const { exportAssetCustodyExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportAssetCustodyExcel({ assets: [asset], custodyLogs: logs });
+  };
+
+  const handleExportHistoryCsv = () => {
+    if (!canExportPower || logs.length === 0) return;
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    downloadCsvRows({
+      filename: `Asset-Custody-History-${asset.asset_tag || 'Asset'}-${todayIso}.csv`,
+      headers: [
+        'Timestamp (IST)',
+        'Action',
+        'Asset Tag',
+        'Asset Name',
+        'Emp ID',
+        'Employee Name',
+        'Department',
+        'Condition',
+        'Accessories',
+        'Processed By',
+        'Remarks',
+      ],
+      rows: logs.map((l) => [
+        formatISTDateTime(l.created_at),
+        l.action_type || '',
+        asset.asset_tag || '',
+        asset.asset_name || '',
+        l.emp_code || '',
+        l.emp_name || '',
+        l.department || '',
+        l.condition_grade || '',
+        Array.isArray(l.accessories_json) ? l.accessories_json.join(', ') : '',
+        l.actor_name || '',
+        l.remarks || '',
+      ]),
+    });
+  };
+
   if (!asset) return null;
 
   return (
@@ -127,17 +170,15 @@ export default function AssetCustodyHistoryModal({
             </div>
           </div>
           <div className="flex gap-2 items-center">
-            {canExport && logs.length > 0 && (
-              <button
-                type="button"
-                onClick={async () => {
-                  const { exportAssetCustodyExcel } = await import('./ComplianceAssetsExcelExport');
-                  await exportAssetCustodyExcel({ assets: [asset], custodyLogs: logs });
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <Download size={13} /> Export Excel
-              </button>
+            {canExportPower && logs.length > 0 && (
+              <ExportSplitButton
+                onExportExcel={handleExportHistoryExcel}
+                onExportCsv={handleExportHistoryCsv}
+                filteredCount={logs.length}
+                label="Export"
+                size="xs"
+                allowExport={canExportPower}
+              />
             )}
             {historyView.toggle}
             <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-transparent hover:bg-[var(--spc-view-raised,#f1f5f9)] border-0 cursor-pointer text-[var(--spc-view-muted,#64748b)]">

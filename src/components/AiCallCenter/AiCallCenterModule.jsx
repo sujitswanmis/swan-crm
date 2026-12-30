@@ -42,7 +42,12 @@ import {
   FileSpreadsheet,
   WrapText,
   Pin,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  ThumbsUp,
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import Papa from 'papaparse';
 import { INDIAN_DISTRICTS_MAP } from '@/constants/indianLocations';
 import { formatLeadStage, mapCsvOrSubmittedContact } from '@/lib/aiCampaignContacts';
@@ -303,12 +308,12 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
           </div>
         </div>
 
-        <div className="mt-3 md:mt-4 grid grid-cols-2 gap-2 md:gap-3.5 md:grid-cols-3 xl:grid-cols-5 lux-stagger">
-          <MetricBox label="Completed Calls" value={campaignCount('completed_calls')} />
-          <MetricBox label="Interested" value={campaignCount('interested_count')} />
-          <MetricBox label="Callbacks" value={campaignCount('callback_count')} />
-          <MetricBox label="AI Agents" value={current?.agents?.length} />
-          <MetricBox label="Voice-Approved Docs" value={current?.diagnostics?.knowledge?.voiceApprovedDocsCount} />
+        <div className="mt-3 md:mt-4 grid grid-cols-2 gap-2 md:gap-2.5 md:grid-cols-3 xl:grid-cols-5 lux-stagger">
+          <MetricBox label="Completed Calls" value={campaignCount('completed_calls')} tone="emerald" icon={CheckCircle2} />
+          <MetricBox label="Interested" value={campaignCount('interested_count')} tone="violet" icon={ThumbsUp} />
+          <MetricBox label="Callbacks" value={campaignCount('callback_count')} tone="amber" icon={Clock} />
+          <MetricBox label="AI Agents" value={current?.agents?.length} tone="indigo" icon={Bot} />
+          <MetricBox label="Voice-Approved Docs" value={current?.diagnostics?.knowledge?.voiceApprovedDocsCount} tone="teal" icon={BookOpen} />
         </div>
         {!current && <p role="status" className="mb-0 mt-3 text-xs text-view-muted">Loading workspace metrics…</p>}
         {current && (!campaigns || !current.agents || !current.diagnostics) && (
@@ -336,11 +341,13 @@ function DashboardTab({ tenantId, allowedTabs, onSwitchSubTab }) {
   );
 }
 
-const MetricBox = ({ label, value }) => (
-  <div className="min-w-0 rounded-xl border border-solid border-view-border bg-view-canvas p-2.5 md:p-4 transition hover:border-line-strong">
-    <div className="text-xs font-medium text-view-muted">{label}</div>
-    <div className="mt-0.5 md:mt-1 text-lg md:text-2xl font-bold text-view-text tabular-nums">{value?.toLocaleString('en-IN') ?? '—'}</div>
-  </div>
+const MetricBox = ({ label, value, icon, tone = 'indigo' }) => (
+  <ExecutiveKpiCard
+    label={label}
+    value={value?.toLocaleString('en-IN') ?? '—'}
+    icon={icon}
+    tone={tone}
+  />
 );
 
 function useTableWidths(key, defaults) {
@@ -2271,11 +2278,11 @@ function CampaignDetail({ id, tenantId, onBack }) {
             </button>
           )}
         </div>
-        <div className="mt-3 md:mt-4 grid grid-cols-2 gap-2 md:gap-3.5 md:grid-cols-4 lux-stagger">
-          <MetricBox label="Pending" value={pendingCount} />
-          <MetricBox label="Dialing" value={dialingCount} />
-          <MetricBox label="Completed" value={completedCount} />
-          <MetricBox label="Failed" value={failedCount} />
+        <div className="mt-3 md:mt-4 grid grid-cols-2 gap-2 md:gap-2.5 md:grid-cols-4 lux-stagger">
+          <MetricBox label="Pending" value={pendingCount} tone="amber" icon={Clock} />
+          <MetricBox label="Dialing" value={dialingCount} tone="blue" icon={PhoneCall} />
+          <MetricBox label="Completed" value={completedCount} tone="emerald" icon={CheckCircle2} />
+          <MetricBox label="Failed" value={failedCount} tone="rose" icon={AlertCircle} />
         </div>
         {campaignFeedback && (
           <p role={campaignFeedback.error ? 'alert' : 'status'} className={`mb-0 mt-3 text-sm font-medium ${campaignFeedback.error ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>

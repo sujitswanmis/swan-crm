@@ -21,6 +21,8 @@ import {
   importTenantProducts
 } from '@/app/actions/tenantProducts';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import { ExportSplitButton, ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 import { expandCompanyAliases, formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
@@ -190,6 +192,7 @@ const INITIAL_COL_WIDTHS = {
 };
 
 export default function ProductListConfig({ userCompany = '' }) {
+  const { canExport, canImport } = useDataPowers();
   const effectiveCompany = userCompany || 'Swan Hosting';
   const storageKey = `crm_products_col_widths_${effectiveCompany.replace(/\s+/g, '_').toLowerCase()}`;
 
@@ -315,10 +318,8 @@ export default function ProductListConfig({ userCompany = '' }) {
   const [importResult, setImportResult] = useState(null);
   const [previewSearch, setPreviewSearch] = useState('');
   const [previewFilter, setPreviewFilter] = useState('ALL'); // 'ALL' | 'VALID' | 'ISSUES'
-  const [showExportDropdown, setShowExportDropdown] = useState(false);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const fileInputRef = useRef(null);
-  const exportDropdownRef = useRef(null);
 
   // Delete confirm
   const [deletingProductId, setDeletingProductId] = useState(null);
@@ -383,17 +384,6 @@ export default function ProductListConfig({ userCompany = '' }) {
   useEffect(() => {
     loadInitialData();
   }, [loadInitialData]);
-
-  // Close dropdowns on outside click
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (exportDropdownRef.current && !exportDropdownRef.current.contains(e.target)) {
-        setShowExportDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -605,6 +595,7 @@ export default function ProductListConfig({ userCompany = '' }) {
 
   // --- Export to CSV ---
   const handleExportCSV = () => {
+    if (!canExport) return;
     if (filteredProducts.length === 0) {
       showToast('No products to export', 'error');
       return;
@@ -648,6 +639,7 @@ export default function ProductListConfig({ userCompany = '' }) {
 
   // --- Download Sample CSV Template ---
   const handleDownloadSampleCsv = () => {
+    if (!canImport) return;
     const headers = [
       'Name',
       'SKU',
@@ -695,6 +687,7 @@ export default function ProductListConfig({ userCompany = '' }) {
 
   // --- Download Sample Excel Template (.xlsx) ---
   const handleDownloadSampleExcel = async () => {
+    if (!canImport) return;
     try {
       const ExcelJS = (await import('exceljs')).default;
       const workbook = new ExcelJS.Workbook();
@@ -899,6 +892,7 @@ export default function ProductListConfig({ userCompany = '' }) {
 
   // --- Export Products to Excel (.xlsx) ---
   const handleExportExcel = async () => {
+    if (!canExport) return;
     if (filteredProducts.length === 0) {
       showToast('No products to export', 'error');
       return;
@@ -1223,6 +1217,7 @@ export default function ProductListConfig({ userCompany = '' }) {
   };
 
   const handleOpenImportModal = () => {
+    if (!canImport) return;
     setShowImportModal(true);
     setImportMode('file');
     setImportFile(null);
@@ -1250,6 +1245,7 @@ export default function ProductListConfig({ userCompany = '' }) {
 
   // --- Confirm & Upload All Valid Products ---
   const handleConfirmImport = async () => {
+    if (!canImport) return;
     const validItems = parsedItems.filter(p => p._isValid);
     if (validItems.length === 0) {
       setImportResult({ success: false, error: 'No valid products to import. Please ensure products have a Name.' });
@@ -1448,56 +1444,19 @@ export default function ProductListConfig({ userCompany = '' }) {
               <span>Refresh</span>
             </button>
 
-            {/* Export Dropdown */}
-            <div className="relative" ref={exportDropdownRef}>
-              <button
-                type="button"
-                onClick={() => setShowExportDropdown(prev => !prev)}
-                className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-view-border bg-view-surface px-3.5 py-2 text-[0.825rem] font-semibold text-view-text transition-colors hover:bg-view-raised"
-              >
-                <Download size={15} />
-                <span>Export</span>
-                <ChevronDown size={14} />
-              </button>
+            <ExportSplitButton
+              onExportExcel={handleExportExcel}
+              onExportCsv={handleExportCSV}
+              filteredCount={filteredProducts.length}
+              totalCount={products.length}
+              exporting={isExportingExcel}
+              disabled={filteredProducts.length === 0}
+            />
 
-              {showExportDropdown && (
-                <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[195px] overflow-hidden rounded-xl border border-solid border-view-border bg-view-surface shadow-lg">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportDropdown(false);
-                      handleExportExcel();
-                    }}
-                    disabled={isExportingExcel}
-                    className="flex w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent px-3.5 py-2.5 text-left text-[0.8rem] font-semibold text-view-text transition-colors hover:bg-view-raised disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <FileSpreadsheet size={16} className="shrink-0 text-[var(--spc-view-success)]" />
-                    <span>Export to Excel (.xlsx)</span>
-                  </button>
-                  <div className="h-px bg-view-border" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportDropdown(false);
-                      handleExportCSV();
-                    }}
-                    className="flex w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent px-3.5 py-2.5 text-left text-[0.8rem] font-semibold text-view-text transition-colors hover:bg-view-raised"
-                  >
-                    <Download size={16} className="shrink-0 text-[var(--spc-view-info)]" />
-                    <span>Export to CSV (.csv)</span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Import Button */}
-            <button
+            <ImportActionButton
               onClick={handleOpenImportModal}
-              className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid border-view-border bg-view-surface px-3.5 py-2 text-[0.825rem] font-semibold text-view-text transition-colors hover:bg-view-raised"
-            >
-              <Upload size={15} />
-              <span>Import (CSV / Excel)</span>
-            </button>
+              label="Import"
+            />
 
             {selectedProductIds.length > 0 && (
               <button
@@ -1521,29 +1480,31 @@ export default function ProductListConfig({ userCompany = '' }) {
         </div>
 
         {/* Quick Summary Pill Bar */}
-        <div className="mt-3 md:mt-5 grid grid-cols-2 gap-2 md:gap-3.5 border-0 border-t border-solid border-view-border pt-3 md:pt-4 lg:grid-cols-4">
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-view-border bg-view-raised px-2.5 py-2 md:px-3.5 md:py-2.5">
-            <div className="text-xs font-semibold text-view-muted">Total Products</div>
-            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-view-text">{products.length}</div>
-          </div>
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-2.5 py-2 md:px-3.5 md:py-2.5">
-            <div className="text-xs font-semibold text-[var(--spc-view-success)]">Active Catalog</div>
-            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-[var(--spc-view-success)]">
-              {products.filter(p => p.is_active !== false).length}
-            </div>
-          </div>
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-info-border)] bg-[var(--spc-view-info-bg)] px-2.5 py-2 md:px-3.5 md:py-2.5">
-            <div className="text-xs font-semibold text-[var(--spc-view-info)]">Registered Branches</div>
-            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-[var(--spc-view-info)]">
-              {branches.length > 0 ? branches.length : 1}
-            </div>
-          </div>
-          <div className="crm-saas-card-interactive rounded-xl border border-solid border-[var(--spc-view-violet-border)] bg-[var(--spc-view-violet-bg)] px-2.5 py-2 md:px-3.5 md:py-2.5">
-            <div className="text-xs font-semibold text-[var(--spc-view-violet)]">Product Categories</div>
-            <div className="mt-0.5 text-lg md:text-xl font-bold tabular-nums text-[var(--spc-view-violet)]">
-              {new Set(products.map(p => p.category || 'General')).size}
-            </div>
-          </div>
+        <div className="mt-3 md:mt-5 grid grid-cols-2 lg:grid-cols-4 gap-2.5 border-0 border-t border-solid border-view-border pt-3 md:pt-4">
+          <ExecutiveKpiCard
+            label="Total Products"
+            value={products.length}
+            icon={Package}
+            tone="indigo"
+          />
+          <ExecutiveKpiCard
+            label="Active Catalog"
+            value={products.filter(p => p.is_active !== false).length}
+            icon={CheckCircle2}
+            tone="emerald"
+          />
+          <ExecutiveKpiCard
+            label="Registered Branches"
+            value={branches.length > 0 ? branches.length : 1}
+            icon={Building2}
+            tone="blue"
+          />
+          <ExecutiveKpiCard
+            label="Product Categories"
+            value={new Set(products.map(p => p.category || 'General')).size}
+            icon={Layers}
+            tone="violet"
+          />
         </div>
       </div>
 
@@ -2452,7 +2413,7 @@ export default function ProductListConfig({ userCompany = '' }) {
       )}
 
       {/* --- CSV IMPORT MODAL --- */}
-      {showImportModal && (
+      {showImportModal && canImport && (
         <div className="crm-saas-modal-backdrop z-[10000] p-4 sm:p-6">
           <div
             data-panel-dialog=""
@@ -2505,32 +2466,18 @@ export default function ProductListConfig({ userCompany = '' }) {
                           Need the Sample Product Template?
                         </div>
                         <div className="text-[0.735rem] text-[var(--spc-view-info)]">
-                          Download pre-formatted sample Excel or CSV with required columns
+                          Download pre-formatted Excel (.xlsx) template with required columns &amp; dropdowns
                         </div>
                       </div>
                     </div>
 
-                    {/* Direct 1-Click Sample Template Buttons */}
+                    {/* Direct 1-Click Sample Template Button (.xlsx) */}
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
+                      <TemplateDownloadButton
                         onClick={handleDownloadSampleExcel}
-                        className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-solid border-[var(--spc-view-success-border)] bg-[var(--spc-view-success-bg)] px-3.5 py-2 text-[0.8rem] font-bold text-[var(--spc-view-success)] shadow-xs transition-opacity hover:opacity-85"
-                        title="Download sample Excel template with built-in Dropdown menus"
-                      >
-                        <FileSpreadsheet size={16} className="shrink-0 text-[var(--spc-view-success)]" />
-                        <span>Download Sample Excel (.xlsx) [With Dropdowns]</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleDownloadSampleCsv}
-                        className="crm-saas-btn-secondary inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-solid border-view-border bg-view-surface px-3.5 py-2 text-[0.785rem] font-semibold text-view-muted shadow-xs transition-colors hover:bg-view-raised hover:text-view-text"
-                        title="Download sample CSV template"
-                      >
-                        <FileText size={15} className="shrink-0 text-view-muted" />
-                        <span>Download CSV (.csv)</span>
-                      </button>
+                        label="Download Template (.xlsx)"
+                        title="Download sample Excel (.xlsx) template with built-in Dropdown menus"
+                      />
                     </div>
                   </div>
 

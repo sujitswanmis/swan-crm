@@ -14,6 +14,7 @@ import {
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import { CRMTabs, useCRMPageSize, useCRMPageSizeOptions } from '@/components/common/CRMDesignSystem';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import EmailCampaignStudio from '@/components/EmailConfig/EmailCampaignStudio';
 import EmailDailyDigestPanel from '@/components/EmailConfig/EmailDailyDigestPanel';
 import { 
@@ -3084,7 +3085,7 @@ export default function EmailConfigModule({
         <div className="card" style={{ padding: '0.75rem', borderRadius: '12px' }}>
           
           {/* Top Realtime Tracking Analytics Cards */}
-          <div className="lux-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div className="lux-stagger grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-5">
             {(() => {
               const totalDispatched = logs.length;
               const openedLogs = logs.filter(l => l.opened_at || (l.open_count && l.open_count > 0));
@@ -3094,44 +3095,29 @@ export default function EmailConfigModule({
 
               return (
                 <>
-                  <div style={{ padding: '1rem', borderRadius: '10px', background: 'var(--bg-primary)', border: '1px solid var(--border-light)' }}>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <Send size={14} style={{ color: 'var(--accent-color)' }} />
-                      <span>Total Dispatched</span>
-                    </div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: '0.35rem', color: 'var(--text-primary)' }}>
-                      {totalDispatched}
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                      Outbound emails logged
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '1rem', borderRadius: '10px', background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
-                    <div style={{ fontSize: '0.78rem', color: '#166534', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <Eye size={14} style={{ color: '#16a34a' }} />
-                      <span>Opens Recorded</span>
-                    </div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: '0.35rem', color: '#15803d' }}>
-                      {openedLogs.length} <span style={{ fontSize: '0.85rem', fontWeight: 600, opacity: 0.85 }}>({openRate}%)</span>
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: '#166534', marginTop: '0.15rem' }}>
-                      1x1 tracking pixel triggered
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '1rem', borderRadius: '10px', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
-                    <div style={{ fontSize: '0.78rem', color: '#1e40af', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <MousePointer size={14} style={{ color: '#2563eb' }} />
-                      <span>Clicks Recorded</span>
-                    </div>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', marginTop: '0.35rem', color: '#1d4ed8' }}>
-                      {clickedLogs.length} <span style={{ fontSize: '0.85rem', fontWeight: 600, opacity: 0.85 }}>({clickRate}%)</span>
-                    </div>
-                    <div style={{ fontSize: '0.72rem', color: '#1e40af', marginTop: '0.15rem' }}>
-                      CTA button redirects recorded
-                    </div>
-                  </div>
+                  <ExecutiveKpiCard
+                    label="Total Dispatched"
+                    value={totalDispatched}
+                    sub="Outbound emails logged"
+                    icon={Send}
+                    tone="indigo"
+                  />
+                  <ExecutiveKpiCard
+                    label="Opens Recorded"
+                    value={openedLogs.length}
+                    valueSuffix={`(${openRate}%)`}
+                    sub="1x1 tracking pixel triggered"
+                    icon={Eye}
+                    tone="emerald"
+                  />
+                  <ExecutiveKpiCard
+                    label="Clicks Recorded"
+                    value={clickedLogs.length}
+                    valueSuffix={`(${clickRate}%)`}
+                    sub="CTA button redirects recorded"
+                    icon={MousePointer}
+                    tone="blue"
+                  />
                 </>
               );
             })()}

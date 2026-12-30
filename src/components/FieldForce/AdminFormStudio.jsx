@@ -12,6 +12,8 @@ import { getTenantCustomForms, saveCustomForm, getFormSubmissions } from '@/app/
 import { getTeamMembers } from '@/app/actions/team';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows, downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 // Complete 36 Predefined Custom Field Types (Identical to TrackWick Specification)
 export const PREDEFINED_FIELD_TYPES = [
@@ -141,6 +143,7 @@ function StudioTable({ name, rows, children }) {
 }
 
 export default function AdminFormStudio({ company = 'TNT00001', branchCode = null }) {
+  const { canExport: canExportPower } = useDataPowers();
   // Navigation Views
   const [viewMode, setViewMode] = useState('list'); // 'list', 'designer', 'data_table'
   const [activeForm, setActiveForm] = useState(null);
@@ -1464,9 +1467,9 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
+            <ExportSplitButton
+              onExportExcel={async () => {
+                if (!canExportPower) return;
                 if (!submissions || submissions.length === 0) {
                   alert('No data to export.');
                   return;
@@ -1474,24 +1477,42 @@ export default function AdminFormStudio({ company = 'TNT00001', branchCode = nul
                 const headers = ['Date', 'Party', 'Mode', 'Distance (m)', 'Geofence Flag'];
                 const rows = submissions.map(s => [
                   new Date(s.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
-                  `"${s.party_name || ''}"`,
-                  s.connectivity_mode,
+                  s.party_name || '',
+                  s.connectivity_mode || '',
                   s.distance_from_party_meters || 0,
                   s.is_geofence_flagged ? 'FLAGGED' : 'VERIFIED'
                 ]);
-                const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-                const uri = 'data:text/csv;charset=utf-8,' + encodeURI(csv);
-                const a = document.createElement('a');
-                a.href = uri;
-                a.download = `${activeForm?.title}_Data_${new Date().toISOString().slice(0, 10)}.csv`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
+                await downloadExcelRows({
+                  filename: `${activeForm?.title || 'Form'}_Data_${new Date().toISOString().slice(0, 10)}.xlsx`,
+                  sheetName: 'Submissions',
+                  headers,
+                  rows
+                });
               }}
-              className="crm-saas-btn-primary bg-accent hover:bg-accent-hover text-white border-0 px-3.5 py-2 rounded-md text-xs font-semibold cursor-pointer flex items-center gap-1.5"
-            >
-              <Download size={14} /> Export to CSV
-            </button>
+              onExportCsv={() => {
+                if (!canExportPower) return;
+                if (!submissions || submissions.length === 0) {
+                  alert('No data to export.');
+                  return;
+                }
+                const headers = ['Date', 'Party', 'Mode', 'Distance (m)', 'Geofence Flag'];
+                const rows = submissions.map(s => [
+                  new Date(s.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+                  s.party_name || '',
+                  s.connectivity_mode || '',
+                  s.distance_from_party_meters || 0,
+                  s.is_geofence_flagged ? 'FLAGGED' : 'VERIFIED'
+                ]);
+                downloadCsvRows({
+                  filename: `${activeForm?.title || 'Form'}_Data_${new Date().toISOString().slice(0, 10)}.csv`,
+                  headers,
+                  rows
+                });
+              }}
+              filteredCount={submissions.length}
+              label="Export"
+              size="xs"
+            />
           </div>
 
           {loadingSubs ? (

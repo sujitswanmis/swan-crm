@@ -10,6 +10,8 @@ import {
 import CallCenterPagination, { stickyHeader } from './CallCenterPagination';
 import { viewScope, readViewCache, writeViewCache, clearViewCache, fetchPageData } from './callCenterViewCache';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 const callColumns = [
   { key: 'time', label: 'Called', width: 112, min: 98 },
@@ -162,6 +164,7 @@ const getISTDateRange = (preset, customStart, customEnd) => {
 };
 
 export default function CallCenterModule({ userId, userCompany = '', tenantId = null }) {
+  const { canExport } = useDataPowers();
   const scope = viewScope(userId, tenantId, userCompany);
   const [agentData, setAgentData] = useState(() => readViewCache(scope, 'desk-profile')?.data || null);
   const [deskError, setDeskError] = useState('');
@@ -277,6 +280,7 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
   }, [agentData?.id, page, pageSize, datePreset, customStartDate, customEndDate, search, fetchCalls]);
 
   const exportToExcel = async () => {
+    if (!canExport) return;
     if (recentCalls.length === 0) {
       alert('No call records available to export.');
       return;
@@ -338,6 +342,42 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
     } finally {
       setExportingExcel(false);
     }
+  };
+
+  const exportToCsv = () => {
+    if (!canExport) return;
+    if (recentCalls.length === 0) {
+      alert('No call records available to export.');
+      return;
+    }
+    const headers = [
+      { header: 'Calling Timestamp', key: 'time' },
+      { header: 'Call UUID', key: 'call_uuid' },
+      { header: 'Customer Number', key: 'customer' },
+      { header: 'Person Name', key: 'person_name' },
+      { header: 'Direction', key: 'direction' },
+      { header: 'Status', key: 'status' },
+      { header: 'Answer Time (IST)', key: 'answer_time' },
+      { header: 'End Time (IST)', key: 'end_time' },
+      { header: 'Ringing (s)', key: 'ringing' },
+      { header: 'Talk Duration (s)', key: 'talk' },
+      { header: 'Recording URL', key: 'recording' },
+    ];
+    const rows = recentCalls.map((c) => ({
+      time: fmtDate(c.created_at || c.start_time),
+      call_uuid: callUuid(c),
+      customer: c.customer_number || '—',
+      person_name: c.person_name || '—',
+      direction: (c.direction || 'outbound').toUpperCase(),
+      status: (c.status || '—').toUpperCase(),
+      answer_time: fmtDate(c.agent_answer_time || c.customer_answer_time),
+      end_time: fmtDate(c.end_time),
+      ringing: c.ringing_duration_sec != null ? c.ringing_duration_sec : '—',
+      talk: c.talk_duration_sec != null ? c.talk_duration_sec : '—',
+      recording: c.recording_url || '—',
+    }));
+    const nowStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    downloadCsvRows({ filename: `My_Call_Logs_${nowStr}.csv`, headers, rows });
   };
 
   const handleSelfActivate = async () => {
@@ -475,21 +515,34 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
           </select>
         }
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              if (agentData?.id) {
-                fetchCalls(agentData.id, page, pageSize, datePreset, customStartDate, customEndDate, search);
-              }
-            }}
-            aria-label="Refresh call logs"
-            title="Refresh call logs"
-            disabled={callsLoading}
-            className={`${UFB_BTN_CLASS} disabled:opacity-60`}
-          >
-            <RefreshCw size={14} aria-hidden="true" className={callsLoading ? 'spin' : ''} />
-            <span>Refresh</span>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                if (agentData?.id) {
+                  fetchCalls(agentData.id, page, pageSize, datePreset, customStartDate, customEndDate, search);
+                }
+              }}
+              aria-label="Refresh call logs"
+              title="Refresh call logs"
+              disabled={callsLoading}
+              className={`${UFB_BTN_CLASS} disabled:opacity-60`}
+            >
+              <RefreshCw size={14} aria-hidden="true" className={callsLoading ? 'spin' : ''} />
+              <span>Refresh</span>
+            </button>
+            <ExportSplitButton
+              size="sm"
+              label="Export"
+              onExportExcel={exportToExcel}
+              onExportCsv={exportToCsv}
+              filteredCount={recentCalls.length}
+              totalCount={totalCalls}
+              exporting={exportingExcel}
+              disabled={exportingExcel || recentCalls.length === 0}
+              title="Export displayed call records to Excel or CSV"
+            />
+          </>
         }
         mobileMoreItems={[
           {
@@ -503,23 +556,15 @@ export default function CallCenterModule({ userId, userCompany = '', tenantId = 
               }
             }
           },
-          {
+          ...(canExport ? [{
             key: 'export_excel',
             label: exportingExcel ? 'Exporting…' : 'Export Excel',
             icon: FileSpreadsheet,
             disabled: exportingExcel || recentCalls.length === 0,
             onClick: exportToExcel
-          }
+          }] : [])
         ]}
         viewToggle={<TableViewToggle view={callLogView} onChange={setCallLogView} />}
-        primaryAction={{
-          label: exportingExcel ? 'Exporting…' : 'Export Excel',
-          mobileLabel: exportingExcel ? '…' : 'Excel',
-          icon: FileSpreadsheet,
-          disabled: exportingExcel || recentCalls.length === 0,
-          onClick: exportToExcel,
-          title: 'Export displayed call records to Excel'
-        }}
       />
 
       {datePreset === 'custom' && (

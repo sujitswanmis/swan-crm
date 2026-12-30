@@ -18,6 +18,7 @@ import { getTenantProducts } from '@/app/actions/tenantProducts';
 import SearchablePartySelect from '@/components/common/SearchablePartySelect';
 import { getLocationMasterHierarchyCentral } from '@/app/actions/centralLocationMaster';
 import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 const IST_TIME_FMT = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',
@@ -317,11 +318,16 @@ function VisitSummaryCard({ title, metrics }) {
         <span className="text-[11px] text-muted">Today · IST</span>
       </div>
       <div className={styles.kpiGrid3}>
-        {metrics.map(([label, value, color]) => (
-          <div key={label} className={`${styles.kpiTile} cursor-default!`}>
-            <div className={`${styles.kpiLabel} whitespace-normal!`}>{label}</div>
-            <div className={`${styles.kpiValue} ${color} tabular-nums break-words`}>{value}</div>
-          </div>
+        {metrics.map(([label, value, tone = 'indigo', icon = null]) => (
+          <ExecutiveKpiCard
+            key={label}
+            label={label}
+            value={value}
+            tone={tone}
+            icon={icon}
+            compact
+            className="min-w-0 [&>div:nth-child(2)]:text-[15px] [&>div:nth-child(2)]:break-words"
+          />
         ))}
       </div>
     </section>
@@ -571,30 +577,42 @@ export const ConsoleHomeCockpitView = memo(function ConsoleHomeCockpitView({
           </button>
         </div>
         <div className={styles.kpiGrid3}>
-          <button type="button" className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
-            <span className={styles.kpiLabel}>Pending (Today)</span>
-            <span className={`${styles.kpiValue} ${styles.kpiValueBlue} tabular-nums`}>{pendingTodayCount}</span>
-          </button>
-          <button type="button" className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
-            <span className={styles.kpiLabel}>In Progress (All)</span>
-            <span className={`${styles.kpiValue} ${styles.kpiValueBlue} tabular-nums`}>{inProgressCount}</span>
-          </button>
-          <button type="button" className={styles.kpiTile} onClick={() => onNavigateToView('ASSIGNED_TASKS')}>
-            <span className={styles.kpiLabel}>Overdue (All)</span>
-            <span className={`${styles.kpiValue} ${styles.kpiValueRed} tabular-nums`}>{overdueCount}</span>
-          </button>
+          <ExecutiveKpiCard
+            label="Pending (Today)"
+            value={pendingTodayCount}
+            icon={Clock}
+            tone="amber"
+            compact
+            onClick={() => onNavigateToView('ASSIGNED_TASKS')}
+          />
+          <ExecutiveKpiCard
+            label="In Progress (All)"
+            value={inProgressCount}
+            icon={Layers}
+            tone="blue"
+            compact
+            onClick={() => onNavigateToView('ASSIGNED_TASKS')}
+          />
+          <ExecutiveKpiCard
+            label="Overdue (All)"
+            value={overdueCount}
+            icon={AlertTriangle}
+            tone="rose"
+            compact
+            onClick={() => onNavigateToView('ASSIGNED_TASKS')}
+          />
         </div>
       </section>
 
       <VisitSummaryCard title="Orders" metrics={[
-        ['Placed', summary.placed, styles.kpiValueBlue],
-        ['Order Value', visitCurrency.format(summary.value), styles.kpiValueBlue],
-        ['Collected', visitCurrency.format(summary.collected), styles.kpiValueGreen],
+        ['Placed', summary.placed, 'blue', Layers],
+        ['Order Value', visitCurrency.format(summary.value), 'indigo', FileText],
+        ['Collected', visitCurrency.format(summary.collected), 'emerald', CheckCircle2],
       ]} />
       <VisitSummaryCard title="Complaints" metrics={[
-        ['Service Visits', summary.complaints, styles.kpiValueBlue],
-        ['Work Done', summary.done, styles.kpiValueGreen],
-        ['Incomplete', summary.incomplete, styles.kpiValueRed],
+        ['Service Visits', summary.complaints, 'violet', Compass],
+        ['Work Done', summary.done, 'emerald', CheckCircle2],
+        ['Incomplete', summary.incomplete, 'rose', AlertTriangle],
       ]} />
     </div>
   );

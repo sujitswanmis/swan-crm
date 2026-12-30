@@ -8,6 +8,8 @@ import { forceLogoutSession, forceLogoutAllOtherSessions } from '@/app/actions/a
 import { getSessionSecuritySettings, saveSessionSecuritySettings, getEmployeeDailyActivitySummary } from '@/app/actions/sessionSettings';
 import { createClient } from '@/utils/supabase/client';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import UniversalFilterBar from '@/components/common/UniversalFilterBar';
 
 function parseDeviceInfo(deviceStr = '') {
@@ -114,6 +116,7 @@ function getInitialSessionTab() {
 }
 
 export default function ActiveSessionsConfig({ userCompany = '' }) {
+  const { canExport } = useDataPowers();
   const [dailyView, setDailyView] = useTableViewPreference('Settings/ActiveSessionsConfig-1');
   const [breakdownView, setBreakdownView] = useTableViewPreference('Settings/ActiveSessionsConfig-2');
   const [logView, setLogView] = useTableViewPreference('Settings/ActiveSessionsConfig-3');
@@ -536,8 +539,9 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
     });
   }, [dailyEmployees, reportFilterStatus, reportSearchQuery]);
 
-  // 📥 Export 9.0h Daily Report CSV Handler
+  // Export 9.0h Daily Report CSV Handler
   const handleExportCSV = () => {
+    if (!canExport) return;
     if (!filteredDailyEmployees || filteredDailyEmployees.length === 0) {
       alert('No employee shift activity records found to export for this date range.');
       return;
@@ -592,8 +596,73 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
     document.body.removeChild(link);
   };
 
-  // 📥 Export Breakdown CSV Handler
+  // Export 9.0h Daily Report Excel (.xlsx) Handler
+  const handleExportExcel = async () => {
+    if (!canExport) return;
+    if (!filteredDailyEmployees || filteredDailyEmployees.length === 0) {
+      alert('No employee shift activity records found to export for this date range.');
+      return;
+    }
+    const dateRangeLabel = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
+    const dateFileLabel = startDate === endDate ? startDate : `${startDate}_to_${endDate}`;
+    const ExcelJS = (await import('exceljs')).default;
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Shift Work Report', { views: [{ state: 'frozen', ySplit: 1 }] });
+    sheet.columns = [
+      { header: 'Report Period', key: 'period', width: 22 },
+      { header: 'Employee ID', key: 'empId', width: 14 },
+      { header: 'Employee Name', key: 'empName', width: 24 },
+      { header: 'Department', key: 'department', width: 20 },
+      { header: 'Designation', key: 'designation', width: 20 },
+      { header: 'Official Email', key: 'email', width: 28 },
+      { header: 'Check-In Time (First Log)', key: 'firstSeen', width: 20 },
+      { header: 'Last Active Time', key: 'lastSeen', width: 20 },
+      { header: 'Total Shift Span (In to Last)', key: 'shiftSpan', width: 22 },
+      { header: 'Active Screen Work Time', key: 'activeTime', width: 20 },
+      { header: 'Lunch / Break Time', key: 'idleTime', width: 18 },
+      { header: 'Total Breaks Count', key: 'breakCount', width: 18 },
+      { header: 'Target Met', key: 'targetMet', width: 22 },
+      { header: 'Completion %', key: 'completion', width: 14 },
+      { header: 'Shift Evaluation Status', key: 'status', width: 24 }
+    ];
+    const headerRow = sheet.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    headerRow.height = 24;
+    filteredDailyEmployees.forEach(emp => {
+      sheet.addRow({
+        period: dateRangeLabel,
+        empId: emp.empId || '',
+        empName: emp.empName || '',
+        department: emp.department || '',
+        designation: emp.designation || '',
+        email: emp.email || '',
+        firstSeen: emp.firstSeenFormatted || '',
+        lastSeen: emp.lastSeenFormatted || '',
+        shiftSpan: emp.shiftSpanFormatted || emp.totalDurationFormatted || '',
+        activeTime: emp.activeDurationFormatted || '',
+        idleTime: emp.idleDurationFormatted || '',
+        breakCount: `${emp.breakCount || 0} Breaks`,
+        targetMet: emp.isTargetMet ? 'YES (Target Completed)' : 'NO',
+        completion: `${emp.workProgressPercent || 0}%`,
+        status: emp.isTargetMet ? 'Full Shift (Target Met)' : (emp.liveStatus === 'working' ? 'In Progress' : (emp.hasActivityToday ? 'Shortfall' : 'Not Logged In / Absent'))
+      });
+    });
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `Swan_CRM_9Hour_Work_Report_${dateFileLabel}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Export Breakdown CSV Handler
   const handleExportBreakdownCSV = () => {
+    if (!canExport) return;
     if (!dailyEmployees || dailyEmployees.length === 0) {
       alert('No employee activity data available to export.');
       return;
@@ -672,6 +741,74 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // Export Breakdown Excel (.xlsx) Handler
+  const handleExportBreakdownExcel = async () => {
+    if (!canExport) return;
+    if (!dailyEmployees || dailyEmployees.length === 0) {
+      alert('No employee activity data available to export.');
+      return;
+    }
+    const dateRangeLabel = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
+    const dateFileLabel = startDate === endDate ? startDate : `${startDate}_to_${endDate}`;
+    const breakRulesList = (settings.breakRules && settings.breakRules.length > 0)
+      ? settings.breakRules.filter(b => b.enabled !== false)
+      : [
+          { id: 'tea', label: 'Tea / Coffee Break' },
+          { id: 'lunch', label: 'Lunch Break' },
+          { id: 'washroom', label: 'Washroom Break' },
+          { id: 'water', label: 'Drinking Water' },
+          { id: 'rest', label: 'Rest / Short Break' },
+          { id: 'meeting', label: 'Meeting' },
+          { id: 'smoking', label: 'Smoking' }
+        ];
+    const formatSec = (sec) => {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      if (m === 0) return `${s}s`;
+      if (s === 0) return `${m}m`;
+      return `${m}m ${s < 10 ? '0' : ''}${s}s`;
+    };
+    const ExcelJS = (await import('exceljs')).default;
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Break Breakdown', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const headers = [
+      'Employee ID', 'Employee Name', 'Email', 'Department', 'Designation', 'Period',
+      'Total Breaks Count', 'Total Break Duration', 'Policy Adherence',
+      ...breakRulesList.map(r => `${r.label} (Count)`),
+      ...breakRulesList.map(r => `${r.label} (Duration)`)
+    ];
+    sheet.addRow(headers);
+    const headerRow = sheet.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    headerRow.height = 24;
+    dailyEmployees.forEach(emp => {
+      const breaks = emp.breaks || [];
+      const totalBreakSec = breaks.reduce((acc, b) => acc + (b.durationSeconds || 0), 0);
+      const counts = breakRulesList.map(r => breaks.filter(b => isBreakMatchingRule(b, r)).length);
+      const durations = breakRulesList.map(r => {
+        const sec = breaks.filter(b => isBreakMatchingRule(b, r)).reduce((acc, b) => acc + (b.durationSeconds || 0), 0);
+        return formatSec(sec);
+      });
+      sheet.addRow([
+        emp.empId || '', emp.empName || '', emp.email || '', emp.department || 'Operations', emp.designation || 'Staff',
+        dateRangeLabel, breaks.length, formatSec(totalBreakSec), breaks.length === 0 ? 'No Breaks Taken' : 'Completed',
+        ...counts, ...durations
+      ]);
+    });
+    sheet.columns.forEach((col, i) => { col.width = i < 6 ? 20 : 16; });
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `Swan_CRM_Break_Breakdown_${dateFileLabel}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Filtered Breakdown Employees
@@ -934,46 +1071,44 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                 }}
               />
 
-              <button
-                type="button"
-                onClick={handleExportCSV}
-                className="flex items-center gap-2 px-3.5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white border-0 rounded-lg font-bold text-[0.85rem] cursor-pointer shadow-md transition-colors"
-              >
-                <Download size={15} />
-                <span>Export Excel / CSV</span>
-              </button>
+              <ExportSplitButton
+                onExportExcel={handleExportExcel}
+                onExportCsv={handleExportCSV}
+                filteredCount={filteredDailyEmployees.length}
+                totalCount={dailyEmployees.length}
+                disabled={filteredDailyEmployees.length === 0}
+              />
             </div>
           </div>
 
           {/* Daily KPIs Grid */}
-          <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className="text-[0.8rem] text-muted font-semibold">Total Company Roster</div>
-              <div className="text-[1.5rem] font-extrabold text-ink mt-1.5 tabular-nums">
-                {totalRosterCount} <span className="text-[0.82rem] font-medium text-muted">Employees</span>
-              </div>
-            </div>
-
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className="text-[0.8rem] text-[var(--spc-view-success)] font-semibold">Present / Active Today</div>
-              <div className="text-[1.5rem] font-extrabold text-[var(--spc-view-success)] mt-1.5 tabular-nums">
-                {presentCount} <span className="text-[0.82rem] font-semibold">({Math.round((presentCount / (totalRosterCount || 1)) * 100)}%)</span>
-              </div>
-            </div>
-
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className="text-[0.8rem] text-accent font-semibold">9-Hour Goal Completed</div>
-              <div className="text-[1.5rem] font-extrabold text-accent mt-1.5 tabular-nums">
-                {targetCompletedCount}
-              </div>
-            </div>
-
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className="text-[0.8rem] text-[var(--spc-view-danger)] font-semibold">Not Logged In / Absent</div>
-              <div className="text-[1.5rem] font-extrabold text-[var(--spc-view-danger)] mt-1.5 tabular-nums">
-                {absentCount}
-              </div>
-            </div>
+          <div data-form-grid="" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+            <ExecutiveKpiCard
+              label="Total Company Roster"
+              value={totalRosterCount}
+              valueSuffix="Employees"
+              icon={Users}
+              tone="indigo"
+            />
+            <ExecutiveKpiCard
+              label="Present / Active Today"
+              value={presentCount}
+              valueSuffix={`(${Math.round((presentCount / (totalRosterCount || 1)) * 100)}%)`}
+              icon={UserCheck}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="9-Hour Goal Completed"
+              value={targetCompletedCount}
+              icon={Award}
+              tone="violet"
+            />
+            <ExecutiveKpiCard
+              label="Not Logged In / Absent"
+              value={absentCount}
+              icon={UserX}
+              tone={absentCount > 0 ? 'rose' : 'emerald'}
+            />
           </div>
 
           {/* Search & Status Filter Toolbar */}
@@ -1265,49 +1400,44 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
                 }}
               />
 
-              <button
-                type="button"
-                onClick={handleExportBreakdownCSV}
-                className="flex items-center gap-2 px-3.5 py-2 bg-view-surface text-orange-700 border-0 rounded-lg font-bold text-[0.85rem] cursor-pointer shadow-md hover:opacity-95 transition-opacity"
-              >
-                <Download size={15} />
-                <span>Export Breakdown CSV</span>
-              </button>
+              <ExportSplitButton
+                onExportExcel={handleExportBreakdownExcel}
+                onExportCsv={handleExportBreakdownCSV}
+                filteredCount={filteredBreakdownEmployees.length}
+                totalCount={dailyEmployees.length}
+                disabled={dailyEmployees.length === 0}
+              />
             </div>
           </div>
 
           {/* KPI Cards */}
-          <div data-form-grid="" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className="text-[0.8rem] text-muted font-semibold">Total Company Breaks</div>
-              <div className="text-[1.5rem] font-extrabold text-orange-600 mt-1.5 tabular-nums">
-                {totalCompanyBreaksCount} <span className="text-[0.82rem] font-medium text-muted">Events</span>
-              </div>
-            </div>
-
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className="text-[0.8rem] text-muted font-semibold">Total Break Time Taken</div>
-              <div className="text-[1.5rem] font-extrabold text-ink mt-1.5 tabular-nums">
-                {Math.floor(totalCompanyBreakDurationSec / 3600) > 0 ? `${Math.floor(totalCompanyBreakDurationSec / 3600)}h ` : ''}
-                {Math.floor((totalCompanyBreakDurationSec % 3600) / 60)}m
-              </div>
-            </div>
-
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className="text-[0.8rem] text-[var(--spc-view-success)] font-semibold">Employees Who Took Breaks</div>
-              <div className="text-[1.5rem] font-extrabold text-[var(--spc-view-success)] mt-1.5 tabular-nums">
-                {employeesWithBreaksCount} <span className="text-[0.82rem] font-medium text-muted">/ {totalRosterCount}</span>
-              </div>
-            </div>
-
-            <div className="crm-saas-card bg-view-surface px-5 py-4">
-              <div className={`text-[0.8rem] font-semibold ${totalCompanyViolationsCount > 0 ? 'text-[var(--spc-view-danger)]' : 'text-[var(--spc-view-success)]'}`}>
-                Over-Quota / Violations
-              </div>
-              <div className={`text-[1.5rem] font-extrabold mt-1.5 tabular-nums ${totalCompanyViolationsCount > 0 ? 'text-[var(--spc-view-danger)]' : 'text-[var(--spc-view-success)]'}`}>
-                {totalCompanyViolationsCount === 0 ? '0 (100% Compliant)' : `${totalCompanyViolationsCount} Flags`}
-              </div>
-            </div>
+          <div data-form-grid="" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+            <ExecutiveKpiCard
+              label="Total Company Breaks"
+              value={totalCompanyBreaksCount}
+              valueSuffix="Events"
+              icon={Coffee}
+              tone="orange"
+            />
+            <ExecutiveKpiCard
+              label="Total Break Time Taken"
+              value={`${Math.floor(totalCompanyBreakDurationSec / 3600) > 0 ? `${Math.floor(totalCompanyBreakDurationSec / 3600)}h ` : ''}${Math.floor((totalCompanyBreakDurationSec % 3600) / 60)}m`}
+              icon={Clock}
+              tone="sky"
+            />
+            <ExecutiveKpiCard
+              label="Employees Who Took Breaks"
+              value={employeesWithBreaksCount}
+              valueSuffix={`/ ${totalRosterCount}`}
+              icon={Users}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Over-Quota / Violations"
+              value={totalCompanyViolationsCount === 0 ? '0 (100% Compliant)' : `${totalCompanyViolationsCount} Flags`}
+              icon={totalCompanyViolationsCount > 0 ? AlertTriangle : CheckCircle2}
+              tone={totalCompanyViolationsCount > 0 ? 'rose' : 'emerald'}
+            />
           </div>
 
           {/* Search and Filters Toolbar */}
@@ -1671,52 +1801,38 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
               </div>
 
               {/* 2. Compact 4 KPI Stats Row */}
-              <div className="bg-view-raised px-3 md:px-5 py-2 md:py-2.5 border-b border-solid border-view-border grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2 md:gap-2.5">
-                <div className="flex items-center gap-2.5 px-2.5 py-1.5 bg-view-surface rounded-[10px] border border-solid border-orange-500/30">
-                  <span className="text-[1.3rem]">☕</span>
-                  <div>
-                    <div className="text-[0.68rem] text-orange-700 font-bold uppercase">Total Breaks</div>
-                    <div className="text-[1.05rem] font-extrabold text-orange-700 tabular-nums">
-                      {breaksList.length} <span className="text-[0.75rem] font-semibold">({categorySummary.length} types)</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 px-2.5 py-1.5 bg-view-surface rounded-[10px] border border-solid border-[var(--spc-view-info-border)]">
-                  <Clock size={20} className="text-[var(--spc-view-info)] shrink-0" />
-                  <div>
-                    <div className="text-[0.68rem] text-[var(--spc-view-info)] font-bold uppercase">Break Duration</div>
-                    <div className="text-[1.05rem] font-extrabold text-[var(--spc-view-info)] font-mono tabular-nums">
-                      {formatSecDisplay(totalUsedSec)} <span className="text-[0.72rem] text-view-muted">/ {formatSecDisplay(totalAllowedSec)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 px-2.5 py-1.5 bg-view-surface rounded-[10px] border border-solid border-[var(--spc-view-success-border)]">
-                  <Activity size={20} className="text-[var(--spc-view-success)] shrink-0" />
-                  <div>
-                    <div className="text-[0.68rem] text-[var(--spc-view-success)] font-bold uppercase">Shift Active Ratio</div>
-                    <div className="text-[1.05rem] font-extrabold text-[var(--spc-view-success)] tabular-nums">
-                      {activePercentage}% <span className="text-[0.72rem] text-view-muted">Active</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-[10px] border border-solid ${
-                  totalViolations === 0
-                    ? 'bg-view-surface border-[var(--spc-view-success-border)]'
-                    : 'bg-[var(--spc-view-danger-bg)] border-[var(--spc-view-danger-border)]'
-                }`}>
-                  {totalViolations === 0
-                    ? <CheckCircle2 size={20} className="text-[var(--spc-view-success)] shrink-0" />
-                    : <AlertTriangle size={20} className="text-[var(--spc-view-danger)] shrink-0" />}
-                  <div>
-                    <div className={`text-[0.68rem] font-bold uppercase ${totalViolations === 0 ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-danger)]'}`}>Policy Status</div>
-                    <div className={`text-[1.05rem] font-extrabold tabular-nums ${totalViolations === 0 ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-danger)]'}`}>
-                      {totalViolations === 0 ? 'Within Quota' : `${totalViolations} Over Quota`}
-                    </div>
-                  </div>
-                </div>
+              <div className="bg-view-raised px-3 md:px-5 py-2 md:py-2.5 border-b border-solid border-view-border grid grid-cols-2 md:grid-cols-4 gap-2">
+                <ExecutiveKpiCard
+                  compact
+                  label="Total Breaks"
+                  value={breaksList.length}
+                  valueSuffix={`(${categorySummary.length} types)`}
+                  icon={Coffee}
+                  tone="orange"
+                />
+                <ExecutiveKpiCard
+                  compact
+                  label="Break Duration"
+                  value={formatSecDisplay(totalUsedSec)}
+                  valueSuffix={`/ ${formatSecDisplay(totalAllowedSec)}`}
+                  icon={Clock}
+                  tone="blue"
+                />
+                <ExecutiveKpiCard
+                  compact
+                  label="Shift Active Ratio"
+                  value={`${activePercentage}%`}
+                  valueSuffix="Active"
+                  icon={Activity}
+                  tone="emerald"
+                />
+                <ExecutiveKpiCard
+                  compact
+                  label="Policy Status"
+                  value={totalViolations === 0 ? 'Within Quota' : `${totalViolations} Over Quota`}
+                  icon={totalViolations === 0 ? CheckCircle2 : AlertTriangle}
+                  tone={totalViolations === 0 ? 'emerald' : 'rose'}
+                />
               </div>
 
               {/* 3. Category Quota Chips (Inline Ribbon) */}

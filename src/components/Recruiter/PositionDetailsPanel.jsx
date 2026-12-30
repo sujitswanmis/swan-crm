@@ -7,6 +7,7 @@ import {
   ChevronRight, AlertCircle, FileText, CheckCircle2, User, Phone, Mail, Award
 } from 'lucide-react';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 export default function PositionDetailsPanel({
   position,
@@ -306,23 +307,11 @@ export default function PositionDetailsPanel({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-2.5 text-center">
-                  <div className="bg-raised/70 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-line">
-                    <div className="text-xl font-extrabold text-ink tabular-nums">{stageStats.total}</div>
-                    <div className="text-[11px] font-medium text-muted mt-0.5">Total Applied</div>
-                  </div>
-                  <div className="bg-blue-500/10 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-blue-500/25">
-                    <div className="text-xl font-extrabold text-blue-700 dark:text-blue-300 tabular-nums">{stageStats.screening}</div>
-                    <div className="text-[11px] font-medium text-blue-700/80 dark:text-blue-300/80 mt-0.5">Screening (S02)</div>
-                  </div>
-                  <div className="bg-amber-500/10 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-amber-500/25">
-                    <div className="text-xl font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">{stageStats.interview}</div>
-                    <div className="text-[11px] font-medium text-amber-700/80 dark:text-amber-300/80 mt-0.5">Interview (S03)</div>
-                  </div>
-                  <div className="bg-emerald-500/10 py-2 md:py-2.5 px-2 rounded-xl border border-solid border-emerald-500/25">
-                    <div className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">{stageStats.joined}</div>
-                    <div className="text-[11px] font-medium text-emerald-700/80 dark:text-emerald-300/80 mt-0.5">Joined (S09)</div>
-                  </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 md:gap-2.5">
+                  <ExecutiveKpiCard label="Total Applied" value={stageStats.total} icon={Users} tone="indigo" compact />
+                  <ExecutiveKpiCard label="Screening (S02)" value={stageStats.screening} icon={FileText} tone="blue" compact />
+                  <ExecutiveKpiCard label="Interview (S03)" value={stageStats.interview} icon={Clock} tone="amber" compact />
+                  <ExecutiveKpiCard label="Joined (S09)" value={stageStats.joined} icon={CheckCircle2} tone="emerald" compact />
                 </div>
               </div>
 

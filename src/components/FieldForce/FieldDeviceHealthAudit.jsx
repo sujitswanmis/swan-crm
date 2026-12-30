@@ -23,8 +23,10 @@ import {
   Building2,
   Laptop,
   Monitor,
+  Users,
   X
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import {
   getDeviceHealthFleetReport,
   updateAppReleasePolicy,
@@ -688,81 +690,57 @@ export default function FieldDeviceHealthAudit({
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] mb-2">
-        <button
-          type="button"
+        <ExecutiveKpiCard
+          label="TOTAL STAFF"
+          value={summaryCounts.total}
+          icon={Users}
+          tone="indigo"
+          active={statusFilter === 'ALL'}
           onClick={() => { setStatusFilter('ALL'); setCurrentPage(1); }}
-          className={`crm-saas-card crm-saas-card-interactive text-left bg-surface p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer ${
-            statusFilter === 'ALL' ? 'border-blue-500 ring-1 ring-blue-500/40' : 'border-line'
-          }`}
-        >
-          <div className="text-xs md:text-[11px] leading-tight font-bold text-muted uppercase tracking-wide">TOTAL STAFF</div>
-          <div className="text-xl md:text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.total}</div>
-        </button>
-
-        <button
-          type="button"
+        />
+        <ExecutiveKpiCard
+          label="TRACKING READY"
+          value={summaryCounts.healthy}
+          icon={ShieldCheck}
+          tone="emerald"
+          active={statusFilter === 'HEALTHY'}
           onClick={() => { setStatusFilter('HEALTHY'); setCurrentPage(1); }}
-          className={`text-left bg-emerald-500/10 hover:bg-emerald-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
-            statusFilter === 'HEALTHY' ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'border-emerald-500/30'
-          }`}
-        >
-          <div className="text-xs md:text-[11px] leading-tight font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <ShieldCheck size={13} className="shrink-0" /> TRACKING READY
-          </div>
-          <div className="text-xl md:text-[22px] font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">{summaryCounts.healthy}</div>
-        </button>
-
-        <button
-          type="button"
+        />
+        <ExecutiveKpiCard
+          label="PERMISSION / BATTERY FIX"
+          title="PERMISSION / BATTERY FIX"
+          value={summaryCounts.needsPermissionFix}
+          icon={Settings}
+          tone="amber"
+          active={statusFilter === 'NEEDS_PERMISSION_FIX'}
           onClick={() => { setStatusFilter('NEEDS_PERMISSION_FIX'); setCurrentPage(1); }}
-          className={`text-left bg-amber-500/10 hover:bg-amber-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
-            statusFilter === 'NEEDS_PERMISSION_FIX' ? 'border-amber-500 ring-1 ring-amber-500/40' : 'border-amber-500/30'
-          }`}
-        >
-          <div className="text-xs md:text-[11px] leading-tight font-bold text-amber-600 dark:text-amber-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <Settings size={13} className="shrink-0" /> PERMISSION / BATTERY FIX
-          </div>
-          <div className="text-xl md:text-[22px] font-extrabold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">{summaryCounts.needsPermissionFix}</div>
-        </button>
-
-        <button
-          type="button"
+        />
+        <ExecutiveKpiCard
+          label="OLD APK (v≤3 / OUTDATED)"
+          title="OLD APK (v≤3 / OUTDATED)"
+          value={summaryCounts.outdatedApk}
+          icon={AlertTriangle}
+          tone="rose"
+          active={statusFilter === 'FORCE_UPGRADE'}
           onClick={() => { setStatusFilter('FORCE_UPGRADE'); setCurrentPage(1); }}
-          className={`text-left bg-red-500/10 hover:bg-red-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
-            statusFilter === 'FORCE_UPGRADE' ? 'border-red-500 ring-1 ring-red-500/40' : 'border-red-500/30'
-          }`}
-        >
-          <div className="text-xs md:text-[11px] leading-tight font-bold text-red-600 dark:text-red-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <AlertTriangle size={13} className="shrink-0" /> OLD APK (v&le;3 / OUTDATED)
-          </div>
-          <div className="text-xl md:text-[22px] font-extrabold text-red-700 dark:text-red-300 mt-0.5 tabular-nums">{summaryCounts.outdatedApk}</div>
-        </button>
-
-        <button
-          type="button"
+        />
+        <ExecutiveKpiCard
+          label="BROWSER ONLY (NO APK)"
+          title="BROWSER ONLY (NO APK)"
+          value={summaryCounts.browserOnly}
+          icon={Smartphone}
+          tone="orange"
+          active={statusFilter === 'BROWSER_ONLY'}
           onClick={() => { setStatusFilter('BROWSER_ONLY'); setCurrentPage(1); }}
-          className={`text-left bg-orange-500/10 hover:bg-orange-500/15 p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
-            statusFilter === 'BROWSER_ONLY' ? 'border-orange-500 ring-1 ring-orange-500/40' : 'border-orange-500/30'
-          }`}
-        >
-          <div className="text-xs md:text-[11px] leading-tight font-bold text-orange-600 dark:text-orange-400 flex items-center gap-[5px] uppercase tracking-wide">
-            <Smartphone size={13} className="shrink-0" /> BROWSER ONLY (NO APK)
-          </div>
-          <div className="text-xl md:text-[22px] font-extrabold text-orange-700 dark:text-orange-300 mt-0.5 tabular-nums">{summaryCounts.browserOnly}</div>
-        </button>
-
-        <button
-          type="button"
+        />
+        <ExecutiveKpiCard
+          label="OFFLINE / IDLE"
+          value={summaryCounts.offline}
+          icon={WifiOff}
+          tone="slate"
+          active={statusFilter === 'OFFLINE'}
           onClick={() => { setStatusFilter('OFFLINE'); setCurrentPage(1); }}
-          className={`text-left bg-canvas hover:bg-raised p-2.5 md:px-3 md:py-2.5 rounded-[10px] border border-solid cursor-pointer transition-colors ${
-            statusFilter === 'OFFLINE' ? 'border-line-strong ring-1 ring-slate-500/40' : 'border-line'
-          }`}
-        >
-          <div className="text-xs md:text-[11px] leading-tight font-bold text-muted flex items-center gap-[5px] uppercase tracking-wide">
-            <WifiOff size={13} className="shrink-0" /> OFFLINE / IDLE
-          </div>
-          <div className="text-xl md:text-[22px] font-extrabold text-ink mt-0.5 tabular-nums">{summaryCounts.offline}</div>
-        </button>
+        />
       </div>
 
       {/* Global Universal Search & Filter Bar (Tenant Code + Branch Code Dual Scope + Search + Status Pills) */}

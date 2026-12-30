@@ -2,7 +2,8 @@
 
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createClient as createServerSupabase } from '@/utils/supabase/server';
-import { haversineMeters, stripNoisyGpsOutliers } from '@/utils/routeGeometryMatcher';
+import { haversineMeters, snapRouteSegmentsToRoad, stripNoisyGpsOutliers } from '@/utils/routeGeometryMatcher';
+import { computeDutyGpsOffStats, dutyWindows as gpsDutyWindows, GPS_CONFIRMATION_MS } from '@/utils/gpsDisciplinePolicy';
 import { getUserBranchAccess } from '@/utils/branchAccess';
 
 function getAdminClient() {
@@ -32,9 +33,9 @@ function isActiveManagedEmployee(u) {
 }
 
 const EXTENDED_LOC_COLS =
-  'user_id, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_mock_gps, is_offline_synced, recorded_at, network_type, signal_bars, signal_dbm, location_provider';
+  'user_id, company, created_at, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_mock_gps, is_offline_synced, recorded_at, network_type, signal_bars, signal_dbm, location_provider';
 const LEGACY_LOC_COLS =
-  'user_id, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_mock_gps, is_offline_synced, recorded_at';
+  'user_id, company, created_at, latitude, longitude, accuracy_meters, speed_kmh, battery_pct, is_charging, is_moving, is_mock_gps, is_offline_synced, recorded_at';
 
 function isMissingColumnOrTable(err) {
   const code = String(err?.code || '');
@@ -82,8 +83,11 @@ async function fetchPaginated(buildQuery, pageSize = 1000, maxRows = 25000) {
     const { data, error } = await buildQuery().range(from, from + pageSize - 1);
     if (error) return { data: rows.length > 0 ? rows : null, error };
     if (Array.isArray(data) && data.length > 0) rows.push(...data);
-    if (!data || data.length < pageSize) break;
+    if (!data || data.length < pageSize) return { data: rows, error: null };
   }
+  const { data, error } = await buildQuery().range(maxRows, maxRows);
+  if (error) return { error };
+  if (data?.length) return { error: { message: 'Too many readings. Select a shorter date range.' } };
   return { data: rows, error: null };
 }
 
@@ -94,7 +98,7 @@ function mergeIntervals(intervals) {
   for (let i = 1; i < sorted.length; i++) {
     const cur = sorted[i];
     const last = out[out.length - 1];
-    if (cur.start <= last.end + 5000) {
+    if (cur.start <= last.end) {
       last.end = Math.max(last.end, cur.end);
     } else {
       out.push({ ...cur });
@@ -105,6 +109,132 @@ function mergeIntervals(intervals) {
 
 function sumIntervalMins(intervals) {
   return Math.round(intervals.reduce((acc, it) => acc + Math.max(0, it.end - it.start), 0) / 60000);
+}
+
+function intervalMs(intervals) {
+  return intervals.reduce((sum, it) => sum + it.end - it.start, 0);
+}
+
+// Upload delay alone says nothing about connectivity. Only connect consecutive
+// network observations within the same confirmation window and duty session.
+function networkIntervals(windows, pings, events, integrity, health) {
+  const observations = [];
+  const add = (time, offline) => observations.push({ time: Date.parse(time), offline });
+  for (const p of pings) {
+    if (['offline', 'wifi', 'mobile', 'ethernet', 'vpn'].includes(p.network_type)) {
+      add(p.recorded_at, p.network_type === 'offline');
+    }
+  }
+  for (const e of events) {
+    if (['NET_OFFLINE', 'NET_WIFI', 'NET_ONLINE', 'NET_MOBILE'].includes(e.event_type)) {
+      add(e.recorded_at, e.event_type === 'NET_OFFLINE');
+    }
+  }
+  for (const e of integrity) {
+    if (['OFFLINE', 'ONLINE'].includes(e.kind)) add(e.occurred_at, e.kind === 'OFFLINE');
+  }
+  if (health?.network_type === 'offline' || typeof health?.internet_validated === 'boolean') {
+    add(health.last_checked_at, health.network_type === 'offline' || !health.internet_validated);
+  }
+  observations.sort((a, b) => a.time - b.time);
+  const intervals = [];
+  for (const w of windows) {
+    let prev;
+    for (const item of observations) {
+      if (item.time < w.start || item.time > w.end) continue;
+      if (prev?.offline && item.time > prev.time && item.time - prev.time <= GPS_CONFIRMATION_MS) {
+        intervals.push({ start: prev.time, end: item.time });
+      }
+      prev = item;
+    }
+  }
+  return mergeIntervals(intervals);
+}
+
+const GAP_MS = 3 * 60000;
+
+// Input exclusions are merged and sorted. Never count an outage as a stop.
+function uncovered(start, end, exclusions) {
+  const pieces = [];
+  for (const ex of exclusions) {
+    if (ex.start >= end) break;
+    if (ex.end <= start) continue;
+    if (ex.start > start) pieces.push({ start, end: ex.start });
+    start = Math.min(end, ex.end);
+  }
+  if (end > start) pieces.push({ start, end });
+  return pieces;
+}
+
+function trackingCoverage(windows, fixes, gpsOff, dataOff) {
+  const missing = [];
+  for (const { start, end } of windows) {
+    const times = fixes.filter(t => t >= start && t <= end);
+    if (times.length < 2) {
+      missing.push({ start, end });
+      continue;
+    }
+    let cursor = start;
+    for (const t of [...times, end]) {
+      if (t - cursor >= GAP_MS) missing.push({ start: cursor, end: t });
+      cursor = t;
+    }
+  }
+  // Apply the threshold after subtracting confirmed outages as well.
+  const explained = mergeIntervals([...gpsOff, ...dataOff]);
+  const gaps = missing.flatMap(({ start, end }) => uncovered(start, end, explained))
+    .filter(it => it.end - it.start >= GAP_MS);
+  const duty = intervalMs(windows);
+  const untracked = mergeIntervals([...missing, ...gpsOff]);
+  const lost = intervalMs(untracked);
+  return { gaps, untracked, coveragePct: duty > 0 ? Math.floor(100 * Math.max(0, duty - lost) / duty) : null };
+}
+
+// A health heartbeat or an offline batch cannot reset the live-fix clock.
+// Use the same accuracy, company and upload constraints as attendance_tracking_facts.
+function trackingSnapshot(activity, window, fixes, companies, now) {
+  const inactive = activity !== 'ON_DUTY';
+  const session = inactive || !window ? [] : fixes.filter(p => Date.parse(p.recorded_at) >= window.start);
+  let lastLiveFixAt = null;
+  let lastUploadAt = null;
+  for (const p of session) {
+    const uploaded = Date.parse(p.created_at);
+    if (!(uploaded >= window.start && uploaded <= now) || !companies.has(scopeKey(p.company))) continue;
+    if (!lastUploadAt || uploaded > Date.parse(lastUploadAt)) lastUploadAt = p.created_at;
+    if (!p.is_offline_synced && p.accuracy_meters != null && Number(p.accuracy_meters) >= 0 &&
+        Math.abs(uploaded - Date.parse(p.recorded_at)) <= GPS_CONFIRMATION_MS) lastLiveFixAt = p.recorded_at;
+  }
+  const elapsed = lastLiveFixAt ? now - Date.parse(lastLiveFixAt) : now - window?.start;
+  const trackingStatus = inactive ? (activity === 'COMPLETED' ? 'Completed' : 'No Punch') :
+    !window ? 'Unknown' : elapsed >= GAP_MS ? 'Missing' : elapsed > GPS_CONFIRMATION_MS ? 'Delayed' :
+      lastLiveFixAt ? 'Live' : 'Waiting';
+  const recentUpload = lastUploadAt && now - Date.parse(lastUploadAt) <= GPS_CONFIRMATION_MS;
+  return { trackingStatus, lastLiveFixAt, lastUploadAt, recentUpload: Boolean(recentUpload),
+    liveGapSeconds: inactive || !window ? null : Math.floor(elapsed / 1000) };
+}
+
+function warningHistory(integrity, logs, attendanceIds) {
+  const history = [];
+  const add = (group, stage, at, sent, failed) => {
+    const result = sent > 0 ? (failed > 0 ? 'Partial' : 'Sent') : failed > 0 ? 'Failed' : 'Unconfirmed';
+    history.push({ type: 'DISPATCH', group, stage, startTime: at, result,
+      label: group + ' · Stage ' + stage, tone: failed > 0 ? 'warning' : 'muted' });
+  };
+  for (const e of integrity) {
+    if (e.kind !== 'PUSH_RESULT') continue;
+    const { recipient, sent, failed } = e.details || {};
+    if (recipient === 'Employee') add('Tracking employee', e.stage, e.occurred_at, sent, failed);
+    else if (recipient?.startsWith('Manager/')) add('Tracking team', e.stage, e.occurred_at, sent, failed);
+  }
+  for (const log of logs) {
+    const match = /^gps_discipline:([^:]+):stage([1-5])(?:_auto_out)?$/.exec(log.event_key);
+    if (!match || !attendanceIds.has(match[1])) continue;
+    // GPS stage 3+ stores a single combined result for all recipients.
+    add('GPS', Number(match[2]), log.dispatched_at, log.sent_count, log.failed_count);
+  }
+  const count = group => history.filter(e => e.group === group && ['Sent', 'Partial'].includes(e.result)).length;
+  return { history, gpsDispatches: count('GPS'), employeeDispatches: count('Tracking employee'),
+    teamDispatches: count('Tracking team'), failedDispatches: history.filter(e => ['Failed', 'Partial'].includes(e.result)).length };
 }
 
 function overlapMs(aStart, aEnd, bStart, bEnd) {
@@ -189,88 +319,9 @@ export async function getFieldComplianceReport({
     const allowedNames = new Set(branchAccess.allowedBranchNames.map(scopeKey).filter(Boolean));
     const requestedBranch = scopeKey(branchCode);
 
-    // Parallel fetches (schema-resilient for newly added telemetry columns & events table)
-    const [
-      usersRes,
-      attRes,
-      pingsRes,
-      summariesRes,
-      tasksRes,
-      subsRes,
-      healthRes,
-      eventsRes,
-      integrityEventsRes
-    ] = await Promise.all([
-      admin
-        .from('user_roles')
-        .select('user_id, tenant_id, emp_name, emp_code, emp_mobile, email, role, company, company_name, branch_code, branch_name, module_access, tracking_policy, is_approved, emp_status, status')
-        .limit(1000),
-      admin
-        .from('attendance_records')
-        .select('user_id, attendance_date, in_time, out_time, total_working_minutes, status, in_location')
-        .gte('attendance_date', range.startDate)
-        .lte('attendance_date', range.endDate)
-        .limit(5000),
-      fetchPaginated(() =>
-        admin
-          .from('employee_live_locations')
-          .select(EXTENDED_LOC_COLS)
-          .gte('recorded_at', startIso)
-          .lte('recorded_at', endIso)
-          .order('recorded_at', { ascending: true })
-      ).then((res) =>
-        res?.error && isMissingColumnOrTable(res.error)
-          ? fetchPaginated(() =>
-              admin
-                .from('employee_live_locations')
-                .select(LEGACY_LOC_COLS)
-                .gte('recorded_at', startIso)
-                .lte('recorded_at', endIso)
-                .order('recorded_at', { ascending: true })
-            )
-          : res
-      ),
-      admin
-        .from('daily_travel_summaries')
-        .select('user_id, date, total_km, verified_physical_km, total_conveyance_amount, approval_status')
-        .gte('date', range.startDate)
-        .lte('date', range.endDate)
-        .limit(5000),
-      admin
-        .from('field_tasks')
-        .select('id, assigned_to_user_id, status, scheduled_start_time, created_at, party_name, task_type, company, branch_code')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .limit(5000),
-      admin
-        .from('field_form_submissions')
-        .select('id, field_user_id, task_id, party_name, connectivity_mode, is_geofence_verified, distance_from_party_meters, is_geofence_flagged, geofence_flag_reason, check_in_time, check_in_lat, check_in_lng, check_out_time, duration_minutes, pipeline_type, outcome_status, order_value, payment_collected, payment_mode, photo_watermark_urls, customer_signature_url, created_at, company, branch_code')
-        .gte('created_at', startIso)
-        .lte('created_at', endIso)
-        .limit(5000),
-      admin
-        .from('employee_device_health')
-        .select('*')
-        .limit(2000),
-      admin
-        .from('employee_telemetry_events')
-        .select('user_id, event_type, prev_value, new_value, battery_pct, network_type, signal_bars, source, recorded_at, company')
-        .gte('recorded_at', startIso)
-        .lte('recorded_at', endIso)
-        .order('recorded_at', { ascending: true })
-        .limit(10000),
-      admin
-        .from('attendance_tracking_events')
-        .select('user_id, kind, occurred_at')
-        .in('kind', ['OFFLINE', 'ONLINE', 'GPS_OFF', 'GPS_ON', 'DEVICE_SILENT', 'LOCATION_MISSING', 'RECOVERED'])
-        .gte('occurred_at', startIso)
-        .lte('occurred_at', endIso)
-        .order('occurred_at', { ascending: true })
-        .limit(10000)
-    ]);
-
-    const eventsTableMissing = Boolean(eventsRes?.error && isMissingColumnOrTable(eventsRes.error));
-    const integrityTableMissing = Boolean(integrityEventsRes?.error && isMissingColumnOrTable(integrityEventsRes.error));
+    const usersRes = await fetchPaginated(() => admin.from('user_roles')
+      .select('user_id, tenant_id, emp_name, emp_code, emp_id, emp_mobile, email, role, company, company_name, branch_code, branch_name, module_access, tracking_policy, is_approved, emp_status, status').order('user_id'));
+    if (usersRes.error) throw usersRes.error;
     const allUsers = Array.isArray(usersRes?.data) ? usersRes.data : [];
     const allowedUsers = allUsers.filter((u) => {
       if (!isActiveManagedEmployee(u)) return false;
@@ -293,6 +344,58 @@ export async function getFieldComplianceReport({
 
     const userMap = new Map(allowedUsers.map((u) => [u.user_id, u]));
 
+    // Only fetch operational records for staff visible to this caller. Keep
+    // batches small enough for PostgREST URLs and paginate dense GPS streams.
+    const ids = [...userMap.keys()];
+    const read = async (build, maxRows = 25000) => {
+      const data = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100);
+        const result = await fetchPaginated(() => build(batch), 1000, maxRows);
+        if (result.error) return result;
+        data.push(...result.data);
+      }
+      return { data };
+    };
+    const cutoff = new Date(Math.min(nowMs, Date.parse(endIso))).toISOString();
+    const during = (query, key) => query.gte(key, startIso).lte(key, cutoff).order(key);
+    const locations = cols => read(batch => during(admin.from('employee_live_locations')
+      .select(cols).in('user_id', batch), 'recorded_at').order('id'), 250000);
+    const [attRes, pingsRes, summariesRes, tasksRes, subsRes, healthRes,
+      eventsRes, integrityEventsRes, samplesRes, dispatchRes] = await Promise.all([
+      read(batch => admin.from('attendance_records')
+        .select('id, tenant_id, user_id, attendance_date, in_time, out_time, out_location, remarks, gps_duty_sessions')
+        .in('user_id', batch).gte('attendance_date', range.startDate).lte('attendance_date', range.endDate).order('id')),
+      locations(EXTENDED_LOC_COLS).then(res => res.error && isMissingColumnOrTable(res.error)
+        ? locations(LEGACY_LOC_COLS) : res),
+      read(batch => admin.from('daily_travel_summaries')
+        .select('user_id, date, total_km, verified_physical_km, total_conveyance_amount, approval_status')
+        .in('user_id', batch).gte('date', range.startDate).lte('date', range.endDate).order('date').order('user_id')),
+      read(batch => during(admin.from('field_tasks')
+        .select('id, assigned_to_user_id, status, scheduled_start_time, created_at, party_name, task_type, company, branch_code')
+        .in('assigned_to_user_id', batch), 'created_at').order('id')),
+      read(batch => during(admin.from('field_form_submissions')
+        .select('id, field_user_id, task_id, party_name, connectivity_mode, is_geofence_verified, distance_from_party_meters, is_geofence_flagged, geofence_flag_reason, check_in_time, check_in_lat, check_in_lng, check_out_time, duration_minutes, pipeline_type, outcome_status, order_value, payment_collected, payment_mode, photo_watermark_urls, customer_signature_url, created_at, company, branch_code')
+        .in('field_user_id', batch), 'created_at').order('id')),
+      read(batch => admin.from('employee_device_health').select('*').in('user_id', batch).order('user_id')),
+      read(batch => during(admin.from('employee_telemetry_events')
+        .select('user_id, event_type, recorded_at, company').in('user_id', batch), 'recorded_at').order('id')),
+      read(batch => during(admin.from('attendance_tracking_events')
+        .select('user_id, tenant_id, attendance_id, kind, stage, occurred_at, details').in('user_id', batch)
+        .in('kind', ['OFFLINE', 'ONLINE', 'PUSH_RESULT']), 'occurred_at').order('event_key')),
+      read(batch => during(admin.from('attendance_gps_samples')
+        .select('user_id, tenant_id, attendance_id, recorded_at, gps_enabled, location_mode')
+        .in('user_id', batch), 'recorded_at').order('attendance_id')),
+      read(batch => during(admin.from('notification_dispatch_logs')
+        .select('user_id, event_key, dispatched_at, sent_count, failed_count')
+        .in('user_id', batch).eq('module', 'attendance').like('event_key', 'gps_discipline:%'),
+        'dispatched_at').order('event_key'))
+    ]);
+    for (const result of [attRes, pingsRes, summariesRes, tasksRes, subsRes, healthRes,
+      eventsRes, integrityEventsRes, samplesRes, dispatchRes]) {
+      if (result.error) throw result.error;
+    }
+
     // Group operational datasets by user_id
     const groupBy = (list, keyFn) => {
       const m = new Map();
@@ -310,12 +413,19 @@ export async function getFieldComplianceReport({
     const sumByUser = groupBy(summariesRes?.data, (r) => r.user_id);
     const tasksByUser = groupBy(tasksRes?.data, (r) => r.assigned_to_user_id);
     const subsByUser = groupBy(subsRes?.data, (r) => r.field_user_id);
-    const eventsByUser = groupBy(eventsTableMissing ? [] : eventsRes?.data, (r) => r.user_id);
-    const integrityEventsByUser = groupBy(integrityTableMissing ? [] : integrityEventsRes?.data, (r) => r.user_id);
+    const eventsByUser = groupBy(eventsRes?.data, (r) => r.user_id);
+    const integrityEventsByUser = groupBy(integrityEventsRes?.data, (r) => r.user_id);
 
+    const samplesByUser = groupBy(samplesRes.data, r => r.user_id);
+    const dispatchByUser = groupBy(dispatchRes.data, r => r.user_id);
+    const deviceCompanies = new Map();
     const healthByUser = new Map();
     for (const h of healthRes?.data || []) {
       if (!h?.user_id || !userMap.has(h.user_id)) continue;
+      const owner = userMap.get(h.user_id);
+      if (owner.tenant_id && h.tenant_id !== owner.tenant_id) continue;
+      if (h.company) deviceCompanies.set(h.user_id, scopeKey(h.company));
+      if (!(Date.parse(h.last_checked_at) <= Math.min(nowMs, Date.parse(endIso)))) continue;
       const prev = healthByUser.get(h.user_id);
       if (!prev || Date.parse(h.last_checked_at || 0) >= Date.parse(prev.last_checked_at || 0)) {
         healthByUser.set(h.user_id, h);
@@ -338,91 +448,114 @@ export async function getFieldComplianceReport({
     const rows = [];
     for (const uid of candidateIds) {
       const u = userMap.get(uid);
-      const atts = (attByUser.get(uid) || []).sort((a, b) => Date.parse(a.in_time || 0) - Date.parse(b.in_time || 0));
-      const rawPings = (pingsByUser.get(uid) || []).sort((a, b) => Date.parse(a.recorded_at || 0) - Date.parse(b.recorded_at || 0));
+      const belongs = r => !u.tenant_id || r.tenant_id === u.tenant_id;
+      const atts = (attByUser.get(uid) || []).filter(a => belongs(a) && Date.parse(a.in_time) <= nowMs)
+        .sort((a, b) => Date.parse(a.in_time) - Date.parse(b.in_time));
+      const attendanceIds = new Set(atts.map(a => String(a.id)));
+      const inAttendance = r => belongs(r) && attendanceIds.has(String(r.attendance_id));
+      const integrityEvs = (integrityEventsByUser.get(uid) || []).filter(inAttendance);
+      const samples = (samplesByUser.get(uid) || []).filter(inAttendance);
+      const warnings = warningHistory(integrityEvs, dispatchByUser.get(uid) || [], attendanceIds);
+      const lastHealth = healthByUser.get(uid);
+      const dutyWindows = [];
+      const gpsOffIntervals = [];
+      let gpsOffCount = 0, gpsOffSeconds = 0;
+      const firstPunchIn = atts[0]?.in_time || null;
+      const lastOut = atts.at(-1)?.out_time;
+      const lastPunchOut = Date.parse(lastOut) <= nowMs ? lastOut : null;
+      const onDuty = !lastPunchOut && atts.at(-1)?.attendance_date === getTodayIST();
+      const activityState = !firstPunchIn ? 'NOT_PUNCHED_IN' : onDuty ? 'ON_DUTY' : 'COMPLETED';
+      const deviceCompany = scopeKey(lastHealth?.company) || deviceCompanies.get(uid) || scopeKey(u.company);
+      const telemetry = (eventsByUser.get(uid) || []).filter(e => scopeKey(e.company) === deviceCompany);
+      const gpsEvents = telemetry.filter(e => ['GPS_OFF', 'GPS_ON', 'PERM_DENIED', 'PERM_ALL_TIME',
+        'PERM_WHILE_USING', 'NET_OFFLINE'].includes(e.event_type));
+      for (const a of atts) {
+        const dayEnd = Date.parse(a.attendance_date + 'T23:59:59.999+05:30');
+        const windows = gpsDutyWindows(a, Math.min(nowMs, dayEnd));
+        const stats = computeDutyGpsOffStats({
+          windows, nowMs, outTimeMs: a.out_time && Date.parse(a.out_time), deviceHealth: lastHealth,
+          events: [...gpsEvents, ...samples.filter(sample => sample.attendance_id === a.id)
+            .map(sample => ({ ...sample, event_type: 'SAMPLE' }))]
+        });
+        gpsOffCount += stats.offCount;
+        gpsOffSeconds += stats.totalOffSeconds;
+        gpsOffIntervals.push(...stats.intervals);
+        for (const w of windows) {
+          dutyWindows.push({ ...w, date: a.attendance_date, attendance: a });
+        }
+      }
+      const dutyMins = Math.round(intervalMs(dutyWindows) / 60000);
+      const inDuty = t => dutyWindows.some(w => t >= w.start && t <= w.end);
+      const healthAt = Date.parse(lastHealth?.last_checked_at);
+      const health = onDuty && healthAt >= dutyWindows.at(-1)?.start && inDuty(healthAt) && nowMs - healthAt <= GPS_CONFIRMATION_MS ? lastHealth : null;
+      const evs = telemetry.filter(e => inDuty(Date.parse(e.recorded_at)));
+      const rawPings = (pingsByUser.get(uid) || []).filter(p =>
+        inDuty(Date.parse(p.recorded_at)) && !(Date.parse(p.created_at) > nowMs))
+        .sort((a, b) => Date.parse(a.recorded_at) - Date.parse(b.recorded_at));
       const sums = sumByUser.get(uid) || [];
       const tasks = tasksByUser.get(uid) || [];
       const subs = (subsByUser.get(uid) || []).sort((a, b) => Date.parse(a.check_in_time || a.created_at || 0) - Date.parse(b.check_in_time || b.created_at || 0));
-      const evs = eventsByUser.get(uid) || [];
-      const integrityEvs = integrityEventsByUser.get(uid) || [];
-      const normalizedIntegrity = integrityEvs.map((e) => ({
-        event_type: e.kind,
-        recorded_at: e.occurred_at
-      }));
-      const health = healthByUser.get(uid) || null;
 
-      // Duty windows from attendance_records
-      const dutyWindows = [];
-      let dutyMins = 0;
-      let firstPunchIn = null;
-      let lastPunchOut = null;
-      for (const a of atts) {
-        if (!a.in_time) continue;
-        const ws = Date.parse(a.in_time);
-        const we = a.out_time ? Date.parse(a.out_time) : Math.min(nowMs, Date.parse(`${a.attendance_date}T23:59:59.999+05:30`));
-        if (!Number.isFinite(ws) || !Number.isFinite(we) || we <= ws) continue;
-        dutyWindows.push({ start: ws, end: we, date: a.attendance_date });
-        dutyMins += Math.round((we - ws) / 60000);
-        if (!firstPunchIn || ws < Date.parse(firstPunchIn)) firstPunchIn = a.in_time;
-        if (a.out_time && (!lastPunchOut || Date.parse(a.out_time) > Date.parse(lastPunchOut))) lastPunchOut = a.out_time;
-      }
-
-      // Clean pings (on-duty, non-mock, strict trackedOnly outlier/drift removal) for honest road km & speeds
-      const validPings = rawPings.filter((p) => {
-        if (p.is_mock_gps) return false;
-        const lat = Number(p.latitude);
-        const lng = Number(p.longitude);
-        const acc = p.accuracy_meters == null ? 0 : Number(p.accuracy_meters);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
-        if (Math.abs(lat) <= 0.01 && Math.abs(lng) <= 0.01) return false;
-        if (acc > 300) return false;
-        if (dutyWindows.length > 0) {
-          const t = Date.parse(p.recorded_at);
-          if (!Number.isFinite(t) || !dutyWindows.some((w) => t >= w.start && t <= w.end)) return false;
-        }
-        return true;
-      });
-      const crispPings = validPings.filter((p) => p.accuracy_meters == null || Number(p.accuracy_meters) <= 100);
-      const sourcePings = crispPings.length > 0 ? crispPings : validPings;
-      const normalizedForCleaner = sourcePings.map((p) => ({
-        ...p,
-        lat: Number(p.latitude),
-        lng: Number(p.longitude),
-        time: p.recorded_at,
-        speed: p.speed_kmh != null ? Number(p.speed_kmh) : 0,
-        accuracy_meters: p.accuracy_meters != null ? Number(p.accuracy_meters) : null,
-        location_provider: p.location_provider,
-        isOffline: Boolean(p.is_offline_synced)
-      }));
-      const cleanedPings = normalizedForCleaner.length >= 3
-        ? stripNoisyGpsOutliers(normalizedForCleaner, { rejectUnsupportedDetours: true, trackedOnly: true })
-        : normalizedForCleaner;
-
-      // Travel metrics, speed, moving/stationary, idle before/after movement, stops
-      let distanceMeters = 0;
-      let speedSum = 0;
-      let speedCount = 0;
-      let topSpeedKmh = 0;
-      let overspeedCount = 0;
-      let movingMins = 0;
-      let stationaryMins = 0;
-      let firstMoveMs = null;
-      let lastMoveMs = null;
-      let chargingPingMins = 0;
-      let weakSignalMins = 0;
-      let offlineBufferedPings = 0;
-      const offlineIntervals = [];
-      const wifiCountObj = { wifi: 0, mobile: 0, other: 0, barsSum: 0, barsCount: 0 };
+      const validPings = rawPings.filter(p => !p.is_mock_gps && p.latitude != null && p.longitude != null &&
+        Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180 &&
+        (Math.abs(p.latitude) >= 0.01 || Math.abs(p.longitude) >= 0.01) &&
+        (p.accuracy_meters == null || Number(p.accuracy_meters) <= 300));
+      const fixTimes = validPings.map(p => Date.parse(p.recorded_at));
+      const currentWindow = dutyWindows.at(-1)?.attendance === atts.at(-1) ? dutyWindows.at(-1) : null;
+      const tracking = trackingSnapshot(activityState, currentWindow, validPings,
+        new Set([scopeKey(u.company), deviceCompany].filter(Boolean)), nowMs);
+      const dataOffIntervals = networkIntervals(dutyWindows, rawPings, evs, integrityEvs, lastHealth);
+      const { gaps: unexplainedGapIntervals, coveragePct, untracked } = trackingCoverage(
+        dutyWindows, [...new Set(fixTimes)], gpsOffIntervals, dataOffIntervals);
+      const unconfirmedGapMins = sumIntervalMins(unexplainedGapIntervals);
       const stopsRaw = [];
-      let curStop = null;
-      let mockGpsCount = 0;
+      let distanceMeters = 0, movingMins = 0, stationaryMins = 0, topSpeedKmh = 0, overspeedCount = 0;
+      let firstMoveMs = null, lastMoveMs = null, measured = false;
+      // Match playback's tracked-only route. No travel is inferred across punches.
+      const options = { trackedOnly: true, rejectUnsupportedDetours: true };
+      for (const w of dutyWindows) {
+        const points = validPings.filter((p, i) => fixTimes[i] >= w.start && fixTimes[i] <= w.end)
+          .map(p => ({ lat: Number(p.latitude), lng: Number(p.longitude), time: p.recorded_at,
+            speed: Number(p.speed_kmh || 0), accuracy_meters: p.accuracy_meters == null ? null : Number(p.accuracy_meters),
+            location_provider: p.location_provider, isOffline: Boolean(p.is_offline_synced) }));
+        if (points.length < 2) continue;
+        const { out_time, out_location } = w.attendance;
+        const coords = out_location?.match(/GPS\s*\(\s*([0-9.-]+)\s*,\s*([0-9.-]+)\s*\)/i);
+        const shiftEnd = Date.parse(out_time) === w.end ? { time: out_time,
+          ...(coords ? { lat: Number(coords[1]), lng: Number(coords[2]) } : {}) } : null;
+        const cleaned = stripNoisyGpsOutliers(points, { ...options, shiftEnd });
+        const route = await snapRouteSegmentsToRoad(cleaned, { ...options, precleaned: true });
+        distanceMeters += route.trackedRoadMeters;
+        for (const it of route.intervals) {
+          const start = Date.parse(it.startTime), end = Date.parse(it.endTime);
+          const mins = (end - start) / 60000;
+          if (!(mins > 0) || !['travel', 'stoppage', 'low_movement'].includes(it.type)) continue;
+          measured = true;
+          if (it.type === 'travel') {
+            firstMoveMs ??= start;
+            lastMoveMs = end;
+            movingMins += mins;
+            const speed = it.distanceMeters * 0.06 / mins;
+            topSpeedKmh = Math.max(topSpeedKmh, speed);
+            if (speed > 70) overspeedCount++;
+          } else {
+            for (const piece of uncovered(start, end, untracked)) {
+              const observedMins = (piece.end - piece.start) / 60000;
+              stationaryMins += observedMins;
+              if (observedMins >= 20) stopsRaw.push({ ...piece, lat: it.lat, lng: it.lng });
+            }
+          }
+        }
+      }
+      let chargingPingMins = 0, weakSignalMins = 0, offlineBufferedPings = 0, mockGpsCount = 0;
+      const wifiCountObj = { wifi: 0, mobile: 0, other: 0, barsSum: 0, barsCount: 0 };
 
       for (let i = 0; i < rawPings.length; i++) {
         const p = rawPings[i];
         const t = Date.parse(p.recorded_at);
         if (!Number.isFinite(t)) continue;
         if (p.is_mock_gps) mockGpsCount++;
-        if (p.is_offline_synced) offlineBufferedPings++;
+        if (p.is_offline_synced || Date.parse(p.created_at) - t > GPS_CONFIRMATION_MS) offlineBufferedPings++;
         if (p.network_type === 'wifi') wifiCountObj.wifi++;
         else if (p.network_type === 'mobile') wifiCountObj.mobile++;
         else if (p.network_type) wifiCountObj.other++;
@@ -434,66 +567,12 @@ export async function getFieldComplianceReport({
           const prev = rawPings[i - 1];
           const pt = Date.parse(prev.recorded_at);
           const dtMs = t - pt;
-          if (Number.isFinite(dtMs) && dtMs > 0 && dtMs <= 10 * 60000) {
+          if (Number.isFinite(dtMs) && dtMs > 0 && dtMs <= GPS_CONFIRMATION_MS && dutyWindows.some(w => pt >= w.start && t <= w.end)) {
             if (prev.is_charging) chargingPingMins += dtMs / 60000;
             if (prev.signal_bars != null && Number(prev.signal_bars) <= 1) weakSignalMins += dtMs / 60000;
-            if (prev.is_offline_synced && p.is_offline_synced) offlineIntervals.push({ start: pt, end: t });
           }
         }
       }
-
-      for (let i = 0; i < cleanedPings.length; i++) {
-        const p = cleanedPings[i];
-        if (p.suspectJump) continue;
-        const t = Date.parse(p.recorded_at);
-        const spd = Number(p.speed_kmh || 0);
-        if (spd > topSpeedKmh) topSpeedKmh = spd;
-        if (spd > 70) overspeedCount++;
-        if (spd > 2) {
-          speedSum += spd;
-          speedCount++;
-          if (!firstMoveMs) firstMoveMs = t;
-          lastMoveMs = t;
-        }
-        if (i > 0) {
-          const prev = cleanedPings[i - 1];
-          if (prev.suspectJump) {
-            if (curStop) {
-              if (curStop.end - curStop.start >= 20 * 60000) stopsRaw.push(curStop);
-              curStop = null;
-            }
-            continue;
-          }
-          const pt = Date.parse(prev.recorded_at);
-          const dtMs = t - pt;
-          const dist = haversineMeters(Number(prev.latitude), Number(prev.longitude), Number(p.latitude), Number(p.longitude));
-          const isBlindGap = dtMs <= 0 || dtMs > 8 * 60000 || dist > 1000 || (dist >= 30 && dtMs > 5 * 60000);
-          if (!isBlindGap) {
-            const segSpeedKmh = (dist / (dtMs / 1000)) * 3.6;
-            const isStationary = dist < 28 && Math.max(Number(p.speed || 0), Number(prev.speed || 0)) < 3;
-            if (!isStationary && segSpeedKmh <= 130) {
-              distanceMeters += dist;
-              movingMins += dtMs / 60000;
-              if (dist >= 40) {
-                if (!firstMoveMs) firstMoveMs = pt;
-                lastMoveMs = t;
-              }
-              if (curStop) {
-                if (curStop.end - curStop.start >= 20 * 60000) stopsRaw.push(curStop);
-                curStop = null;
-              }
-            } else {
-              stationaryMins += dtMs / 60000;
-              if (!curStop) curStop = { start: pt, end: t, lat: Number(prev.latitude), lng: Number(prev.longitude) };
-              else curStop.end = t;
-            }
-          } else if (curStop) {
-            if (curStop.end - curStop.start >= 20 * 60000) stopsRaw.push(curStop);
-            curStop = null;
-          }
-        }
-      }
-      if (curStop && curStop.end - curStop.start >= 20 * 60000) stopsRaw.push(curStop);
 
       // Unvisited long stops (>=20m without any check-in within 250m)
       const unvisitedLongStops = stopsRaw.filter((st) => {
@@ -507,64 +586,23 @@ export async function getFieldComplianceReport({
         });
       });
 
-      // Idle after punch-in & before punch-out (today/range)
-      let idleAfterPunchMins = 0;
-      let idleBeforePunchOutMins = 0;
-      if (dutyWindows.length > 0 && firstMoveMs) {
-        idleAfterPunchMins = Math.max(0, Math.round((firstMoveMs - dutyWindows[0].start) / 60000));
-        const lastW = dutyWindows[dutyWindows.length - 1];
-        if (lastMoveMs && lastW.end > lastMoveMs) {
-          idleBeforePunchOutMins = Math.max(0, Math.round((lastW.end - lastMoveMs) / 60000));
-        }
-      }
-
-      // Clamp unclosed device-state intervals to last heartbeat (+2m grace) so phone silence shows as Gap, not fake GPS OFF
-      const lastHealthMs = Date.parse(health?.last_checked_at || '');
-      const stateClampEndMs = Number.isFinite(lastHealthMs) ? Math.min(nowMs, lastHealthMs + 120000) : nowMs;
-      const combinedGpsEvents = [
-        ...evs.filter((e) => e.event_type === 'GPS_OFF' || e.event_type === 'GPS_ON'),
-        ...normalizedIntegrity.filter((e) => e.event_type === 'GPS_OFF' || e.event_type === 'GPS_ON')
-      ].sort((a, b) => Date.parse(a.recorded_at || 0) - Date.parse(b.recorded_at || 0));
-      const gpsOffIntervals = computeStateIntervals(combinedGpsEvents, 'GPS_OFF', 'GPS_ON', dutyWindows, stateClampEndMs);
+      const dutyBetween = (from, to) => Math.round(dutyWindows.reduce((sum, w) =>
+        sum + overlapMs(from, to, w.start, w.end), 0) / 60000);
+      const idleAfterPunchMins = firstMoveMs ? dutyBetween(0, firstMoveMs) : 0;
+      const idleBeforePunchOutMins = lastMoveMs ? dutyBetween(lastMoveMs, nowMs) : 0;
+      const lastObservation = Math.max(fixTimes.at(-1) || 0, inDuty(healthAt) ? healthAt : 0,
+        Date.parse(evs.at(-1)?.recorded_at) || 0);
+      const stateClampEndMs = Math.min(nowMs, lastObservation);
       const powerSaverIntervals = computeStateIntervals(evs, 'POWER_SAVER_ON', 'POWER_SAVER_OFF', dutyWindows, stateClampEndMs);
       const chargingEventIntervals = computeStateIntervals(evs, 'CHARGING_ON', 'CHARGING_OFF', dutyWindows, stateClampEndMs);
-      const integrityNetOffIntervals = computeStateIntervals(normalizedIntegrity, 'OFFLINE', 'ONLINE', dutyWindows, stateClampEndMs);
-      const telemetryNetOffIntervals = computeStateIntervals(evs, 'NET_OFFLINE', ['NET_WIFI', 'NET_MOBILE', 'NET_ONLINE'], dutyWindows, stateClampEndMs);
-      const dataOffIntervals = mergeIntervals([
-        ...offlineIntervals,
-        ...telemetryNetOffIntervals,
-        ...integrityNetOffIntervals
-      ]);
-
-      const gpsOffMins = sumIntervalMins(gpsOffIntervals);
+      const dataOffSeconds = Math.floor(intervalMs(dataOffIntervals) / 1000);
+      const gpsOffMins = Math.floor(gpsOffSeconds / 60);
       const powerSaverMins = sumIntervalMins(powerSaverIntervals);
-      const dataOffMins = sumIntervalMins(dataOffIntervals);
+      const dataOffMins = Math.floor(dataOffSeconds / 60);
       const chargingMins = chargingEventIntervals.length > 0 ? sumIntervalMins(chargingEventIntervals) : Math.round(chargingPingMins);
       const permDowngradeCount = evs.filter((e) => e.event_type === 'PERM_DENIED' || e.event_type === 'PERM_WHILE_USING').length;
       const mockEventsCount = evs.filter((e) => e.event_type === 'MOCK_GPS_DETECTED').length;
       const totalMockGps = Math.max(mockGpsCount, mockEventsCount);
-
-      // Honest Unconfirmed Gaps (>3m silence during duty NOT explained by GPS_OFF or offline buffer)
-      const unexplainedGapIntervals = [];
-      const explained = mergeIntervals([...gpsOffIntervals, ...dataOffIntervals]);
-      for (const w of dutyWindows) {
-        const wp = rawPings
-          .map((p) => Date.parse(p.recorded_at))
-          .filter((t) => Number.isFinite(t) && t >= w.start && t <= w.end);
-        const anchors = [w.start, ...wp, w.end];
-        for (let i = 1; i < anchors.length; i++) {
-          const gs = anchors[i - 1];
-          const ge = anchors[i];
-          if (ge - gs <= 3 * 60000) continue;
-          const coveredMs = explained.reduce((acc, ex) => acc + overlapMs(gs, ge, ex.start, ex.end), 0);
-          if (ge - gs - coveredMs > 3 * 60000) {
-            unexplainedGapIntervals.push({ start: gs, end: ge, unexplainedMs: ge - gs - coveredMs });
-          }
-        }
-      }
-      const unconfirmedGapMins = Math.round(
-        unexplainedGapIntervals.reduce((acc, g) => acc + g.unexplainedMs, 0) / 60000
-      );
 
       // Battery stats
       const battSamples = rawPings.map((p) => p.battery_pct).filter((b) => b != null && Number.isFinite(Number(b))).map(Number);
@@ -637,17 +675,16 @@ export async function getFieldComplianceReport({
 
       const totalVisits = subs.length;
       const avgVisitMins = totalVisits > 0 ? Math.round(totalVisitMins / totalVisits) : 0;
-      const distanceKm = Number((distanceMeters / 1000).toFixed(2));
+      const distanceKm = measured ? Number((distanceMeters / 1000).toFixed(2)) : null;
       const conveyanceAmount = Number(sums.reduce((acc, s) => acc + Number(s.total_conveyance_amount || 0), 0).toFixed(2));
       const voucherStatus = sums.length === 0 ? '—' : sums.every((s) => s.approval_status === 'APPROVED') ? 'APPROVED' : sums.some((s) => s.approval_status === 'REJECTED') ? 'REJECTED' : 'PENDING';
-      const kmPerVisit = totalVisits > 0 ? Number((distanceKm / totalVisits).toFixed(1)) : null;
+      const kmPerVisit = measured && totalVisits > 0 ? Number((distanceKm / totalVisits).toFixed(1)) : null;
       const costPerVisit = totalVisits > 0 && conveyanceAmount > 0 ? Math.round(conveyanceAmount / totalVisits) : null;
       const valuePerKm = distanceKm > 0 ? Math.round(orderValue / distanceKm) : null;
 
       // Honest compliance score (0–100)
       let score = 100;
       if (gpsOffMins > 0) score -= Math.min(35, Math.round(gpsOffMins / 3));
-      if (dutyMins > 0 && unconfirmedGapMins > 15) score -= Math.min(20, Math.round((unconfirmedGapMins - 15) / 10));
       if (totalMockGps > 0) score -= Math.min(40, totalMockGps * 20);
       if (geofenceFlaggedCount > 0) score -= Math.min(30, geofenceFlaggedCount * 10);
       if (health?.battery_unrestricted === false) score -= 5;
@@ -665,41 +702,43 @@ export async function getFieldComplianceReport({
       if (health?.battery_unrestricted === false) alertFlags.push('Battery Restricted');
       if (health?.location_mode && health.location_mode !== 'all_the_time') alertFlags.push(`Perm: ${health.location_mode}`);
 
-      const activityState =
-        dutyMins > 0 && !lastPunchOut
-          ? 'ON_DUTY'
-          : dutyMins > 0
-            ? 'COMPLETED'
-            : rawPings.length > 0 || totalVisits > 0
-              ? 'ACTIVE_NO_PUNCH'
-              : 'NOT_PUNCHED_IN';
-
-      const finalScore = activityState === 'NOT_PUNCHED_IN' ? null : score;
-      const status =
-        activityState === 'NOT_PUNCHED_IN'
-          ? (alertFlags.length > 0 ? 'WATCH' : 'IDLE')
-          : finalScore >= 85 && totalMockGps === 0 && geofenceFlaggedCount === 0 && gpsOffMins < 15 && unconfirmedGapMins < 45
-            ? 'GOOD'
-            : finalScore >= 65 && totalMockGps === 0 && geofenceFlaggedCount === 0
-              ? 'WATCH'
-              : 'ALERT';
+      const latestGpsEnabled = health?.gps_provider_enabled ?? null;
+      const latestInternetOnline = health?.network_type === 'offline' ? false : health?.internet_validated ?? null;
+      const unknownLive = onDuty && (latestGpsEnabled == null || (latestInternetOnline == null && !tracking.recentUpload));
+      if (unknownLive) alertFlags.push('Device status unknown');
+      if (latestGpsEnabled === false) alertFlags.push('GPS OFF at snapshot');
+      if (tracking.trackingStatus === 'Missing') alertFlags.push('Live location missing');
+      if (tracking.trackingStatus === 'Delayed') alertFlags.push('Live location delayed');
+      if (latestInternetOnline === false) alertFlags.push('Offline at snapshot');
+      if (firstPunchIn && !measured) alertFlags.push('Insufficient fixes');
+      if (warnings.failedDispatches) alertFlags.push('Push failed or partial');
+      const needsReview = (onDuty && tracking.trackingStatus !== 'Live') || alertFlags.length || gpsOffCount || dataOffSeconds || unexplainedGapIntervals.length ||
+        warnings.history.length || !measured;
+      const severe = totalMockGps > 0 || geofenceFlaggedCount > 0 || score < 65 ||
+        (dutyMins >= 15 && coveragePct != null && coveragePct < 50);
+      const status = !firstPunchIn ? 'IDLE' : severe ? 'ALERT' :
+        needsReview || score < 85 ? 'WATCH' : 'GOOD';
+      // Missing data is a reason to review the evidence, not an employee score.
+      const finalScore = measured && coveragePct === 100 && !unknownLive && !(score === 100 && needsReview)
+        ? score : null;
 
       // Build unified incident timeline for right-side drawer
       const incidents = [
+        ...warnings.history,
         ...gpsOffIntervals.map((it) => ({
           type: 'GPS_OFF',
-          label: 'GPS OFF (Exact)',
+          label: 'GPS OFF or permission denied · confirmed',
           startTime: new Date(it.start).toISOString(),
           endTime: new Date(it.end).toISOString(),
-          durationMins: Math.max(1, Math.round((it.end - it.start) / 60000)),
+          durationSeconds: Math.floor((it.end - it.start) / 1000),
           tone: 'critical'
         })),
         ...dataOffIntervals.map((it) => ({
           type: 'DATA_OFF',
-          label: 'Internet OFF → ON',
+          label: 'Internet OFF · confirmed',
           startTime: new Date(it.start).toISOString(),
           endTime: new Date(it.end).toISOString(),
-          durationMins: Math.max(1, Math.round((it.end - it.start) / 60000)),
+          durationSeconds: Math.floor((it.end - it.start) / 1000),
           tone: 'warning'
         })),
         ...powerSaverIntervals.map((it) => ({
@@ -707,15 +746,15 @@ export async function getFieldComplianceReport({
           label: 'Power Saver ON',
           startTime: new Date(it.start).toISOString(),
           endTime: new Date(it.end).toISOString(),
-          durationMins: Math.max(1, Math.round((it.end - it.start) / 60000)),
+          durationSeconds: Math.floor((it.end - it.start) / 1000),
           tone: 'warning'
         })),
         ...unexplainedGapIntervals.map((it) => ({
           type: 'UNCONFIRMED_GAP',
-          label: 'Unconfirmed Gap (Phone Off / Dead Zone)',
+          label: 'Missing location · cause unknown',
           startTime: new Date(it.start).toISOString(),
           endTime: new Date(it.end).toISOString(),
-          durationMins: Math.max(1, Math.round(it.unexplainedMs / 60000)),
+          durationSeconds: Math.floor((it.end - it.start) / 1000),
           tone: 'muted'
         })),
         ...unvisitedLongStops.map((st) => ({
@@ -733,7 +772,7 @@ export async function getFieldComplianceReport({
       rows.push({
         userId: uid,
         name: String(u.emp_name || u.email || 'Field Executive').trim(),
-        empCode: u.emp_code || null,
+        empCode: u.emp_code || u.emp_id || null,
         phone: u.emp_mobile || '',
         role: u.role || 'employee',
         company: u.company || tenantCode || '',
@@ -747,7 +786,7 @@ export async function getFieldComplianceReport({
         idleBeforePunchOutMins,
         // Pillar 2
         distanceKm,
-        avgSpeedKmh: speedCount > 0 ? Math.round(speedSum / speedCount) : 0,
+        avgSpeedKmh: movingMins > 0 ? Math.round(distanceMeters * 0.06 / movingMins) : 0,
         topSpeedKmh: Math.round(topSpeedKmh),
         overspeedCount,
         movingMins: Math.round(movingMins),
@@ -780,16 +819,24 @@ export async function getFieldComplianceReport({
         valuePerKm,
         // Pillar 5
         gpsOffMins,
-        gpsOffCount: gpsOffIntervals.length,
+        gpsOffCount,
+        gpsOffSeconds,
+        dataOffSeconds,
+        coveragePct,
+        ...tracking,
+        warningCount: warnings.history.length,
+        lastPingAt: validPings.at(-1)?.recorded_at || null,
+        gpsDispatches: warnings.gpsDispatches,
+        employeeDispatches: warnings.employeeDispatches,
+        teamDispatches: warnings.teamDispatches,
+        failedDispatches: warnings.failedDispatches,
         dataOffMins,
         dataOffCount: dataOffIntervals.length,
         offlineBufferedPings,
         unconfirmedGapMins,
         gapCount: unexplainedGapIntervals.length,
-        latestGpsEnabled: typeof health?.gps_provider_enabled === 'boolean' ? health.gps_provider_enabled : null,
-        latestInternetOnline: health
-          ? (health.network_type === 'offline' || health.internet_validated === false ? false : (health.network_type ? true : null))
-          : null,
+        latestGpsEnabled,
+        latestInternetOnline,
         batteryStartPct,
         batteryMinPct,
         batteryMaxPct,
@@ -802,8 +849,8 @@ export async function getFieldComplianceReport({
         weakSignalMins: Math.round(weakSignalMins),
         mockGpsCount: totalMockGps,
         permDowngradeCount,
-        apkVersionCode: health?.app_version_code ?? null,
-        platform: health?.platform || null,
+        apkVersionCode: lastHealth?.app_version_code ?? null,
+        platform: lastHealth?.platform || null,
         locationMode: health?.location_mode || 'unknown',
         batteryUnrestricted: health?.battery_unrestricted ?? null,
         gpsProviderEnabled: health?.gps_provider_enabled ?? null,
@@ -814,7 +861,7 @@ export async function getFieldComplianceReport({
         latestIsCharging: typeof health?.is_charging === 'boolean' ? health.is_charging : null,
         latestChargingType: health?.charging_type || null,
         latestPowerSaveMode: typeof health?.is_power_save_mode === 'boolean' ? health.is_power_save_mode : null,
-        healthLastCheckedAt: health?.last_checked_at || null,
+        healthLastCheckedAt: lastHealth?.last_checked_at || null,
         // Verdict
         activityState,
         score: finalScore,
@@ -836,20 +883,23 @@ export async function getFieldComplianceReport({
 
     const summary = {
       employees: rows.length,
-      onDutyCount: rows.filter((r) => r.activityState !== 'NOT_PUNCHED_IN').length,
+      onDutyCount: rows.filter((r) => r.activityState === 'ON_DUTY').length,
       notPunchedInCount: rows.filter((r) => r.activityState === 'NOT_PUNCHED_IN').length,
       totalDutyMins: rows.reduce((s, r) => s + r.dutyMins, 0),
+      measuredCount: rows.filter(r => r.distanceKm != null).length,
       totalDistanceKm: Number(rows.reduce((s, r) => s + r.distanceKm, 0).toFixed(2)),
       totalVisits: rows.reduce((s, r) => s + r.totalVisits, 0),
       totalOrderValue: Number(rows.reduce((s, r) => s + r.orderValue, 0).toFixed(2)),
       totalPaymentCollected: Number(rows.reduce((s, r) => s + r.paymentCollected, 0).toFixed(2)),
-      totalGpsOffMins: rows.reduce((s, r) => s + r.gpsOffMins, 0),
+      totalGpsOffSeconds: rows.reduce((s, r) => s + r.gpsOffSeconds, 0),
+      totalDataOffSeconds: rows.reduce((s, r) => s + r.dataOffSeconds, 0),
+      totalGpsOffMins: Math.floor(rows.reduce((s, r) => s + r.gpsOffSeconds, 0) / 60),
       totalGpsOffCount: rows.reduce((s, r) => s + (r.gpsOffCount || 0), 0),
-      totalDataOffMins: rows.reduce((s, r) => s + r.dataOffMins, 0),
+      totalDataOffMins: Math.floor(rows.reduce((s, r) => s + r.dataOffSeconds, 0) / 60),
       totalDataOffCount: rows.reduce((s, r) => s + (r.dataOffCount || 0), 0),
       totalUnconfirmedGapMins: rows.reduce((s, r) => s + r.unconfirmedGapMins, 0),
       totalGapCount: rows.reduce((s, r) => s + (r.gapCount || 0), 0),
-      alertsCount: rows.filter((r) => r.alertFlags.length > 0 || r.status === 'ALERT').length,
+      alertsCount: rows.filter((r) => r.status === 'WATCH' || r.status === 'ALERT').length,
       mockGpsAlerts: rows.reduce((s, r) => s + r.mockGpsCount, 0),
       geofenceFlagged: rows.reduce((s, r) => s + r.geofenceFlaggedCount, 0)
     };
@@ -857,7 +907,7 @@ export async function getFieldComplianceReport({
     return {
       success: true,
       range,
-      eventsTableMissing,
+      asOf: new Date(nowMs).toISOString(),
       summary,
       rows
     };

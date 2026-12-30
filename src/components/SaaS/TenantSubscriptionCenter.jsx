@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { ShieldCheck, Calendar, Users, Building2 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { readTenantCenter, readEarlierChanges } from '@/app/actions/saasTenantCenter';
 import { readLocalCenter, saveLocalCenter, sendCenterChange, flushTenantChanges, centerEvent } from '@/utils/saasTenantLocalDb';
 import { displayDate, mergeHistory } from '@/lib/saasTenantCenter';
@@ -95,19 +97,43 @@ function Summary({data,go}) {
   const expired=expiry && Date.parse(expiry)<=data.checkedAt;
   const cap=w?.users ?? c?.user_seat_limit;
   return <>
-    <div className={`${s.grid} max-md:grid-cols-2! max-md:gap-2!`}>
-      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">Current subscription</small>
-        <strong className="max-md:text-[15px]! max-md:leading-tight!">{data.catalog.plans.find(p=>p.id===w?.planId)?.name || w?.planId || c?.plan_name || 'Existing plan'}</strong>
-        <span className="max-md:text-xs">{cycle?cycle.name+' · '+cycle.discount+'% off':c?.billing_cycle || 'See invoice terms'}</span>
-        <button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('compare')}>Compare options</button></article>
-      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">{expired?'Expired':'Valid until'} · IST</small>
-        <strong className="max-md:text-[15px]! max-md:leading-tight!">{displayDate(expiry)}</strong><span className="max-md:text-xs">{expired?'Renew to restore service':c?.status || 'See billing details'}</span>
-        <button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('invoices')}>Invoices & renewal</button></article>
-      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">Active users / seats</small><strong className="max-md:text-[15px]! max-md:leading-tight!">{active ?? '—'} / {cap ?? '—'}</strong>
-        <span className="max-md:text-xs">{cap && active>=cap?'Seat limit reached':'Workspace seats'}</span><button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('users')}>Manage licences</button></article>
-      <article className={`${s.card} max-md:p-2.5! max-md:gap-1.5! max-md:rounded-xl! min-w-0`}><small className="max-md:text-[11px]!">Active branches incl. HQ</small><strong className="max-md:text-[15px]! max-md:leading-tight!">{branches ?? '—'} / {w?w.branchLimit ?? 'Unlimited':'Legacy'}</strong>
-        <span className="max-md:text-xs">{w?.branchLimit && branches>=w.branchLimit?'Branch limit reached':'Recurring packs per company'}</span>
-        <button type="button" className="max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('store')}>Explore branch packs</button></article>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <ExecutiveKpiCard
+        label="Current subscription"
+        value={data.catalog.plans.find(p=>p.id===w?.planId)?.name || w?.planId || c?.plan_name || 'Existing plan'}
+        sub={cycle?cycle.name+' · '+cycle.discount+'% off':c?.billing_cycle || 'See invoice terms'}
+        icon={ShieldCheck}
+        tone="indigo"
+      >
+        <button type="button" className="mt-1 max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('compare')}>Compare options</button>
+      </ExecutiveKpiCard>
+      <ExecutiveKpiCard
+        label={`${expired?'Expired':'Valid until'} · IST`}
+        value={displayDate(expiry)}
+        sub={expired?'Renew to restore service':c?.status || 'See billing details'}
+        icon={Calendar}
+        tone={expired ? 'rose' : 'emerald'}
+      >
+        <button type="button" className="mt-1 max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('invoices')}>Invoices & renewal</button>
+      </ExecutiveKpiCard>
+      <ExecutiveKpiCard
+        label="Active users / seats"
+        value={`${active ?? '—'} / ${cap ?? '—'}`}
+        sub={cap && active>=cap?'Seat limit reached':'Workspace seats'}
+        icon={Users}
+        tone={cap && active>=cap ? 'amber' : 'blue'}
+      >
+        <button type="button" className="mt-1 max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('users')}>Manage licences</button>
+      </ExecutiveKpiCard>
+      <ExecutiveKpiCard
+        label="Active branches incl. HQ"
+        value={`${branches ?? '—'} / ${w?w.branchLimit ?? 'Unlimited':'Legacy'}`}
+        sub={w?.branchLimit && branches>=w.branchLimit?'Branch limit reached':'Recurring packs per company'}
+        icon={Building2}
+        tone={w?.branchLimit && branches>=w.branchLimit ? 'amber' : 'violet'}
+      >
+        <button type="button" className="mt-1 max-md:w-full max-md:text-xs! max-md:px-2! max-md:py-1.5! max-md:min-h-[34px]! whitespace-normal leading-tight" onClick={()=>go('store')}>Explore branch packs</button>
+      </ExecutiveKpiCard>
     </div>
     {data.items.map(item=><div className={`${s.line} max-md:text-[13px]`} key={item.id}><b>{item.code}</b><span>{item.assigned.length} of {item.quantity} seats used</span></div>)}
   </>;

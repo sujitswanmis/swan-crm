@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Search, Download, Calendar, Building2, TrendingUp } from 'lucide-react';
+import { Search, Calendar, Building2, TrendingUp, Activity, AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { partyCode, endCustomerDealerCompany } from '@/utils/endCustomerTransfer';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows, downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 function getISTDateString(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
@@ -34,6 +37,7 @@ export default function PartyDailyTrackerPanel({
   links = [],
   submissions = []
 }) {
+  const { canExport } = useDataPowers();
   const [rangePreset, setRangePreset] = useState('today'); // today | yesterday | 7d | month | custom
   const [customDate, setCustomDate] = useState(getISTDateString());
   const [searchTerm, setSearchTerm] = useState('');
@@ -149,53 +153,84 @@ export default function PartyDailyTrackerPanel({
     : rangePreset === 'month' ? 'This Month'
     : customDate;
 
+  const getExportData = () => {
+    const headers = ['Party Name', 'Party Code', 'Tier', 'Company', 'Location', 'Link Status', `Submissions (${periodLabel})`, 'This Month', 'Total', 'Approved', 'Pending', 'Rejected', 'Approval %', 'Last Submitted (IST)'];
+    const rows = filtered.map(r => [
+      r.name, r.code, r.tier, r.company, r.location, r.linkStatus,
+      r.periodCount, r.monthCount, r.total, r.approved, r.pending, r.rejected,
+      r.qualityPct === null ? '' : `${r.qualityPct}%`,
+      r.lastSubmittedAt ? formatIST(r.lastSubmittedAt) : ''
+    ]);
+    const baseName = `Party_Daily_Tracker_${tenantId}_${periodLabel.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    return { headers, rows, baseName };
+  };
+
+  const exportToExcel = async () => {
+    if (!canExport) return;
+    const { headers, rows, baseName } = getExportData();
+    await downloadExcelRows({ filename: `${baseName}.xlsx`, sheetName: 'Daily Party Tracker', headers, rows });
+  };
+
   const exportCsv = () => {
-    const header = ['Party Name', 'Party Code', 'Tier', 'Company', 'Location', 'Link Status', `Submissions (${periodLabel})`, 'This Month', 'Total', 'Approved', 'Pending', 'Rejected', 'Approval %', 'Last Submitted (IST)'];
-    const lines = [header.join(',')];
-    for (const r of filtered) {
-      lines.push([
-        r.name, r.code, r.tier, r.company, r.location, r.linkStatus,
-        r.periodCount, r.monthCount, r.total, r.approved, r.pending, r.rejected,
-        r.qualityPct === null ? '' : `${r.qualityPct}%`,
-        r.lastSubmittedAt ? formatIST(r.lastSubmittedAt) : ''
-      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
-    }
-    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `Party_Daily_Tracker_${tenantId}_${periodLabel.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    if (!canExport) return;
+    const { headers, rows, baseName } = getExportData();
+    downloadCsvRows({ filename: `${baseName}.csv`, headers, rows });
   };
 
   return (
     <div className="flex flex-col gap-3">
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-        <div className="crm-saas-card p-3 border border-solid border-blue-500/30 bg-blue-500/5">
-          <span className="block text-[11px] font-semibold text-muted uppercase">{periodLabel}</span>
-          <strong className="block text-xl font-extrabold text-blue-600 dark:text-blue-400 mt-0.5 tabular-nums">{kpis.submittedPeriod}</strong>
-        </div>
-        <button type="button" onClick={() => { setActivityFilter('SUBMITTED'); setCurrentPage(1); }} className="crm-saas-card p-3 text-left border border-solid border-line cursor-pointer">
-          <span className="block text-[11px] font-semibold text-muted uppercase">Active Parties</span>
-          <strong className="block text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{kpis.activeParties}</strong>
-        </button>
-        <button type="button" onClick={() => { setActivityFilter('DORMANT'); setCurrentPage(1); }} className="crm-saas-card p-3 text-left border border-solid border-line cursor-pointer">
-          <span className="block text-[11px] font-semibold text-muted uppercase">Dormant (0 Sales)</span>
-          <strong className="block text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums">{kpis.dormantParties}</strong>
-        </button>
-        <div className="crm-saas-card p-3 border border-solid border-line">
-          <span className="block text-[11px] font-semibold text-muted uppercase">Approved</span>
-          <strong className="block text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{kpis.approved}</strong>
-        </div>
-        <button type="button" onClick={() => { setActivityFilter('PENDING'); setCurrentPage(1); }} className="crm-saas-card p-3 text-left border border-solid border-line cursor-pointer">
-          <span className="block text-[11px] font-semibold text-muted uppercase">Pending</span>
-          <strong className="block text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums">{kpis.pending}</strong>
-        </button>
-        <button type="button" onClick={() => { setActivityFilter('REJECTED'); setCurrentPage(1); }} className="crm-saas-card p-3 text-left border border-solid border-line cursor-pointer">
-          <span className="block text-[11px] font-semibold text-muted uppercase">Rejected</span>
-          <strong className="block text-xl font-extrabold text-red-600 dark:text-red-400 mt-0.5 tabular-nums">{kpis.rejected}</strong>
-        </button>
+        <ExecutiveKpiCard
+          compact
+          label={periodLabel}
+          value={kpis.submittedPeriod}
+          tone="indigo"
+          icon={Activity}
+        />
+        <ExecutiveKpiCard
+          compact
+          label="Active Parties"
+          value={kpis.activeParties}
+          tone="emerald"
+          icon={Building2}
+          onClick={() => { setActivityFilter('SUBMITTED'); setCurrentPage(1); }}
+          active={activityFilter === 'SUBMITTED'}
+        />
+        <ExecutiveKpiCard
+          compact
+          label="Dormant (0 Sales)"
+          value={kpis.dormantParties}
+          tone="amber"
+          icon={AlertTriangle}
+          onClick={() => { setActivityFilter('DORMANT'); setCurrentPage(1); }}
+          active={activityFilter === 'DORMANT'}
+        />
+        <ExecutiveKpiCard
+          compact
+          label="Approved"
+          value={kpis.approved}
+          tone="teal"
+          icon={CheckCircle2}
+        />
+        <ExecutiveKpiCard
+          compact
+          label="Pending"
+          value={kpis.pending}
+          tone="orange"
+          icon={Clock}
+          onClick={() => { setActivityFilter('PENDING'); setCurrentPage(1); }}
+          active={activityFilter === 'PENDING'}
+        />
+        <ExecutiveKpiCard
+          compact
+          label="Rejected"
+          value={kpis.rejected}
+          tone="rose"
+          icon={XCircle}
+          onClick={() => { setActivityFilter('REJECTED'); setCurrentPage(1); }}
+          active={activityFilter === 'REJECTED'}
+        />
       </div>
 
       {/* Controls */}
@@ -238,10 +273,13 @@ export default function PartyDailyTrackerPanel({
             <option value="PENDING">Has Pending</option>
             <option value="REJECTED">Has Rejections</option>
           </select>
-          <button type="button" onClick={exportCsv} className="px-3 py-1.5 bg-canvas hover:bg-raised border border-solid border-line rounded-lg text-ink text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
-            <Download size={13} />
-            Export Report
-          </button>
+          <ExportSplitButton
+            onExportExcel={exportToExcel}
+            onExportCsv={exportCsv}
+            filteredCount={filtered.length}
+            label="Export"
+            size="xs"
+          />
         </div>
       </div>
 

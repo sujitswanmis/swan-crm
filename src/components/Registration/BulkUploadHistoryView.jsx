@@ -8,6 +8,8 @@ import styles from '@/components/Sales/SalesWorkspace.module.css';
 import SalesDataTable from '@/components/Sales/SalesDataTable';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { getImportBatches, getImportBatchDetails } from '@/app/actions/dataImport';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
 import {
   encryptLocalValue,
   decryptLocalValue,
@@ -313,6 +315,7 @@ export default function BulkUploadHistoryView({
   onBackToForm = null
 }) {
   const [viewMode, setViewMode] = useTableViewPreference('BulkUploadHistory-1');
+  const { canExport } = useDataPowers({ userRole });
   const scopeKey = useMemo(
     () => `${userCompany || 'default'}:${adminCompanyFilter || 'All'}:${canViewAllUploads ? 'all' : (userId || userName || 'self')}`,
     [userCompany, adminCompanyFilter, canViewAllUploads, userId, userName]
@@ -577,7 +580,7 @@ export default function BulkUploadHistoryView({
   );
 
   const handleExportBatchAuditCsv = (batch) => {
-    if (!batch) return;
+    if (!canExport || !batch) return;
     const lines = [];
     lines.push(['Bulk Upload Audit Summary'].map(escapeCsvField).join(','));
     lines.push(['Batch Reference', batch.batch_ref_code].map(escapeCsvField).join(','));
@@ -632,6 +635,44 @@ export default function BulkUploadHistoryView({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportBatchAuditExcel = async (batch) => {
+    if (!canExport || !batch) return;
+    const headers = ['Section', 'Field / Row #', 'Value / Name', 'Detail / Phone', 'Status / Reason'];
+    const rows = [
+      ['Summary', 'Batch Reference', batch.batch_ref_code || '', '', ''],
+      ['Summary', 'File Name', batch.file_name || '', batch.file_size_label || '', ''],
+      ['Summary', 'Uploaded By', batch.uploader_name || '', batch.uploader_email || '', ''],
+      ['Summary', 'Uploaded At (IST)', formatISTDateTime(batch.created_at), '', ''],
+      ['Summary', 'Status', batch.display_status || '', '', ''],
+      ['Summary', 'Total Rows in File', batch.total_records ?? 0, '', ''],
+      ['Summary', 'Successfully Imported', batch.successful_records ?? 0, '', ''],
+      ['Summary', 'Saved as Drafts', batch.drafts_count ?? 0, '', ''],
+      ['Summary', 'Registered Leads', batch.registered_count ?? 0, '', ''],
+      ['Summary', 'Duplicates Skipped', batch.duplicates_count ?? 0, '', ''],
+      ['Summary', 'Failed Rows', batch.failed_records ?? 0, '', '']
+    ];
+    if (batch.first_lead_ref) {
+      rows.push(['Summary', 'Lead Ref ID Range', `${batch.first_lead_ref} to ${batch.last_lead_ref || batch.first_lead_ref}`, '', '']);
+    }
+    Object.entries(batch.mapping || {}).forEach(([crmField, csvHeader]) => {
+      const displayField = crmField === 'city_name' || crmField === 'City' ? 'Location Name' : crmField;
+      rows.push(['Field Mapping', displayField, csvHeader || '', '', '']);
+    });
+    (batch.duplicates_summary || []).forEach((d) => {
+      rows.push(['Duplicate / Skipped', d.row ?? '', d.company || d.name || '', d.contact || d.gst || '', `${d.category || 'Duplicate'}${d.reason ? ` — ${d.reason}` : ''}`]);
+    });
+    (batch.errors_summary || []).forEach((e) => {
+      rows.push(['Failed Row', e.row ?? '', e.company || e.name || '', e.phone || '', e.error || '']);
+    });
+
+    await downloadExcelRows({
+      filename: `Bulk_Upload_Audit_${batch.batch_ref_code || 'report'}.xlsx`,
+      sheetName: 'Batch Audit',
+      headers,
+      rows
+    });
   };
 
   const columns = [
@@ -1031,13 +1072,13 @@ export default function BulkUploadHistoryView({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleExportBatchAuditCsv(selectedBatch)}
-                  className="crm-saas-btn-secondary flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8rem] font-semibold"
-                >
-                  <Download size={14} /> Export Audit CSV
-                </button>
+                <ExportSplitButton
+                  onExportExcel={() => handleExportBatchAuditExcel(selectedBatch)}
+                  onExportCsv={() => handleExportBatchAuditCsv(selectedBatch)}
+                  label="Export"
+                  size="sm"
+                  title="Export batch audit summary to Excel or CSV"
+                />
                 <button
                   type="button"
                   onClick={closeDetailsModal}

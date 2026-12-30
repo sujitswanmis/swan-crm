@@ -16,6 +16,7 @@ import {
 } from './ComplianceAssetsExcelExport';
 
 import { DetailGrid } from './ComplianceRecordTiles';
+import { TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 
 const DATASET_OPTIONS = [
   { key: 'licenses', label: 'Licenses & Compliance' },
@@ -40,6 +41,7 @@ export default function ComplianceExcelImportModal({
   onToast,
 }) {
   const options = DATASET_OPTIONS.filter(opt => opt.key === 'master' ? allowedDatasets.length === 6 : allowedDatasets.includes(opt.key));
+  const { canImport } = useDataPowers();
   const [datasetKey, setDatasetKey] = useState(options.some(opt => opt.key === initialDataset) ? initialDataset : options[0]?.key);
   const [fileName, setFileName] = useState('');
   const [parsed, setParsed] = useState(null); // { isMaster, datasets }
@@ -68,6 +70,7 @@ export default function ComplianceExcelImportModal({
   }, [parsed]);
 
   const handleFileChange = async (e) => {
+    if (!canImport) return;
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
@@ -91,7 +94,7 @@ export default function ComplianceExcelImportModal({
   };
 
   const handleRunImport = async () => {
-    if (flatSummary.valid === 0) return;
+    if (!canImport || flatSummary.valid === 0) return;
     setImporting(true);
     setResultReport(null);
     try {
@@ -230,14 +233,17 @@ export default function ComplianceExcelImportModal({
               ))}
             </select>
           </div>
-          <button
-            type="button"
+          <TemplateDownloadButton
+            label="Sample Template (.xlsx)"
             onClick={() => downloadImportTemplateExcel(datasetKey, { branches, employees, assets, customCategories })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors"
-          >
-            <Download size={14} /> Sample Template (.xlsx)
-          </button>
+          />
         </div>
+
+        {!canImport && (
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-solid border-amber-200 text-amber-800 text-xs font-semibold mb-4">
+            Bulk Import permission (Additional Powers) is disabled for your account. Contact an administrator to enable Data Import.
+          </div>
+        )}
 
         <div className="border-[1.5px] border-dashed border-[var(--spc-view-border,#cbd5e1)] rounded-2xl p-6 text-center bg-[var(--spc-view-raised,#f8fafc)]/70 mb-4">
           <div className="text-sm font-bold text-[var(--spc-view-text,#0f172a)] mb-1.5">
@@ -246,9 +252,9 @@ export default function ComplianceExcelImportModal({
           <div className="text-xs text-[var(--spc-view-muted,#64748b)] mb-4">
             Dates evaluated in IST (YYYY-MM-DD or DD-MM-YYYY). Existing Reference No / Asset Tag rows update safely without duplicates.
           </div>
-          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors">
+          <label className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-colors ${!canImport ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
             <Upload size={14} /> Choose Excel / CSV File
-            <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
+            <input type="file" disabled={!canImport} accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
           </label>
         </div>
 
@@ -304,10 +310,10 @@ export default function ComplianceExcelImportModal({
           </button>
           <button
             type="button"
-            disabled={importing || flatSummary.valid === 0}
+            disabled={!canImport || importing || flatSummary.valid === 0}
             onClick={handleRunImport}
             className={`px-4 py-2 rounded-xl border-0 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer shadow-sm transition-colors ${
-              importing || flatSummary.valid === 0 ? 'opacity-50' : 'opacity-100'
+              !canImport || importing || flatSummary.valid === 0 ? 'opacity-50 cursor-not-allowed' : 'opacity-100'
             }`}
           >
             {importing ? 'Importing...' : `Import ${flatSummary.valid} Valid Row(s)`}

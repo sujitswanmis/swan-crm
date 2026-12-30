@@ -20,6 +20,8 @@ import { B2B_OPERATIONAL_STATUSES } from './StageConfigModal';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { matchesCompanyToken, expandCompanyAliases } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
 
 const STAGE_CONFIGS = {
   s01: {
@@ -138,8 +140,11 @@ export default function StageDataTable({
   availableTiers: providedTiers,
   companyFilter: controlledCompanyFilter,
   onCompanyChange,
-  branches: providedBranches
+  branches: providedBranches,
+  moduleAccess = null,
+  userRole = ''
 }) {
+  const { canExport, canImport } = useDataPowers({ moduleAccess, userRole });
   const meta = STAGE_CONFIGS[stageId] || STAGE_CONFIGS.s01;
   const stageText = 'color-mix(in srgb, ' + meta.badgeColor + ' 40%, var(--spc-view-text))';
   const stageFill = 'color-mix(in srgb, ' + meta.badgeColor + ' 54%, #0f172a)';
@@ -455,11 +460,10 @@ export default function StageDataTable({
     setShowBulkS07Modal(true);
   };
 
-  // Export Current Stage Filtered Parties to CSV
-  const handleExportStageCSV = () => {
+  const buildStageExportData = () => {
     if (!displayedParties || displayedParties.length === 0) {
       alert(`No records available to export for ${meta.badge || 'this stage'}.`);
-      return;
+      return null;
     }
 
     const isS01 = stageId === 's01';
@@ -544,79 +548,91 @@ export default function StageDataTable({
       if (isS01) {
         const m = p.meta || {};
         return [
-          `"${(p.firm_name || '').replace(/"/g, '""')}"`,
-          `"${(p.legal_name || '').replace(/"/g, '""')}"`,
-          `"${p.party_type || 'Dealer'}"`,
-          `"${(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || m.our_company || 'NSMLR')}"`,
-          `"${p.constitution_type || m.constitution_type || 'PROPRIETORSHIP'}"`,
-          `"${p.gstin || ''}"`,
-          `"${p.pan || ''}"`,
-          `"${p.state_name || m.state_name || 'Punjab'}"`,
-          `"${p.district_name || m.district_name || ''}"`,
-          `"${p.city_village || m.city_village || ''}"`,
-          `"${p.tehsil || m.tehsil || ''}"`,
-          `"${p.block_name || m.block_name || ''}"`,
-          `"${p.pincode || m.pincode || ''}"`,
-          `"${(p.address || m.address || '').replace(/"/g, '""')}"`,
-          `"${p.biz_contact_no_1 || m.biz_contact_no_1 || p.primary_mobile || ''}"`,
-          `"${p.biz_contact_no_2 || m.biz_contact_no_2 || ''}"`,
-          `"${p.biz_alt_no_1 || m.biz_alt_no_1 || ''}"`,
-          `"${p.biz_alt_no_2 || m.biz_alt_no_2 || ''}"`,
-          `"${p.biz_email_1 || m.biz_email_1 || p.official_email || ''}"`,
-          `"${p.biz_email_2 || m.biz_email_2 || ''}"`,
-          `"${p.biz_alt_email_1 || m.biz_alt_email_1 || ''}"`,
-          `"${p.biz_alt_email_2 || m.biz_alt_email_2 || ''}"`,
-          `"${(p.contact_person_name_1 || m.contact_person_name_1 || p.owner_name || '').replace(/"/g, '""')}"`,
-          `"${p.contact_mobile_1_1 || m.contact_mobile_1_1 || p.primary_mobile || ''}"`,
-          `"${p.contact_mobile_1_2 || m.contact_mobile_1_2 || ''}"`,
-          `"${p.contact_alt_mobile_1_1 || m.contact_alt_mobile_1_1 || ''}"`,
-          `"${p.contact_alt_mobile_1_2 || m.contact_alt_mobile_1_2 || ''}"`,
-          `"${p.contact_email_1_2 || m.contact_email_1_2 || ''}"`,
-          `"${p.contact_alt_email_1_1 || m.contact_alt_email_1_1 || ''}"`,
-          `"${(p.contact_person_name_2 || m.contact_person_name_2 || '').replace(/"/g, '""')}"`,
-          `"${p.contact_mobile_2_1 || m.contact_mobile_2_1 || ''}"`,
-          `"${p.contact_mobile_2_2 || m.contact_mobile_2_2 || ''}"`,
-          `"${p.contact_alt_mobile_2_1 || m.contact_alt_mobile_2_1 || ''}"`,
-          `"${p.contact_alt_mobile_2_2 || m.contact_alt_mobile_2_2 || ''}"`,
-          `"${p.contact_email_2_2 || m.contact_email_2_2 || ''}"`,
-          `"${p.contact_alt_email_2_1 || m.contact_alt_email_2_1 || ''}"`,
-          `"${(p.contact_person_name_3 || m.contact_person_name_3 || '').replace(/"/g, '""')}"`,
-          `"${p.contact_mobile_3_1 || m.contact_mobile_3_1 || ''}"`,
-          `"${p.contact_mobile_3_2 || m.contact_mobile_3_2 || ''}"`,
-          `"${p.contact_alt_mobile_3_1 || m.contact_alt_mobile_3_1 || ''}"`,
-          `"${p.contact_alt_mobile_3_2 || m.contact_alt_mobile_3_2 || ''}"`,
-          `"${p.contact_email_3_1 || m.contact_email_3_1 || ''}"`,
-          `"${p.contact_email_3_2 || m.contact_email_3_2 || ''}"`,
-          `"${p.contact_alt_email_3_1 || m.contact_alt_email_3_1 || ''}"`
-        ].join(',');
+          p.firm_name || '',
+          p.legal_name || '',
+          p.party_type || 'Dealer',
+          (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || m.our_company || 'NSMLR'),
+          p.constitution_type || m.constitution_type || 'PROPRIETORSHIP',
+          p.gstin || '',
+          p.pan || '',
+          p.state_name || m.state_name || 'Punjab',
+          p.district_name || m.district_name || '',
+          p.city_village || m.city_village || '',
+          p.tehsil || m.tehsil || '',
+          p.block_name || m.block_name || '',
+          p.pincode || m.pincode || '',
+          p.address || m.address || '',
+          p.biz_contact_no_1 || m.biz_contact_no_1 || p.primary_mobile || '',
+          p.biz_contact_no_2 || m.biz_contact_no_2 || '',
+          p.biz_alt_no_1 || m.biz_alt_no_1 || '',
+          p.biz_alt_no_2 || m.biz_alt_no_2 || '',
+          p.biz_email_1 || m.biz_email_1 || p.official_email || '',
+          p.biz_email_2 || m.biz_email_2 || '',
+          p.biz_alt_email_1 || m.biz_alt_email_1 || '',
+          p.biz_alt_email_2 || m.biz_alt_email_2 || '',
+          p.contact_person_name_1 || m.contact_person_name_1 || p.owner_name || '',
+          p.contact_mobile_1_1 || m.contact_mobile_1_1 || p.primary_mobile || '',
+          p.contact_mobile_1_2 || m.contact_mobile_1_2 || '',
+          p.contact_alt_mobile_1_1 || m.contact_alt_mobile_1_1 || '',
+          p.contact_alt_mobile_1_2 || m.contact_alt_mobile_1_2 || '',
+          p.contact_email_1_2 || m.contact_email_1_2 || '',
+          p.contact_alt_email_1_1 || m.contact_alt_email_1_1 || '',
+          p.contact_person_name_2 || m.contact_person_name_2 || '',
+          p.contact_mobile_2_1 || m.contact_mobile_2_1 || '',
+          p.contact_mobile_2_2 || m.contact_mobile_2_2 || '',
+          p.contact_alt_mobile_2_1 || m.contact_alt_mobile_2_1 || '',
+          p.contact_alt_mobile_2_2 || m.contact_alt_mobile_2_2 || '',
+          p.contact_email_2_2 || m.contact_email_2_2 || '',
+          p.contact_alt_email_2_1 || m.contact_alt_email_2_1 || '',
+          p.contact_person_name_3 || m.contact_person_name_3 || '',
+          p.contact_mobile_3_1 || m.contact_mobile_3_1 || '',
+          p.contact_mobile_3_2 || m.contact_mobile_3_2 || '',
+          p.contact_alt_mobile_3_1 || m.contact_alt_mobile_3_1 || '',
+          p.contact_alt_mobile_3_2 || m.contact_alt_mobile_3_2 || '',
+          p.contact_email_3_1 || m.contact_email_3_1 || '',
+          p.contact_email_3_2 || m.contact_email_3_2 || '',
+          p.contact_alt_email_3_1 || m.contact_alt_email_3_1 || ''
+        ];
       }
 
       return [
-        `"${idx + 1}"`,
-        `"${p.party_universal_code || ''}"`,
-        `"${chCode}"`,
-        `"${(p.firm_name || '').replace(/"/g, '""')}"`,
-        `"${(p.legal_name || '').replace(/"/g, '""')}"`,
-        `"${p.party_type || 'Dealer'}"`,
-        `"${(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR')}"`,
-        `"${contactPerson.replace(/"/g, '""')}"`,
-        `"${mobile}"`,
-        `"${altMob}"`,
-        `"${p.biz_email_1 || p.official_email || ''}"`,
-        `"${p.state_name || 'Punjab'}"`,
-        `"${p.district_name || ''}"`,
-        `"${p.tehsil || ''}"`,
-        `"${p.pincode || ''}"`,
-        `"${(p.address || '').replace(/"/g, '""')}"`,
-        `"${p.gstin || ''}"`,
-        `"${p.pan || ''}"`,
-        `"${p.billing_route_type || 'DIRECT_COMPANY_BILLING'}"`,
-        `"${isApproved ? 'Approved' : 'Pending'}"`,
-        `"${createdDateIST}"`
-      ].join(',');
+        idx + 1,
+        p.party_universal_code || '',
+        chCode,
+        p.firm_name || '',
+        p.legal_name || '',
+        p.party_type || 'Dealer',
+        (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR'),
+        contactPerson,
+        mobile,
+        altMob,
+        p.biz_email_1 || p.official_email || '',
+        p.state_name || 'Punjab',
+        p.district_name || '',
+        p.tehsil || '',
+        p.pincode || '',
+        p.address || '',
+        p.gstin || '',
+        p.pan || '',
+        p.billing_route_type || 'DIRECT_COMPANY_BILLING',
+        isApproved ? 'Approved' : 'Pending',
+        createdDateIST
+      ];
     });
 
-    const csvData = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+    return { headers, rows };
+  };
+
+  // Export Current Stage Filtered Parties to CSV
+  const handleExportStageCSV = () => {
+    if (!canExport) return;
+    const data = buildStageExportData();
+    if (!data) return;
+
+    const csvRows = data.rows.map(row =>
+      row.map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',')
+    );
+    const csvData = '\uFEFF' + [data.headers.join(','), ...csvRows].join('\r\n');
     const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -626,6 +642,22 @@ export default function StageDataTable({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  // Export Current Stage Filtered Parties to Excel (.xlsx)
+  const handleExportStageExcel = async () => {
+    if (!canExport) return;
+    const data = buildStageExportData();
+    if (!data) return;
+
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    await downloadExcelRows({
+      filename: `Swan_Party_Master_${stageId.toUpperCase()}_${today}.xlsx`,
+      sheetName: `${stageId.toUpperCase()} Parties`,
+      headers: data.headers,
+      rows: data.rows
+    });
   };
 
   // Stage-specific column 5 content renderer
@@ -879,7 +911,7 @@ export default function StageDataTable({
         searchAriaLabel={`Search ${meta.badge} parties`}
         filterSheetTitle={`${meta.badge} Filters`}
         moreMenuTitle={`${meta.badge} Actions`}
-        searchClassName="sm:flex-[0_1_230px] lg:flex-[0_1_260px]"
+        searchClassName="!min-w-[130px] sm:!flex-[1_1_140px] sm:!max-w-[200px] lg:!flex-[1_1_160px] lg:!max-w-[220px]"
         activeFilterCount={
           (statusFilter !== 'ALL' ? 1 : 0) +
           (companyFilter !== 'ALL' ? 1 : 0) +
@@ -896,7 +928,7 @@ export default function StageDataTable({
         onReset={handleClearAllFilters}
         filters={
           <>
-            <div className="min-w-0 w-full sm:w-auto sm:min-w-[165px] sm:max-w-[210px]">
+            <div className="min-w-0 w-full sm:w-auto sm:min-w-[120px] sm:max-w-[148px]">
               <UniversalBranchSelect
                 mode="filter"
                 value={companyFilter}
@@ -906,10 +938,11 @@ export default function StageDataTable({
                 allLabel="All Branches"
                 title="FILTER BY BRANCH"
                 triggerStyle={{
-                  minHeight: '36px',
-                  height: '36px',
-                  padding: '0.2rem 0.6rem',
-                  borderRadius: '8px'
+                  minHeight: '30px',
+                  height: '30px',
+                  padding: '0.15rem 0.5rem',
+                  borderRadius: '8px',
+                  fontSize: '12px'
                 }}
               />
             </div>
@@ -918,7 +951,7 @@ export default function StageDataTable({
               aria-label="Filter by Channel Tier"
               value={tierFilter}
               onChange={e => { setTierFilter(e.target.value); setCurrentPage(1); }}
-              className={UFB_SELECT_CLASS}
+              className={`${UFB_SELECT_CLASS} min-w-0 sm:max-w-[138px] !h-[30px] !text-[12px] !px-2 truncate`}
               title="Filter by Channel Tier"
             >
               <option value="ALL">All Channel Tiers</option>
@@ -983,14 +1016,12 @@ export default function StageDataTable({
         actions={
           <>
             {stageId === 's01' && (
-              <button
-                type="button"
+              <ImportActionButton
+                label="Import"
+                size="xs"
                 onClick={() => setShowImportModal(true)}
-                className={`${UFB_BTN_CLASS} bg-sky-500/12 border-sky-400/40 text-[var(--spc-view-info)] hover:bg-sky-500/20`}
                 title="Bulk import channel partners from Excel (.xlsx) or CSV (S01 to S08)"
-              >
-                <Upload size={14} /> <span>Import</span>
-              </button>
+              />
             )}
 
             {isS07BulkEnabled && (
@@ -998,36 +1029,36 @@ export default function StageDataTable({
                 <button
                   type="button"
                   onClick={() => openS07BulkModal('ASSIGN')}
-                  className={`${UFB_BTN_CLASS} border-0 bg-violet-600 hover:bg-violet-700 text-white`}
+                  className={`${UFB_BTN_CLASS} !h-[30px] !px-2 !text-[11.5px] border-0 bg-violet-600 hover:bg-violet-700 text-white`}
                   title="Bulk assign team roles across selected or filtered S07 parties"
                 >
-                  <UserPlus size={14} /> <span>Bulk Assign</span>
+                  <UserPlus size={13} /> <span>Bulk Assign</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openS07BulkModal('TRANSFER')}
-                  className={`${UFB_BTN_CLASS} bg-blue-600/12 border-blue-600/40 text-[var(--spc-view-info)] hover:bg-blue-600/20`}
+                  className={`${UFB_BTN_CLASS} !h-[30px] !px-2 !text-[11.5px] bg-blue-600/12 border-blue-600/40 text-[var(--spc-view-info)] hover:bg-blue-600/20`}
                   title="Transfer S07 parties from one employee to another in bulk"
                 >
-                  <ArrowRightLeft size={14} /> <span>Bulk Transfer</span>
+                  <ArrowRightLeft size={13} /> <span>Bulk Transfer</span>
                 </button>
               </>
             )}
 
-            <button
-              type="button"
-              onClick={handleExportStageCSV}
-              className={UFB_BTN_CLASS}
-              title={`Export ${meta.badge} parties to CSV`}
-            >
-              <Download size={14} /> <span>Export</span>
-            </button>
+            <ExportSplitButton
+              onExportExcel={handleExportStageExcel}
+              onExportCsv={handleExportStageCSV}
+              filteredCount={displayedParties.length}
+              label="Export"
+              size="xs"
+              title={`Export ${meta.badge} parties to Excel or CSV`}
+            />
           </>
         }
         mobileMoreItems={[
-          ...(stageId === 's01' ? [{
+          ...(canImport && stageId === 's01' ? [{
             key: 'import_s01',
-            label: 'Import S01 (Excel/CSV)',
+            label: 'Import',
             icon: Upload,
             onClick: () => setShowImportModal(true),
           }] : []),
@@ -1035,12 +1066,12 @@ export default function StageDataTable({
             { key: 'bulk_assign', label: 'Bulk Assign', icon: UserPlus, onClick: () => openS07BulkModal('ASSIGN') },
             { key: 'bulk_transfer', label: 'Bulk Transfer', icon: ArrowRightLeft, onClick: () => openS07BulkModal('TRANSFER') },
           ] : []),
-          {
+          ...(canExport ? [{
             key: 'export_csv',
-            label: `Export ${stageId === 's01' ? 'S01 CSV' : 'CSV'}`,
+            label: 'Export',
             icon: Download,
-            onClick: handleExportStageCSV,
-          },
+            onClick: handleExportStageExcel,
+          }] : []),
         ]}
         viewToggle={<TableViewToggle view={tableView} onChange={setTableView} style={{ marginLeft: 0 }} />}
         primaryAction={stageId === 's01' && onNewParty ? {
@@ -1049,7 +1080,7 @@ export default function StageDataTable({
           icon: Plus,
           title: 'Direct Partner Entry (Without Lead)',
           onClick: onNewParty,
-          className: 'bg-emerald-600 hover:bg-emerald-700',
+          className: 'bg-emerald-600 hover:bg-emerald-700 !h-[30px] !px-2.5 !text-[12px]',
         } : null}
         chips={
           <div className="flex items-center gap-2 flex-nowrap md:flex-wrap px-2 py-1.5 bg-canvas/40 border-0 border-b border-solid border-line">
@@ -1483,7 +1514,7 @@ export default function StageDataTable({
       />
 
       {/* Bulk Import Modal */}
-      {showImportModal && (
+      {canImport && showImportModal && (
         <PartyImportModal
           isOpen={showImportModal}
           onClose={() => setShowImportModal(false)}

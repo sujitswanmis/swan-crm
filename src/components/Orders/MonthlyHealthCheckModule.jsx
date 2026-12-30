@@ -24,6 +24,7 @@ import { createClient as createBrowserClient } from '@/utils/supabase/client';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
 import StandardTablePagination from '../common/StandardTablePagination';
 import { B2B_OPERATIONAL_STATUSES } from '@/components/Party/StageConfigModal';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 
 const resolvePartnerOperationalStatus = (party) => {
   if (!party) return { id: 'Draft', label: '📝 Draft', color: '#94a3b8', bg: 'rgba(100, 116, 139, 0.15)', border: '#64748b', substage: '' };
@@ -477,6 +478,7 @@ export default function MonthlyHealthCheckModule({
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [isExporting, setIsExporting] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const { canExport } = useDataPowers();
   const [tableView, setTableView] = useTableViewPreference('Orders/MonthlyHealthCheck-1');
 
   // 6-Dimension Audit Form + Overall (Default: 0 - Unselected so telecaller must choose)
@@ -1231,6 +1233,7 @@ export default function MonthlyHealthCheckModule({
   };
 
   const exportToExcel = async () => {
+    if (!canExport) return;
     if (filteredQueue.length === 0) {
       alert('No partner records available to export for the current filters.');
       return;
@@ -1312,6 +1315,7 @@ export default function MonthlyHealthCheckModule({
   };
 
   const exportToCSV = async () => {
+    if (!canExport) return;
     if (filteredQueue.length === 0) {
       alert('No partner records available to export for the current filters.');
       return;
@@ -1474,42 +1478,15 @@ export default function MonthlyHealthCheckModule({
             <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
           </button>
 
-          {/* Export Dropdown Menu */}
-          <div className="relative" onClick={e => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setShowExportMenu(prev => !prev)}
-              disabled={isExporting || filteredQueue.length === 0}
-              className="px-2.5 py-1 bg-emerald-500/12 hover:bg-emerald-500/20 border border-solid border-emerald-500/35 rounded-lg text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-xs font-semibold transition whitespace-nowrap"
-              title="Export partner health checks to Excel or CSV"
-            >
-              <Download size={12} />
-              {isExporting ? 'Exporting…' : 'Export'}
-              <ChevronDown size={11} />
-            </button>
-
-            {showExportMenu && (
-              <div className="absolute right-0 top-[calc(100%+5px)] z-50 bg-surface border border-solid border-line rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.35)] p-1.5 min-w-[160px] flex flex-col gap-0.5">
-                <button
-                  type="button"
-                  onClick={exportToExcel}
-                  className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-emerald-500/12 border-0 text-ink text-[0.82rem] font-semibold cursor-pointer rounded-md text-left w-full transition-colors"
-                >
-                  <FileSpreadsheet size={15} className="text-emerald-500 shrink-0" />
-                  <span>Excel (.xlsx)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={exportToCSV}
-                  className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-sky-500/12 border-0 text-ink text-[0.82rem] font-semibold cursor-pointer rounded-md text-left w-full transition-colors"
-                >
-                  <FileText size={15} className="text-sky-400 shrink-0" />
-                  <span>CSV (.csv)</span>
-                </button>
-              </div>
-            )}
-          </div>
+          <ExportSplitButton
+            onExportExcel={exportToExcel}
+            onExportCsv={exportToCSV}
+            filteredCount={filteredQueue.length}
+            disabled={filteredQueue.length === 0}
+            exporting={isExporting}
+            size="xs"
+            title="Export partner health checks to Excel or CSV"
+          />
 
           <TableViewToggle view={tableView} onChange={setTableView} style={{ marginLeft: 0 }} />
         </div>
@@ -1629,8 +1606,10 @@ export default function MonthlyHealthCheckModule({
         }
         mobileMoreItems={[
           { key: 'refresh', label: loading ? 'Refreshing…' : 'Refresh', icon: RefreshCw, disabled: loading, onClick: () => void loadData() },
-          { key: 'export_xlsx', label: 'Export Excel (.xlsx)', icon: FileSpreadsheet, disabled: isExporting || filteredQueue.length === 0, onClick: exportToExcel },
-          { key: 'export_csv', label: 'Export CSV (.csv)', icon: FileText, disabled: isExporting || filteredQueue.length === 0, onClick: exportToCSV },
+          ...(canExport ? [
+            { key: 'export_xlsx', label: 'Export Excel (.xlsx)', icon: FileSpreadsheet, disabled: isExporting || filteredQueue.length === 0, onClick: exportToExcel },
+            { key: 'export_csv', label: 'Export CSV (.csv)', icon: FileText, disabled: isExporting || filteredQueue.length === 0, onClick: exportToCSV },
+          ] : []),
         ]}
       />
 

@@ -14,6 +14,7 @@ import {
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import CandidateProfilePanel from './CandidateProfilePanel';
 import CandidateStageHistoryModal from './CandidateStageHistoryModal';
 import PositionDetailsPanel from './PositionDetailsPanel';
@@ -2924,127 +2925,60 @@ export default function RecruiterDashboard({
             <div className="flex flex-col gap-2.5">
               {/* 6 Compact Executive Reporting KPI Cards */}
               <div className="lux-stagger grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
-
-                {/* Card 1: S00 Requirements */}
-                <div
-                  onClick={() => onSelectStage && onSelectStage('S00')}
-                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-accent ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
-                >
-                  <div className="p-1.5 rounded-lg bg-accent/10 text-accent shrink-0">
-                    <Briefcase size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Total Requirements</div>
-                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dashStats.s00Pos.length}
-                    </div>
-                    <div className="text-[10.5px] text-muted mt-0.5 tabular-nums truncate">
-                      {dashStats.s00Openings} Pending JD
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card 2: S01 Active JDs */}
-                <div
-                  onClick={() => onSelectStage && onSelectStage('S01')}
-                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-emerald-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
-                >
-                  <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
-                    <FileText size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Active Job JDs (S01)</div>
-                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dashStats.s01Pos.length}
-                    </div>
-                    <div className="text-[10.5px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-semibold tabular-nums truncate">
-                      {dashStats.s01Openings} Openings Live
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card 3: Active Pipeline */}
-                <div
-                  onClick={() => onSelectStage && onSelectStage('all_stages')}
-                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-blue-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
-                >
-                  <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-500 shrink-0">
-                    <Users size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Active Pipeline</div>
-                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dashStats.activePipeline.length}
-                    </div>
-                    <div className="text-[10.5px] text-muted mt-0.5 tabular-nums truncate">
-                      S02–S08 ({dashStats.totalApplicants} Total)
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card 4: S09 Joined & Conversion */}
-                <div
-                  onClick={() => onSelectStage && onSelectStage('S09')}
-                  className={`crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-green-500 ${onSelectStage ? 'cursor-pointer' : 'cursor-default'}`}
-                >
-                  <div className="p-1.5 rounded-lg bg-green-500/10 text-green-500 shrink-0">
-                    <CheckCircle2 size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Total Joined (S09)</div>
-                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dashStats.joined.length}
-                    </div>
-                    <div className="text-[10.5px] text-green-600 dark:text-green-400 mt-0.5 font-semibold tabular-nums truncate">
-                      {dashStats.joinRatio}% Join Ratio
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card 5: Candidate Scoring Index */}
-                <div
-                  onClick={() => handleSwitchSubTab('scoring')}
-                  className="crm-saas-card-interactive px-2.5 py-2 flex items-center gap-2 border-l-4 border-l-purple-500 cursor-pointer"
+                <ExecutiveKpiCard
+                  label="Total Requirements"
+                  value={dashStats.s00Pos.length}
+                  sub={`${dashStats.s00Openings} Pending JD`}
+                  icon={Briefcase}
+                  tone="indigo"
+                  compact
+                  onClick={onSelectStage ? () => onSelectStage('S00') : undefined}
+                />
+                <ExecutiveKpiCard
+                  label="Active Job JDs (S01)"
+                  value={dashStats.s01Pos.length}
+                  sub={`${dashStats.s01Openings} Openings Live`}
+                  icon={FileText}
+                  tone="emerald"
+                  compact
+                  onClick={onSelectStage ? () => onSelectStage('S01') : undefined}
+                />
+                <ExecutiveKpiCard
+                  label="Active Pipeline"
+                  value={dashStats.activePipeline.length}
+                  sub={`S02–S08 (${dashStats.totalApplicants} Total)`}
+                  icon={Users}
+                  tone="blue"
+                  compact
+                  onClick={onSelectStage ? () => onSelectStage('all_stages') : undefined}
+                />
+                <ExecutiveKpiCard
+                  label="Total Joined (S09)"
+                  value={dashStats.joined.length}
+                  sub={`${dashStats.joinRatio}% Join Ratio`}
+                  icon={CheckCircle2}
+                  tone="teal"
+                  compact
+                  onClick={onSelectStage ? () => onSelectStage('S09') : undefined}
+                />
+                <ExecutiveKpiCard
+                  label="Scoring Index"
+                  value={dashStats.avgInterviewRating ? `⭐ ${dashStats.avgInterviewRating}` : (dashStats.testPassRate !== null ? `${dashStats.testPassRate}%` : 'N/A')}
+                  sub={dashStats.testPassRate !== null ? `Pass: ${dashStats.testPassRate}%` : (dashStats.avgInterviewRating ? 'Avg Rating' : 'Awaiting Eval')}
+                  icon={Star}
+                  tone="violet"
+                  compact
                   title="Click to open Created Job Requirements Scoring & Fulfillment Leaderboard"
-                >
-                  <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-500 shrink-0">
-                    <Star size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">Scoring Index</div>
-                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dashStats.avgInterviewRating ? `⭐ ${dashStats.avgInterviewRating}` : (dashStats.testPassRate !== null ? `${dashStats.testPassRate}%` : 'N/A')}
-                    </div>
-                    <div className="text-[10.5px] text-purple-600 dark:text-purple-400 mt-0.5 font-semibold tabular-nums truncate">
-                      {dashStats.testPassRate !== null ? `Pass: ${dashStats.testPassRate}%` : (dashStats.avgInterviewRating ? 'Avg Rating' : 'Awaiting Eval')}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card 6: SLA & TAT Compliance */}
-                <div
-                  className={`crm-saas-card px-2.5 py-2 flex items-center gap-2 border-l-4 ${
-                    dashStats.delayedCount > 0 ? 'border-l-amber-500' : 'border-l-emerald-500'
-                  }`}
-                >
-                  <div className={`p-1.5 rounded-lg shrink-0 ${
-                    dashStats.delayedCount > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'
-                  }`}>
-                    <Clock size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-muted font-semibold leading-tight truncate">SLA &amp; TAT Health</div>
-                    <div className="text-base md:text-lg font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dashStats.onTrackPct}%
-                    </div>
-                    <div className={`text-[10.5px] mt-0.5 font-semibold tabular-nums truncate ${
-                      dashStats.delayedCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
-                    }`}>
-                      {dashStats.delayedCount > 0 ? `⚠️ ${dashStats.delayedCount} Delayed` : '🟢 100% On Track'}
-                    </div>
-                  </div>
-                </div>
-
+                  onClick={() => handleSwitchSubTab('scoring')}
+                />
+                <ExecutiveKpiCard
+                  label="SLA & TAT Health"
+                  value={`${dashStats.onTrackPct}%`}
+                  sub={dashStats.delayedCount > 0 ? `⚠️ ${dashStats.delayedCount} Delayed` : '🟢 100% On Track'}
+                  icon={Clock}
+                  tone={dashStats.delayedCount > 0 ? 'amber' : 'emerald'}
+                  compact
+                />
               </div>
 
               {/* Direct Visible Recruiter Performance & Workload Cards Grid */}
@@ -3600,77 +3534,41 @@ export default function RecruiterDashboard({
 
               {/* 5 Daily Operational Counters */}
               <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-2 md:gap-4">
-
-                {/* 1. Sourced */}
-                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-blue-500 flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
-                    <UserPlus size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Candidates Sourced</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dailyActivityStats.sourcedCount}
-                    </div>
-                    <div className="text-[11px] text-blue-600 dark:text-blue-400 mt-1">In selected period</div>
-                  </div>
-                </div>
-
-                {/* 2. Actions Logged */}
-                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-accent flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-accent/10 text-accent shrink-0">
-                    <CheckSquare size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Candidate Updates / Actions</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dailyActivityStats.actionedCount}
-                    </div>
-                    <div className="text-[11px] text-accent mt-1">Stage movements &amp; notes</div>
-                  </div>
-                </div>
-
-                {/* 3. Interviews */}
-                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-amber-500 flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-amber-500/10 text-amber-500 shrink-0">
-                    <Users size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Interviews Conducted (S03+)</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dailyActivityStats.interviewsCount}
-                    </div>
-                    <div className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">Interview rounds held</div>
-                  </div>
-                </div>
-
-                {/* 4. Tests Conducted */}
-                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-purple-500 flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-purple-500/10 text-purple-500 shrink-0">
-                    <FileText size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Skill Tests Evaluated (S04+)</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dailyActivityStats.testsCount}
-                    </div>
-                    <div className="text-[11px] text-purple-600 dark:text-purple-400 mt-1">Technical assessments</div>
-                  </div>
-                </div>
-
-                {/* 5. Joins */}
-                <div className="crm-saas-card p-2.5 md:p-4.5 border-l-4 border-l-emerald-500 flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
-                    <CheckCircle2 size={20} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Candidates Joined (S09)</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-0.5 tabular-nums leading-none">
-                      {dailyActivityStats.joinsCount}
-                    </div>
-                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">Successful placements</div>
-                  </div>
-                </div>
-
+                <ExecutiveKpiCard
+                  label="Candidates Sourced"
+                  value={dailyActivityStats.sourcedCount}
+                  sub="In selected period"
+                  icon={UserPlus}
+                  tone="blue"
+                />
+                <ExecutiveKpiCard
+                  label="Candidate Updates / Actions"
+                  value={dailyActivityStats.actionedCount}
+                  sub="Stage movements & notes"
+                  icon={CheckSquare}
+                  tone="indigo"
+                />
+                <ExecutiveKpiCard
+                  label="Interviews Conducted (S03+)"
+                  value={dailyActivityStats.interviewsCount}
+                  sub="Interview rounds held"
+                  icon={Users}
+                  tone="amber"
+                />
+                <ExecutiveKpiCard
+                  label="Skill Tests Evaluated (S04+)"
+                  value={dailyActivityStats.testsCount}
+                  sub="Technical assessments"
+                  icon={FileText}
+                  tone="violet"
+                />
+                <ExecutiveKpiCard
+                  label="Candidates Joined (S09)"
+                  value={dailyActivityStats.joinsCount}
+                  sub="Successful placements"
+                  icon={CheckCircle2}
+                  tone="emerald"
+                />
               </div>
 
               {/* Recruiter Daily Workload Grid */}
@@ -3811,77 +3709,34 @@ export default function RecruiterDashboard({
 
               {/* 4 Executive Requirement KPI Summary Cards */}
               <div className="lux-stagger grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-2 md:gap-4">
-
-                {/* 1. Total Job Requirements */}
-                <div className="crm-saas-card p-2.5 md:p-5 border-l-4 border-l-indigo-500 flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-indigo-500/10 text-indigo-500 shrink-0">
-                    <Briefcase size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Total Job Requirements</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
-                      {positionScoringData.totalRequirements}
-                    </div>
-                    <div className="text-[11px] text-muted mt-1 font-semibold tabular-nums">
-                      {positionScoringData.totalOpenings} Total Openings Target
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Overall Fulfillment Rate */}
-                <div className="crm-saas-card p-2.5 md:p-5 border-l-4 border-l-emerald-500 flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500 shrink-0">
-                    <CheckCircle2 size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">Overall Fulfillment Rate</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
-                      {positionScoringData.overallFulfillmentRate}%
-                    </div>
-                    <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 font-semibold tabular-nums">
-                      {positionScoringData.totalJoined} Hired / {positionScoringData.totalOpenings} Openings
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. Requirements Closed / Fulfilled */}
-                <div className="crm-saas-card p-2.5 md:p-5 border-l-4 border-l-blue-500 flex items-center gap-2 md:gap-4">
-                  <div className="p-1.5 md:p-2.5 rounded-xl bg-blue-500/10 text-blue-500 shrink-0">
-                    <Award size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">100% Fulfilled Requirements</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
-                      {positionScoringData.fulfilledRequirementsCount}
-                    </div>
-                    <div className="text-[11px] text-blue-700 dark:text-blue-400 mt-1 font-semibold tabular-nums">
-                      Out of {positionScoringData.totalRequirements} Total Positions
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. On-Time SLA Delivery % */}
-                <div className={`crm-saas-card p-2.5 md:p-5 border-l-4 flex items-center gap-2 md:gap-4 ${
-                  positionScoringData.overdueRequirementsCount > 0 ? 'border-l-amber-500' : 'border-l-green-500'
-                }`}>
-                  <div className={`p-1.5 md:p-2.5 rounded-xl shrink-0 ${
-                    positionScoringData.overdueRequirementsCount > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-green-500/10 text-green-500'
-                  }`}>
-                    <Clock size={22} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs text-muted font-semibold">On-Time SLA Delivery</div>
-                    <div className="text-lg md:text-2xl font-extrabold text-ink mt-1 tabular-nums leading-none">
-                      {positionScoringData.onTimeRate}%
-                    </div>
-                    <div className={`text-[11px] mt-1 font-semibold tabular-nums ${
-                      positionScoringData.overdueRequirementsCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
-                    }`}>
-                      {positionScoringData.overdueRequirementsCount > 0 ? `⚠️ ${positionScoringData.overdueRequirementsCount} Overdue Deadline` : '✅ All Positions Within SLA'}
-                    </div>
-                  </div>
-                </div>
-
+                <ExecutiveKpiCard
+                  label="Total Job Requirements"
+                  value={positionScoringData.totalRequirements}
+                  sub={`${positionScoringData.totalOpenings} Total Openings Target`}
+                  icon={Briefcase}
+                  tone="indigo"
+                />
+                <ExecutiveKpiCard
+                  label="Overall Fulfillment Rate"
+                  value={`${positionScoringData.overallFulfillmentRate}%`}
+                  sub={`${positionScoringData.totalJoined} Hired / ${positionScoringData.totalOpenings} Openings`}
+                  icon={CheckCircle2}
+                  tone="emerald"
+                />
+                <ExecutiveKpiCard
+                  label="100% Fulfilled Requirements"
+                  value={positionScoringData.fulfilledRequirementsCount}
+                  sub={`Out of ${positionScoringData.totalRequirements} Total Positions`}
+                  icon={Award}
+                  tone="blue"
+                />
+                <ExecutiveKpiCard
+                  label="On-Time SLA Delivery"
+                  value={`${positionScoringData.onTimeRate}%`}
+                  sub={positionScoringData.overdueRequirementsCount > 0 ? `⚠️ ${positionScoringData.overdueRequirementsCount} Overdue Deadline` : '✅ All Positions Within SLA'}
+                  icon={Clock}
+                  tone={positionScoringData.overdueRequirementsCount > 0 ? 'amber' : 'emerald'}
+                />
               </div>
 
               {/* Recruiter Requirement Delivery Scorecards Grid */}

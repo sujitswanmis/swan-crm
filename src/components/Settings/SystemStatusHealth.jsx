@@ -1,6 +1,7 @@
 'use client';
 
 import MasterDataTable from '../MasterAdmin/MasterDataTable';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Activity, Database, Wifi, HardDrive, PhoneCall, MessageSquare,
@@ -2111,64 +2112,42 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           )}
 
           {/* Quick Pulse Metric Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 md:gap-4 mb-4 md:mb-6 lux-stagger">
-            <div className="crm-saas-card p-2.5 md:p-4">
-              <div className="text-xs text-muted font-semibold">SYSTEM HEALTH SCORE</div>
-              <div className={`text-3xl font-extrabold mt-1 tabular-nums ${
-                healthScore > 85 ? 'text-emerald-500' : healthScore > 70 ? 'text-amber-500' : 'text-red-500'
-              }`}>
-                {healthScore}%
-              </div>
-              <div className="text-xs text-muted mt-1 tabular-nums">
-                {operationalCount} of {totalCount} systems optimal
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-xs text-muted font-semibold">LEADS IN PIPELINE</div>
-              <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
-                {sChecks?.leadsDoctor?.totalLeads ? sChecks.leadsDoctor.totalLeads.toLocaleString() : 'Loading...'}
-              </div>
-              <div className={`text-xs mt-1 tabular-nums ${
-                sChecks?.leadsDoctor?.unassignedLeads > 50 ? 'text-red-500' : 'text-muted'
-              }`}>
-                {sChecks?.leadsDoctor?.unassignedLeads || 0} Unassigned Leads
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-xs text-muted font-semibold">CALLS LOGGED TODAY</div>
-              <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                {sChecks?.telephonyDoctor?.callsToday || 0}
-              </div>
-              <div className={`text-xs mt-1 tabular-nums ${
-                sChecks?.telephonyDoctor?.failedCallsToday > 5 ? 'text-red-500' : 'text-muted'
-              }`}>
-                {sChecks?.telephonyDoctor?.failedCallsToday || 0} Failed / Dropped
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-xs text-muted font-semibold">ATTENDANCE TODAY</div>
-              <div className="text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
-                {sChecks?.attendanceDoctor?.punchedInToday || 0}
-              </div>
-              <div className={`text-xs mt-1 tabular-nums ${
-                sChecks?.attendanceDoctor?.unclosedPastShifts > 0 ? 'text-red-500' : 'text-muted'
-              }`}>
-                {sChecks?.attendanceDoctor?.unclosedPastShifts || 0} Unclosed Past Shifts
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-xs text-muted font-semibold">SUPABASE DATABASE ROWS</div>
-              <div className="text-3xl font-extrabold text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
-                {supaUsage?.databaseBreakdown?.totalIndexedRows ? supaUsage.databaseBreakdown.totalIndexedRows.toLocaleString() : 'Checking...'}
-              </div>
-              <div className="text-xs text-muted mt-1 tabular-nums">
-                Across {supaUsage?.databaseBreakdown?.tables?.length || 7} core tables
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 mb-4 md:mb-6 lux-stagger">
+            <ExecutiveKpiCard
+              label="System Health Score"
+              value={`${healthScore}%`}
+              sub={`${operationalCount} of ${totalCount} systems optimal`}
+              icon={Activity}
+              tone={healthScore > 85 ? 'emerald' : healthScore > 70 ? 'amber' : 'rose'}
+            />
+            <ExecutiveKpiCard
+              label="Leads in Pipeline"
+              value={sChecks?.leadsDoctor?.totalLeads ? sChecks.leadsDoctor.totalLeads.toLocaleString() : 'Loading...'}
+              sub={`${sChecks?.leadsDoctor?.unassignedLeads || 0} Unassigned Leads`}
+              icon={Users}
+              tone={sChecks?.leadsDoctor?.unassignedLeads > 50 ? 'rose' : 'blue'}
+            />
+            <ExecutiveKpiCard
+              label="Calls Logged Today"
+              value={sChecks?.telephonyDoctor?.callsToday || 0}
+              sub={`${sChecks?.telephonyDoctor?.failedCallsToday || 0} Failed / Dropped`}
+              icon={PhoneCall}
+              tone={sChecks?.telephonyDoctor?.failedCallsToday > 5 ? 'rose' : 'emerald'}
+            />
+            <ExecutiveKpiCard
+              label="Attendance Today"
+              value={sChecks?.attendanceDoctor?.punchedInToday || 0}
+              sub={`${sChecks?.attendanceDoctor?.unclosedPastShifts || 0} Unclosed Past Shifts`}
+              icon={Clock}
+              tone={sChecks?.attendanceDoctor?.unclosedPastShifts > 0 ? 'amber' : 'indigo'}
+            />
+            <ExecutiveKpiCard
+              label="Supabase Database Rows"
+              value={supaUsage?.databaseBreakdown?.totalIndexedRows ? supaUsage.databaseBreakdown.totalIndexedRows.toLocaleString() : 'Checking...'}
+              sub={`Across ${supaUsage?.databaseBreakdown?.tables?.length || 7} core tables`}
+              icon={Database}
+              tone="violet"
+            />
           </div>
 
           {/* Self-Healing Fast Actions Strip */}
@@ -2292,54 +2271,36 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           {schemaDoctorSubMode === 'schema_tables' && (
             <div>
               {/* 4 Summary KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-5 lux-stagger">
-            <div className="crm-saas-card p-4">
-              <div className="text-[0.78rem] font-semibold text-muted">MONITORED TABLES</div>
-              <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
-                {CRITICAL_CRM_TABLES.length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Core Sales, Workforce & Multi-Tenant tables
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-[0.78rem] font-semibold text-muted">100% HEALTHY TABLES</div>
-              <div className="text-3xl font-extrabold text-emerald-500 my-1.5 tabular-nums">
-                {schemaResults.filter(r => r.status === 'healthy').length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Tables & columns verified intact
-              </div>
-            </div>
-
-            <div className={`rounded-2xl p-4 border border-solid ${
-              schemaIssuesCount > 0 ? 'bg-red-500/10 border-red-500/40' : 'crm-saas-card'
-            }`}>
-              <div className="text-[0.78rem] font-semibold text-muted">DETECTED GAPS / ERRORS</div>
-              <div className={`text-3xl font-extrabold my-1.5 tabular-nums ${
-                schemaIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-500'
-              }`}>
-                {schemaIssuesCount}
-              </div>
-              <div className={`text-[0.78rem] ${
-                schemaIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
-              }`}>
-                {schemaIssuesCount > 0 ? 'Action required: Missing table/column' : 'Zero schema defects found'}
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-[0.78rem] font-semibold text-muted">AVG SCHEMA QUERY PING</div>
-              <div className="text-3xl font-extrabold text-indigo-500 my-1.5 tabular-nums">
-                {schemaResults.length > 0
-                  ? Math.round(schemaResults.reduce((sum, r) => sum + (r.latency || 0), 0) / schemaResults.length)
-                  : 0} ms
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Real-time PostgREST response latency
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-5 lux-stagger">
+            <ExecutiveKpiCard
+              label="Monitored Tables"
+              value={CRITICAL_CRM_TABLES.length}
+              sub="Core Sales, Workforce & Multi-Tenant tables"
+              icon={Database}
+              tone="blue"
+            />
+            <ExecutiveKpiCard
+              label="100% Healthy Tables"
+              value={schemaResults.filter(r => r.status === 'healthy').length}
+              sub="Tables & columns verified intact"
+              icon={CheckCircle2}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Detected Gaps / Errors"
+              value={schemaIssuesCount}
+              sub={schemaIssuesCount > 0 ? 'Action required: Missing table/column' : 'Zero schema defects found'}
+              icon={schemaIssuesCount > 0 ? AlertTriangle : CheckCircle2}
+              tone={schemaIssuesCount > 0 ? 'rose' : 'emerald'}
+            />
+            <ExecutiveKpiCard
+              label="Avg Schema Query Ping"
+              value={schemaResults.length > 0 ? Math.round(schemaResults.reduce((sum, r) => sum + (r.latency || 0), 0) / schemaResults.length) : 0}
+              valueSuffix="ms"
+              sub="Real-time PostgREST response latency"
+              icon={Zap}
+              tone="indigo"
+            />
           </div>
 
           {/* Actionable Fix Banner if Gaps Detected */}
@@ -2561,52 +2522,35 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'tools' && (
         <div>
           {/* 4 Summary KPI Cards for Tools */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-4 mb-4 md:mb-5 lux-stagger">
-            <div className="crm-saas-card p-4">
-              <div className="text-[0.78rem] font-semibold text-muted">TOTAL CRM TOOLS</div>
-              <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
-                {CRM_TOOLS_CATALOG.length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Telephony, AI, Gateways, Sync & Storage
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-[0.78rem] font-semibold text-muted">READY & OPERATIONAL</div>
-              <div className="text-3xl font-extrabold text-emerald-500 my-1.5 tabular-nums">
-                {CRM_TOOLS_CATALOG.filter(t => toolsResults[t.id]?.status === 'operational').length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Tools actively responsive & healthy
-              </div>
-            </div>
-
-            <div className={`rounded-2xl p-4 border border-solid ${
-              toolsIssuesCount > 0 ? 'bg-red-500/10 border-red-500/40' : 'crm-saas-card'
-            }`}>
-              <div className="text-[0.78rem] font-semibold text-muted">ISSUES / WARNINGS</div>
-              <div className={`text-3xl font-extrabold my-1.5 tabular-nums ${
-                toolsIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-500'
-              }`}>
-                {toolsIssuesCount}
-              </div>
-              <div className={`text-[0.78rem] ${
-                toolsIssuesCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'
-              }`}>
-                {toolsIssuesCount > 0 ? 'Tools requiring credential or config check' : 'Zero tool failures detected'}
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-4">
-              <div className="text-[0.78rem] font-semibold text-muted">DIAGNOSTIC STATUS</div>
-              <div className="text-xl font-extrabold text-indigo-500 mt-2.5 mb-1.5">
-                {toolsLastTested ? 'Tested Live' : 'Not Tested'}
-              </div>
-              <div className="text-[0.78rem] text-muted tabular-nums">
-                {toolsLastTested ? toolsLastTested : 'Click "Test All Tools Now" to ping'}
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-5 lux-stagger">
+            <ExecutiveKpiCard
+              label="Total CRM Tools"
+              value={CRM_TOOLS_CATALOG.length}
+              sub="Telephony, AI, Gateways, Sync & Storage"
+              icon={Wrench}
+              tone="blue"
+            />
+            <ExecutiveKpiCard
+              label="Ready & Operational"
+              value={CRM_TOOLS_CATALOG.filter(t => toolsResults[t.id]?.status === 'operational').length}
+              sub="Tools actively responsive & healthy"
+              icon={CheckCircle2}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Issues / Warnings"
+              value={toolsIssuesCount}
+              sub={toolsIssuesCount > 0 ? 'Tools requiring credential or config check' : 'Zero tool failures detected'}
+              icon={toolsIssuesCount > 0 ? AlertTriangle : CheckCircle2}
+              tone={toolsIssuesCount > 0 ? 'rose' : 'emerald'}
+            />
+            <ExecutiveKpiCard
+              label="Diagnostic Status"
+              value={toolsLastTested ? 'Tested Live' : 'Not Tested'}
+              sub={toolsLastTested ? toolsLastTested : 'Click "Test All Tools Now" to ping'}
+              icon={Activity}
+              tone="indigo"
+            />
           </div>
 
           {/* Tools Filter Bar */}
@@ -2761,46 +2705,35 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'pages_forms' && (
         <div>
           {/* 4 Summary KPI Cards for Pages & Forms */}
-          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-5 md:grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] lux-stagger">
-            <div className="crm-saas-card p-[1.15rem]">
-              <div className="text-[0.78rem] font-semibold text-muted">MONITORED CRM FORMS</div>
-              <div className="text-[1.85rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
-                {CRM_PAGES_AND_FORMS_REGISTRY.length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Core Forms across all modules & sub-tabs
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-[1.15rem]">
-              <div className="text-[0.78rem] font-semibold text-muted">100% HEALTHY SCHEMAS</div>
-              <div className="text-[1.85rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
-                {CRM_PAGES_AND_FORMS_REGISTRY.filter(r => pageAuditResults[r.id]?.status === 'healthy').length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Forms with intact tables & payload fields
-              </div>
-            </div>
-
-            <div className={`crm-saas-card p-[1.15rem] ${pageDefectsCount > 0 ? 'bg-red-500/5 border-red-500!' : ''}`}>
-              <div className="text-[0.78rem] font-semibold text-muted">DETECTED FORM DEFECTS</div>
-              <div className={`text-[1.85rem] font-extrabold my-1.5 tabular-nums ${pageDefectsCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                {pageDefectsCount}
-              </div>
-              <div className={`text-[0.78rem] ${pageDefectsCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
-                {pageDefectsCount > 0 ? 'Forms with missing table/column dependencies!' : 'Zero form defects detected'}
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-[1.15rem]">
-              <div className="text-[0.78rem] font-semibold text-muted">PRE-PUBLISH AUDIT STATUS</div>
-              <div className="text-[1.25rem] font-extrabold text-indigo-600 dark:text-indigo-400 mt-2.5 mb-1.5">
-                {pagesLastAudited ? 'Audit Complete' : 'Not Audited'}
-              </div>
-              <div className="text-[0.78rem] text-muted tabular-nums">
-                {pagesLastAudited ? pagesLastAudited : 'Run audit before publishing changes'}
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-5 lux-stagger">
+            <ExecutiveKpiCard
+              label="Monitored CRM Forms"
+              value={CRM_PAGES_AND_FORMS_REGISTRY.length}
+              sub="Core Forms across all modules & sub-tabs"
+              icon={FileText}
+              tone="blue"
+            />
+            <ExecutiveKpiCard
+              label="100% Healthy Schemas"
+              value={CRM_PAGES_AND_FORMS_REGISTRY.filter(r => pageAuditResults[r.id]?.status === 'healthy').length}
+              sub="Forms with intact tables & payload fields"
+              icon={CheckCircle2}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Detected Form Defects"
+              value={pageDefectsCount}
+              sub={pageDefectsCount > 0 ? 'Forms with missing table/column dependencies!' : 'Zero form defects detected'}
+              icon={pageDefectsCount > 0 ? ShieldAlert : CheckCircle2}
+              tone={pageDefectsCount > 0 ? 'rose' : 'emerald'}
+            />
+            <ExecutiveKpiCard
+              label="Pre-Publish Audit Status"
+              value={pagesLastAudited ? 'Audit Complete' : 'Not Audited'}
+              sub={pagesLastAudited ? pagesLastAudited : 'Run audit before publishing changes'}
+              icon={ShieldCheck}
+              tone="indigo"
+            />
           </div>
 
           {/* Action Banner if Defect Found */}
@@ -2970,48 +2903,35 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
       {schemaDoctorSubMode === 'submit_logs' && (
         <div>
           {/* 4 Summary KPI Cards for Submissions */}
-          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-5 md:grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] lux-stagger">
-            <div className="crm-saas-card p-[1.15rem]">
-              <div className="text-[0.78rem] font-semibold text-muted">TOTAL SUBMISSIONS LOGGED</div>
-              <div className="text-[1.85rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
-                {formSubmitLogs.length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Button submit events recorded across pages
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-[1.15rem]">
-              <div className="text-[0.78rem] font-semibold text-muted">SUCCESSFUL SUBMISSIONS</div>
-              <div className="text-[1.85rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
-                {formSubmitLogs.filter(l => l.status === 'success').length}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Operations committed with 200 OK
-              </div>
-            </div>
-
-            <div className={`crm-saas-card p-[1.15rem] ${formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'bg-red-500/5 border-red-500!' : ''}`}>
-              <div className="text-[0.78rem] font-semibold text-muted">SUBMISSION ERRORS / FAILURES</div>
-              <div className={`text-[1.85rem] font-extrabold my-1.5 tabular-nums ${formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                {formSubmitLogs.filter(l => l.status === 'error').length}
-              </div>
-              <div className={`text-[0.78rem] ${formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'text-red-600 dark:text-red-400' : 'text-muted'}`}>
-                {formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'Submissions failed with schema or API errors' : 'Zero form submit errors recorded'}
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-[1.15rem]">
-              <div className="text-[0.78rem] font-semibold text-muted">SUCCESS RATE</div>
-              <div className="text-[1.85rem] font-extrabold text-indigo-600 dark:text-indigo-400 my-1.5 tabular-nums">
-                {formSubmitLogs.length > 0
-                  ? `${Math.round((formSubmitLogs.filter(l => l.status === 'success').length / formSubmitLogs.length) * 100)}%`
-                  : '100%'}
-              </div>
-              <div className="text-[0.78rem] text-muted">
-                Form submit reliability index
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-5 lux-stagger">
+            <ExecutiveKpiCard
+              label="Total Submissions Logged"
+              value={formSubmitLogs.length}
+              sub="Button submit events recorded across pages"
+              icon={CheckSquare}
+              tone="blue"
+            />
+            <ExecutiveKpiCard
+              label="Successful Submissions"
+              value={formSubmitLogs.filter(l => l.status === 'success').length}
+              sub="Operations committed with 200 OK"
+              icon={CheckCircle2}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Submission Errors / Failures"
+              value={formSubmitLogs.filter(l => l.status === 'error').length}
+              sub={formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'Submissions failed with schema or API errors' : 'Zero form submit errors recorded'}
+              icon={formSubmitLogs.filter(l => l.status === 'error').length > 0 ? XCircle : CheckCircle2}
+              tone={formSubmitLogs.filter(l => l.status === 'error').length > 0 ? 'rose' : 'emerald'}
+            />
+            <ExecutiveKpiCard
+              label="Success Rate"
+              value={formSubmitLogs.length > 0 ? `${Math.round((formSubmitLogs.filter(l => l.status === 'success').length / formSubmitLogs.length) * 100)}%` : '100%'}
+              sub="Form submit reliability index"
+              icon={Sparkles}
+              tone="indigo"
+            />
           </div>
 
           {/* Submissions Table Card */}
@@ -3271,62 +3191,35 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
           </div>
 
           {/* 4 Supabase Usage KPI Cards */}
-          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] lux-stagger">
-            {/* Database Row Volume */}
-            <div className="crm-saas-card p-5">
-              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
-                <Database size={16} className="text-blue-600 dark:text-blue-400" />
-                <span>DATABASE TOTAL ROWS</span>
-              </div>
-              <div className="text-[2.1rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
-                {supaUsage?.databaseBreakdown?.totalIndexedRows ? supaUsage.databaseBreakdown.totalIndexedRows.toLocaleString() : '0'}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Indexed records across core operational tables
-              </div>
-            </div>
-
-            {/* Storage Buckets MB */}
-            <div className="crm-saas-card p-5">
-              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
-                <FolderArchive size={16} className="text-emerald-600 dark:text-emerald-400" />
-                <span>STORAGE BUCKETS USAGE</span>
-              </div>
-              <div className="text-[2.1rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
-                {supaUsage?.storageUsage?.totalMb || 0} MB
-              </div>
-              <div className="text-[0.8rem] text-muted tabular-nums">
-                {supaUsage?.storageUsage?.totalFiles || 0} files in {supaUsage?.storageUsage?.totalBuckets || 0} buckets
-              </div>
-            </div>
-
-            {/* Auth Users */}
-            <div className="crm-saas-card p-5">
-              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
-                <Users size={16} className="text-violet-600 dark:text-violet-400" />
-                <span>AUTH USERS REGISTERED</span>
-              </div>
-              <div className="text-[2.1rem] font-extrabold text-violet-600 dark:text-violet-400 my-1.5 tabular-nums">
-                {supaUsage?.authUsers?.totalAccounts || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted tabular-nums">
-                {supaUsage?.authUsers?.active24h || 0} employees active in last 24 hours
-              </div>
-            </div>
-
-            {/* Total Audit Events */}
-            <div className="crm-saas-card p-5">
-              <div className="flex items-center gap-2 text-muted text-[0.82rem] font-semibold">
-                <ShieldCheck size={16} className="text-amber-600 dark:text-amber-400" />
-                <span>AUDIT TRAIL EVENTS</span>
-              </div>
-              <div className="text-[2.1rem] font-extrabold text-amber-600 dark:text-amber-400 my-1.5 tabular-nums">
-                {sChecks?.sessionsSecurityDoctor?.auditLogsToday ? sChecks.sessionsSecurityDoctor.auditLogsToday.toLocaleString() : '45,500+'}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Recorded user changes & security events
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-6 lux-stagger">
+            <ExecutiveKpiCard
+              label="Database Total Rows"
+              value={supaUsage?.databaseBreakdown?.totalIndexedRows ? supaUsage.databaseBreakdown.totalIndexedRows.toLocaleString() : '0'}
+              sub="Indexed records across core operational tables"
+              icon={Database}
+              tone="blue"
+            />
+            <ExecutiveKpiCard
+              label="Storage Buckets Usage"
+              value={`${supaUsage?.storageUsage?.totalMb || 0} MB`}
+              sub={`${supaUsage?.storageUsage?.totalFiles || 0} files in ${supaUsage?.storageUsage?.totalBuckets || 0} buckets`}
+              icon={FolderArchive}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Auth Users Registered"
+              value={supaUsage?.authUsers?.totalAccounts || 0}
+              sub={`${supaUsage?.authUsers?.active24h || 0} employees active in last 24 hours`}
+              icon={Users}
+              tone="violet"
+            />
+            <ExecutiveKpiCard
+              label="Audit Trail Events"
+              value={sChecks?.sessionsSecurityDoctor?.auditLogsToday ? sChecks.sessionsSecurityDoctor.auditLogsToday.toLocaleString() : '45,500+'}
+              sub="Recorded user changes & security events"
+              icon={ShieldCheck}
+              tone="amber"
+            />
           </div>
 
           {/* Middle Two-Column Grid: Storage Buckets & Table Volumes */}
@@ -3579,55 +3472,35 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
-            {/* Total Leads Card */}
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">TOTAL REPOSITORY LEADS</div>
-              <div className="text-[2rem] font-extrabold text-ink my-1.5 tabular-nums">
-                {sChecks?.leadsDoctor?.totalLeads ? sChecks.leadsDoctor.totalLeads.toLocaleString() : '...'}
-              </div>
-              <div className="text-[0.8rem] text-emerald-600 dark:text-emerald-400 font-semibold tabular-nums">
-                +{sChecks?.leadsDoctor?.leadsToday || 0} leads added today (IST)
-              </div>
-            </div>
-
-            {/* Unassigned Leads Alert Card */}
-            <div className={`crm-saas-card p-5 ${(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? 'bg-red-500/5 border-red-500!' : ''}`}>
-              <div className="flex justify-between items-center">
-                <span className="text-[0.82rem] font-semibold text-muted">UNASSIGNED LEADS (NO OWNER)</span>
-                {(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 && (
-                  <span className="px-2 py-0.5 rounded text-[0.7rem] font-extrabold bg-red-600 text-white">ATTENTION</span>
-                )}
-              </div>
-              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
-                {sChecks?.leadsDoctor?.unassignedLeads ? sChecks.leadsDoctor.unassignedLeads.toLocaleString() : '0'}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                {(sChecks?.leadsDoctor?.unassignedLeads || 0) > 0 ? 'Requires auto-distribution to sales agents' : 'All leads properly distributed'}
-              </div>
-            </div>
-
-            {/* Stale Leads Card */}
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">STALE LEADS (&gt;14 DAYS NO TOUCH)</div>
-              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.leadsDoctor?.staleLeads || 0) > 500 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>
-                {sChecks?.leadsDoctor?.staleLeads ? sChecks.leadsDoctor.staleLeads.toLocaleString() : '0'}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Untouched in follow-up pipeline
-              </div>
-            </div>
-
-            {/* Freshness Card */}
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">LATEST LEAD INFLOW</div>
-              <div className="text-base font-bold text-ink my-2.5 tabular-nums">
-                {sChecks?.leadsDoctor?.latestLeadCreated ? formatISTTimestamp(new Date(sChecks.leadsDoctor.latestLeadCreated)) : 'N/A'}
-              </div>
-              <div className="text-[0.8rem] text-muted tabular-nums">
-                Notes table latency: {components.notes_table.latency ? `${components.notes_table.latency}ms` : 'OK'}
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-6 lux-stagger">
+            <ExecutiveKpiCard
+              label="Total Repository Leads"
+              value={sChecks?.leadsDoctor?.totalLeads ? sChecks.leadsDoctor.totalLeads.toLocaleString() : '...'}
+              sub={`+${sChecks?.leadsDoctor?.leadsToday || 0} leads added today (IST)`}
+              icon={Users}
+              tone="indigo"
+            />
+            <ExecutiveKpiCard
+              label={(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? 'Unassigned Leads (Attention)' : 'Unassigned Leads (No Owner)'}
+              value={sChecks?.leadsDoctor?.unassignedLeads ? sChecks.leadsDoctor.unassignedLeads.toLocaleString() : '0'}
+              sub={(sChecks?.leadsDoctor?.unassignedLeads || 0) > 0 ? 'Requires auto-distribution to sales agents' : 'All leads properly distributed'}
+              icon={(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? AlertTriangle : UserCheck}
+              tone={(sChecks?.leadsDoctor?.unassignedLeads || 0) > 50 ? 'rose' : 'emerald'}
+            />
+            <ExecutiveKpiCard
+              label="Stale Leads (>14 Days No Touch)"
+              value={sChecks?.leadsDoctor?.staleLeads ? sChecks.leadsDoctor.staleLeads.toLocaleString() : '0'}
+              sub="Untouched in follow-up pipeline"
+              icon={Clock}
+              tone={(sChecks?.leadsDoctor?.staleLeads || 0) > 500 ? 'amber' : 'slate'}
+            />
+            <ExecutiveKpiCard
+              label="Latest Lead Inflow"
+              value={sChecks?.leadsDoctor?.latestLeadCreated ? formatISTTimestamp(new Date(sChecks.leadsDoctor.latestLeadCreated)) : 'N/A'}
+              sub={`Notes table latency: ${components.notes_table.latency ? `${components.notes_table.latency}ms` : 'OK'}`}
+              icon={Calendar}
+              tone="sky"
+            />
           </div>
         </div>
       )}
@@ -3646,50 +3519,42 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">CALLS LOGGED TODAY</div>
-              <div className="text-[2rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
-                {sChecks?.telephonyDoctor?.callsToday || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Across all softphone agents
-              </div>
-            </div>
-
-            <div className={`crm-saas-card p-5 ${(sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? 'bg-red-500/5 border-red-500!' : ''}`}>
-              <div className="text-[0.82rem] font-semibold text-muted">FAILED / DROPPED CALLS TODAY</div>
-              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
-                {sChecks?.telephonyDoctor?.failedCallsToday || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Busy, Rejected, or No-Answer calls
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">REGISTERED CALL AGENTS</div>
-              <div className="text-[2rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
-                {sChecks?.telephonyDoctor?.totalRegisteredAgents || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Configured in Plivo Call Registry
-              </div>
-            </div>
-
-            <div className={`crm-saas-card p-5 ${components.microphone_permission.status === 'error' ? 'bg-red-500/5 border-red-500!' : ''}`}>
-              <div className="text-[0.82rem] font-semibold text-muted">BROWSER MICROPHONE STATUS</div>
-              <div className={`text-[1.2rem] font-extrabold my-2.5 ${components.microphone_permission.status === 'operational' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-                {components.microphone_permission.status === 'operational' ? 'GRANTED & READY' : 'PERMISSION BLOCKED'}
-              </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-6 lux-stagger">
+            <ExecutiveKpiCard
+              label="Calls Logged Today"
+              value={sChecks?.telephonyDoctor?.callsToday || 0}
+              sub="Across all softphone agents"
+              icon={PhoneCall}
+              tone="blue"
+            />
+            <ExecutiveKpiCard
+              label="Failed / Dropped Calls Today"
+              value={sChecks?.telephonyDoctor?.failedCallsToday || 0}
+              sub="Busy, Rejected, or No-Answer calls"
+              icon={PhoneMissed}
+              tone={(sChecks?.telephonyDoctor?.failedCallsToday || 0) > 5 ? 'rose' : 'slate'}
+            />
+            <ExecutiveKpiCard
+              label="Registered Call Agents"
+              value={sChecks?.telephonyDoctor?.totalRegisteredAgents || 0}
+              sub="Configured in Plivo Call Registry"
+              icon={Users}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Browser Microphone Status"
+              value={components.microphone_permission.status === 'operational' ? 'GRANTED & READY' : 'PERMISSION BLOCKED'}
+              icon={Mic}
+              tone={components.microphone_permission.status === 'operational' ? 'emerald' : 'rose'}
+            >
               <button
                 type="button"
                 onClick={handleRequestMic}
-                className="crm-saas-btn-primary px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                className="crm-saas-btn-primary mt-1 px-2.5 py-1.5 text-xs font-semibold cursor-pointer self-start"
               >
                 Re-test Hardware Mic
               </button>
-            </div>
+            </ExecutiveKpiCard>
           </div>
         </div>
       )}
@@ -3708,46 +3573,35 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 md:gap-4 mb-4 md:mb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] lux-stagger">
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">PUNCHED IN TODAY (IST)</div>
-              <div className="text-[2rem] font-extrabold text-emerald-600 dark:text-emerald-400 my-1.5 tabular-nums">
-                {sChecks?.attendanceDoctor?.punchedInToday || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted tabular-nums">
-                {sChecks?.attendanceDoctor?.punchedOutToday || 0} have already punched out
-              </div>
-            </div>
-
-            <div className={`crm-saas-card p-5 ${(sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? 'bg-amber-500/5 border-amber-500!' : ''}`}>
-              <div className="text-[0.82rem] font-semibold text-muted">UNCLOSED PAST SHIFTS (NO OUT-PUNCH)</div>
-              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-ink'}`}>
-                {sChecks?.attendanceDoctor?.unclosedPastShifts || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Employees who forgot to punch out on previous days
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">PENDING REGULARIZATIONS</div>
-              <div className="text-[2rem] font-extrabold text-blue-600 dark:text-blue-400 my-1.5 tabular-nums">
-                {sChecks?.attendanceDoctor?.pendingRegularizations || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted">
-                Awaiting manager approval
-              </div>
-            </div>
-
-            <div className="crm-saas-card p-5">
-              <div className="text-[0.82rem] font-semibold text-muted">OVERDUE OPERATIONAL TASKS</div>
-              <div className={`text-[2rem] font-extrabold my-1.5 tabular-nums ${(sChecks?.tasksChecklistsDoctor?.overdueTasks || 0) > 10 ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
-                {sChecks?.tasksChecklistsDoctor?.overdueTasks || 0}
-              </div>
-              <div className="text-[0.8rem] text-muted tabular-nums">
-                {sChecks?.tasksChecklistsDoctor?.pendingTasks || 0} total active tasks pending
-              </div>
-            </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4 md:mb-6 lux-stagger">
+            <ExecutiveKpiCard
+              label="Punched In Today (IST)"
+              value={sChecks?.attendanceDoctor?.punchedInToday || 0}
+              sub={`${sChecks?.attendanceDoctor?.punchedOutToday || 0} have already punched out`}
+              icon={UserCheck}
+              tone="emerald"
+            />
+            <ExecutiveKpiCard
+              label="Unclosed Past Shifts"
+              value={sChecks?.attendanceDoctor?.unclosedPastShifts || 0}
+              sub="Employees who forgot to punch out on previous days"
+              icon={(sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? AlertTriangle : CheckCircle2}
+              tone={(sChecks?.attendanceDoctor?.unclosedPastShifts || 0) > 0 ? 'amber' : 'emerald'}
+            />
+            <ExecutiveKpiCard
+              label="Pending Regularizations"
+              value={sChecks?.attendanceDoctor?.pendingRegularizations || 0}
+              sub="Awaiting manager approval"
+              icon={Clock}
+              tone="blue"
+            />
+            <ExecutiveKpiCard
+              label="Overdue Operational Tasks"
+              value={sChecks?.tasksChecklistsDoctor?.overdueTasks || 0}
+              sub={`${sChecks?.tasksChecklistsDoctor?.pendingTasks || 0} total active tasks pending`}
+              icon={(sChecks?.tasksChecklistsDoctor?.overdueTasks || 0) > 10 ? AlertOctagon : CheckSquare}
+              tone={(sChecks?.tasksChecklistsDoctor?.overdueTasks || 0) > 10 ? 'rose' : 'slate'}
+            />
           </div>
         </div>
       )}

@@ -211,6 +211,42 @@ test('review requires an authorized actor and cannot approve self, outside works
   assert.equal(await submit('REJECTED'),false);
   assert.deepEqual(events.map(e=>e.kind),['LOCATION_MISSING','EXPLANATION','APPROVED']);
 });
+function previousReminder(stage, age, sent = 1) {
+  return { tenant_id:row.tenant_id, attendance_id:row.id, user_id:row.user_id,
+    event_key:[Date.parse(row.in_time),ago(40),stage,'employee'].join(':'),
+    kind:'PUSH_RESULT', occurred_at:ago(age), stage, details:{recipient:'Employee',sent} };
+}
+
+test('same-stage reminders after recovery wait 15 minutes from a successful send',async()=>{
+  for (const [age,sent,expected] of [[14.99,1,0],[15,1,1],[6,0,1]]) {
+    const ctx=setup(4);
+    ctx.events.push(previousReminder(1,age,sent));
+    assert.equal(await ctx.run(),expected);
+    assert.equal(ctx.recipients.length,expected);
+    assert.equal(await ctx.run(),0);
+  }
+});
+
+test('cooldown preserves a new stage, separate HOD alert and first notice of a new session',async()=>{
+  const next=setup(10);
+  next.events.push(previousReminder(1,6));
+  assert.equal(await next.run(),1);
+  const escalation=setup(15);
+  escalation.events.push(previousReminder(3,6));
+  assert.equal(await escalation.run(),1);
+  assert.deepEqual(escalation.recipients,[id(5)]);
+  const fresh=setup(4);
+  fresh.events.push({...previousReminder(1,6),event_key:'other:session:1:employee'});
+  assert.equal(await fresh.run(),1);
+  const busy=setup(4);
+  busy.events.push(previousReminder(1,6));
+  for (let n=0;n<101;n++) busy.events.push({...previousReminder(1,1),kind:'ONLINE',event_key:'local:'+n});
+  assert.equal(await busy.run(),0);
+  const local=setup(4);
+  local.events.push({...previousReminder(1,6),kind:'LOCAL_POSTED',details:{reason:'MISSING'}});
+  assert.equal(await local.run(),0);
+});
+
 test('recovery is recorded once, from a newer live fix only',async()=>{
   const {events,run}=setup(1);
   events.push({tenant_id:user.tenant_id,attendance_id:row.id,event_key:'a',occurred_at:ago(2),

@@ -19,6 +19,9 @@ import { PremiumProgressLoader } from '../PremiumProgressLoader';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 
 const getCrmDefaultPageSize = () => {
   if (typeof window !== 'undefined') {
@@ -1002,18 +1005,25 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
   return (
     <div data-admin-stack="table">
       {/* Stats bar */}
-      <div data-admin-stats="sip" className="lux-stagger">
-        {[
-          { label:'Total Endpoints', value: endpoints.length, color:'#3b82f6', icon: Server },
-          { label:'Registered',      value: registered,       color:'#16a34a', icon: Wifi },
-          { label:'Not Registered',  value: endpoints.length - registered, color:'#dc2626', icon: WifiOff },
-        ].map(stat => (
-          <div key={stat.label}>
-            <stat.icon size={16} color={stat.color} />
-            <span>{stat.label}</span>
-            <strong className="tabular-nums">{loading ? '…' : stat.value}</strong>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 lux-stagger">
+        <ExecutiveKpiCard
+          label="Total Endpoints"
+          value={loading ? '…' : endpoints.length}
+          tone="blue"
+          icon={Server}
+        />
+        <ExecutiveKpiCard
+          label="Registered"
+          value={loading ? '…' : registered}
+          tone="emerald"
+          icon={Wifi}
+        />
+        <ExecutiveKpiCard
+          label="Not Registered"
+          value={loading ? '…' : endpoints.length - registered}
+          tone="rose"
+          icon={WifiOff}
+        />
       </div>
 
       <div data-admin-list>
@@ -1403,6 +1413,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
   const [selectedCallsMap, setSelectedCallsMap] = useState(new Map());
 
   // Zipping & Excel Export states
+  const { canExport } = useDataPowers();
   const [isZipping, setIsZipping] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [showSpeedModal, setShowSpeedModal] = useState(false);
@@ -1574,6 +1585,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
   // Bulk ZIP Download via Global Background Manager
   const openDownloadSpeedModal = () => {
+    if (!canExport) return;
     const count = Array.from(selectedCallsMap.values()).filter(c => c.recording_url).length;
     if (count === 0) {
       alert("No call recordings selected for download. Please select calls that have a recording URL.");
@@ -1600,6 +1612,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
   };
 
   const startBulkRecordingsZip = () => {
+    if (!canExport) return;
     const selectedList = Array.from(selectedCallsMap.values()).filter(c => c.recording_url);
     let concurrency = 10;
     let speedLabel = '10x Faster';
@@ -1637,6 +1650,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
 
   // Excel Export for DB Records & Plivo CDR
   const exportToExcel = async () => {
+    if (!canExport) return;
     const request = logsRequest.current;
     setExportingExcel(true);
     try {
@@ -1760,6 +1774,92 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
     }
   };
 
+  const exportToCsv = async () => {
+    if (!canExport) return;
+    const request = logsRequest.current;
+    setExportingExcel(true);
+    try {
+      const recordsToExport = source === 'plivo'
+        ? (await require('@/utils/plivoCdrLocalDb').fetchCdrPage({
+          query: cdr.query, fetchPage: fetchPageData, size: Infinity, current: () => request === logsRequest.current
+        }))?.calls
+        : selectedCallsMap.size > 0
+        ? Array.from(selectedCallsMap.values())
+        : filtered;
+
+      if (!recordsToExport) return;
+      if (recordsToExport.length === 0) {
+        alert("No call records found to export.");
+        return;
+      }
+
+      const dateSuffix = getDateRangeSuffix();
+      if (source === 'db') {
+        const headers = [
+          { header: 'Call Date/Time (IST)', key: 'time' },
+          { header: 'Call UUID', key: 'call_uuid' },
+          { header: 'Agent Name', key: 'agent' },
+          { header: 'Customer Number', key: 'customer' },
+          { header: 'Direction', key: 'direction' },
+          { header: 'Status', key: 'status' },
+          { header: 'Start Time (IST)', key: 'start_time' },
+          { header: 'Answer Time (IST)', key: 'answer_time' },
+          { header: 'End Time (IST)', key: 'end_time' },
+          { header: 'Ringing Duration (s)', key: 'ringing' },
+          { header: 'Talk Duration (s)', key: 'talk' },
+          { header: 'Recording URL', key: 'recording' },
+          { header: 'Room Name', key: 'room' },
+        ];
+        const rows = recordsToExport.map((c) => ({
+          time: fmtDate(c.created_at),
+          call_uuid: c.agent_call_uuid || c.customer_call_uuid || c.id || '—',
+          agent: c.call_agents?.display_name || '—',
+          customer: c.customer_number || '—',
+          direction: (c.direction || 'outbound').toUpperCase(),
+          status: (c.status || '—').toUpperCase(),
+          start_time: fmtDate(c.start_time),
+          answer_time: fmtDate(c.agent_answer_time || c.customer_answer_time),
+          end_time: fmtDate(c.end_time),
+          ringing: c.ringing_duration_sec != null ? c.ringing_duration_sec : '—',
+          talk: c.talk_duration_sec != null ? c.talk_duration_sec : '—',
+          recording: c.recording_url || '—',
+          room: c.room_name || '—',
+        }));
+        downloadCsvRows({ filename: `Call_Logs_DB_Records_${dateSuffix}.csv`, headers, rows });
+      } else {
+        if (request !== logsRequest.current) return;
+        const headers = [
+          { header: 'Call Time (IST)', key: 'time' },
+          { header: 'Call UUID', key: 'call_uuid' },
+          { header: 'From Number', key: 'from' },
+          { header: 'To Number', key: 'to' },
+          { header: 'Direction', key: 'direction' },
+          { header: 'Duration', key: 'duration' },
+          { header: 'Hangup Cause', key: 'hangup' },
+          { header: 'Total Cost', key: 'cost' },
+          { header: 'Currency', key: 'currency' },
+        ];
+        const rows = recordsToExport.map((c) => ({
+          time: fmtDate(c.initiation_time || c.end_time),
+          call_uuid: c.call_uuid || '—',
+          from: c.from_number || '—',
+          to: c.to_number || '—',
+          direction: (c.call_direction || '—').toUpperCase(),
+          duration: fmtDur(c.call_duration),
+          hangup: c.hangup_cause_name || '—',
+          cost: c.total_amount ?? '',
+          currency: c.currency || '',
+        }));
+        downloadCsvRows({ filename: `Call_Logs_Plivo_CDR_${dateSuffix}.csv`, headers, rows });
+      }
+    } catch (err) {
+      console.error("Export CSV failed:", err);
+      alert("Failed to export CSV: " + err.message);
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   return (
     <div data-admin-stack="table">
       <div data-admin-bar data-call-toolbar="logs">
@@ -1820,20 +1920,20 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
             >
               <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
             </button>
-            <button
-              type="button"
-              onClick={exportToExcel}
+            <ExportSplitButton
+              size="sm"
+              label="Export"
+              onExportExcel={exportToExcel}
+              onExportCsv={exportToCsv}
+              exporting={exportingExcel}
               disabled={exportingExcel || (source === 'plivo' && (!cdr || !total || loading))}
-              className="h-9 flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-emerald-600 hover:bg-emerald-700 px-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap"
-              title={source === 'plivo' ? 'Export all filtered saved calls' : selectedCallsMap.size > 0 ? `Export ${selectedCallsMap.size} selected records to Excel` : 'Export current records to Excel'}
-            >
-              <FileSpreadsheet size={14} /> {exportingExcel ? 'Exporting...' : 'Export Excel'}
-            </button>
+              title={source === 'plivo' ? 'Export all filtered saved calls' : selectedCallsMap.size > 0 ? `Export ${selectedCallsMap.size} selected records to Excel or CSV` : 'Export current records to Excel or CSV'}
+            />
           </>
         }
         mobileMoreItems={[
           { key: 'refresh_logs', label: 'Refresh', icon: RefreshCw, onClick: () => fetchLogs(source, page, pageSize, datePreset, customStartDate, customEndDate, search) },
-          { key: 'export_excel', label: exportingExcel ? 'Exporting...' : 'Export Excel', icon: FileSpreadsheet, disabled: exportingExcel || (source === 'plivo' && (!cdr || !total || loading)), onClick: exportToExcel }
+          ...(canExport ? [{ key: 'export_excel', label: exportingExcel ? 'Exporting...' : 'Export Excel', icon: FileSpreadsheet, disabled: exportingExcel || (source === 'plivo' && (!cdr || !total || loading)), onClick: exportToExcel }] : [])
         ]}
         viewToggle={<TableViewToggle view={logsView} onChange={setLogsView} style={{ height: 36, boxSizing: 'border-box' }} />}
       />
@@ -1864,20 +1964,24 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
             <span>{selectedCallsMap.size} call record{selectedCallsMap.size > 1 ? 's' : ''} selected across pages</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={openDownloadSpeedModal}
-              disabled={isZipping}
-              className={`flex items-center gap-[0.4rem] rounded-md border-0 px-[0.85rem] py-[0.4rem] text-[0.82rem] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:opacity-90 ${isZipping ? 'cursor-not-allowed bg-[#64748b]' : 'cursor-pointer bg-[var(--spc-view-success-fill)]'}`}
-            >
-              <Download size={13} /> {isZipping ? '⏳ Zipping in Background (See Widget)...' : `Download Recordings ZIP (${Array.from(selectedCallsMap.values()).filter(c => c.recording_url).length})`}
-            </button>
-            <button
-              onClick={exportToExcel}
+            {canExport && (
+              <button
+                onClick={openDownloadSpeedModal}
+                disabled={isZipping}
+                className={`flex items-center gap-[0.4rem] rounded-md border-0 px-[0.85rem] py-[0.4rem] text-[0.82rem] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:opacity-90 ${isZipping ? 'cursor-not-allowed bg-[#64748b]' : 'cursor-pointer bg-[var(--spc-view-success-fill)]'}`}
+              >
+                <Download size={13} /> {isZipping ? 'Zipping in Background (See Widget)...' : `Download Recordings ZIP (${Array.from(selectedCallsMap.values()).filter(c => c.recording_url).length})`}
+              </button>
+            )}
+            <ExportSplitButton
+              size="sm"
+              label="Export"
+              onExportExcel={exportToExcel}
+              onExportCsv={exportToCsv}
+              exporting={exportingExcel}
               disabled={exportingExcel}
-              className="flex cursor-pointer items-center gap-[0.4rem] rounded-md border-0 bg-[#1e3a8a] px-[0.85rem] py-[0.4rem] text-[0.82rem] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <FileSpreadsheet size={13} /> Export Selected ({selectedCallsMap.size}) to Excel
-            </button>
+              title={`Export ${selectedCallsMap.size} selected records to Excel or CSV`}
+            />
             <button
               onClick={() => setSelectedCallsMap(new Map())}
               className="cursor-pointer rounded-md border border-solid border-[var(--spc-view-danger-border)] bg-view-surface px-3 py-[0.4rem] text-[0.82rem] font-semibold text-[var(--spc-view-danger)] hover:bg-[var(--spc-view-danger-bg)]"
@@ -2109,7 +2213,7 @@ function TabCallLogs({ scope = '', userCompany = '', tenantId = null, userId = '
                 onClick={startBulkRecordingsZip}
                 className="flex cursor-pointer items-center gap-[0.4rem] rounded-md border-0 bg-[var(--spc-view-success-fill)] px-5 py-2 text-[0.85rem] font-bold text-white shadow-[0_2px_4px_rgba(5,150,105,0.3)] hover:opacity-90"
               >
-                🚀 Start Fast Download
+                <Download size={14} /> Start Fast Download
               </button>
             </div>
           </div>
@@ -2163,18 +2267,31 @@ function TabMonitor({ agents, onRefresh }) {
       </div>
 
       {/* Stats */}
-      <div data-admin-stats="monitor" className="lux-stagger">
-        {[
-          { label:'Total Agents', value: agents.length,           cls:'text-[#3b82f6]' },
-          { label:'Available',    value: groups.available.length, cls:'text-[#16a34a]' },
-          { label:'On Call',      value: groups.on_call.length,   cls:'text-[#7c3aed]' },
-          { label:'Offline',      value: groups.offline.length,   cls:'text-[#64748b]' },
-        ].map(stat => (
-          <div key={stat.label}>
-            <span>{stat.label}</span>
-            <strong className={`${stat.cls} tabular-nums`}>{stat.value}</strong>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lux-stagger">
+        <ExecutiveKpiCard
+          label="Total Agents"
+          value={agents.length}
+          tone="blue"
+          icon={Users}
+        />
+        <ExecutiveKpiCard
+          label="Available"
+          value={groups.available.length}
+          tone="emerald"
+          icon={CheckCircle}
+        />
+        <ExecutiveKpiCard
+          label="On Call"
+          value={groups.on_call.length}
+          tone="violet"
+          icon={PhoneCall}
+        />
+        <ExecutiveKpiCard
+          label="Offline"
+          value={groups.offline.length}
+          tone="slate"
+          icon={PhoneOff}
+        />
       </div>
 
       {/* Agent cards */}
@@ -2716,19 +2833,31 @@ function TabTelephonyGatewaySaaS({ userCompany = '', tenantId = null, onRefresh 
       )}
 
       {/* Stats Cards */}
-      <div data-admin-stats="tenants" className="lux-stagger">
-        {[
-          { label: 'Registered Tenants', value: totalTenants, color: '#3b82f6', icon: Building2 },
-          { label: 'BYOC Direct Plivo', value: byocCount, color: '#8b5cf6', icon: KeyRound },
-          { label: 'Managed Gateway', value: managedCount, color: '#06b6d4', icon: Cpu },
-          { label: 'Total Calling Seats', value: totalSeats, color: '#10b981', icon: Users },
-        ].map(stat => (
-          <div key={stat.label}>
-            <stat.icon size={16} color={stat.color} />
-            <span>{stat.label}</span>
-            <strong className="tabular-nums">{stat.value}</strong>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lux-stagger">
+        <ExecutiveKpiCard
+          label="Registered Tenants"
+          value={totalTenants}
+          tone="blue"
+          icon={Building2}
+        />
+        <ExecutiveKpiCard
+          label="BYOC Direct Plivo"
+          value={byocCount}
+          tone="violet"
+          icon={KeyRound}
+        />
+        <ExecutiveKpiCard
+          label="Managed Gateway"
+          value={managedCount}
+          tone="sky"
+          icon={Cpu}
+        />
+        <ExecutiveKpiCard
+          label="Total Calling Seats"
+          value={totalSeats}
+          tone="emerald"
+          icon={Users}
+        />
       </div>
 
       {/* Global Universal Search & Filter Bar (Tenant Telephony) */}

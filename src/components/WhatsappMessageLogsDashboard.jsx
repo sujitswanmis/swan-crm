@@ -3,6 +3,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, BarChart3, Check, LayoutList, Repeat2, Send, Sparkles, TrendingUp, Users, XCircle } from 'lucide-react';
 import WhatsappMessageLogsTable, { CopyNumber, StatusBadge, TemplateTags } from '@/components/WhatsappMessageLogsTable';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { buildWhatsappMessageAnalytics, getWhatsappMessageTrend } from '@/utils/whatsappMessageAnalytics';
 import { canRetryDelivery } from '@/lib/whatsappBspEngine';
 import { WHATSAPP_LOG_TABS } from '@/config/whatsappMessageLogsConfig';
@@ -37,11 +38,11 @@ const DAILY_COLUMNS = [
   { id: 'sent', label: 'Sent', width: 75 }, { id: 'failed', label: 'Failed', width: 75 }, { id: 'uniqueCustomers', label: 'Reached', width: 90 }
 ];
 const CARD_CONFIG = [
-  { key: 'sent', label: 'Total Sent', icon: Send, accent: 'wa:border-t-emerald-400 wa:hover:border-[var(--spc-view-success-border)]', pill: 'wa:bg-[var(--spc-view-success-bg)] wa:text-[color:var(--spc-view-success)]', sub: 'Sent, delivered or read, including legacy sends' },
-  { key: 'failed', label: 'Failed', icon: XCircle, accent: 'wa:border-t-rose-400 wa:hover:border-[var(--spc-view-danger-border)]', pill: 'wa:bg-[var(--spc-view-danger-bg)] wa:text-[color:var(--spc-view-danger)]', sub: 'Unsuccessful sending attempts' },
-  { key: 'uniqueCustomers', label: 'Unique Customers Reached', icon: Users, accent: 'wa:border-t-indigo-400 wa:hover:border-[var(--spc-view-violet-border)]', pill: 'wa:bg-[var(--spc-view-violet-bg)] wa:text-[color:var(--spc-view-violet)]', sub: 'Distinct CRM customer identities' },
-  { key: 'repeatCustomers', label: 'Repeat Customers', icon: Repeat2, accent: 'wa:border-t-amber-400 wa:hover:border-[var(--spc-view-warning-border)]', pill: 'wa:bg-[var(--spc-view-warning-bg)] wa:text-[color:var(--spc-view-warning)]', sub: 'Monitor repeated messaging' },
-  { key: 'averageMessagesPerCustomer', label: 'Avg. Messages / Customer', icon: TrendingUp, accent: 'wa:border-t-blue-400 wa:hover:border-[var(--spc-view-info-border)]', pill: 'wa:bg-[var(--spc-view-info-bg)] wa:text-[color:var(--spc-view-info)]', sub: 'Average sends per reached customer' }
+  { key: 'sent', label: 'Total Sent', icon: Send, tone: 'emerald', sub: 'Sent, delivered or read, including legacy sends' },
+  { key: 'failed', label: 'Failed', icon: XCircle, tone: 'rose', sub: 'Unsuccessful sending attempts' },
+  { key: 'uniqueCustomers', label: 'Unique Customers Reached', icon: Users, tone: 'indigo', sub: 'Distinct CRM customer identities' },
+  { key: 'repeatCustomers', label: 'Repeat Customers', icon: Repeat2, tone: 'amber', sub: 'Monitor repeated messaging' },
+  { key: 'averageMessagesPerCustomer', label: 'Avg. Messages / Customer', icon: TrendingUp, tone: 'blue', sub: 'Average sends per reached customer' }
 ];
 const TAB_ICONS = { sent_logs_raw: LayoutList, sent_logs_customers: Users, sent_logs_breakdown: BarChart3 };
 function Sparkline({ points }) {
@@ -107,16 +108,42 @@ export default function WhatsappMessageLogsDashboard({ rows = [], complete, snap
       {Object.entries(counts).map(([label,count]) => <span key={label}>{label} <strong className="wa:tabular-nums">{NUMBER.format(count)}</strong></span>)}
     </div>}
     <div className="lux-stagger wa:grid wa:grid-cols-2 wa:gap-2 wa:md:gap-3 wa:xl:grid-cols-5">
-      {CARD_CONFIG.map(card => { const Icon = card.icon, value = summary?.[card.key]; return <div key={card.key} aria-label={card.label} className={`wa:group wa:rounded-xl wa:border wa:border-t-[3px] wa:border-[var(--spc-view-border)] wa:bg-[var(--spc-view-surface)] wa:p-2.5 wa:md:p-4 wa:shadow-[0_1px_3px_rgba(0,0,0,0.05)] wa:transition-all wa:duration-200 wa:hover:-translate-y-0.5 wa:hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)] ${card.accent}`}>
-        <div className="wa:flex wa:items-start wa:justify-between wa:gap-1.5 wa:md:gap-2"><span className="wa:min-h-8 wa:text-xs wa:md:text-[11px] wa:leading-4 wa:font-medium wa:text-[color:var(--spc-view-muted)]">{card.label}</span><span className={`wa:flex wa:h-7 wa:w-7 wa:md:h-8 wa:md:w-8 wa:shrink-0 wa:items-center wa:justify-center wa:rounded-lg ${card.pill}`}><Icon size={15} strokeWidth={1.7} /></span></div>
-        {Number.isFinite(value) ? <div className="wa:mt-1 wa:flex wa:items-baseline wa:gap-1 wa:md:gap-1.5 wa:font-mono wa:tabular-nums"><span className="wa:text-[22px] wa:leading-7 wa:md:text-[29px] wa:md:leading-10 wa:font-semibold wa:tracking-tight wa:text-[color:var(--spc-view-text)]">{NUMBER.format(value)}</span>{card.key === 'averageMessagesPerCustomer' && <span className="wa:text-xs wa:md:text-[11px] wa:text-[color:var(--spc-view-muted)]">/ cust</span>}</div> : <div className="wa-loading-shimmer wa:mt-3 wa:mb-2 wa:h-7 wa:w-20 wa:rounded-md" />}
-        <div className="wa:mt-1.5 wa:flex wa:min-h-7 wa:items-center wa:justify-between wa:gap-1">
-          {card.key === 'repeatCustomers' && summary ? <span className="wa:inline-flex wa:items-center wa:gap-1 wa:rounded-md wa:border wa:border-[var(--spc-view-warning-border)] wa:bg-[var(--spc-view-warning-bg)] wa:px-2 wa:py-1 wa:text-[11px] wa:md:text-[10px] wa:font-semibold wa:tabular-nums wa:text-[color:var(--spc-view-warning)]"><Repeat2 size={11} className="wa:shrink-0" />{NUMBER.format(summary.repeatCustomers)} customers with 2+ sends</span>
-            : card.key === 'sent' && result.trend?.points.length ? <><span title="Sends in the latest active IST hour of the selected records" className="wa:text-[11px] wa:md:text-[9px] wa:font-medium wa:tabular-nums wa:text-[color:var(--spc-view-success)]"><ArrowUpRight size={10} className="wa:mr-0.5 wa:inline" />{NUMBER.format(result.trend.latestHourCount)} latest active hour</span><span className="wa:hidden wa:md:block"><Sparkline points={result.trend.points} /></span></>
-              : card.key === 'failed' && summary ? <span className="wa:text-xs wa:md:text-[10px] wa:tabular-nums wa:text-[color:var(--spc-view-muted)]">{summary.attempts ? (summary.failed / summary.attempts * 100).toFixed(1) : '0.0'}% of attempts</span>
-                : <span className="wa:text-[11px] wa:md:text-[9px] wa:leading-4 wa:text-[color:var(--spc-view-muted)]">{card.sub}</span>}
-        </div>
-      </div>; })}
+      {CARD_CONFIG.map(card => {
+        const value = summary?.[card.key];
+        const footer = card.key === 'repeatCustomers' && summary ? (
+          <span className="wa:inline-flex wa:items-center wa:gap-1 wa:rounded-md wa:border wa:border-[var(--spc-view-warning-border)] wa:bg-[var(--spc-view-warning-bg)] wa:px-2 wa:py-1 wa:text-[11px] wa:md:text-[10px] wa:font-semibold wa:tabular-nums wa:text-[color:var(--spc-view-warning)]">
+            <Repeat2 size={11} className="wa:shrink-0" />
+            {NUMBER.format(summary.repeatCustomers)} customers with 2+ sends
+          </span>
+        ) : card.key === 'sent' && result.trend?.points.length ? (
+          <div className="wa:flex wa:items-center wa:justify-between wa:gap-1">
+            <span title="Sends in the latest active IST hour of the selected records" className="wa:text-[11px] wa:md:text-[9px] wa:font-medium wa:tabular-nums wa:text-[color:var(--spc-view-success)]">
+              <ArrowUpRight size={10} className="wa:mr-0.5 wa:inline" />
+              {NUMBER.format(result.trend.latestHourCount)} latest active hour
+            </span>
+            <span className="wa:hidden wa:md:block"><Sparkline points={result.trend.points} /></span>
+          </div>
+        ) : card.key === 'failed' && summary ? (
+          <span className="wa:text-xs wa:md:text-[10px] wa:tabular-nums wa:text-[color:var(--spc-view-muted)]">
+            {summary.attempts ? (summary.failed / summary.attempts * 100).toFixed(1) : '0.0'}% of attempts
+          </span>
+        ) : (
+          <span className="wa:text-[11px] wa:md:text-[9px] wa:leading-4 wa:text-[color:var(--spc-view-muted)]">{card.sub}</span>
+        );
+        return (
+          <ExecutiveKpiCard
+            key={card.key}
+            aria-label={card.label}
+            label={card.label}
+            value={Number.isFinite(value) ? NUMBER.format(value) : <span className="wa-loading-shimmer wa:inline-block wa:h-6 wa:w-16 wa:rounded-md wa:align-middle" />}
+            valueSuffix={Number.isFinite(value) && card.key === 'averageMessagesPerCustomer' ? '/ cust' : undefined}
+            icon={card.icon}
+            tone={card.tone}
+          >
+            {footer}
+          </ExecutiveKpiCard>
+        );
+      })}
     </div>
     <div role="status" className="wa:flex wa:flex-wrap wa:items-center wa:justify-between wa:gap-2 wa:px-0.5 wa:text-xs wa:md:text-[10px] wa:text-[color:var(--spc-view-muted)]"><span className="wa:flex wa:items-center wa:gap-1.5"><span className="wa:h-1.5 wa:w-1.5 wa:rounded-full wa:bg-[var(--spc-view-success)] wa:shadow-[0_0_7px_#34d39966]" />{data ? `${NUMBER.format(summary.attempts)} API attempts · ${NUMBER.format(summary.templatesUsed)} templates sent` : summary ? 'Showing last complete cached totals' : 'Loading complete-period analytics…'}</span><span className="wa:font-mono wa:tabular-nums">{dateLabel(fromDate)}{fromDate !== toDate ? ` → ${dateLabel(toDate)}` : ''} · IST</span></div>
     {!complete && <div className="wa:rounded-lg wa:border wa:border-[var(--spc-view-violet-border)] wa:bg-[var(--spc-view-violet-bg)] wa:px-3 wa:py-2 wa:text-xs wa:md:text-[11px] wa:text-[color:var(--spc-view-violet)]">{snapshotSummary ? `Last complete totals${snapshotAsOf ? ` · ${TIME.format(new Date(snapshotAsOf))} IST` : ''}. ` : ''}Full-period totals update after all matching records load; preview rows are not final totals.</div>}

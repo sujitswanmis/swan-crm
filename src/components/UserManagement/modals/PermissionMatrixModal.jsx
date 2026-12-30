@@ -37,8 +37,8 @@ import {
 
 const OPERATIONAL_POWERS = [
   { key: 'can_manage_integrations', label: '🔌 Manage Integrations & API Credentials', desc: 'Allows managing API keys, external connections and Meta lead sync within authorized tenant and branch scope' },
-  { key: 'can_import_data', label: '📥 Import Leads Power', desc: 'Allows uploading and bulk importing CSV lead files into CRM' },
-  { key: 'can_export_data', label: '📤 Export / Download Data Power', desc: 'Allows downloading CSV reports and exporting lead data' },
+  { key: 'can_import_data', label: '📥 Import Data Power (Excel / CSV)', desc: 'Allows bulk uploading and importing Excel/CSV files across permitted CRM modules' },
+  { key: 'can_export_data', label: '📤 Export / Download Data Power (Excel / CSV)', desc: 'Allows exporting and downloading Excel/CSV reports across permitted CRM modules' },
   { key: 'can_assign_leads', label: '👥 Lead Assignment Power', desc: 'Allows assigning and reallocating leads to team members' },
   { key: 'can_delete_leads', label: '🗑️ Delete Records & Leads Power', desc: 'Allows deleting leads from pipeline and report tables' },
   { key: 'can_claim_unassigned', label: '🎯 Claim Open Leads Power', desc: 'Allows taking ownership of unassigned leads from open pool' },

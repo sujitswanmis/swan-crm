@@ -15,6 +15,60 @@ import styles from './LiveTrackingDashboard.module.css';
 
 const IGNORED_WORK_LOCATIONS = new Set(['none', 'wfh', 'na', 'n/a', 'remote', 'field', '-']);
 
+// Leaflet reprojects the existing vectors during a pinch. Keep those layers
+// mounted until the final projection is ready. React effect cleanup cancels
+// superseded updates, so only the latest refresh for each effect is applied.
+export function createTrackingZoomGuard(map) {
+  let zooming = false;
+  let frame = null;
+  let disposed = false;
+  const pending = new Set();
+  const start = () => {
+    zooming = true;
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  };
+  const end = () => {
+    if (!zooming || frame !== null) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      zooming = false;
+      for (const run of pending) {
+        if (zooming) break;
+        pending.delete(run);
+        run();
+      }
+    });
+  };
+  map.on('zoomstart', start);
+  map.on('zoomend', end);
+  // A pinch that returns to its starting scale can reset the view
+  // without a final change in zoom level.
+  map.on('viewreset', end);
+  return {
+    get busy() { return zooming; },
+    schedule(update) {
+      if (disposed) return;
+      if (!zooming) return update();
+      let cleanup;
+      const run = () => { cleanup = update(); };
+      pending.add(run);
+      return () => {
+        pending.delete(run);
+        cleanup?.();
+      };
+    },
+    dispose() {
+      disposed = true;
+      map.off('zoomstart', start);
+      map.off('zoomend', end);
+      map.off('viewreset', end);
+      if (frame !== null) cancelAnimationFrame(frame);
+      pending.clear();
+    }
+  };
+}
+
 export function resolveDisplayBranchName(emp = {}, livePing = null) {
   const candidates = [
     livePing?.branch_name,
@@ -206,6 +260,7 @@ export default function LiveFleetTrackingTab({
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersLayerRef = useRef(null);
+  const zoomGuardRef = useRef(null);
   const addressCacheRef = useRef(new Map());
 
   // Close dropdown on outside click
@@ -391,6 +446,7 @@ export default function LiveFleetTrackingTab({
     const map = L.map(mapContainerRef.current, {
       center: defaultCenter,
       zoom: 12,
+      zoomAnimation: false,
       zoomControl: false,
       attributionControl: false
     });
@@ -412,13 +468,19 @@ export default function LiveFleetTrackingTab({
     const markersGroup = L.featureGroup().addTo(map);
     markersLayerRef.current = markersGroup;
     mapInstanceRef.current = map;
+    const guard = createTrackingZoomGuard(map);
+    zoomGuardRef.current = guard;
 
     // Invalidate size immediately so tiles render without gray box
-    setTimeout(() => {
+    const resizeTimer = setTimeout(() => {
       map.invalidateSize();
     }, 100);
 
     return () => {
+      clearTimeout(resizeTimer);
+      guard.dispose();
+      zoomGuardRef.current = null;
+      markersLayerRef.current = null;
       try {
         map.remove();
         mapInstanceRef.current = null;
@@ -446,7 +508,7 @@ export default function LiveFleetTrackingTab({
   const prevCenteredUserIdRef = useRef(null);
 
   // Center Map only when Selected Employee changes or Follow Live is active (preserves manual pan/zoom across 30s refreshes)
-  useEffect(() => {
+  useEffect(() => zoomGuardRef.current?.schedule(() => {
     if (!selectedEmployee || !mapInstanceRef.current) {
       prevCenteredUserIdRef.current = null;
       return;
@@ -463,10 +525,10 @@ export default function LiveFleetTrackingTab({
       const targetZoom = Math.max(currentZoom || 16, 17.5);
       map.setView([selectedEmployee.latitude, selectedEmployee.longitude], targetZoom, { animate: true });
     }
-  }, [selectedEmployee, followLive]);
+  }), [selectedEmployee, followLive, leafletReady]);
 
   // Render & Update Fleet Markers on Map
-  useEffect(() => {
+  useEffect(() => zoomGuardRef.current?.schedule(() => {
     const map = mapInstanceRef.current;
     const layer = markersLayerRef.current;
     if (!map || !layer || !window.L) return;
@@ -681,7 +743,7 @@ export default function LiveFleetTrackingTab({
         map._hasFittedInitialFleet = true;
       } catch (_) {}
     }
-  }, [enrichedFleet, selectedUserId, liveNowMs, followLive, expandedCluster]);
+  }), [enrichedFleet, selectedUserId, liveNowMs, followLive, expandedCluster, leafletReady]);
 
   // Fit all visible employees bounds
   const handleFitAllEmployees = useCallback(() => {

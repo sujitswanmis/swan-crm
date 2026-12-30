@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { PLAN_CYCLES, PLAN_FEATURES } from '@/config/saasPlanCatalog';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
 import s from './SaasPlanMatrix.module.css';
 
 const PREFERRED_FEATURED_IDS = ['starter', 'pro_plus', 'growth_plus', 'ultra_plus', 'infinite'];
@@ -180,6 +182,7 @@ export default function SaasPlanMatrix({
   renderCycleExtra,
   getCardNote,
 }) {
+  const { canExport: canExportPower } = useDataPowers();
   const plans = useMemo(() => (Array.isArray(catalog?.plans) ? catalog.plans : []), [catalog]);
   const defaults = { feature: 215, custom: 115, ...Object.fromEntries(plans.map(plan => [plan.id, 108])) };
   const minimums = Object.fromEntries(Object.keys(defaults).map(key => [key, key === 'feature' ? 130 : 96]));
@@ -292,6 +295,64 @@ export default function SaasPlanMatrix({
   const handleHybrid = () => {
     if (onConfigureHybrid) onConfigureHybrid(effectiveHighlightId || plans[0]?.id || 'custom');
     else if (onSelectPlan) onSelectPlan(effectiveHighlightId || plans[0]?.id || 'custom');
+  };
+
+  const handleExportCsv = () => {
+    if (!canExportPower || !onExportCsv) return;
+    onExportCsv();
+  };
+
+  const handleExportExcel = async () => {
+    if (!canExportPower) return;
+    const headers = [
+      'Category',
+      'Feature / Metric',
+      ...plans.map(p => p.name),
+      'Custom',
+      'Hybrid',
+    ];
+    const rows = [];
+    for (const cat of visibleCategories) {
+      for (const row of cat.rows) {
+        const vals = plans.map(plan => {
+          const priced = computeCyclePaise(plan.rate, cycle, users);
+          if (row.kind === 'basePrice') return formatPaise(priced.baseMonthlyPaise);
+          if (row.kind === 'cyclePrice') return formatPaise(priced.effectiveMonthlyPerUserPaise);
+          if (row.kind === 'cycleTotal') return formatPaise(priced.fullCyclePerUserPaise);
+          if (row.kind === 'branches') return formatBranches(plan.branches, true);
+          if (row.kind === 'attendance') return getAttendanceMode(plan);
+          if (row.kind === 'standalone') return formatPaise(computeStandaloneValuePaise(plan, rates));
+          if (row.kind === 'includedAll') return 'Included';
+          const mode = plan.access?.[row.code];
+          if (mode === 'included') return 'Included';
+          if (mode === 'addon') return 'Add-on';
+          if (mode === 'read_only') return 'Read-only';
+          if (mode === 'limited') return 'Limited';
+          return '—';
+        });
+        const customVal =
+          row.kind === 'basePrice' ? 'Variable'
+            : row.kind === 'cyclePrice' ? 'Cycle off'
+            : row.kind === 'cycleTotal' || row.kind === 'standalone' ? '—'
+            : row.kind === 'branches' ? '1 + packs'
+            : row.kind === 'includedAll' ? 'Included'
+            : 'Pick';
+        const hybridVal =
+          row.kind === 'basePrice' || row.kind === 'attendance' ? 'Plan+Add'
+            : row.kind === 'cyclePrice' ? 'Cycle off'
+            : row.kind === 'cycleTotal' || row.kind === 'standalone' ? '—'
+            : row.kind === 'branches' ? 'Base + packs'
+            : row.kind === 'includedAll' ? 'Included'
+            : 'Add-on';
+        rows.push([cat.label, row.label, ...vals, customVal, hybridVal]);
+      }
+    }
+    await downloadExcelRows({
+      filename: `SaaS-Plan-Matrix-${cycle.months}mo-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      sheetName: 'Plan Matrix',
+      headers,
+      rows,
+    });
   };
 
   return (
@@ -428,8 +489,13 @@ export default function SaasPlanMatrix({
               </button>
               <button type="button" className={s.ghostBtn} onClick={() => toggleAll(false)}>Expand All</button>
               <button type="button" className={s.ghostBtn} onClick={() => toggleAll(true)}>Collapse All</button>
-              {onExportCsv && (
-                <button type="button" className={s.ghostBtn} onClick={onExportCsv}>Download CSV</button>
+              {onExportCsv && canExportPower && (
+                <ExportSplitButton
+                  onExportExcel={handleExportExcel}
+                  onExportCsv={handleExportCsv}
+                  label="Export"
+                  size="xs"
+                />
               )}
             </div>
             <span>Showing {visibleCategories.length} categories • {totalVisibleRows} visible rows</span>

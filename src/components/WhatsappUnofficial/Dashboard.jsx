@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getInstances } from '@/app/actions/whatsappUnofficialDb';
 import { Smartphone, CheckCircle, AlertTriangle, LogOut, XCircle, RefreshCw } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 
 export default function Dashboard({ userId, isAdmin }) {
   const [metrics, setMetrics] = useState({ total: 0, connected: 0, qrRequired: 0, loggedOut: 0, failed: 0 });
@@ -38,58 +39,37 @@ export default function Dashboard({ userId, isAdmin }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-5 lux-stagger">
-        
-        <div style={{ borderLeft: '4px solid #3b82f6' }} className="card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-          <div className="p-3 sm:p-3.5 bg-blue-500/10 text-blue-500 rounded-xl shrink-0">
-            <Smartphone size={24} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="m-0 text-xl sm:text-2xl font-bold text-ink tabular-nums">{metrics.total}</h3>
-            <p className="m-0 text-muted text-[12px] sm:text-[13px]">Total Instances</p>
-          </div>
-        </div>
-
-        <div style={{ borderLeft: '4px solid #10b981' }} className="card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-          <div className="p-3 sm:p-3.5 bg-emerald-500/10 text-emerald-500 rounded-xl shrink-0">
-            <CheckCircle size={24} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="m-0 text-xl sm:text-2xl font-bold text-ink tabular-nums">{metrics.connected}</h3>
-            <p className="m-0 text-muted text-[12px] sm:text-[13px]">Connected</p>
-          </div>
-        </div>
-
-        <div style={{ borderLeft: '4px solid #f59e0b' }} className="card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-          <div className="p-3 sm:p-3.5 bg-amber-500/10 text-amber-500 rounded-xl shrink-0">
-            <AlertTriangle size={24} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="m-0 text-xl sm:text-2xl font-bold text-ink tabular-nums">{metrics.qrRequired}</h3>
-            <p className="m-0 text-muted text-[12px] sm:text-[13px]">QR Required</p>
-          </div>
-        </div>
-
-        <div style={{ borderLeft: '4px solid #6b7280' }} className="card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-          <div className="p-3 sm:p-3.5 bg-slate-500/10 text-muted rounded-xl shrink-0">
-            <LogOut size={24} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="m-0 text-xl sm:text-2xl font-bold text-ink tabular-nums">{metrics.loggedOut}</h3>
-            <p className="m-0 text-muted text-[12px] sm:text-[13px]">Logged Out</p>
-          </div>
-        </div>
-
-        <div style={{ borderLeft: '4px solid #ef4444' }} className="card p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-          <div className="p-3 sm:p-3.5 bg-red-500/10 text-red-500 rounded-xl shrink-0">
-            <XCircle size={24} />
-          </div>
-          <div className="min-w-0">
-            <h3 className="m-0 text-xl sm:text-2xl font-bold text-ink tabular-nums">{metrics.failed}</h3>
-            <p className="m-0 text-muted text-[12px] sm:text-[13px]">Failed</p>
-          </div>
-        </div>
-
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 lux-stagger">
+        <ExecutiveKpiCard
+          label="Total Instances"
+          value={metrics.total}
+          icon={Smartphone}
+          tone="blue"
+        />
+        <ExecutiveKpiCard
+          label="Connected"
+          value={metrics.connected}
+          icon={CheckCircle}
+          tone="emerald"
+        />
+        <ExecutiveKpiCard
+          label="QR Required"
+          value={metrics.qrRequired}
+          icon={AlertTriangle}
+          tone="amber"
+        />
+        <ExecutiveKpiCard
+          label="Logged Out"
+          value={metrics.loggedOut}
+          icon={LogOut}
+          tone="slate"
+        />
+        <ExecutiveKpiCard
+          label="Failed"
+          value={metrics.failed}
+          icon={XCircle}
+          tone={metrics.failed > 0 ? 'rose' : 'slate'}
+        />
       </div>
     </div>
   );

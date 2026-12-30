@@ -162,6 +162,9 @@ export function computeDutyGpsOffStats({
   let offStartedAtIso = null, continuousOffSeconds = 0, totalMs = 0;
   for (const window of duty) {
     let gpsOff = false, denied = false, opened = null, last = null;
+    // Silence ends measured time, but is not evidence of an ON transition.
+    // Keep the observed states until a recovery for the same cause arrives.
+    let observedOff = false, observedDenied = false;
     const close = end => {
       if (opened !== null && end > opened) {
         intervals.push({ start: opened, end });
@@ -184,18 +187,25 @@ export function computeDutyGpsOffStats({
           gpsOff = denied = false;
           break;
         case 'GPS_OFF': gpsOff = true; break;
-        case 'GPS_ON': gpsOff = false; break;
+        case 'GPS_ON': gpsOff = observedOff = false; break;
         case 'PERM_DENIED': denied = true; break;
         case 'PERM_ALL_TIME':
-        case 'PERM_WHILE_USING': denied = false; break;
+        case 'PERM_WHILE_USING': denied = observedDenied = false; break;
         case 'SAMPLE':
           if (typeof e.gps_enabled === 'boolean') gpsOff = !e.gps_enabled;
           if (['denied', 'all_the_time', 'while_using'].includes(e.location_mode)) denied = e.location_mode === 'denied';
+          if (e.gps_enabled === true) observedOff = false;
+          if (['all_the_time', 'while_using'].includes(e.location_mode)) observedDenied = false;
           break;
         default: continue;
       }
       if (!gpsOff && !denied) close(e.t);
-      else if (opened === null) { opened = e.t; offCount++; }
+      else if (opened === null) {
+        opened = e.t;
+        if (!observedOff && !observedDenied) offCount++;
+      }
+      observedOff ||= gpsOff;
+      observedDenied ||= denied;
       last = e.t;
     }
     if (opened !== null) {

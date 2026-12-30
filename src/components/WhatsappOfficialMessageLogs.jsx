@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, RefreshCw, Search, Send } from 'lucide-react';
 import DateRangePicker from '@/components/common/DateRangePicker';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import WhatsappMessageLogsDashboard from '@/components/WhatsappMessageLogsDashboard';
 import WhatsappMessageLogsFilter from '@/components/WhatsappMessageLogsFilter';
@@ -96,6 +98,11 @@ export default function WhatsappOfficialMessageLogs({ userId, tenantId, userComp
   const permittedKey = (allowedLogViews || (isMasterAdmin ? WHATSAPP_LOG_VIEW_IDS : WHATSAPP_LOG_VIEW_IDS.filter(id => getSubItemPermissions(moduleAccess, userRole, 'whatsapp_official', id).view))).join('|');
   const permittedViews = useMemo(() => permittedKey.split('|').filter(id => WHATSAPP_LOG_VIEW_IDS.includes(id)), [permittedKey]);
   const allowedViews = permittedViews.filter(id => !entry.allowedViews || entry.allowedViews.includes(id));
+  const { canExport } = useDataPowers({
+    moduleAccess,
+    userRole,
+    canExportOverride: allowedViews.includes('sent_logs_raw')
+  });
   const validDates = Boolean(fromDate && toDate && fromDate <= toDate);
 
   useEffect(() => {
@@ -223,20 +230,24 @@ export default function WhatsappOfficialMessageLogs({ userId, tenantId, userComp
       .sort().map(value => ({ value,label:value }))];
     return { gateway:choices('gateway','All gateways'), template:choices('templateName','All templates') };
   }, [entry.rows]);
+  const exportHeaders = ['Tenant','Branch','Gateway','Recipient','Template','Status','Submitted IST','Sent IST',
+    'Delivered IST','Read IST','Failed IST','Failure','Provider reference'];
+  const buildExportRows = () => {
+    const time = value => value && Number.isFinite(Date.parse(value)) ?
+      new Date(value).toLocaleString('en-IN', { timeZone:'Asia/Kolkata' }) : '';
+    return filtered.map(row => [row.tenantCode,row.branchCode,row.gateway,row.recipient,
+      row.templateName,row.status,time(row.createdAt),time(row.sentAt),time(row.deliveredAt),time(row.readAt),
+      time(row.failedAt),row.error,row.requestRef].map(value => String(value || '')));
+  };
   async function downloadReport() {
-    if (!allowedViews.includes('sent_logs_raw') || !dashboardComplete || exporting) return;
+    if (!canExport || !dashboardComplete || exporting) return;
     setExporting(true);
     try {
       const Excel = await import('exceljs');
       const workbook = new Excel.Workbook();
       const sheet = workbook.addWorksheet('WhatsApp', { views:[{ state:'frozen', ySplit:1 }] });
-      const time = value => value && Number.isFinite(Date.parse(value)) ?
-        new Date(value).toLocaleString('en-IN', { timeZone:'Asia/Kolkata' }) : '';
-      sheet.addRow(['Tenant','Branch','Gateway','Recipient','Template','Status','Submitted IST','Sent IST',
-        'Delivered IST','Read IST','Failed IST','Failure','Provider reference']).font = { bold:true };
-      for (const row of filtered) sheet.addRow([row.tenantCode,row.branchCode,row.gateway,row.recipient,
-        row.templateName,row.status,time(row.createdAt),time(row.sentAt),time(row.deliveredAt),time(row.readAt),
-        time(row.failedAt),row.error,row.requestRef].map(value => String(value || '')));
+      sheet.addRow(exportHeaders).font = { bold:true };
+      for (const row of buildExportRows()) sheet.addRow(row);
       sheet.columns.forEach(column => { column.width = 25; });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
@@ -245,6 +256,16 @@ export default function WhatsappOfficialMessageLogs({ userId, tenantId, userComp
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     } catch { setError('Unable to export this report. Try a smaller period.'); }
     finally { setExporting(false); }
+  }
+  function downloadCsvReport() {
+    if (!canExport || !dashboardComplete || exporting) return;
+    try {
+      downloadCsvRows({
+        filename: 'WhatsApp-' + lookups.tenantCode + '-' + fromDate + '-' + toDate + '.csv',
+        headers: exportHeaders,
+        rows: buildExportRows()
+      });
+    } catch { setError('Unable to export this report. Try a smaller period.'); }
   }
 
   return (
@@ -258,8 +279,16 @@ export default function WhatsappOfficialMessageLogs({ userId, tenantId, userComp
         <div className="wa-filter-date wa:min-w-[170px]"><span className="wa:mb-1.5 wa:block wa:text-[9px] wa:font-semibold wa:tracking-[0.06em] wa:text-[color:var(--spc-view-muted)] wa:uppercase">Quick Date Presets (IST)</span><DateRangePicker preset={datePreset} startDate={fromDate} endDate={toDate} onChange={changeDatePreset} title="Filter API Message Sent Logs by Date (IST)" presetOptions={DATE_PICKER_OPTIONS} rangeResolver={resolvePickerRange} style={{ fontSize: '11px', fontWeight: 500, padding: '0.5rem 0.7rem' }} /></div>
         <WhatsappMessageLogsFilter label="Gateway" kind="gateway" searchable value={gateway} onChange={setGateway} options={options.gateway} />
         <WhatsappMessageLogsFilter label="Template" kind="template" searchable value={template} onChange={setTemplate} options={options.template} />
-        {allowedViews.includes('sent_logs_raw') && <button type="button" className="wa-delivery-action"
-          disabled={!dashboardComplete || !filtered.length || exporting} onClick={downloadReport}>{exporting ? 'Preparing…' : 'Export Excel'}</button>}
+        <ExportSplitButton
+          onExportExcel={downloadReport}
+          onExportCsv={downloadCsvReport}
+          filteredCount={filtered.length}
+          totalCount={entry.rows.length}
+          disabled={!dashboardComplete || !filtered.length}
+          exporting={exporting}
+          allowExport={allowedViews.includes('sent_logs_raw')}
+          label="Export"
+        />
         <WhatsappMessageLogsFilter label="API Status" value={status} onChange={setStatus} options={STATUS_OPTIONS} width="wa:w-[145px]" />
         <WhatsappMessageLogsFilter label="Company / Tenant" kind="company" searchable disabled={!isMasterAdmin || lookups.tenants.length < 2} value={selectedTenant || lookups.tenants.find(item => item.id === tenantId || item.code === tenantId || item.code === lookups.tenantCode)?.id || ''} onChange={value => { setSelectedTenant(value); setSelectedBranch(''); setGateway(''); setTemplate(''); }} width="wa:w-[200px]" options={lookups.tenants.length ? lookups.tenants.map(item => ({ value: item.id, label: item.code, description: item.name })) : [{ value: '', label: lookups.tenantCode || 'Current workspace' }]} />
         <WhatsappMessageLogsFilter label="Branch / Plant" kind="branch" searchable value={selectedBranch} onChange={setSelectedBranch} width="wa:w-[195px]" options={[{ value: '', label: 'All Branches' }, ...(lookups.branches || []).map(branch => ({ value: branch.code, label: branch.code, description: branch.name }))]} />

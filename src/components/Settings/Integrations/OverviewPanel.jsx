@@ -1,20 +1,29 @@
 'use client';
 import React,{useState} from 'react';
+import { CheckCircle2, Clock, AlertTriangle, Activity, XCircle } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import {Button,Field,Notice} from './MappingEditor';
 export default function OverviewPanel({bootstrap,scope,canManage,onAction}) {
   const [leadCode,setLeadCode]=useState('');
-  const cards=[['Active connections',bootstrap.counts.enabled || 0],['Paused',bootstrap.counts.paused || 0],['Needs reconnect',bootstrap.counts.reconnect || 0],['Queued / running',bootstrap.counts.pending || 0],['Failed jobs',bootstrap.counts.failed || 0]];
+  const cards=[
+    ['Active connections', bootstrap.counts.enabled || 0, CheckCircle2, 'emerald'],
+    ['Paused', bootstrap.counts.paused || 0, Clock, 'slate'],
+    ['Needs reconnect', bootstrap.counts.reconnect || 0, AlertTriangle, 'amber'],
+    ['Queued / running', bootstrap.counts.pending || 0, Activity, 'blue'],
+    ['Failed jobs', bootstrap.counts.failed || 0, XCircle, (bootstrap.counts.failed || 0) > 0 ? 'rose' : 'slate']
+  ];
   const checks=[['Integration database',bootstrap.setup.databaseReady],['Master Admin activation',bootstrap.policy?.enabled===true],['Credential encryption',bootstrap.setup.encryptionReady],['Worker secret',bootstrap.setup.workerReady],['Background schedule',bootstrap.setup.scheduler.active],['Meta app configuration',bootstrap.setup.meta.ready]];
   return (
     <>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4 mb-4">
-        {cards.map(([label,value])=>(
-          <div key={label} className="crm-saas-card crm-saas-card-interactive p-5 rounded-2xl border border-solid border-line bg-surface">
-            <div className="text-muted text-[0.82rem] font-medium">{label}</div>
-            <strong className="block mt-1.5 text-3xl font-bold text-ink tabular-nums tracking-tight">
-              {bootstrap.setup.databaseReady?value:'—'}
-            </strong>
-          </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mb-4">
+        {cards.map(([label,value,Icon,tone])=>(
+          <ExecutiveKpiCard
+            key={label}
+            label={label}
+            value={bootstrap.setup.databaseReady?value:'—'}
+            icon={Icon}
+            tone={tone}
+          />
         ))}
       </div>
       <div className="crm-saas-card p-5 rounded-2xl border border-solid border-line bg-surface mb-4">

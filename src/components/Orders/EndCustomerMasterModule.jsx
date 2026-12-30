@@ -33,23 +33,7 @@ import ImportEndCustomersModal from './modals/ImportEndCustomersModal';
 import { downloadEndCustomerFile, exportEndCustomerRows, partyCode } from '@/utils/endCustomerTransfer';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import { matchesEntityBranchScope } from '@/utils/branchAccess';
-
-function TransferDropdown({ label, icon: Icon, disabled, items }) {
-  return <details name="end-customer-transfer" className="relative"
-    onKeyDown={event => { if (event.key === 'Escape') event.currentTarget.open = false; }}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}>
-    <summary aria-disabled={disabled} onClick={event => { if (disabled) event.preventDefault(); }}
-      className={`list-none flex items-center gap-1.5 px-3.5 py-2 bg-canvas border border-solid border-line rounded-lg text-muted hover:text-ink text-[0.82rem] font-semibold transition ${disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}`}>
-      <Icon size={14} />{label}<ChevronDown size={14} />
-    </summary>
-    <div className="absolute top-[calc(100%+5px)] right-0 min-w-[235px] z-40 bg-surface border border-solid border-line rounded-lg p-1 shadow-[0_8px_24px_rgba(0,0,0,0.15)]">
-      {items.map(item => <button key={item.label} type="button" disabled={disabled} onClick={event => {
-        event.currentTarget.closest('details').open = false;
-        item.onClick();
-      }} className="block w-full p-2.5 border-0 rounded-[5px] bg-surface hover:bg-raised text-ink text-left text-[0.82rem] cursor-pointer disabled:cursor-not-allowed transition-colors">{item.label}</button>)}
-    </div>
-  </details>;
-}
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
 
 function formatSlaAge(iso) {
   if (!iso) return { text: '—', overdue: false };
@@ -136,6 +120,11 @@ export default function EndCustomerMasterModule({
     };
   }, [moduleAccess, userRole]);
   const effectivePerms = sectionPerms.directory;
+  const { canExport, canImport } = useDataPowers({
+    moduleAccess,
+    userRole,
+    canImportOverride: Boolean(effectivePerms.add)
+  });
   // Party Master and Complaints embed this directory with their own layout.
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -535,6 +524,7 @@ export default function EndCustomerMasterModule({
   };
 
   const handleDownload = async (format, template = false) => {
+    if (template ? !canImport : !canExport) return;
     if (transferBusy || (!template && !filteredCustomers.length)) return;
     setTransferBusy(true);
     setTransferError('');
@@ -921,18 +911,23 @@ export default function EndCustomerMasterModule({
             <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
-          <TransferDropdown label={transferBusy ? 'Preparing…' : 'Export'} icon={Download} disabled={transferBusy || !filteredCustomers.length} items={[
-            { label: 'Export CSV (.csv)', onClick: () => handleDownload('csv') },
-            { label: 'Export Excel (.xlsx)', onClick: () => handleDownload('xlsx') }
-          ]} />
-          <TransferDropdown label="Import" icon={Upload} disabled={transferBusy} items={[
-            ...(effectivePerms.add ? [
-              { label: 'Import CSV (.csv)', onClick: () => { setTransferError(''); setImportFormat('csv'); } },
-              { label: 'Import Excel (.xlsx)', onClick: () => { setTransferError(''); setImportFormat('xlsx'); } },
-            ] : []),
-            { label: 'Download CSV Template', onClick: () => handleDownload('csv', true) },
-            { label: 'Download Excel Template', onClick: () => handleDownload('xlsx', true) }
-          ]} />
+          <ExportSplitButton
+            onExportExcel={() => handleDownload('xlsx')}
+            onExportCsv={() => handleDownload('csv')}
+            filteredCount={filteredCustomers.length}
+            disabled={transferBusy || !filteredCustomers.length}
+            exporting={transferBusy}
+            label="Export"
+            size="xs"
+            title="Export end customers to Excel or CSV"
+          />
+          <ImportActionButton
+            label="Import"
+            size="xs"
+            disabled={transferBusy}
+            allowImport={Boolean(effectivePerms.add)}
+            onClick={() => { setTransferError(''); setImportFormat('xlsx'); }}
+          />
           <TableViewToggle view={tableView} onChange={setTableView} style={{ marginLeft: 0 }} />
           {effectivePerms.add && (
             <button
@@ -1016,11 +1011,11 @@ export default function EndCustomerMasterModule({
         }
         mobileMoreItems={[
           { key: 'refresh', label: 'Refresh', icon: RefreshCw, disabled: loading, onClick: loadData },
-          { key: 'export_csv', label: 'Export CSV (.csv)', icon: Download, disabled: transferBusy || !filteredCustomers.length, onClick: () => handleDownload('csv') },
-          { key: 'export_xlsx', label: 'Export Excel (.xlsx)', icon: Download, disabled: transferBusy || !filteredCustomers.length, onClick: () => handleDownload('xlsx') },
-          ...(effectivePerms.add ? [
-            { key: 'import_csv', label: 'Import CSV (.csv)', icon: Upload, disabled: transferBusy, onClick: () => { setTransferError(''); setImportFormat('csv'); } },
-            { key: 'import_xlsx', label: 'Import Excel (.xlsx)', icon: Upload, disabled: transferBusy, onClick: () => { setTransferError(''); setImportFormat('xlsx'); } },
+          ...(canExport ? [
+            { key: 'export', label: 'Export', icon: Download, disabled: transferBusy || !filteredCustomers.length, onClick: () => handleDownload('xlsx') },
+          ] : []),
+          ...(canImport ? [
+            { key: 'import', label: 'Import', icon: Upload, disabled: transferBusy, onClick: () => { setTransferError(''); setImportFormat('xlsx'); } },
           ] : []),
         ]}
       />
@@ -1620,7 +1615,7 @@ export default function EndCustomerMasterModule({
       )}
 
       {/* Register / Edit End Customer Modal */}
-      {importFormat && <ImportEndCustomersModal salesView={salesView} key={`${tenantId}:${importFormat}`} format={importFormat} tenantId={tenantId} customers={customers}
+      {canImport && importFormat && <ImportEndCustomersModal salesView={salesView} key={`${tenantId}:${importFormat}`} format={importFormat} tenantId={tenantId} customers={customers}
         onClose={() => setImportFormat(null)} onImported={loadData} />}
       <RegisterEndCustomerModal
         salesStyles={salesView ? styles : undefined}

@@ -26,6 +26,7 @@ import { saasInvoiceTotals, resolveSaasInvoicePeriodAndDiscount, DEFAULT_SAAS_SE
 import CashfreeCheckoutButton from '@/components/SaaS/CashfreeCheckoutButton';
 import TenantSubscriptionCenter from '@/components/SaaS/TenantSubscriptionCenter';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 
@@ -581,86 +582,66 @@ function BillingHistory({ tenantId = null, userCompany = '', isMasterAdmin = fal
       )}
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3.5">
-        <div className="crm-saas-card p-2.5 md:p-4">
-          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
-            <ShieldCheck size={14} className="text-blue-600 dark:text-blue-400" /> Current Plan &amp; Cycle
-          </div>
-          <div className="text-[0.95rem] md:text-[1.1rem] font-extrabold text-ink mt-1 md:mt-1.5">
-            {subscription?.plan_name || 'Standard Plan'}
-          </div>
-          <div className="text-[0.72rem] md:text-[0.78rem] text-muted mt-1">
-            Billing Cycle: <strong className="text-ink">{subscription?.billing_cycle || 'YEARLY'}</strong>
-          </div>
-        </div>
-
-        <div className="crm-saas-card p-2.5 md:p-4">
-          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
-            <Calendar size={14} className="text-emerald-600 dark:text-emerald-400" /> Plan Period (IST)
-          </div>
-          <div className="text-[0.82rem] md:text-[0.95rem] font-bold text-ink mt-1 md:mt-1.5 tabular-nums">
-            {subscription?.never_expires ? (
-              <span className="text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1.5">
-                <InfinityIcon size={16} /> Lifetime (Master HQ)
-              </span>
-            ) : (
-              `${formatISTDate(subscription?.start_date)} → ${formatISTDate(subscription?.valid_until)}`
-            )}
-          </div>
-          <div className="text-[0.72rem] md:text-[0.78rem] text-muted mt-1 tabular-nums">
-            {subscription?.never_expires
-              ? 'Permanent platform owner license'
-              : `Expires on: ${formatISTDate(subscription?.valid_until)}`}
-          </div>
-        </div>
-
-        <div className="crm-saas-card p-2.5 md:p-4">
-          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
-            <Clock size={14} className={subscription?.is_expired ? 'text-red-600 dark:text-red-400' : subscription?.is_expiring_soon ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'} />
-            Expiry Countdown
-          </div>
-          <div className={`text-[0.95rem] md:text-[1.15rem] font-extrabold mt-1 md:mt-1.5 tabular-nums ${
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <ExecutiveKpiCard
+          label="Current Plan & Cycle"
+          value={subscription?.plan_name || 'Standard Plan'}
+          sub={`Billing Cycle: ${subscription?.billing_cycle || 'YEARLY'}`}
+          icon={ShieldCheck}
+          tone="blue"
+        />
+        <ExecutiveKpiCard
+          label="Plan Period (IST)"
+          value={subscription?.never_expires ? 'Lifetime (Master HQ)' : `${formatISTDate(subscription?.start_date)} → ${formatISTDate(subscription?.valid_until)}`}
+          sub={subscription?.never_expires ? 'Permanent platform owner license' : `Expires on: ${formatISTDate(subscription?.valid_until)}`}
+          icon={subscription?.never_expires ? InfinityIcon : Calendar}
+          tone="emerald"
+        />
+        <ExecutiveKpiCard
+          label="Expiry Countdown"
+          value={
             subscription?.never_expires
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : subscription?.is_expired
-                ? 'text-red-600 dark:text-red-400'
-                : subscription?.is_expiring_soon
-                  ? 'text-amber-600 dark:text-amber-400'
-                  : 'text-ink'
-          }`}>
-            {subscription?.never_expires
               ? 'Never Expires'
               : subscription?.is_expired
                 ? 'Expired'
                 : subscription?.days_remaining != null
                   ? `${subscription.days_remaining} Day${subscription.days_remaining === 1 ? '' : 's'} Left`
-                  : 'Active'}
-          </div>
-          <div className="text-[0.72rem] md:text-[0.78rem] text-muted mt-1">
-            {subscription?.never_expires
+                  : 'Active'
+          }
+          sub={
+            subscription?.never_expires
               ? 'Auto-exempt from expiry lock'
               : subscription?.is_expiring_soon
                 ? 'Renew before expiry to avoid lock'
-                : 'Workspace running normally'}
-          </div>
-        </div>
-
-        <div className="crm-saas-card p-2.5 md:p-4">
-          <div className="text-[0.72rem] font-bold uppercase text-muted flex items-center gap-1.5">
-            <Users size={14} className="text-indigo-500" /> Seats &amp; Quotas
-          </div>
-          <div className="text-[0.95rem] md:text-[1.1rem] font-extrabold text-ink mt-1 md:mt-1.5 tabular-nums">
-            {subscription?.active_users_count ?? 0} / {subscription?.user_seat_limit ?? 0} Users
-          </div>
-          <div className="text-[0.72rem] md:text-[0.76rem] text-muted mt-1 flex gap-2 md:gap-3 flex-wrap tabular-nums">
+                : 'Workspace running normally'
+          }
+          icon={Clock}
+          tone={
+            subscription?.never_expires
+              ? 'emerald'
+              : subscription?.is_expired
+                ? 'rose'
+                : subscription?.is_expiring_soon
+                  ? 'amber'
+                  : 'emerald'
+          }
+        />
+        <ExecutiveKpiCard
+          label="Seats & Quotas"
+          value={`${subscription?.active_users_count ?? 0} / ${subscription?.user_seat_limit ?? 0}`}
+          valueSuffix="Users"
+          icon={Users}
+          tone="indigo"
+        >
+          <div className="text-[10.5px] font-medium text-muted flex gap-2 md:gap-3 flex-wrap tabular-nums">
             <span className="inline-flex items-center gap-1">
-              <Phone size={12} /> {subscription?.calling_seats_limit || 5} Calling ({subscription?.calling_mode === 'byoc' ? 'BYOC' : 'Managed'})
+              <Phone size={11} /> {subscription?.calling_seats_limit || 5} Calling ({subscription?.calling_mode === 'byoc' ? 'BYOC' : 'Managed'})
             </span>
             <span className="inline-flex items-center gap-1">
-              <Mail size={12} /> SMTP: {subscription?.smtp_accounts_limit || 1}
+              <Mail size={11} /> SMTP: {subscription?.smtp_accounts_limit || 1}
             </span>
           </div>
-        </div>
+        </ExecutiveKpiCard>
       </div>
 
       {/* Self-Serve Renewal / Trial Conversion Bar */}

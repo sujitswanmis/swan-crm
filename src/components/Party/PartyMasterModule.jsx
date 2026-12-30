@@ -12,8 +12,10 @@ import {
   DollarSign, Calendar, ChevronLeft, ChevronRight, Search, Filter, Clock, Star,
   MessageSquare, Truck, Package, Shield, ExternalLink, ThumbsUp,
   AlertCircle, FileText, Check, Lock, ChevronDown, CheckSquare, Sparkles,
-  UserCheck, Layers, GitFork, UserPlus, Tag, Download, RotateCcw, Trash2
+  UserCheck, Layers, GitFork, UserPlus, Tag, Download, RotateCcw, Trash2,
+  Crown, Store, ShoppingCart
 } from 'lucide-react';
+import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import {
   getPartyList,
   createPartyMaster,
@@ -45,6 +47,8 @@ import { getUserBranchAccess, matchesEntityBranchScope, getScopedBranchFilterOpt
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
+import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
 import { buildPartyContactEntries, extractAllPartyPhones, getPartyContactGroupPhones } from './partyContactUtils';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
@@ -173,6 +177,7 @@ export default function PartyMasterModule({
   adminCompanyFilter = 'All'
 }) {
   const effectiveUserName = userName || 'Admin';
+  const { canExport } = useDataPowers({ moduleAccess, userRole });
   const canBulkManageS07 = useMemo(() => {
     const roleStr = String(userRole || '').trim().toLowerCase();
     const isMaster = roleStr === 'master_admin' || roleStr === 'masteradmin' || moduleAccess?.is_master_admin === true;
@@ -1022,15 +1027,14 @@ export default function PartyMasterModule({
     });
   };
 
-  // Export Filtered Party Master Report to CSV / Excel
-  const exportPartyReportCSV = (onlySelected = false) => {
+  const buildPartyReportExportData = (onlySelected = false) => {
     const listToExport = onlySelected
       ? filteredParties.filter(p => selectedPartyIds.includes(p.id))
       : filteredParties;
 
     if (!listToExport || listToExport.length === 0) {
       alert(onlySelected ? 'No selected party records to export.' : 'No party records available to export.');
-      return;
+      return null;
     }
 
     const headers = [
@@ -1075,40 +1079,52 @@ export default function PartyMasterModule({
       const prodCategory = p.product_category || p.product_authorizations?.[0]?.product_category || p.order_category || 'All Implements';
 
       return [
-        `"${idx + 1}"`,
-        `"${p.party_universal_code || ''}"`,
-        `"${p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code || ''}"`,
-        `"${(p.firm_name || '').replace(/"/g, '""')}"`,
-        `"${(p.legal_name || '').replace(/"/g, '""')}"`,
-        `"${p.party_type || ''}"`,
-        `"${(p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR')}"`,
-        `"${parentCombined.replace(/"/g, '""')}"`,
-        `"${p.constitution_type || 'PROPRIETORSHIP'}"`,
-        `"${(p.contact_person_name_1 || p.owner_name || '').replace(/"/g, '""')}"`,
-        `"${p.contact_mobile_1_1 || p.primary_mobile || p.biz_contact_no_1 || ''}"`,
-        `"${p.biz_contact_no_2 || p.contact_mobile_1_2 || ''}"`,
-        `"${p.biz_email_1 || p.official_email || ''}"`,
-        `"${p.state_name || ''}"`,
-        `"${p.district_name || ''}"`,
-        `"${p.tehsil || p.city_village || ''}"`,
-        `"${p.pincode || ''}"`,
-        `"${p.gstin || ''}"`,
-        `"${p.pan || ''}"`,
-        `"${p.billing_route_type || 'DIRECT_COMPANY_BILLING'}"`,
-        `"${secDep}"`,
-        `"${p.security_mode || (p.party_commercial_terms?.[0]?.security_mode) || 'Cheque'}"`,
-        `"${p.receipt_no || (p.party_commercial_terms?.[0]?.receipt_no) || ''}"`,
-        `"${p.billing_first_date || ''}"`,
-        `"${p.billing_first_amount || ''}"`,
-        `"${p.billing_first_status || ''}"`,
-        `"${prodCategory}"`,
-        `"${p.onboarding_stage || 'S01_Registration'}"`,
-        `"${p.final_status || p.party_status || 'Draft'}"`,
-        `"${createdDateIST}"`
-      ].join(',');
+        idx + 1,
+        p.party_universal_code || '',
+        p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code || '',
+        p.firm_name || '',
+        p.legal_name || '',
+        p.party_type || '',
+        (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR'),
+        parentCombined,
+        p.constitution_type || 'PROPRIETORSHIP',
+        p.contact_person_name_1 || p.owner_name || '',
+        p.contact_mobile_1_1 || p.primary_mobile || p.biz_contact_no_1 || '',
+        p.biz_contact_no_2 || p.contact_mobile_1_2 || '',
+        p.biz_email_1 || p.official_email || '',
+        p.state_name || '',
+        p.district_name || '',
+        p.tehsil || p.city_village || '',
+        p.pincode || '',
+        p.gstin || '',
+        p.pan || '',
+        p.billing_route_type || 'DIRECT_COMPANY_BILLING',
+        secDep,
+        p.security_mode || (p.party_commercial_terms?.[0]?.security_mode) || 'Cheque',
+        p.receipt_no || (p.party_commercial_terms?.[0]?.receipt_no) || '',
+        p.billing_first_date || '',
+        p.billing_first_amount || '',
+        p.billing_first_status || '',
+        prodCategory,
+        p.onboarding_stage || 'S01_Registration',
+        p.final_status || p.party_status || 'Draft',
+        createdDateIST
+      ];
     });
 
-    const csvData = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+    return { headers, rows };
+  };
+
+  // Export Filtered Party Master Report to CSV
+  const exportPartyReportCSV = (onlySelected = false) => {
+    if (!canExport) return;
+    const data = buildPartyReportExportData(onlySelected);
+    if (!data) return;
+
+    const csvRows = data.rows.map(row =>
+      row.map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',')
+    );
+    const csvData = '\uFEFF' + [data.headers.join(','), ...csvRows].join('\r\n');
     const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1118,6 +1134,22 @@ export default function PartyMasterModule({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  // Export Filtered Party Master Report to Excel (.xlsx)
+  const exportPartyReportExcel = async (onlySelected = false) => {
+    if (!canExport) return;
+    const data = buildPartyReportExportData(onlySelected);
+    if (!data) return;
+
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    await downloadExcelRows({
+      filename: `Swan_Party_Master_Report_${today}.xlsx`,
+      sheetName: 'Party Master',
+      headers: data.headers,
+      rows: data.rows
+    });
   };
 
   // Reset all R03 Report Search & Filter criteria
@@ -3493,6 +3525,8 @@ export default function PartyMasterModule({
           onDeleteParty={handleDeleteParty}
           refreshData={loadInitialData}
           userName={effectiveUserName}
+          moduleAccess={moduleAccess}
+          userRole={userRole}
           employees={activeTab === 's07' ? employees : undefined}
           canBulkManageS07={activeTab === 's07' ? canBulkManageS07 : false}
           searchTerm={sharedStageSearch}
@@ -3594,85 +3628,54 @@ export default function PartyMasterModule({
           {/* ========================================================= */}
           {/* KPI SUMMARY METRICS RIBBON */}
           {/* ========================================================= */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2 mb-2 lux-stagger">
-            {/* Card 1: Total Partners */}
-            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-lg bg-sky-500/15 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
-                <Building2 size={20} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-muted font-semibold uppercase tracking-wide">Total Filtered</div>
-                <div className="text-[21px] font-extrabold text-ink tabular-nums leading-tight">{reportMetrics.total}</div>
-              </div>
-            </div>
-
-            {/* Card 2: Distributors */}
-            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-lg bg-sky-500/15 flex items-center justify-center text-[19px] shrink-0">
-                👑
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-sky-600 dark:text-sky-400 font-semibold uppercase tracking-wide">Distributors</div>
-                <div className="text-[21px] font-extrabold text-sky-600 dark:text-sky-400 tabular-nums leading-tight">{reportMetrics.distCount}</div>
-              </div>
-            </div>
-
-            {/* Card 3: Dealers */}
-            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center text-[19px] shrink-0">
-                🏪
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wide">Dealers</div>
-                <div className="text-[21px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-tight">{reportMetrics.dealerCount}</div>
-              </div>
-            </div>
-
-            {/* Card 4: Sub-Dealers */}
-            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-lg bg-amber-500/15 flex items-center justify-center text-[19px] shrink-0">
-                🛒
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold uppercase tracking-wide">Sub-Dealers</div>
-                <div className="text-[21px] font-extrabold text-amber-600 dark:text-amber-400 tabular-nums leading-tight">{reportMetrics.subDealerCount}</div>
-              </div>
-            </div>
-
-            {/* Card 5: Active Verified */}
-            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                <CheckCircle2 size={20} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wide">Active Verified</div>
-                <div className="text-[21px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-tight">
-                  {reportMetrics.activeCount}
-                  {reportMetrics.pendingCount > 0 && (
-                    <span className="text-[12.5px] text-muted font-medium ml-1.5 tabular-nums">
-                      ({reportMetrics.pendingCount} draft)
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Card 6: Total Security Deposit */}
-            <div className="crm-saas-card crm-saas-card-interactive px-3 py-2.5 flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                <ShieldCheck size={20} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wide">Total Sec. Deposit</div>
-                <div className="text-[20px] font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums leading-tight">
-                  ₹{reportMetrics.totalSecurityDeposit >= 10000000
-                    ? `${(reportMetrics.totalSecurityDeposit / 10000000).toFixed(2)} Cr`
-                    : reportMetrics.totalSecurityDeposit >= 100000
-                    ? `${(reportMetrics.totalSecurityDeposit / 100000).toFixed(1)} L`
-                    : Number(reportMetrics.totalSecurityDeposit).toLocaleString('en-IN')}
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-2 lux-stagger">
+            <ExecutiveKpiCard
+              compact
+              label="Total Filtered"
+              value={reportMetrics.total}
+              tone="indigo"
+              icon={Building2}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Distributors"
+              value={reportMetrics.distCount}
+              tone="sky"
+              icon={Crown}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Dealers"
+              value={reportMetrics.dealerCount}
+              tone="emerald"
+              icon={Store}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Sub-Dealers"
+              value={reportMetrics.subDealerCount}
+              tone="amber"
+              icon={ShoppingCart}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Active Verified"
+              value={reportMetrics.activeCount}
+              valueSuffix={reportMetrics.pendingCount > 0 ? `(${reportMetrics.pendingCount} draft)` : undefined}
+              tone="teal"
+              icon={CheckCircle2}
+            />
+            <ExecutiveKpiCard
+              compact
+              label="Total Sec. Deposit"
+              value={`₹${reportMetrics.totalSecurityDeposit >= 10000000
+                ? `${(reportMetrics.totalSecurityDeposit / 10000000).toFixed(2)} Cr`
+                : reportMetrics.totalSecurityDeposit >= 100000
+                ? `${(reportMetrics.totalSecurityDeposit / 100000).toFixed(1)} L`
+                : Number(reportMetrics.totalSecurityDeposit).toLocaleString('en-IN')}`}
+              tone="emerald"
+              icon={ShieldCheck}
+            />
           </div>
 
           {/* ========================================================= */}
@@ -3792,15 +3795,14 @@ export default function PartyMasterModule({
                   <Filter size={14} /> Columns <span className="tabular-nums">({Object.values(visibleColumns).filter(Boolean).length}/22)</span> <ChevronDown size={14} />
                 </button>
 
-                {/* Export CSV */}
-                <button
-                  type="button"
-                  onClick={() => exportPartyReportCSV(false)}
-                  title="Download all filtered records as CSV / Excel"
-                  className="h-9 inline-flex items-center gap-1.5 px-3.5 bg-gradient-to-br from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white border-0 rounded-lg cursor-pointer font-bold text-[13px] shadow-[0_2px_8px_rgba(16,185,129,0.25)] transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Download size={15} /> Export CSV
-                </button>
+                <ExportSplitButton
+                  onExportExcel={() => exportPartyReportExcel(false)}
+                  onExportCsv={() => exportPartyReportCSV(false)}
+                  filteredCount={filteredParties.length}
+                  label="Export"
+                  size="sm"
+                  title="Export filtered party records to Excel or CSV"
+                />
               </>
             }
             mobileMoreItems={[
@@ -3811,12 +3813,12 @@ export default function PartyMasterModule({
                 badge: `${Object.values(visibleColumns).filter(Boolean).length}/22`,
                 onClick: () => setShowColumnSelector(prev => !prev)
               },
-              {
+              ...(canExport ? [{
                 key: 'export_csv',
-                label: 'Export CSV',
+                label: 'Export',
                 icon: Download,
-                onClick: () => exportPartyReportCSV(false)
-              }
+                onClick: () => exportPartyReportExcel(false)
+              }] : [])
             ]}
             viewToggle={<TableViewToggle view={reportTableView} onChange={setReportTableView} />}
             modals={showColumnSelector && (
@@ -4353,13 +4355,15 @@ export default function PartyMasterModule({
                   <span>Channel Partners Selected</span>
                 </div>
                 <div className="flex gap-2 items-center">
-                  <button
-                    type="button"
-                    onClick={() => exportPartyReportCSV(true)}
-                    className="py-[7px] px-3.5 bg-emerald-600 hover:bg-emerald-700 border-0 text-white rounded-md font-bold text-[12.5px] cursor-pointer inline-flex items-center gap-1.5 transition-colors tabular-nums"
-                  >
-                    <Download size={13} /> Export Selected ({selectedPartyIds.length})
-                  </button>
+                  {canExport && (
+                    <button
+                      type="button"
+                      onClick={() => exportPartyReportCSV(true)}
+                      className="py-[7px] px-3.5 bg-emerald-600 hover:bg-emerald-700 border-0 text-white rounded-md font-bold text-[12.5px] cursor-pointer inline-flex items-center gap-1.5 transition-colors tabular-nums"
+                    >
+                      <Download size={13} /> Export Selected ({selectedPartyIds.length})
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setSelectedPartyIds([])}

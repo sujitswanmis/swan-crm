@@ -43,6 +43,8 @@ const ComplianceExcelImportModal = dynamic(() => import('./ComplianceExcelImport
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
+import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 
@@ -464,8 +466,9 @@ export default function ComplianceAssetsModule({
     return Boolean(workspace.perms?.edit && (sp.add || sp.edit));
   }, [workspace.perms, moduleAccess, userRole]);
 
-  const canExport = Boolean(workspace.perms?.export !== false);
-  const canMasterExport = Boolean(!workspace.perms?.selfOnly && canExport && workspace.perms?.subTabs?.audit_export?.view);
+  const { canExport: canExportPower, canImport: canImportPower } = useDataPowers({ moduleAccess, userRole });
+  const canExport = Boolean(workspace.perms?.export !== false && canExportPower);
+  const canMasterExport = Boolean(!workspace.perms?.selfOnly && canExport && canExportPower && workspace.perms?.subTabs?.audit_export?.view);
   const canExportSection = !workspace.perms?.selfOnly && canExport;
   const defaultBranch = branches.find(b => [b.branch_name, b.custom_code, b.branch_code, b.legacy_code, b.name].includes(adminCompanyFilter))
     || branches.find(b => b.is_active !== false);
@@ -480,11 +483,11 @@ export default function ComplianceAssetsModule({
   })
     .filter(([, tab]) => canWriteTab(tab))
     .map(([key]) => key);
-  const canImportAny = !workspace.perms?.selfOnly && allowedImportDatasets.length > 0;
+  const canImportAny = !workspace.perms?.selfOnly && canImportPower && allowedImportDatasets.length > 0;
   const defaultImportDataset = allowedImportDatasets.length === 6 ? 'master' : (allowedImportDatasets[0] || 'master');
 
   const handleExportMaster = async () => {
-    if (!canMasterExport) {
+    if (!canMasterExport || !canExportPower) {
       showToast('You do not have permission to export Compliance & Assets data.', 'error');
       return;
     }
@@ -508,6 +511,37 @@ export default function ComplianceAssetsModule({
     } catch {
       showToast('Could not download the workbook. Please try again.', 'error');
     }
+  };
+
+  const handleExportAuditExcel = async () => {
+    if (!canMasterExport || !canExportPower) {
+      showToast('You do not have permission to export audit logs.', 'error');
+      return;
+    }
+    const { exportAuditTrailExcel } = await import('./ComplianceAssetsExcelExport');
+    await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
+    showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
+  };
+
+  const handleExportAuditCsv = () => {
+    if (!canMasterExport || !canExportPower) {
+      showToast('You do not have permission to export audit logs.', 'error');
+      return;
+    }
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    downloadCsvRows({
+      filename: `Compliance-Audit-Trail-${todayIso}.csv`,
+      headers: ['Timestamp (IST)', 'Action', 'Entity Type', 'Actor Name', 'Actor Role', 'Summary'],
+      rows: filteredAuditLogs.map((l) => [
+        formatISTDateTime(l.created_at),
+        l.action || '',
+        l.entity_type || '',
+        l.actor_name || '',
+        l.actor_role || '',
+        l.summary || '',
+      ]),
+    });
+    showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
   };
 
   const syncControls = (
@@ -682,8 +716,8 @@ export default function ComplianceAssetsModule({
                 monthlyInvoices={workspace.monthlyInvoices || []}
                 exitClearanceAlerts={workspace.exitClearanceAlerts}
                 onGoTab={handleChangeTab}
-                onExportExcel={canMasterExport ? handleExportMaster : null}
-                onImportExcel={canImportAny ? () => setImportDataset(defaultImportDataset) : null}
+                onExportExcel={canMasterExport && canExportPower ? handleExportMaster : null}
+                onImportExcel={canImportAny && canImportPower ? () => setImportDataset(defaultImportDataset) : null}
                 syncControls={syncControls}
               />
             )}
@@ -866,30 +900,26 @@ export default function ComplianceAssetsModule({
                     </div>
                     <div className="hidden md:flex items-center gap-1.5 flex-wrap">
                       {syncControls}
-                      {canMasterExport && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const { exportAuditTrailExcel } = await import('./ComplianceAssetsExcelExport');
-                            await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
-                            showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
-                          }}
-                          className={`${UFB_BTN_CLASS} h-8`}
-                        >
-                          <Download size={13} /> Export Audit Logs
-                        </button>
+                      {canMasterExport && canExportPower && (
+                        <ExportSplitButton
+                          onExportExcel={handleExportAuditExcel}
+                          onExportCsv={handleExportAuditCsv}
+                          filteredCount={filteredAuditLogs.length}
+                          label="Export"
+                          size="xs"
+                          allowExport={canMasterExport && canExportPower}
+                        />
                       )}
                       {canImportAny && (
-                        <button
-                          type="button"
+                        <ImportActionButton
+                          label="Import"
+                          size="xs"
+                          allowImport={canImportAny}
                           onClick={() => setImportDataset('master')}
-                          className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-                        >
-                          <Upload size={13} /> Import Excel
-                        </button>
+                        />
                       )}
                       {auditView.toggle}
-                      {canMasterExport && (
+                      {canMasterExport && canExportPower && (
                         <button
                           type="button"
                           onClick={handleExportMaster}
@@ -950,18 +980,20 @@ export default function ComplianceAssetsModule({
                         </>
                       }
                       mobileMoreItems={[
-                        ...(canImportAny ? [{ key: 'import_master', label: 'Import from Excel', icon: Upload, onClick: () => setImportDataset('master') }] : []),
-                        ...(canMasterExport ? [{
-                          key: 'export_audit',
-                          label: 'Export Audit Logs',
-                          icon: Download,
-                          onClick: async () => {
-                            const { exportAuditTrailExcel } = await import('./ComplianceAssetsExcelExport');
-                            await exportAuditTrailExcel({ auditLogs: filteredAuditLogs });
-                            showToast(`Downloaded ${filteredAuditLogs.length} Governance Audit Trail row(s).`, 'success');
-                          },
+                        ...(canImportAny && canImportPower ? [{ key: 'import_master', label: 'Import from Excel', icon: Upload, onClick: () => setImportDataset('master') }] : []),
+                        ...(canMasterExport && canExportPower ? [{
+                          key: 'export_audit_excel',
+                          label: 'Export Audit Excel',
+                          icon: FileSpreadsheet,
+                          onClick: handleExportAuditExcel,
                         }] : []),
-                        ...(canMasterExport ? [{ key: 'export_master', label: 'Download Master Excel', icon: Download, onClick: handleExportMaster }] : []),
+                        ...(canMasterExport && canExportPower ? [{
+                          key: 'export_audit_csv',
+                          label: 'Export Audit CSV',
+                          icon: Download,
+                          onClick: handleExportAuditCsv,
+                        }] : []),
+                        ...(canMasterExport && canExportPower ? [{ key: 'export_master', label: 'Download Master Excel', icon: Download, onClick: handleExportMaster }] : []),
                       ]}
                     />
 

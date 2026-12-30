@@ -142,8 +142,25 @@ export async function monitorGap(db, row, user, policy, fact, health) {
   const key = base + ':' + check.since + ':' + check.stage;
   const localShown = history.some(e => e.kind === 'LOCAL_POSTED' && e.details?.reason !== 'GPS' && e.stage === check.stage &&
     Date.parse(e.occurred_at) >= Date.parse(check.since));
+  // Recovery changes the event key. Rate-limit only successful employee gap
+  // notices for this stage, independently of manager and review messages.
+  const now = Date.now();
+  // Older sends may be buried under batches of newly synced device events.
+  const reminders = history.length === 100 && Date.parse(history.at(-1).occurred_at) > now - 15 * 60000
+    ? await gpsPages(() => db.from('attendance_tracking_events').select('event_key,kind,stage,occurred_at,details')
+      .eq('tenant_id', row.tenant_id).eq('attendance_id', row.id).eq('stage', check.stage)
+      .in('kind', ['LOCAL_POSTED', 'PUSH_RESULT']).gte('occurred_at', iso(Math.max(check.session, now - 15 * 60000)))
+      .order('occurred_at').order('event_key'))
+    : history;
+  const recentReminder = reminders.some(e => {
+    const age = now - Date.parse(e.occurred_at);
+    if (e.stage !== check.stage || !(age >= 0 && age < 15 * 60000)) return false;
+    if (e.kind === 'LOCAL_POSTED') return ['MISSING', 'OFFLINE'].includes(e.details?.reason);
+    return e.kind === 'PUSH_RESULT' && e.details?.recipient === 'Employee' && e.details.sent > 0 &&
+      e.event_key.startsWith(base + ':') && e.event_key.endsWith(':' + check.stage + ':employee');
+  });
   await record(db, row, key, check.kind, check.stage, check);
-  return sent + await dispatch(db, row, user, check, key, localShown);
+  return sent + await dispatch(db, row, user, check, key, localShown || recentReminder);
 }
 
 const localKinds = new Set(['GPS_OFF','GPS_ON','PERM_DENIED','PERM_RESTORED','OFFLINE','ONLINE',
