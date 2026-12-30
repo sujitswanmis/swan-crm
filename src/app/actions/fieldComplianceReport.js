@@ -112,15 +112,17 @@ function overlapMs(aStart, aEnd, bStart, bEnd) {
 }
 
 function computeStateIntervals(events, onType, offType, windows, clampEndMs) {
+  const onSet = new Set(Array.isArray(onType) ? onType : [onType]);
+  const offSet = new Set(Array.isArray(offType) ? offType : [offType]);
   const out = [];
   for (const w of windows) {
     let activeStart = null;
     for (const ev of events) {
       const t = Date.parse(ev.recorded_at);
       if (!Number.isFinite(t) || t < w.start - 3600000 || t > Math.min(w.end, clampEndMs)) continue;
-      if (ev.event_type === onType) {
+      if (onSet.has(ev.event_type)) {
         if (activeStart == null) activeStart = Math.max(w.start, t);
-      } else if (ev.event_type === offType && activeStart != null) {
+      } else if (offSet.has(ev.event_type) && activeStart != null) {
         const end = Math.min(w.end, t);
         if (end > activeStart) out.push({ start: activeStart, end });
         activeStart = null;
@@ -196,7 +198,8 @@ export async function getFieldComplianceReport({
       tasksRes,
       subsRes,
       healthRes,
-      eventsRes
+      eventsRes,
+      integrityEventsRes
     ] = await Promise.all([
       admin
         .from('user_roles')
@@ -255,10 +258,19 @@ export async function getFieldComplianceReport({
         .gte('recorded_at', startIso)
         .lte('recorded_at', endIso)
         .order('recorded_at', { ascending: true })
+        .limit(10000),
+      admin
+        .from('attendance_tracking_events')
+        .select('user_id, kind, occurred_at')
+        .in('kind', ['OFFLINE', 'ONLINE', 'GPS_OFF', 'GPS_ON', 'DEVICE_SILENT', 'LOCATION_MISSING', 'RECOVERED'])
+        .gte('occurred_at', startIso)
+        .lte('occurred_at', endIso)
+        .order('occurred_at', { ascending: true })
         .limit(10000)
     ]);
 
     const eventsTableMissing = Boolean(eventsRes?.error && isMissingColumnOrTable(eventsRes.error));
+    const integrityTableMissing = Boolean(integrityEventsRes?.error && isMissingColumnOrTable(integrityEventsRes.error));
     const allUsers = Array.isArray(usersRes?.data) ? usersRes.data : [];
     const allowedUsers = allUsers.filter((u) => {
       if (!isActiveManagedEmployee(u)) return false;
@@ -299,6 +311,7 @@ export async function getFieldComplianceReport({
     const tasksByUser = groupBy(tasksRes?.data, (r) => r.assigned_to_user_id);
     const subsByUser = groupBy(subsRes?.data, (r) => r.field_user_id);
     const eventsByUser = groupBy(eventsTableMissing ? [] : eventsRes?.data, (r) => r.user_id);
+    const integrityEventsByUser = groupBy(integrityTableMissing ? [] : integrityEventsRes?.data, (r) => r.user_id);
 
     const healthByUser = new Map();
     for (const h of healthRes?.data || []) {
@@ -331,6 +344,11 @@ export async function getFieldComplianceReport({
       const tasks = tasksByUser.get(uid) || [];
       const subs = (subsByUser.get(uid) || []).sort((a, b) => Date.parse(a.check_in_time || a.created_at || 0) - Date.parse(b.check_in_time || b.created_at || 0));
       const evs = eventsByUser.get(uid) || [];
+      const integrityEvs = integrityEventsByUser.get(uid) || [];
+      const normalizedIntegrity = integrityEvs.map((e) => ({
+        event_type: e.kind,
+        recorded_at: e.occurred_at
+      }));
       const health = healthByUser.get(uid) || null;
 
       // Duty windows from attendance_records
@@ -503,10 +521,20 @@ export async function getFieldComplianceReport({
       // Clamp unclosed device-state intervals to last heartbeat (+2m grace) so phone silence shows as Gap, not fake GPS OFF
       const lastHealthMs = Date.parse(health?.last_checked_at || '');
       const stateClampEndMs = Number.isFinite(lastHealthMs) ? Math.min(nowMs, lastHealthMs + 120000) : nowMs;
-      const gpsOffIntervals = computeStateIntervals(evs, 'GPS_OFF', 'GPS_ON', dutyWindows, stateClampEndMs);
+      const combinedGpsEvents = [
+        ...evs.filter((e) => e.event_type === 'GPS_OFF' || e.event_type === 'GPS_ON'),
+        ...normalizedIntegrity.filter((e) => e.event_type === 'GPS_OFF' || e.event_type === 'GPS_ON')
+      ].sort((a, b) => Date.parse(a.recorded_at || 0) - Date.parse(b.recorded_at || 0));
+      const gpsOffIntervals = computeStateIntervals(combinedGpsEvents, 'GPS_OFF', 'GPS_ON', dutyWindows, stateClampEndMs);
       const powerSaverIntervals = computeStateIntervals(evs, 'POWER_SAVER_ON', 'POWER_SAVER_OFF', dutyWindows, stateClampEndMs);
       const chargingEventIntervals = computeStateIntervals(evs, 'CHARGING_ON', 'CHARGING_OFF', dutyWindows, stateClampEndMs);
-      const dataOffIntervals = mergeIntervals(offlineIntervals);
+      const integrityNetOffIntervals = computeStateIntervals(normalizedIntegrity, 'OFFLINE', 'ONLINE', dutyWindows, stateClampEndMs);
+      const telemetryNetOffIntervals = computeStateIntervals(evs, 'NET_OFFLINE', ['NET_WIFI', 'NET_MOBILE', 'NET_ONLINE'], dutyWindows, stateClampEndMs);
+      const dataOffIntervals = mergeIntervals([
+        ...offlineIntervals,
+        ...telemetryNetOffIntervals,
+        ...integrityNetOffIntervals
+      ]);
 
       const gpsOffMins = sumIntervalMins(gpsOffIntervals);
       const powerSaverMins = sumIntervalMins(powerSaverIntervals);
@@ -668,7 +696,7 @@ export async function getFieldComplianceReport({
         })),
         ...dataOffIntervals.map((it) => ({
           type: 'DATA_OFF',
-          label: 'Data OFF (SQLite Buffered)',
+          label: 'Internet OFF → ON',
           startTime: new Date(it.start).toISOString(),
           endTime: new Date(it.end).toISOString(),
           durationMins: Math.max(1, Math.round((it.end - it.start) / 60000)),
@@ -754,8 +782,14 @@ export async function getFieldComplianceReport({
         gpsOffMins,
         gpsOffCount: gpsOffIntervals.length,
         dataOffMins,
+        dataOffCount: dataOffIntervals.length,
         offlineBufferedPings,
         unconfirmedGapMins,
+        gapCount: unexplainedGapIntervals.length,
+        latestGpsEnabled: typeof health?.gps_provider_enabled === 'boolean' ? health.gps_provider_enabled : null,
+        latestInternetOnline: health
+          ? (health.network_type === 'offline' || health.internet_validated === false ? false : (health.network_type ? true : null))
+          : null,
         batteryStartPct,
         batteryMinPct,
         batteryMaxPct,
@@ -810,8 +844,11 @@ export async function getFieldComplianceReport({
       totalOrderValue: Number(rows.reduce((s, r) => s + r.orderValue, 0).toFixed(2)),
       totalPaymentCollected: Number(rows.reduce((s, r) => s + r.paymentCollected, 0).toFixed(2)),
       totalGpsOffMins: rows.reduce((s, r) => s + r.gpsOffMins, 0),
+      totalGpsOffCount: rows.reduce((s, r) => s + (r.gpsOffCount || 0), 0),
       totalDataOffMins: rows.reduce((s, r) => s + r.dataOffMins, 0),
+      totalDataOffCount: rows.reduce((s, r) => s + (r.dataOffCount || 0), 0),
       totalUnconfirmedGapMins: rows.reduce((s, r) => s + r.unconfirmedGapMins, 0),
+      totalGapCount: rows.reduce((s, r) => s + (r.gapCount || 0), 0),
       alertsCount: rows.filter((r) => r.alertFlags.length > 0 || r.status === 'ALERT').length,
       mockGpsAlerts: rows.reduce((s, r) => s + r.mockGpsCount, 0),
       geofenceFlagged: rows.reduce((s, r) => s + r.geofenceFlaggedCount, 0)

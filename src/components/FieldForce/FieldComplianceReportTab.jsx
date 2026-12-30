@@ -283,6 +283,80 @@ function NetworkCell({ r }) {
   );
 }
 
+function TrackingStatusCell({ r, compact = false }) {
+  if (
+    r.activityState === 'NOT_PUNCHED_IN' &&
+    r.gpsOffMins === 0 &&
+    r.dataOffMins === 0 &&
+    (r.dataOffCount || 0) === 0 &&
+    r.unconfirmedGapMins < 3
+  ) {
+    return <span className="text-muted text-[11px]">—</span>;
+  }
+
+  const hasGpsIssue = r.gpsOffMins >= 15;
+  const gpsCount = Math.max(1, r.gpsOffCount || 1);
+  const netCount = Math.max(1, r.dataOffCount || 1);
+  const hasGapIssue = r.unconfirmedGapMins >= 45;
+  const textCls = compact ? 'text-[10px]' : 'text-[10.5px]';
+
+  return (
+    <div className="flex flex-col gap-1 items-start tabular-nums">
+      {r.gpsOffMins > 0 ? (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-extrabold ${hasGpsIssue ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-orange-500/12 text-orange-700 dark:text-orange-300'}`}>
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${hasGpsIssue ? 'bg-rose-500' : 'bg-orange-500'}`} />
+          <span>GPS Off {fmtMins(r.gpsOffMins)} ×{gpsCount}</span>
+        </span>
+      ) : r.latestGpsEnabled === false ? (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-extrabold bg-rose-500/15 text-rose-700 dark:text-rose-300`}>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-rose-500" />
+          <span>GPS OFF now</span>
+        </span>
+      ) : (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300`}>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
+          <span>GPS ON</span>
+        </span>
+      )}
+
+      {r.dataOffMins > 0 || (r.dataOffCount || 0) > 0 ? (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300`}>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-amber-500" />
+          <span>
+            Net Off {fmtMins(r.dataOffMins)} ×{netCount}
+            {r.offlineBufferedPings > 0 ? ` (${r.offlineBufferedPings} buf)` : ''}
+          </span>
+        </span>
+      ) : r.latestInternetOnline === false ? (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300`}>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-amber-500" />
+          <span>Net OFF now</span>
+        </span>
+      ) : r.offlineBufferedPings > 0 ? (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300`}>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
+          <span>Net ON · {r.offlineBufferedPings} buf</span>
+        </span>
+      ) : (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300`}>
+          <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
+          <span>Net ON</span>
+        </span>
+      )}
+
+      {r.unconfirmedGapMins >= 3 && (
+        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md ${textCls} font-bold ${hasGapIssue ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-raised text-muted'}`}>
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${hasGapIssue ? 'bg-amber-500' : 'bg-slate-400'}`} />
+          <span>
+            Gap {fmtMins(r.unconfirmedGapMins)}
+            {(r.gapCount || 0) > 0 ? ` ×${r.gapCount}` : ''}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 function buildCsvRows(rows) {
   const headers = [
     'Employee', 'Code', 'Phone', 'Branch', 'Activity State', 'Score %', 'Status',
@@ -291,7 +365,7 @@ function buildCsvRows(rows) {
     'Tasks Assigned', 'Tasks Completed', 'Completion %',
     'Total Visits', 'Physical', 'Telephonic', 'Visit Time (m)', 'Avg Visit (m)', 'Geofence Verified', 'Geofence Flagged', 'Photos', 'Signatures', 'km/Visit', 'INR/Visit',
     'Orders Count', 'Order Value (INR)', 'Payment Collected (INR)', 'Complaints Resolved', 'Complaints Pending', 'Value/km (INR)',
-    'GPS OFF (m)', 'GPS OFF Count', 'Data OFF Buffered (m)', 'Offline Pings', 'Unconfirmed Gap (m)',
+    'GPS OFF (m)', 'GPS OFF Count', 'Data OFF Buffered (m)', 'Internet OFF Count', 'Offline Pings', 'Unconfirmed Gap (m)', 'Gap Count',
     'Batt Start %', 'Batt Min %', 'Batt End %', 'Charging (m)', 'Power Saver (m)',
     'Wi-Fi %', 'Mobile %', 'Avg Signal Bars', 'Weak Signal (m)', 'Latest Network', 'Latest Bars', 'Mock GPS', 'APK Version', 'Permission Mode', 'Alerts'
   ];
@@ -302,7 +376,7 @@ function buildCsvRows(rows) {
     r.tasksAssigned, r.tasksCompleted, r.taskCompletionPct ?? '',
     r.totalVisits, r.physicalVisits, r.telephonicVisits, r.totalVisitMins, r.avgVisitMins, r.geofenceVerifiedCount, r.geofenceFlaggedCount, r.photosCount, r.signaturesCount, r.kmPerVisit ?? '', r.costPerVisit ?? '',
     r.ordersCount, r.orderValue, r.paymentCollected, r.complaintsResolved, r.complaintsPending, r.valuePerKm ?? '',
-    r.gpsOffMins, r.gpsOffCount, r.dataOffMins, r.offlineBufferedPings, r.unconfirmedGapMins,
+    r.gpsOffMins, r.gpsOffCount, r.dataOffMins, r.dataOffCount ?? 0, r.offlineBufferedPings, r.unconfirmedGapMins, r.gapCount ?? 0,
     r.batteryStartPct ?? '', r.batteryMinPct ?? '', r.batteryEndPct ?? '', r.chargingMins, r.powerSaverMins,
     r.wifiPct ?? '', r.mobilePct ?? '', r.avgSignalBars ?? '', r.weakSignalMins, formatNetType(r.latestNetworkType, r.latestInternetValidated) || '', r.latestSignalBars ?? '', r.mockGpsCount, formatApkBadge(r.apkVersionCode) || '', r.locationMode, r.alertFlags.join(' | ')
   ]);
@@ -523,7 +597,7 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
       `Travel: ${r.distanceKm} km | Avg/Top: ${r.avgSpeedKmh}/${r.topSpeedKmh} km/h`,
       `Visits: ${r.totalVisits} (${r.physicalVisits} Physical, ${r.telephonicVisits} Call) | Flagged: ${r.geofenceFlaggedCount}`,
       `Orders: ${r.ordersCount} (${fmtInr(r.orderValue)}) | Payment: ${fmtInr(r.paymentCollected)}`,
-      `GPS OFF: ${fmtMins(r.gpsOffMins)} | Data OFF: ${fmtMins(r.dataOffMins)} | Gap: ${fmtMins(r.unconfirmedGapMins)}`,
+      `GPS OFF: ${fmtMins(r.gpsOffMins)}${r.gpsOffCount > 0 ? ` (×${r.gpsOffCount})` : ''} | Internet OFF: ${fmtMins(r.dataOffMins)}${r.dataOffCount > 0 ? ` (×${r.dataOffCount})` : ''} | Gap: ${fmtMins(r.unconfirmedGapMins)}${r.gapCount > 0 ? ` (×${r.gapCount})` : ''}`,
       `Battery: ${r.batteryStartPct ?? '—'}% → ${r.batteryMinPct ?? '—'}% → ${r.batteryEndPct ?? '—'}% | Charging: ${fmtMins(r.chargingMins)}`,
       ...(r.alertFlags.length ? [`Alerts: ${r.alertFlags.join(', ')}`] : [])
     ];
@@ -889,19 +963,8 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                     </div>
 
                     <div className={`rounded-xl border border-solid px-2.5 py-2 ${r.gpsOffMins > 0 ? 'bg-rose-500/[0.08] border-rose-500/25' : (r.unconfirmedGapMins >= 45 || r.dataOffMins >= 20) ? 'bg-amber-500/[0.08] border-amber-500/25' : 'bg-raised border-line'}`}>
-                      <div className={`text-[9.5px] font-bold uppercase ${r.gpsOffMins > 0 ? 'text-rose-700 dark:text-rose-300' : (r.unconfirmedGapMins >= 45 || r.dataOffMins >= 20) ? 'text-amber-700 dark:text-amber-300' : 'text-muted'}`}>Tracking</div>
-                      <div className="font-extrabold mt-0.5 text-ink truncate">
-                        {r.gpsOffMins > 0
-                          ? `GPS Off ${fmtMins(r.gpsOffMins)}`
-                          : r.unconfirmedGapMins >= 15
-                            ? `Gap ${fmtMins(r.unconfirmedGapMins)}`
-                            : r.dataOffMins > 0
-                              ? `Data Off ${fmtMins(r.dataOffMins)}`
-                              : r.activityState === 'NOT_PUNCHED_IN' ? '—' : 'Live & Clean'}
-                      </div>
-                      <div className="text-[10px] text-muted truncate">
-                        {r.offlineBufferedPings > 0 ? `${r.offlineBufferedPings} offline buffered` : r.gpsOffCount > 0 ? `${r.gpsOffCount}x toggle` : 'Continuous'}
-                      </div>
+                      <div className={`text-[9.5px] font-bold uppercase mb-1 ${r.gpsOffMins > 0 ? 'text-rose-700 dark:text-rose-300' : (r.unconfirmedGapMins >= 45 || r.dataOffMins >= 20) ? 'text-amber-700 dark:text-amber-300' : 'text-muted'}`}>Tracking</div>
+                      <TrackingStatusCell r={r} compact />
                     </div>
                   </div>
 
@@ -947,7 +1010,7 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                   { key: 'dutyMins', label: 'Duty', cls: 'px-2.5 py-2.5' },
                   { key: 'distanceKm', label: 'Travel', cls: 'px-2.5 py-2.5' },
                   { key: 'totalVisits', label: 'Visits & Orders', cls: 'px-2.5 py-2.5' },
-                  { key: 'gpsOffMins', label: 'GPS / Data / Gap', cls: 'px-2.5 py-2.5 min-w-[155px]' },
+                  { key: 'gpsOffMins', label: 'GPS / Internet / Gap', cls: 'px-2.5 py-2.5 min-w-[180px]' },
                   { key: null, label: 'Battery', cls: 'px-2.5 py-2.5 min-w-[125px]' },
                   { key: null, label: 'Network & APK', cls: 'px-2.5 py-2.5 min-w-[135px]' }
                 ].map((col) => (
@@ -985,9 +1048,6 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                 paginatedRows.map((r) => {
                   const branchText = buildBranchLabel(r);
                   const apkTag = formatApkBadge(r.apkVersionCode);
-                  const hasGpsIssue = r.gpsOffMins >= 15;
-                  const hasDataIssue = r.dataOffMins >= 20;
-                  const hasGapIssue = r.unconfirmedGapMins >= 45;
                   return (
                     <tr
                       key={r.userId}
@@ -1078,33 +1138,7 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                       </td>
 
                       <td className="px-2.5 py-2.5 tabular-nums whitespace-nowrap">
-                        {r.gpsOffMins === 0 && r.dataOffMins === 0 && r.unconfirmedGapMins < 15 ? (
-                          r.activityState === 'NOT_PUNCHED_IN' ? (
-                            <span className="text-muted text-[11px]">—</span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-bold">
-                              <CheckCircle2 size={10} /> Clean
-                            </span>
-                          )
-                        ) : (
-                          <div className="flex flex-col gap-1 items-start">
-                            {r.gpsOffMins > 0 && (
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-extrabold ${hasGpsIssue ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-orange-500/12 text-orange-700 dark:text-orange-300'}`}>
-                                GPS Off {fmtMins(r.gpsOffMins)}{r.gpsOffCount > 0 ? ` ×${r.gpsOffCount}` : ''}
-                              </span>
-                            )}
-                            {r.dataOffMins > 0 && (
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold ${hasDataIssue ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-raised text-muted'}`}>
-                                Data Off {fmtMins(r.dataOffMins)}{r.offlineBufferedPings > 0 ? ` (${r.offlineBufferedPings})` : ''}
-                              </span>
-                            )}
-                            {r.unconfirmedGapMins >= 15 && (
-                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold ${hasGapIssue ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-raised text-muted'}`}>
-                                Gap {fmtMins(r.unconfirmedGapMins)}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                        <TrackingStatusCell r={r} />
                       </td>
 
                       <td className="px-2.5 py-2.5 whitespace-nowrap">
@@ -1229,13 +1263,42 @@ export default function FieldComplianceReportTab({ company = 'ALL', branchCode =
                 </div>
               )}
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs tabular-nums">
+                <div className={`rounded-xl border border-solid px-3 py-2 ${selectedRow.gpsOffMins > 0 || selectedRow.latestGpsEnabled === false ? 'bg-rose-500/[0.08] border-rose-500/25' : 'bg-emerald-500/[0.07] border-emerald-500/20'}`}>
+                  <div className={`text-[9.5px] font-bold uppercase ${selectedRow.gpsOffMins > 0 || selectedRow.latestGpsEnabled === false ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}>GPS Status</div>
+                  <div className="font-extrabold text-ink mt-0.5">
+                    {selectedRow.gpsOffMins > 0
+                      ? `GPS Off ${fmtMins(selectedRow.gpsOffMins)} (×${selectedRow.gpsOffCount || 0})`
+                      : selectedRow.latestGpsEnabled === false
+                        ? 'GPS OFF now'
+                        : 'GPS ON · Continuous'}
+                  </div>
+                </div>
+                <div className={`rounded-xl border border-solid px-3 py-2 ${selectedRow.dataOffMins > 0 || (selectedRow.dataOffCount || 0) > 0 || selectedRow.latestInternetOnline === false ? 'bg-amber-500/[0.08] border-amber-500/25' : 'bg-emerald-500/[0.07] border-emerald-500/20'}`}>
+                  <div className={`text-[9.5px] font-bold uppercase ${selectedRow.dataOffMins > 0 || (selectedRow.dataOffCount || 0) > 0 || selectedRow.latestInternetOnline === false ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>Internet Status</div>
+                  <div className="font-extrabold text-ink mt-0.5">
+                    {selectedRow.dataOffMins > 0 || (selectedRow.dataOffCount || 0) > 0
+                      ? `Net Off ${fmtMins(selectedRow.dataOffMins)} (×${selectedRow.dataOffCount || 0})${selectedRow.offlineBufferedPings > 0 ? ` · ${selectedRow.offlineBufferedPings} buf` : ''}`
+                      : selectedRow.latestInternetOnline === false
+                        ? 'Net OFF now'
+                        : `Net ON · Online${selectedRow.offlineBufferedPings > 0 ? ` · ${selectedRow.offlineBufferedPings} buf` : ''}`}
+                  </div>
+                </div>
+                <div className={`rounded-xl border border-solid px-3 py-2 ${selectedRow.unconfirmedGapMins >= 15 ? 'bg-amber-500/[0.08] border-amber-500/25' : 'bg-raised border-line'}`}>
+                  <div className={`text-[9.5px] font-bold uppercase ${selectedRow.unconfirmedGapMins >= 15 ? 'text-amber-700 dark:text-amber-300' : 'text-muted'}`}>Silent Gap</div>
+                  <div className={`font-extrabold mt-0.5 ${selectedRow.unconfirmedGapMins >= 15 ? 'text-ink' : 'text-muted'}`}>
+                    Gap {fmtMins(selectedRow.unconfirmedGapMins)} (×{selectedRow.gapCount || 0})
+                  </div>
+                </div>
+              </div>
+
               <section>
                 <h3 className="text-xs font-extrabold uppercase tracking-wide text-muted mb-2 flex items-center gap-1.5">
-                  <Clock size={13} /> GPS, Data & Stoppage Incidents ({selectedRow.incidents.length})
+                  <Clock size={13} /> GPS, Internet & Stoppage Timeline ({selectedRow.incidents.length})
                 </h3>
                 {selectedRow.incidents.length === 0 ? (
                   <div className="text-xs text-muted bg-raised border border-solid border-line rounded-xl p-3">
-                    No GPS OFF, Data OFF, Power Saver, or unvisited long-stop incidents recorded.
+                    No GPS OFF, Internet OFF, Power Saver, or unvisited long-stop incidents recorded.
                   </div>
                 ) : (
                   <div className="flex flex-col gap-1.5">
