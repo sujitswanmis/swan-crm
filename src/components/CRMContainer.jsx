@@ -423,6 +423,40 @@ export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '
   });
 }
 
+const RECRUITER_DASHBOARD_SUBROUTE_SLUGS = new Set(['dashboard', 'overview', 'daily-activity', 'daily_activity', 'scoring']);
+
+function resolveRecruiterStageFromRoute(rawPath = '', searchObj = null) {
+  const clean = String(rawPath || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+  const segments = clean ? clean.split('/') : [];
+  const rawSeg = segments[0] === 'recruiter' ? (segments[1] || '') : '';
+  const queryStage = (
+    (typeof searchObj?.get === 'function' ? (searchObj.get('stage') || searchObj.get('subtab') || searchObj.get('tab')) : (searchObj?.stage || searchObj?.subtab || searchObj?.tab)) || ''
+  ).toString().trim().toLowerCase();
+
+  const candidate = rawSeg || queryStage;
+  if (!candidate || RECRUITER_DASHBOARD_SUBROUTE_SLUGS.has(candidate)) {
+    return 'dashboard';
+  }
+  if (candidate === 'all-stages' || candidate === 'all_stages' || candidate === 'all') {
+    return 'all_stages';
+  }
+  const stageMatch = candidate.match(/^s(0[0-9]|1[0-2])$/i);
+  if (stageMatch) {
+    return `S${stageMatch[1]}`;
+  }
+  return 'dashboard';
+}
+
+function getRecruiterStageRoutePath(stageId = 'dashboard') {
+  const raw = String(stageId || 'dashboard').trim();
+  const lower = raw.toLowerCase();
+  if (!lower || RECRUITER_DASHBOARD_SUBROUTE_SLUGS.has(lower)) return '/recruiter/dashboard';
+  if (lower === 'all_stages' || lower === 'all-stages' || lower === 'all') return '/recruiter/all-stages';
+  const stageMatch = raw.match(/^S(0[0-9]|1[0-2])$/i);
+  if (stageMatch) return `/recruiter/s${stageMatch[1].toLowerCase()}`;
+  return '/recruiter/dashboard';
+}
+
 export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEntitlements = null, tenantId = null, userEmail = '', platformKey = null) {
   const activeEntitlements = tenantEntitlements || moduleAccess?._tenantEntitlements || null;
   const activeTenantId = tenantId || moduleAccess?._tenantId || null;
@@ -1246,6 +1280,9 @@ export default function CRMContainer({
     }
     if (path === 'payroll' || (path && path.startsWith('payroll/'))) {
       return 'payroll';
+    }
+    if (path === 'recruiter' || (path && path.startsWith('recruiter/'))) {
+      return 'recruiter';
     }
     if (path === 'compliance-assets' || path === 'compliance_assets' || (path && (path.startsWith('compliance_assets/') || path.startsWith('compliance-assets/')))) {
       return 'compliance_assets';
@@ -2490,8 +2527,19 @@ export default function CRMContainer({
   };
 
   const [leadDataExpanded, setLeadDataExpanded] = useState(false);
-  const [recruiterMenuExpanded, setRecruiterMenuExpanded] = useState(false);
-  const [recruiterFilterStage, setRecruiterFilterStage] = useState('dashboard');
+  const [recruiterMenuExpanded, setRecruiterMenuExpanded] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    return cleanPath === 'recruiter' || cleanPath.startsWith('recruiter/');
+  });
+  const [recruiterFilterStage, setRecruiterFilterStage] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (cleanPath === 'recruiter' || cleanPath.startsWith('recruiter/')) {
+      return resolveRecruiterStageFromRoute(cleanPath, searchParams || initialSearchParams);
+    }
+    return 'dashboard';
+  });
   const navigation = useNavigationPosition(effectiveTenantId, userId, isThemePreview, initialNavigationPosition);
   const horizontalNavigation = navigation.position === 'top' || navigation.position === 'bottom';
   const mobileBar = navigation.mobile && horizontalNavigation;
@@ -4869,6 +4917,11 @@ export default function CRMContainer({
       }
       tab = 'payroll';
       setPayrollMenuExpanded(true);
+    } else if (tab === 'recruiter' || (tab && tab.startsWith('recruiter/'))) {
+      const resolvedStage = resolveRecruiterStageFromRoute(tab, params);
+      setRecruiterFilterStage(resolvedStage);
+      tab = 'recruiter';
+      setRecruiterMenuExpanded(true);
     } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
       tab = 'aiadmin';
     } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
@@ -5090,6 +5143,11 @@ export default function CRMContainer({
         }
         tab = 'payroll';
         setPayrollMenuExpanded(true);
+      } else if (tab === 'recruiter' || (tab && tab.startsWith('recruiter/'))) {
+        const resolvedStage = resolveRecruiterStageFromRoute(tab, params);
+        setRecruiterFilterStage(resolvedStage);
+        tab = 'recruiter';
+        setRecruiterMenuExpanded(true);
       } else if (tab === 'aiadmin' || (tab && tab.startsWith('aiadmin/'))) {
         tab = 'aiadmin';
       } else if (tab === 'aicallcenter' || (tab && tab.startsWith('aicallcenter/'))) {
@@ -5479,6 +5537,30 @@ export default function CRMContainer({
       return;
     }
 
+    if (tabId === 'recruiter' || (tabId && tabId.startsWith('recruiter/'))) {
+      setActiveTab('recruiter');
+      setVisitedTabs(prev => new Set(prev).add('recruiter'));
+      setRecruiterMenuExpanded(true);
+      const subFromPath = tabId.startsWith('recruiter/') ? tabId.slice('recruiter/'.length) : '';
+      const resolvedStage = explicitSubTab
+        ? resolveRecruiterStageFromRoute(`recruiter/${explicitSubTab}`)
+        : subFromPath
+        ? resolveRecruiterStageFromRoute(`recruiter/${subFromPath}`)
+        : explicitSearch
+        ? resolveRecruiterStageFromRoute('recruiter', new URLSearchParams(explicitSearch.replace(/^\?/, '')))
+        : (recruiterFilterStage || 'dashboard');
+      setRecruiterFilterStage(resolvedStage);
+      const searchSuffix = explicitSearch ? (explicitSearch.startsWith('?') ? explicitSearch : `?${explicitSearch}`) : '';
+      const targetUrl = `${getRecruiterStageRoutePath(resolvedStage)}${searchSuffix}`;
+      if (typeof window !== 'undefined' && `${window.location.pathname}${window.location.search}` !== targetUrl) {
+        window.history.pushState(null, '', targetUrl);
+      }
+      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+      return;
+    }
+
     if (tabId === 'calladmin') {
       setActiveTab('calladmin');
       const targetSub = explicitSubTab || callAdminSubTab || 'agents';
@@ -5844,7 +5926,11 @@ export default function CRMContainer({
         }
 
         if (mapped === 'recruiter') {
-          const recStage = stageParam ? stageParam.toUpperCase() : (subParam || 'all_stages');
+          const recStage = stageParam
+            ? resolveRecruiterStageFromRoute(`recruiter/${stageParam}`)
+            : subParam
+            ? resolveRecruiterStageFromRoute(`recruiter/${subParam}`)
+            : 'all_stages';
           setRecruiterFilterStage(recStage);
           setRecruiterMenuExpanded(true);
           storePendingModuleFilter('recruiter', {
@@ -5854,7 +5940,7 @@ export default function CRMContainer({
             q: qParam,
             filter: filterParam
           });
-          handleTabChangeRef.current('recruiter', null, parsed.search);
+          handleTabChangeRef.current('recruiter', recStage, parsed.search);
           return true;
         }
 
@@ -6231,6 +6317,23 @@ export default function CRMContainer({
     }
   };
 
+  const handleRecruiterStageChange = (stageId) => {
+    const resolved = resolveRecruiterStageFromRoute(`recruiter/${stageId || 'dashboard'}`);
+    setRecruiterFilterStage(resolved);
+    setRecruiterMenuExpanded(true);
+    if (activeTab !== 'recruiter') {
+      setActiveTab('recruiter');
+      setVisitedTabs(prev => new Set(prev).add('recruiter'));
+    }
+    const newPath = getRecruiterStageRoutePath(resolved);
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', newPath);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+    }
+  };
+
   const handlePayrollSubTabChange = (subTabId) => {
     const cleanSub = (subTabId || 'dashboard').toLowerCase();
     const resolved = PAYROLL_SUBTAB_TITLES[cleanSub] ? cleanSub : 'dashboard';
@@ -6421,6 +6524,7 @@ export default function CRMContainer({
       handleSaasSubTabChange,
       handleConfigMasterSubTabChange,
       handleComplianceAssetsSubTabChange,
+      handleRecruiterStageChange,
       setRecruiterFilterStage,
     };
   });
@@ -6446,8 +6550,7 @@ export default function CRMContainer({
           handlers.handleStageChange(!subTab || subTab === 'all_leads' ? null : subTab);
           break;
         case 'recruiter':
-          handlers.handleTabChange('recruiter');
-          handlers.setRecruiterFilterStage(subTab || 'dashboard');
+          handlers.handleRecruiterStageChange(subTab || 'dashboard');
           break;
         case 'attendance':
           if (subTab) handlers.handleAttendanceSubTabChange(subTab);
@@ -9218,7 +9321,7 @@ export default function CRMContainer({
                                       <>
                                         {canSeeStage('dashboard') && (
                                           <button
-                                            onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage('dashboard'); }}
+                                            onClick={() => handleRecruiterStageChange('dashboard')}
                                             className="submenu-item"
                                             data-active={activeTab === 'recruiter' && recruiterFilterStage === 'dashboard'}
                                           >
@@ -9227,7 +9330,7 @@ export default function CRMContainer({
                                         )}
                                         {(isFullAccess || canSeeStage('all_stages')) && (
                                           <button
-                                            onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage('all_stages'); }}
+                                            onClick={() => handleRecruiterStageChange('all_stages')}
                                             className="submenu-item"
                                             data-active={activeTab === 'recruiter' && recruiterFilterStage === 'all_stages'}
                                           >
@@ -9241,7 +9344,7 @@ export default function CRMContainer({
                                     {/* S00 & S01 */}
                                     {canSeeStage('S00') && isStageEnabled('S00') && (
                                       <button
-                                        onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage('S00'); }}
+                                        onClick={() => handleRecruiterStageChange('S00')}
                                         className="submenu-item"
                                         data-active={activeTab === 'recruiter' && recruiterFilterStage === 'S00'}
                                       >
@@ -9250,7 +9353,7 @@ export default function CRMContainer({
                                     )}
                                     {canSeeStage('S01') && isStageEnabled('S01') && (
                                       <button
-                                        onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage('S01'); }}
+                                        onClick={() => handleRecruiterStageChange('S01')}
                                         className="submenu-item"
                                         data-active={activeTab === 'recruiter' && recruiterFilterStage === 'S01'}
                                       >
@@ -9274,7 +9377,7 @@ export default function CRMContainer({
                                     ].filter(stage => canSeeStage(stage.id) && isStageEnabled(stage.id)).map(stage => (
                                       <button
                                         key={stage.id}
-                                        onClick={() => { handleTabChange('recruiter'); setRecruiterFilterStage(stage.id); }}
+                                        onClick={() => handleRecruiterStageChange(stage.id)}
                                         className="submenu-item"
                                         data-active={activeTab === 'recruiter' && recruiterFilterStage === stage.id}
                                       >
@@ -12575,8 +12678,7 @@ export default function CRMContainer({
                           handleTabChange('channel_ops');
                         }
                       } else if (tab === 'recruiter') {
-                        setRecruiterFilterStage(stage || subTab || 'dashboard');
-                        handleTabChange('recruiter');
+                        handleRecruiterStageChange(stage || subTab || 'dashboard');
                       } else if (tab === 'payroll') {
                         if (subTab) handlePayrollSubTabChange(subTab);
                         else handleTabChange('payroll');
@@ -12818,6 +12920,7 @@ export default function CRMContainer({
                     userRole={userRole} 
                     userName={userName} 
                     selectedStage={recruiterFilterStage}
+                    onSelectStage={handleRecruiterStageChange}
                     recruiterAccess={moduleAccess['recruiter'] || null}
                     moduleAccess={moduleAccess}
                     isAdmin={userRole === 'admin' || userRole === 'Admin'}
@@ -13598,7 +13701,7 @@ export default function CRMContainer({
               setActiveSearchQuery(searchQuery);
             }
           } else if (tab === 'recruiter' && stage) {
-            setRecruiterFilterStage(stage);
+            handleRecruiterStageChange(stage);
           }
         }}
         onAction={(actionType) => {

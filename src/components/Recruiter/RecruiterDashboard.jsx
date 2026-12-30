@@ -9,11 +9,13 @@ import {
   FileText, CheckCircle2, ClipboardList, Star, Award, TrendingUp, Clock, AlertTriangle, 
   RotateCcw, Building2, Target, Check, ChevronDown, CheckCircle, XCircle, X,
   Activity, BarChart3, LayoutDashboard, CheckSquare, Sparkles, UserCheck, ShieldCheck, 
-  ThumbsUp, ArrowUpRight, CalendarDays, Layers, SlidersHorizontal, Eye, Loader2, Lock
+  ThumbsUp, ArrowUpRight, CalendarDays, Layers, SlidersHorizontal, Eye, Loader2, Lock, Copy, Columns3
 } from 'lucide-react';
 import DateRangePicker, { computeDateRange } from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
+import ColumnSelectorModal from '@/components/TableControls/ColumnSelectorModal';
+import MultiColumnFilterModal from '@/components/TableControls/MultiColumnFilterModal';
 import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import CandidateProfilePanel from './CandidateProfilePanel';
 import CandidateStageHistoryModal from './CandidateStageHistoryModal';
@@ -25,7 +27,8 @@ import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSele
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import { showSyncToast } from '@/utils/offlineSync';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
-import { submitRecruiterChange, useRecruiterLists } from '@/utils/recruiterLocalDb';
+import { submitRecruiterChange, useRecruiterLists, RECRUITER_SYNC_EVENT } from '@/utils/recruiterLocalDb';
+import { getLatestCandidateRemarks } from '@/app/actions/recruitment';
 import { getRecruiterPipelineConfig } from '@/app/actions/recruiterConfig';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import { ALL_INDIAN_DISTRICTS } from '@/constants/indianLocations';
@@ -135,31 +138,82 @@ const RECRUITER_POSITIONS_MIN_COL_WIDTHS = {
   created_by: 90
 };
 
+const RECRUITER_CANDIDATES_COLUMN_KEYS = [
+  'actions',
+  'name',
+  'applying_for',
+  'salary',
+  'stage_status',
+  'details',
+  'last_remark',
+  'planned_tat',
+  'actual_logged',
+  'delay_status',
+  'date'
+];
+
 const RECRUITER_CANDIDATES_DEFAULT_COL_WIDTHS = {
-  actions: 125,
-  name: 200,
-  applying_for: 180,
-  resume: 120,
-  stage_status: 195,
-  details: 240,
-  planned_tat: 155,
-  actual_logged: 155,
-  delay_status: 145,
-  date: 130
+  actions: 90,
+  name: 178,
+  applying_for: 116,
+  salary: 96,
+  stage_status: 140,
+  details: 124,
+  last_remark: 132,
+  planned_tat: 92,
+  actual_logged: 92,
+  delay_status: 96,
+  date: 88
 };
 
 const RECRUITER_CANDIDATES_MIN_COL_WIDTHS = {
-  actions: 110,
-  name: 120,
-  applying_for: 110,
-  resume: 80,
-  stage_status: 130,
-  details: 140,
-  planned_tat: 110,
-  actual_logged: 110,
-  delay_status: 100,
-  date: 90
+  actions: 56,
+  name: 115,
+  applying_for: 90,
+  salary: 78,
+  stage_status: 105,
+  details: 92,
+  last_remark: 100,
+  planned_tat: 78,
+  actual_logged: 78,
+  delay_status: 82,
+  date: 76
 };
+
+const RECRUITER_CANDIDATES_COLUMNS_META = [
+  { key: 'actions', label: 'Actions' },
+  { key: 'name', label: 'Candidate Name' },
+  { key: 'applying_for', label: 'Applying For' },
+  { key: 'salary', label: 'Salary Range' },
+  { key: 'stage_status', label: 'Stage Status' },
+  { key: 'details', label: 'Stage Details' },
+  { key: 'last_remark', label: 'Last Remark' },
+  { key: 'planned_tat', label: 'Planned Target' },
+  { key: 'actual_logged', label: 'Actual Logged' },
+  { key: 'delay_status', label: 'Delay Status' },
+  { key: 'date', label: 'Date Applied' }
+];
+
+const RECRUITER_CANDIDATES_FILTER_COLUMNS = [
+  { key: 'candidate_code', label: 'Candidate ID' },
+  { key: 'name', label: 'Candidate Name' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'email', label: 'Email' },
+  { key: 'position', label: 'Job Position' },
+  { key: 'department', label: 'Department' },
+  { key: 'stage', label: 'Current Stage' },
+  { key: 'status', label: 'Candidate Status' },
+  { key: 'interviewer', label: 'Interviewer' },
+  { key: 'last_remark', label: 'Last Remark' },
+  { key: 'delay_status', label: 'Delay Status' },
+  { key: 'city', label: 'Current City' },
+  { key: 'notice_period', label: 'Notice Period' },
+  { key: 'recruiter', label: 'Assigned Recruiter' },
+  { key: 'expected_salary', label: 'Expected Salary' },
+  { key: 'date_applied', label: 'Date Applied (DD/MM/YYYY)' }
+];
+
+const RECRUITER_CAND_COL_PREFS_KEY = 'recruiter_candidates_column_prefs_v1';
 
 export const POSITION_VACANCY_REASONS = [
   'New Position',
@@ -450,6 +504,65 @@ function formatISTDateTime(iso) {
     minute: '2-digit',
     hour12: true
   }).format(d);
+}
+
+function formatCompactISTDateTime(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  }).format(d);
+}
+
+function formatCompactSalaryShort(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return '0';
+  if (num >= 100000) {
+    const l = num / 100000;
+    return `${Number.isInteger(l) ? l : l.toFixed(1)}L`;
+  }
+  if (num >= 1000) {
+    const k = num / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  return num.toLocaleString('en-IN');
+}
+
+function formatDDMMYYYY(val) {
+  if (!val) return '';
+  const str = String(val).trim();
+  const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+  const d = new Date(str);
+  if (isNaN(d.getTime())) return str;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+function cleanPhoneDisplay(val) {
+  if (!val) return '';
+  return String(val).replace(/^(?:phone|mob|mobile|tel|ph)\s*[:=-]\s*/i, '').trim();
+}
+
+function isTerminalCandidateStatus(status) {
+  const s = String(status || '').toLowerCase();
+  return (
+    s.includes('rejected') ||
+    s.includes('failed') ||
+    s.includes('dropped') ||
+    s.includes('declined') ||
+    s.includes('no show') ||
+    s.includes('early left') ||
+    s.includes('resigned')
+  );
 }
 
 function getStageNumber(stageId) {
@@ -971,13 +1084,93 @@ export default function RecruiterDashboard({
     colWidths: candColWidths,
     resizingCol: candResizingCol,
     handleResizeStart: handleCandResizeStart,
-    resetColWidth: resetCandColWidth,
-    getTotalTableWidth: getCandTotalTableWidth
+    resetColWidth: resetCandColWidth
   } = useTableColumnResize(
-    'recruiter_candidates_table_col_widths',
+    'recruiter_candidates_table_col_widths_v8',
     RECRUITER_CANDIDATES_DEFAULT_COL_WIDTHS,
     RECRUITER_CANDIDATES_MIN_COL_WIDTHS
   );
+
+  // Column visibility/order & Multi-Column Filter state (Candidates table)
+  const [isCandColumnModalOpen, setIsCandColumnModalOpen] = useState(false);
+  const [isCandMultiFilterOpen, setIsCandMultiFilterOpen] = useState(false);
+  const [candColumnOrder, setCandColumnOrder] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = JSON.parse(localStorage.getItem(RECRUITER_CAND_COL_PREFS_KEY) || '{}');
+        if (Array.isArray(saved.order) && saved.order.length > 0) {
+          const validKeys = new Map(RECRUITER_CANDIDATES_COLUMNS_META.map(c => [c.key, c]));
+          const ordered = [];
+          saved.order.forEach(k => {
+            if (validKeys.has(k)) {
+              ordered.push(validKeys.get(k));
+              validKeys.delete(k);
+            }
+          });
+          validKeys.forEach(c => ordered.push(c));
+          return ordered;
+        }
+      } catch (_) {}
+    }
+    return RECRUITER_CANDIDATES_COLUMNS_META;
+  });
+  const [candVisibleColumns, setCandVisibleColumns] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = JSON.parse(localStorage.getItem(RECRUITER_CAND_COL_PREFS_KEY) || '{}');
+        if (Array.isArray(saved.visible) && saved.visible.length > 0) {
+          const allowed = new Set(RECRUITER_CANDIDATES_COLUMN_KEYS);
+          const filtered = saved.visible.filter(k => allowed.has(k));
+          if (filtered.length > 0) return filtered;
+        }
+      } catch (_) {}
+    }
+    return RECRUITER_CANDIDATES_COLUMN_KEYS;
+  });
+  const [candMultiFilterRules, setCandMultiFilterRules] = useState({});
+  const [candMultiFilterCondition, setCandMultiFilterCondition] = useState('AND');
+
+  const visibleOrderedCandColumns = useMemo(() => {
+    const visSet = new Set(candVisibleColumns.length ? candVisibleColumns : ['actions']);
+    const list = candColumnOrder.filter(col => visSet.has(col.key));
+    return list.length > 0 ? list : [RECRUITER_CANDIDATES_COLUMNS_META[0]];
+  }, [candColumnOrder, candVisibleColumns]);
+  const candLastVisibleColKey = visibleOrderedCandColumns[visibleOrderedCandColumns.length - 1]?.key || 'date';
+  const candTableTotalWidth = visibleOrderedCandColumns.reduce(
+    (sum, col) => sum + (Number(candColWidths[col.key]) || RECRUITER_CANDIDATES_DEFAULT_COL_WIDTHS[col.key] || 100),
+    0
+  );
+  const candHiddenColumnCount = Math.max(0, RECRUITER_CANDIDATES_COLUMN_KEYS.length - visibleOrderedCandColumns.length);
+  const candMultiFilterCount = Object.keys(candMultiFilterRules).filter(k => candMultiFilterRules[k]?.value && String(candMultiFilterRules[k].value).trim() !== '').length;
+
+  const handleApplyCandColumns = useCallback((nextVisible, nextOrder) => {
+    const safeOrder = (Array.isArray(nextOrder) && nextOrder.length > 0)
+      ? nextOrder
+      : RECRUITER_CANDIDATES_COLUMNS_META;
+    const safeVisible = (Array.isArray(nextVisible) && nextVisible.length > 0)
+      ? nextVisible
+      : ['actions'];
+    setCandColumnOrder(safeOrder);
+    setCandVisibleColumns(safeVisible);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(
+          RECRUITER_CAND_COL_PREFS_KEY,
+          JSON.stringify({ visible: safeVisible, order: safeOrder.map(c => c.key) })
+        );
+      } catch (_) {}
+    }
+  }, []);
+
+  const handleResetCandColumns = useCallback(() => {
+    setCandColumnOrder(RECRUITER_CANDIDATES_COLUMNS_META);
+    setCandVisibleColumns(RECRUITER_CANDIDATES_COLUMN_KEYS);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(RECRUITER_CAND_COL_PREFS_KEY);
+      } catch (_) {}
+    }
+  }, []);
   
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState('');
@@ -986,6 +1179,22 @@ export default function RecruiterDashboard({
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('All');
   const [selectedRecruiterFilter, setSelectedRecruiterFilter] = useState('All');
   const [selectedAllStagesPillFilter, setSelectedAllStagesPillFilter] = useState('All');
+  const [candDatePreset, setCandDatePreset] = useState('all');
+  const [candStartDate, setCandStartDate] = useState('');
+  const [candEndDate, setCandEndDate] = useState('');
+  const [candDelayFilter, setCandDelayFilter] = useState('All');
+  const [candDeptFilter, setCandDeptFilter] = useState('All');
+  const [candBranchFilter, setCandBranchFilter] = useState('All');
+  const [candResumeFilter, setCandResumeFilter] = useState('All');
+  const [candInterviewerFilter, setCandInterviewerFilter] = useState('All');
+  const [candSalaryMinFilter, setCandSalaryMinFilter] = useState('');
+  const [candSalaryMaxFilter, setCandSalaryMaxFilter] = useState('');
+  const [candCityFilter, setCandCityFilter] = useState('All');
+  const [candNoticeFilter, setCandNoticeFilter] = useState('All');
+  const [candFollowupFilter, setCandFollowupFilter] = useState('All');
+  const [candNoRespReasonFilter, setCandNoRespReasonFilter] = useState('All');
+  const [latestRemarksByCandidate, setLatestRemarksByCandidate] = useState({});
+  const [remarksRefreshTick, setRemarksRefreshTick] = useState(0);
 
   // Standard Table Pagination State (synced with Config Master > Page Navigation Rules)
   const [pageSize, setPageSize] = useState(() => {
@@ -1094,7 +1303,12 @@ export default function RecruiterDashboard({
   // Automatic Page Reset: Whenever user searches or alters filters, reset to page 1
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedPositionFilter, selectedStatusFilter, selectedRecruiterFilter, selectedAllStagesPillFilter]);
+  }, [
+    searchTerm, selectedPositionFilter, selectedStatusFilter, selectedRecruiterFilter, selectedAllStagesPillFilter,
+    candDatePreset, candStartDate, candEndDate, candDelayFilter, candDeptFilter, candBranchFilter,
+    candResumeFilter, candInterviewerFilter, candSalaryMinFilter, candSalaryMaxFilter, candCityFilter, candNoticeFilter,
+    candFollowupFilter, candNoRespReasonFilter, candMultiFilterRules, candMultiFilterCondition
+  ]);
 
   // Dashboard Sub-Tab Navigation with URL Route Sync
   const resolveSubTabFromUrl = useCallback(() => {
@@ -1195,6 +1409,33 @@ export default function RecruiterDashboard({
   const [editPositionForm, setEditPositionForm] = useState({});
   const [savingEditPos, setSavingEditPos] = useState(false);
   const [copiedPosId, setCopiedPosId] = useState(null);
+  const [copiedTableToken, setCopiedTableToken] = useState(null);
+  const copiedTableTimerRef = useRef(null);
+
+  const handleCopyTableId = async (e, token, text) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!text) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedTableToken(token);
+      if (copiedTableTimerRef.current) clearTimeout(copiedTableTimerRef.current);
+      copiedTableTimerRef.current = setTimeout(() => setCopiedTableToken(null), 1500);
+    } catch (err) {
+      console.warn('Clipboard copy failed:', err);
+    }
+  };
 
   // S01 Job Description "View More" Modal State
   const [selectedJdPosition, setSelectedJdPosition] = useState(null);
@@ -1866,8 +2107,122 @@ export default function RecruiterDashboard({
     return positions.filter(pos => !pos.restricted_position && pos.status === selectedStage);
   }, [positions, selectedStage, recruiterAccess, isAdmin]);
 
-  // Filtered Candidates — respects stage-wise access, search, position, status, recruiter, all-stages pill
+  // Dynamic filter options for Candidates view (All Stages & S02-S12)
+  const candFilterOptions = useMemo(() => {
+    const deptSet = new Set();
+    const interviewerSet = new Set();
+    const citySet = new Set();
+    const noticeSet = new Set(NOTICE_PERIOD_OPTIONS);
+
+    positions.forEach(p => {
+      if (p.department) deptSet.add(p.department);
+    });
+
+    stageCandidatesPool.forEach(c => {
+      const pos = positions.find(p => p.id === c.position_id) || c.recruitment_positions;
+      if (pos?.department) deptSet.add(pos.department);
+      if (c.interviewer_name && c.interviewer_name.trim()) interviewerSet.add(c.interviewer_name.trim());
+
+      let prof = (c.applicant_profile && typeof c.applicant_profile === 'object') ? c.applicant_profile : null;
+      if (!prof && c.joining_details) {
+        try {
+          const parsed = typeof c.joining_details === 'string' ? JSON.parse(c.joining_details) : c.joining_details;
+          prof = parsed?.applicant_profile || null;
+        } catch (_) {}
+      }
+      const city = (prof?.current_city || c.current_city || '').trim();
+      const notice = (prof?.notice_period || c.notice_period || '').trim();
+      if (city) citySet.add(city);
+      if (notice) noticeSet.add(notice);
+    });
+
+    const targetStages = selectedStage === 'all_stages'
+      ? (selectedAllStagesPillFilter !== 'All'
+          ? CANDIDATE_STAGES.filter(st => st.id === selectedAllStagesPillFilter)
+          : CANDIDATE_STAGES)
+      : CANDIDATE_STAGES.filter(st => st.id === selectedStage);
+
+    const knownStageIds = new Set(CANDIDATE_STAGES.map(st => st.id));
+    const statusGroups = targetStages.map(st => {
+      const optsSet = new Set(getStatusOptions(st.id));
+      const stageCands = stageCandidatesPool.filter(c => (c.current_stage || 'S02') === st.id);
+      stageCands.forEach(c => {
+        if (c.candidate_status) optsSet.add(c.candidate_status);
+      });
+      const rawName = (st.label || st.name || st.id).replace(/^S\d+\s*[—–-]\s*/, '').trim();
+      const stageLabel = rawName && rawName !== st.id ? `${st.id} — ${rawName}` : st.id;
+      const items = Array.from(optsSet).map(label => ({
+        label,
+        value: selectedStage === 'all_stages' ? `${st.id}::${label}` : label,
+        count: stageCands.filter(c => c.candidate_status === label).length
+      }));
+      return {
+        stageId: st.id,
+        stageLabel,
+        items
+      };
+    });
+
+    if (selectedStage === 'all_stages' && selectedAllStagesPillFilter === 'All') {
+      const otherCands = stageCandidatesPool.filter(c => !knownStageIds.has(c.current_stage || 'S02'));
+      if (otherCands.length > 0) {
+        const otherSet = new Set(otherCands.map(c => c.candidate_status).filter(Boolean));
+        if (otherSet.size > 0) {
+          statusGroups.push({
+            stageId: 'Other',
+            stageLabel: 'Other / Custom Stages',
+            items: Array.from(otherSet).map(label => ({
+              label,
+              value: label,
+              count: otherCands.filter(c => c.candidate_status === label).length
+            }))
+          });
+        }
+      }
+    }
+
+    const noRespReasonSet = new Set([
+      'Call Not Picked / Ringing',
+      'Switched Off',
+      'Call Busy / Disconnected',
+      'Number Unreachable / Network Issue',
+      'Invalid / Wrong Number',
+      'WhatsApp Sent — Awaiting Reply',
+      'Call Later / Busy Right Now'
+    ]);
+    stageCandidatesPool.forEach(c => {
+      try {
+        const parsed = typeof c.joining_details === 'string' ? JSON.parse(c.joining_details) : c.joining_details;
+        const sr = (parsed?.no_response_details?.substatus || '').trim();
+        if (sr) noRespReasonSet.add(sr);
+      } catch (_) {}
+    });
+
+    return {
+      departments: Array.from(deptSet).sort((a, b) => a.localeCompare(b)),
+      interviewers: Array.from(interviewerSet).sort((a, b) => a.localeCompare(b)),
+      cities: Array.from(citySet).sort((a, b) => a.localeCompare(b)),
+      notices: Array.from(noticeSet),
+      noResponseReasons: Array.from(noRespReasonSet),
+      statusGroups
+    };
+  }, [positions, stageCandidatesPool, selectedStage, selectedAllStagesPillFilter, CANDIDATE_STAGES, getStatusOptions]);
+
+  // Filtered Candidates — respects stage-wise access, search, position, status, recruiter, all-stages pill & extended filters
   const filteredCandidates = useMemo(() => {
+    const startMs = (candDatePreset !== 'all' && candStartDate)
+      ? new Date(`${candStartDate}T00:00:00+05:30`).getTime()
+      : null;
+    const endMs = (candDatePreset !== 'all' && candEndDate)
+      ? new Date(`${candEndDate}T23:59:59+05:30`).getTime()
+      : null;
+    const salMinNum = candSalaryMinFilter !== '' && !Number.isNaN(Number(candSalaryMinFilter))
+      ? Number(candSalaryMinFilter)
+      : null;
+    const salMaxNum = candSalaryMaxFilter !== '' && !Number.isNaN(Number(candSalaryMaxFilter))
+      ? Number(candSalaryMaxFilter)
+      : null;
+
     return candidates.filter(c => {
       // Stage access gate: user must have access to this candidate's stage
       if (!canAccessStage(c.current_stage)) return false;
@@ -1879,38 +2234,206 @@ export default function RecruiterDashboard({
         matchesStage = c.current_stage === selectedStage;
       }
       if (!matchesStage) return false;
+
+      const parentPos = positions.find(p => p.id === c.position_id) || c.recruitment_positions;
+      let prof = (c.applicant_profile && typeof c.applicant_profile === 'object') ? c.applicant_profile : null;
+      if (!prof && c.joining_details) {
+        try {
+          const parsed = typeof c.joining_details === 'string' ? JSON.parse(c.joining_details) : c.joining_details;
+          prof = parsed?.applicant_profile || null;
+        } catch (_) {}
+      }
+      const candCity = (prof?.current_city || c.current_city || '').trim();
+      const candNotice = (prof?.notice_period || c.notice_period || '').trim();
       
       const cleanSearch = searchTerm.toLowerCase().trim();
       const posCode = c.position_id ? `POS-${c.position_id.substring(0, 8).toUpperCase()}` : '';
-      const posTitle = c.recruitment_positions?.title || '';
+      const posTitle = parentPos?.title || '';
+      const posDept = parentPos?.department || '';
 
       const matchesSearch = !cleanSearch ||
-        c.name.toLowerCase().includes(cleanSearch) ||
+        (c.name || '').toLowerCase().includes(cleanSearch) ||
         (c.email || '').toLowerCase().includes(cleanSearch) ||
         (c.phone || '').includes(cleanSearch) ||
         posTitle.toLowerCase().includes(cleanSearch) ||
+        posDept.toLowerCase().includes(cleanSearch) ||
         posCode.toLowerCase().includes(cleanSearch) ||
-        (c.candidate_code || '').toLowerCase().includes(cleanSearch);
+        (c.candidate_code || '').toLowerCase().includes(cleanSearch) ||
+        candCity.toLowerCase().includes(cleanSearch) ||
+        (c.interviewer_name || '').toLowerCase().includes(cleanSearch) ||
+        (c.salary_negotiation_details || '').toLowerCase().includes(cleanSearch);
       if (!matchesSearch) return false;
       
       const matchesPosition = 
         selectedPositionFilter === 'All' || c.position_id === selectedPositionFilter;
       if (!matchesPosition) return false;
 
-      const matchesStatus = 
-        selectedStatusFilter === 'All' || c.candidate_status === selectedStatusFilter;
+      let matchesStatus = true;
+      if (selectedStatusFilter && selectedStatusFilter !== 'All') {
+        const sepIdx = selectedStatusFilter.indexOf('::');
+        if (sepIdx !== -1) {
+          const stId = selectedStatusFilter.slice(0, sepIdx);
+          const stLabel = selectedStatusFilter.slice(sepIdx + 2);
+          matchesStatus = (c.current_stage || 'S02') === stId && c.candidate_status === stLabel;
+        } else {
+          matchesStatus = c.candidate_status === selectedStatusFilter;
+        }
+      }
       if (!matchesStatus) return false;
 
       if (selectedRecruiterFilter && selectedRecruiterFilter !== 'All') {
         const filterLower = selectedRecruiterFilter.toLowerCase();
-        const parentPos = positions.find(p => p.id === c.position_id) || c.recruitment_positions;
         const recTarget = (parentPos?.recruiter_assigned || c.recruiter_assigned || c.created_by || '').toLowerCase();
         if (!recTarget.includes(filterLower)) return false;
       }
 
+      if (startMs !== null || endMs !== null) {
+        const createdMs = c.created_at ? new Date(c.created_at).getTime() : 0;
+        if (startMs !== null && createdMs < startMs) return false;
+        if (endMs !== null && createdMs > endMs) return false;
+      }
+
+      if (candDelayFilter !== 'All') {
+        if (isTerminalCandidateStatus(c.candidate_status)) return false;
+        const cCreated = c.created_at ? new Date(c.created_at) : null;
+        const sObj = STAGES.find(s => s.id === (c.current_stage || 'S02'));
+        const tat = sObj?.tat_hours || 24;
+        const planned = cCreated ? new Date(cCreated.getTime() + tat * 3600000) : null;
+        const actualForSla = c.current_stage === 'S09'
+          ? (c.actual_joining_date ? new Date(`${c.actual_joining_date}T23:59:59+05:30`) : new Date(c.updated_at || c.created_at))
+          : null;
+        const slaInfo = getSlaDelayInfo(planned, actualForSla);
+        if (candDelayFilter === 'delayed' && !slaInfo.isDelayed) return false;
+        if (candDelayFilter === 'on_track' && slaInfo.isDelayed) return false;
+      }
+
+      if (candFollowupFilter !== 'All' || candNoRespReasonFilter !== 'All') {
+        let parsedJd = null;
+        if (c.joining_details) {
+          try {
+            parsedJd = typeof c.joining_details === 'string' ? JSON.parse(c.joining_details) : c.joining_details;
+          } catch (_) {}
+        }
+        const nrObj = parsedJd?.no_response_details || null;
+        const rsObj = parsedJd?.reschedule_details || null;
+
+        if (candNoRespReasonFilter !== 'All') {
+          if (c.candidate_status !== 'No Response') return false;
+          const reason = (nrObj?.substatus || 'Call Not Picked / Ringing').trim();
+          if (reason.toLowerCase() !== candNoRespReasonFilter.toLowerCase()) return false;
+        }
+
+        if (candFollowupFilter !== 'All') {
+          const cbRaw = c.candidate_status === 'No Response'
+            ? nrObj?.next_callback_at
+            : (c.candidate_status === 'ReSchedule' ? rsObj?.reschedule_date : '');
+          if (candFollowupFilter === 'none') {
+            if (cbRaw) return false;
+          } else {
+            if (!cbRaw) return false;
+            const cbTime = new Date(cbRaw).getTime();
+            if (isNaN(cbTime)) return false;
+            const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+            const startToday = new Date(`${todayStr}T00:00:00+05:30`).getTime();
+            const endToday = new Date(`${todayStr}T23:59:59+05:30`).getTime();
+            if (candFollowupFilter === 'today' && (cbTime < startToday || cbTime > endToday)) return false;
+            if (candFollowupFilter === 'overdue' && cbTime >= startToday) return false;
+            if (candFollowupFilter === 'upcoming' && cbTime <= endToday) return false;
+          }
+        }
+      }
+
+      if (candDeptFilter !== 'All' && posDept !== candDeptFilter) return false;
+
+      if (candBranchFilter !== 'All') {
+        const bVal = String(parentPos?.branch_code || parentPos?.workspace_branch_code || parentPos?.company || c.branch_code || c.workspace_branch_code || '').toLowerCase();
+        if (!bVal || !bVal.includes(String(candBranchFilter).toLowerCase())) return false;
+      }
+
+      if (candResumeFilter === 'has' && !c.resume_url) return false;
+      if (candResumeFilter === 'none' && c.resume_url) return false;
+
+      if (candInterviewerFilter !== 'All') {
+        const iv = (c.interviewer_name || '').trim();
+        if (candInterviewerFilter === 'unassigned') {
+          if (iv) return false;
+        } else if (iv.toLowerCase() !== candInterviewerFilter.toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (salMinNum !== null || salMaxNum !== null) {
+        const cMin = c.expected_salary_min != null && c.expected_salary_min !== '' ? Number(c.expected_salary_min) : null;
+        const cMax = c.expected_salary_max != null && c.expected_salary_max !== '' ? Number(c.expected_salary_max) : null;
+        if (cMin === null && cMax === null) return false;
+        const effMin = cMin !== null ? cMin : cMax;
+        const effMax = cMax !== null ? cMax : cMin;
+        if (salMinNum !== null && effMax < salMinNum) return false;
+        if (salMaxNum !== null && effMin > salMaxNum) return false;
+      }
+
+      if (candCityFilter !== 'All' && candCity.toLowerCase() !== candCityFilter.toLowerCase()) return false;
+      if (candNoticeFilter !== 'All' && candNotice.toLowerCase() !== candNoticeFilter.toLowerCase()) return false;
+
+      const activeRuleEntries = Object.entries(candMultiFilterRules || {}).filter(
+        ([, rule]) => rule && rule.value !== undefined && String(rule.value).trim() !== ''
+      );
+      if (activeRuleEntries.length > 0) {
+        const evalRule = ([fieldKey, rule]) => {
+          const target = String(rule.value || '').trim().toLowerCase();
+          const cond = rule.condition || 'contains';
+          let rawVal = '';
+          if (fieldKey === 'candidate_code') rawVal = c.candidate_code || '';
+          else if (fieldKey === 'name') rawVal = c.name || '';
+          else if (fieldKey === 'phone') rawVal = cleanPhoneDisplay(c.phone || '');
+          else if (fieldKey === 'email') rawVal = c.email || '';
+          else if (fieldKey === 'position') rawVal = parentPos?.title || c.recruitment_positions?.title || '';
+          else if (fieldKey === 'department') rawVal = posDept || '';
+          else if (fieldKey === 'stage') rawVal = c.current_stage || 'S02';
+          else if (fieldKey === 'status') rawVal = c.candidate_status || '';
+          else if (fieldKey === 'interviewer') rawVal = c.interviewer_name || '';
+          else if (fieldKey === 'last_remark') rawVal = latestRemarksByCandidate[c.id]?.text || '';
+          else if (fieldKey === 'delay_status') {
+            if (isTerminalCandidateStatus(c.candidate_status)) {
+              rawVal = 'Closed';
+            } else {
+              const cCreated = c.created_at ? new Date(c.created_at) : null;
+              const sObj = STAGES.find(s => s.id === (c.current_stage || 'S02'));
+              const planned = cCreated ? new Date(cCreated.getTime() + (sObj?.tat_hours || 24) * 3600000) : null;
+              const actualForSla = c.current_stage === 'S09'
+                ? (c.actual_joining_date ? new Date(`${c.actual_joining_date}T23:59:59+05:30`) : new Date(c.updated_at || c.created_at))
+                : null;
+              rawVal = getSlaDelayInfo(planned, actualForSla).isDelayed ? 'Delayed' : 'On Track';
+            }
+          } else if (fieldKey === 'city') rawVal = candCity || '';
+          else if (fieldKey === 'notice_period') rawVal = candNotice || '';
+          else if (fieldKey === 'recruiter') rawVal = parentPos?.recruiter_assigned || '';
+          else if (fieldKey === 'expected_salary') {
+            rawVal = [c.expected_salary_min, c.expected_salary_max].filter(v => v != null && v !== '').join(' - ');
+          } else if (fieldKey === 'date_applied') {
+            rawVal = c.created_at ? formatDDMMYYYY(c.created_at) : '';
+          }
+          const haystack = String(rawVal || '').trim().toLowerCase();
+          if (cond === 'equal') return haystack === target;
+          if (cond === 'not_equal') return haystack !== target;
+          if (cond === 'start_with') return haystack.startsWith(target);
+          return haystack.includes(target);
+        };
+        const matched = candMultiFilterCondition === 'OR'
+          ? activeRuleEntries.some(evalRule)
+          : activeRuleEntries.every(evalRule);
+        if (!matched) return false;
+      }
+
       return true;
     });
-  }, [candidates, selectedStage, searchTerm, selectedPositionFilter, selectedStatusFilter, selectedRecruiterFilter, selectedAllStagesPillFilter, positions, recruiterAccess, isAdmin]);
+  }, [
+    candidates, selectedStage, searchTerm, selectedPositionFilter, selectedStatusFilter, selectedRecruiterFilter,
+    selectedAllStagesPillFilter, positions, recruiterAccess, isAdmin,
+    candDatePreset, candStartDate, candEndDate, candDelayFilter, candDeptFilter, candBranchFilter,
+    candResumeFilter, candInterviewerFilter, candSalaryMinFilter, candSalaryMaxFilter, candCityFilter, candNoticeFilter,
+    candFollowupFilter, candNoRespReasonFilter, candMultiFilterRules, candMultiFilterCondition, latestRemarksByCandidate
+  ]);
 
   // Filtered Positions — respects stage-wise access, search, position, recruiter, urgency/status
   const filteredPositions = useMemo(() => {
@@ -1963,11 +2486,60 @@ export default function RecruiterDashboard({
     return list;
   }, [positions, candidates, selectedStage, searchTerm, selectedPositionFilter, selectedRecruiterFilter, selectedStatusFilter, recruiterAccess, isAdmin]);
 
+  const candMoreFilterCount = (
+    (candDeptFilter !== 'All' ? 1 : 0) +
+    (candBranchFilter !== 'All' ? 1 : 0) +
+    (candResumeFilter !== 'All' ? 1 : 0) +
+    (candInterviewerFilter !== 'All' ? 1 : 0) +
+    ((candSalaryMinFilter !== '' || candSalaryMaxFilter !== '') ? 1 : 0) +
+    (candCityFilter !== 'All' ? 1 : 0) +
+    (candNoticeFilter !== 'All' ? 1 : 0) +
+    (candFollowupFilter !== 'All' ? 1 : 0) +
+    (candNoRespReasonFilter !== 'All' ? 1 : 0)
+  );
+
+  const getCandMultiFilterUniqueValues = useCallback((fieldKey) => {
+    const vals = new Set();
+    candidates.forEach(c => {
+      const parentPos = positions.find(p => p.id === c.position_id) || c.recruitment_positions || null;
+      let v = '';
+      if (fieldKey === 'stage') v = c.current_stage || '';
+      else if (fieldKey === 'status') v = c.candidate_status || '';
+      else if (fieldKey === 'department') v = parentPos?.department || '';
+      else if (fieldKey === 'position') v = parentPos?.title || '';
+      else if (fieldKey === 'interviewer') v = c.interviewer_name || '';
+      else if (fieldKey === 'delay_status') {
+        if (isTerminalCandidateStatus(c.candidate_status)) v = 'Closed';
+        else {
+          const cCreated = c.created_at ? new Date(c.created_at) : null;
+          const sObj = STAGES.find(s => s.id === (c.current_stage || 'S02'));
+          const planned = cCreated ? new Date(cCreated.getTime() + (sObj?.tat_hours || 24) * 3600000) : null;
+          const actualForSla = c.current_stage === 'S09'
+            ? (c.actual_joining_date ? new Date(`${c.actual_joining_date}T23:59:59+05:30`) : new Date(c.updated_at || c.created_at))
+            : null;
+          v = getSlaDelayInfo(planned, actualForSla).isDelayed ? 'Delayed' : 'On Track';
+        }
+      } else if (fieldKey === 'city') v = c.current_city || '';
+      else if (fieldKey === 'notice_period') v = c.notice_period || '';
+      else if (fieldKey === 'recruiter') v = parentPos?.recruiter_assigned || '';
+      if (v && String(v).trim()) vals.add(String(v).trim());
+    });
+    return [...vals].sort((a, b) => a.localeCompare(b));
+  }, [candidates, positions, STAGES]);
+
+  const candInlineFilterCount = (
+    (selectedPositionFilter !== 'All' ? 1 : 0) +
+    (selectedRecruiterFilter !== 'All' ? 1 : 0) +
+    (selectedStatusFilter !== 'All' ? 1 : 0) +
+    (candDelayFilter !== 'All' ? 1 : 0) +
+    (candDatePreset !== 'all' ? 1 : 0) +
+    candMultiFilterCount
+  );
+
   const isAnyCandidateFilterActive = Boolean(
-    searchTerm || 
-    selectedPositionFilter !== 'All' || 
-    selectedStatusFilter !== 'All' || 
-    selectedRecruiterFilter !== 'All' || 
+    searchTerm ||
+    candInlineFilterCount > 0 ||
+    candMoreFilterCount > 0 ||
     selectedAllStagesPillFilter !== 'All'
   );
 
@@ -1977,6 +2549,22 @@ export default function RecruiterDashboard({
     setSelectedStatusFilter('All');
     setSelectedRecruiterFilter('All');
     setSelectedAllStagesPillFilter('All');
+    setCandDatePreset('all');
+    setCandStartDate('');
+    setCandEndDate('');
+    setCandDelayFilter('All');
+    setCandDeptFilter('All');
+    setCandBranchFilter('All');
+    setCandResumeFilter('All');
+    setCandInterviewerFilter('All');
+    setCandSalaryMinFilter('');
+    setCandSalaryMaxFilter('');
+    setCandCityFilter('All');
+    setCandNoticeFilter('All');
+    setCandFollowupFilter('All');
+    setCandNoRespReasonFilter('All');
+    setCandMultiFilterRules({});
+    setCandMultiFilterCondition('AND');
   }, []);
 
   // S00 & S01 Paginated Positions (Page Navigation Rules)
@@ -2006,6 +2594,39 @@ export default function RecruiterDashboard({
     const startIndex = (validCandidatePage - 1) * size;
     return filteredCandidates.slice(startIndex, startIndex + size);
   }, [filteredCandidates, validCandidatePage, pageSize]);
+
+  // Fetch latest remarks from recruitment_candidate_notes for visible candidates
+  const paginatedCandIdsKey = useMemo(
+    () => paginatedCandidates.map(c => c.id).filter(Boolean).join(','),
+    [paginatedCandidates]
+  );
+
+  useEffect(() => {
+    if (selectedStage === 'dashboard' || selectedStage === 'S00' || selectedStage === 'S01') return;
+    if (!paginatedCandIdsKey) return;
+    let active = true;
+    const ids = paginatedCandIdsKey.split(',').filter(Boolean);
+    getLatestCandidateRemarks(ids, recruiterScope).then(res => {
+      if (!active) return;
+      if (!res?.success) {
+        if (process.env.NODE_ENV !== 'production') console.warn('getLatestCandidateRemarks:', res?.error);
+        return;
+      }
+      setLatestRemarksByCandidate(prev => ({ ...prev, ...(res.remarksByCandidate || {}) }));
+    }).catch((err) => {
+      if (process.env.NODE_ENV !== 'production') console.warn('getLatestCandidateRemarks error:', err);
+    });
+    return () => { active = false; };
+  }, [paginatedCandIdsKey, selectedStage, recruiterScope, remarksRefreshTick]);
+
+  useEffect(() => {
+    const onSync = () => setRemarksRefreshTick(t => t + 1);
+    if (typeof window !== 'undefined') {
+      window.addEventListener(RECRUITER_SYNC_EVENT, onSync);
+      return () => window.removeEventListener(RECRUITER_SYNC_EVENT, onSync);
+    }
+    return undefined;
+  }, []);
 
   // Dashboard Specific Filtered Positions (Strict IST)
   const dashFilteredPositions = useMemo(() => {
@@ -4833,7 +5454,13 @@ export default function RecruiterDashboard({
                         type="button"
                         title={`${st.id} — ${fullName}`}
                         aria-pressed={isActive}
-                        onClick={() => setSelectedAllStagesPillFilter(curr => curr === st.id ? 'All' : st.id)}
+                        onClick={() => {
+                          const nextStage = selectedAllStagesPillFilter === st.id ? 'All' : st.id;
+                          setSelectedAllStagesPillFilter(nextStage);
+                          if (nextStage !== 'All' && selectedStatusFilter.includes('::') && !selectedStatusFilter.startsWith(`${nextStage}::`)) {
+                            setSelectedStatusFilter('All');
+                          }
+                        }}
                         className={`shrink-0 md:flex-1 justify-center px-2 md:px-1 py-1 rounded-lg cursor-pointer inline-flex items-center gap-1 border border-solid text-xs whitespace-nowrap transition tabular-nums ${
                           isActive
                             ? 'border-accent bg-accent/15 text-ink font-bold shadow-xs'
@@ -4922,20 +5549,148 @@ export default function RecruiterDashboard({
               className="pt-1 border-0 border-t border-solid border-line"
               searchValue={searchTerm}
               onSearchChange={setSearchTerm}
-              searchPlaceholder="Search candidate by name, phone, email, code..."
+              searchPlaceholder="Search name, phone, ID..."
               searchAriaLabel="Search candidates"
+              searchClassName="sm:flex-[0_1_175px] lg:flex-[0_1_190px] min-w-[145px]"
               filterSheetTitle="Candidate Filters"
-              activeFilterCount={(selectedPositionFilter !== 'All' ? 1 : 0) + (selectedRecruiterFilter !== 'All' ? 1 : 0) + (selectedStatusFilter !== 'All' ? 1 : 0)}
+              activeFilterCount={candInlineFilterCount + candMoreFilterCount}
+              moreFilterCount={candMoreFilterCount}
               onReset={handleClearCandidateFilters}
               showResetAlways={true}
               resetLabel="Reset"
+              actions={
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCandColumnModalOpen(false);
+                        setIsCandMultiFilterOpen(prev => !prev);
+                      }}
+                      title="Advanced Multi-Column Filter (AND / OR)"
+                      aria-label="Advanced Multi-Column Filter"
+                      className={`h-9 w-9 p-0 rounded-lg border border-solid inline-flex items-center justify-center cursor-pointer relative transition-colors ${
+                        candMultiFilterCount > 0 || isCandMultiFilterOpen
+                          ? 'border-accent bg-accent/10 text-accent'
+                          : 'border-line bg-surface hover:bg-raised text-ink'
+                      }`}
+                    >
+                      <Filter size={15} />
+                      {candMultiFilterCount > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-accent text-white text-[10px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
+                          {candMultiFilterCount}
+                        </span>
+                      )}
+                    </button>
+                    <MultiColumnFilterModal
+                      isOpen={isCandMultiFilterOpen}
+                      onClose={() => setIsCandMultiFilterOpen(false)}
+                      columns={RECRUITER_CANDIDATES_FILTER_COLUMNS}
+                      filterRules={candMultiFilterRules}
+                      conditionType={candMultiFilterCondition}
+                      onApply={(rules, cond) => {
+                        setCandMultiFilterRules(rules || {});
+                        setCandMultiFilterCondition(cond || 'AND');
+                      }}
+                      onResetAll={() => {
+                        setCandMultiFilterRules({});
+                        setCandMultiFilterCondition('AND');
+                      }}
+                      getUniqueValues={getCandMultiFilterUniqueValues}
+                    />
+                  </div>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCandMultiFilterOpen(false);
+                        setIsCandColumnModalOpen(prev => !prev);
+                      }}
+                      title="Column Settings (Show / Hide / Reorder)"
+                      aria-label="Column Settings"
+                      className={`h-9 w-9 p-0 rounded-lg border border-solid inline-flex items-center justify-center cursor-pointer relative transition-colors ${
+                        candHiddenColumnCount > 0 || isCandColumnModalOpen
+                          ? 'border-accent bg-accent/10 text-accent'
+                          : 'border-line bg-surface hover:bg-raised text-ink'
+                      }`}
+                    >
+                      <Columns3 size={15} />
+                      {candHiddenColumnCount > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-accent text-white text-[10px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
+                          {candHiddenColumnCount}
+                        </span>
+                      )}
+                    </button>
+                    <ColumnSelectorModal
+                      isOpen={isCandColumnModalOpen}
+                      onClose={() => setIsCandColumnModalOpen(false)}
+                      columns={candColumnOrder}
+                      visibleColumns={candVisibleColumns}
+                      onApply={handleApplyCandColumns}
+                      onReset={handleResetCandColumns}
+                    />
+                  </div>
+                </div>
+              }
               filters={
                 <>
+                  <div className="w-full sm:w-auto sm:min-w-[125px]" title="Date Applied Range (Strict IST)">
+                    <DateRangePicker
+                      preset={candDatePreset}
+                      startDate={candStartDate}
+                      endDate={candEndDate}
+                      onChange={({ preset, startDate, endDate }) => {
+                        setCandDatePreset(preset);
+                        setCandStartDate(startDate);
+                        setCandEndDate(endDate);
+                      }}
+                      allowAllTime={true}
+                      title="Filter by Date Applied (IST)"
+                    />
+                  </div>
+
+                  <select
+                    aria-label="Stage status filter"
+                    value={selectedStatusFilter}
+                    onChange={e => setSelectedStatusFilter(e.target.value)}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[140px]`}
+                  >
+                    <option value="All">All Statuses</option>
+                    {selectedStage === 'all_stages' ? (
+                      candFilterOptions.statusGroups.map(grp => (
+                        <optgroup key={grp.stageId} label={grp.stageLabel}>
+                          {grp.items.map(item => (
+                            <option key={item.value} value={item.value}>
+                              {grp.stageId === 'Other' ? `${item.label} (${item.count})` : `${grp.stageId} · ${item.label} (${item.count})`}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))
+                    ) : (
+                      (candFilterOptions.statusGroups[0]?.items || []).map(item => (
+                        <option key={item.value} value={item.value}>
+                          {item.label} ({item.count})
+                        </option>
+                      ))
+                    )}
+                  </select>
+
+                  <select
+                    aria-label="SLA delay filter"
+                    value={candDelayFilter}
+                    onChange={e => setCandDelayFilter(e.target.value)}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[96px]`}
+                  >
+                    <option value="All">All SLA</option>
+                    <option value="delayed">🔴 Delayed</option>
+                    <option value="on_track">🟢 On Track</option>
+                  </select>
+
                   <select
                     aria-label="Job position filter"
                     value={selectedPositionFilter}
                     onChange={e => setSelectedPositionFilter(e.target.value)}
-                    className={`${UFB_SELECT_CLASS} sm:max-w-[230px]`}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[145px]`}
                   >
                     <option value="All">All Job Positions</option>
                     {positions.map(p => {
@@ -4952,9 +5707,9 @@ export default function RecruiterDashboard({
                     aria-label="Recruiter filter"
                     value={selectedRecruiterFilter}
                     onChange={e => setSelectedRecruiterFilter(e.target.value)}
-                    className={`${UFB_SELECT_CLASS} sm:max-w-[220px]`}
+                    className={`${UFB_SELECT_CLASS} sm:max-w-[125px]`}
                   >
-                    <option value="All">All Recruiters ({recruitersList.length})</option>
+                    <option value="All">Recruiters ({recruitersList.length})</option>
                     {recruitersList.map((r, idx) => {
                       const recVal = r.emp_name || r.name || r.email;
                       const displayName = r.emp_name
@@ -4969,6 +5724,149 @@ export default function RecruiterDashboard({
                   </select>
                 </>
               }
+              moreFilters={
+                <div className="flex flex-col gap-2.5 min-w-[240px]">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Department</label>
+                    <select
+                      aria-label="Department filter"
+                      value={candDeptFilter}
+                      onChange={e => setCandDeptFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="All">All Departments</option>
+                      {candFilterOptions.departments.map(dept => (
+                        <option key={dept} value={dept}>{dept}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Branch / Plant</label>
+                    <UniversalBranchSelect
+                      mode="filter"
+                      allValue="All"
+                      allLabel="All Branches"
+                      value={candBranchFilter}
+                      onChange={(val) => setCandBranchFilter(val || 'All')}
+                      branches={availableBranches}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Resume</label>
+                    <select
+                      aria-label="Resume filter"
+                      value={candResumeFilter}
+                      onChange={e => setCandResumeFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="All">All Candidates</option>
+                      <option value="has">Has Resume</option>
+                      <option value="none">No Resume</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Interviewer</label>
+                    <select
+                      aria-label="Interviewer filter"
+                      value={candInterviewerFilter}
+                      onChange={e => setCandInterviewerFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="All">All Interviewers</option>
+                      <option value="unassigned">Not Assigned</option>
+                      {candFilterOptions.interviewers.map(iv => (
+                        <option key={iv} value={iv}>{iv}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Expected Salary (₹/month)</label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Min ₹"
+                        value={candSalaryMinFilter}
+                        onChange={e => setCandSalaryMinFilter(e.target.value)}
+                        className="crm-saas-input h-9 w-1/2 px-2 text-[12px] text-ink box-border tabular-nums"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Max ₹"
+                        value={candSalaryMaxFilter}
+                        onChange={e => setCandSalaryMaxFilter(e.target.value)}
+                        className="crm-saas-input h-9 w-1/2 px-2 text-[12px] text-ink box-border tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Current City</label>
+                    <select
+                      aria-label="Current city filter"
+                      value={candCityFilter}
+                      onChange={e => setCandCityFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="All">All Cities</option>
+                      {candFilterOptions.cities.map(city => (
+                        <option key={city} value={city}>{city}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Notice Period</label>
+                    <select
+                      aria-label="Notice period filter"
+                      value={candNoticeFilter}
+                      onChange={e => setCandNoticeFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="All">All Notice Periods</option>
+                      {candFilterOptions.notices.map(np => (
+                        <option key={np} value={np}>{np}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">Follow-up / Callback</label>
+                    <select
+                      aria-label="Follow-up callback filter"
+                      value={candFollowupFilter}
+                      onChange={e => setCandFollowupFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="All">All Candidates</option>
+                      <option value="today">Today&apos;s Callbacks</option>
+                      <option value="overdue">Overdue Callbacks</option>
+                      <option value="upcoming">Upcoming Callbacks</option>
+                      <option value="none">Callback Not Set</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[11px] font-semibold text-muted">No Response Reason</label>
+                    <select
+                      aria-label="No response reason filter"
+                      value={candNoRespReasonFilter}
+                      onChange={e => setCandNoRespReasonFilter(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full`}
+                    >
+                      <option value="All">All Reasons</option>
+                      {candFilterOptions.noResponseReasons.map(nr => (
+                        <option key={nr} value={nr}>{nr}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              }
             />
 
           </div>
@@ -4981,68 +5879,70 @@ export default function RecruiterDashboard({
             </div>
           ) : (
             <div className="min-w-0 w-full overflow-auto max-h-[clamp(15rem,60dvh,46rem)] bg-surface rounded-xl border border-solid border-line relative shadow-xs">
-              <MobileTableView id="Recruiter/RecruiterDashboard-2" hideToggle={true} view={recruiterTableView}><table data-column-resize-managed="true" className="w-full border-collapse text-left table-fixed" style={{ minWidth: `${getCandTotalTableWidth()}px` }}>
+              <MobileTableView id="Recruiter/RecruiterDashboard-2" hideToggle={true} view={recruiterTableView}><table
+                data-column-resize-managed="true"
+                className="border-collapse text-left table-fixed"
+                style={{
+                  width: '100%',
+                  minWidth: `${candTableTotalWidth}px`,
+                  tableLayout: 'fixed'
+                }}
+              >
+                <colgroup>
+                  {visibleOrderedCandColumns.map((col) => (
+                    <col
+                      key={col.key}
+                      style={
+                        col.key === candLastVisibleColKey
+                          ? { width: 'auto' }
+                          : { width: `${Number(candColWidths[col.key]) || RECRUITER_CANDIDATES_DEFAULT_COL_WIDTHS[col.key]}px` }
+                      }
+                    />
+                  ))}
+                </colgroup>
                 <thead className="sticky top-0 z-10 bg-surface">
                   <tr className="bg-surface border-b border-solid border-line">
-                    <th style={{ width: `${candColWidths.actions || 125}px` }} className="px-3 py-2 text-[13px] font-bold text-muted text-center sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-center pr-2">
-                        <span className="whitespace-normal break-words leading-snug">Actions</span>
-                      </div>
-                      <ColumnResizer colKey="actions" isResizing={candResizingCol === 'actions'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.name}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">Candidate Name</span>
-                      </div>
-                      <ColumnResizer colKey="name" isResizing={candResizingCol === 'name'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.applying_for}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">Applying For</span>
-                      </div>
-                      <ColumnResizer colKey="applying_for" isResizing={candResizingCol === 'applying_for'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.resume}px` }} className="px-3 py-2 text-[13px] font-bold text-muted text-center sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-center pr-2">
-                        <span className="whitespace-normal break-words leading-snug">Resume</span>
-                      </div>
-                      <ColumnResizer colKey="resume" isResizing={candResizingCol === 'resume'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.stage_status || (candColWidths.status ? candColWidths.status + 10 : 195)}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">Stage Status</span>
-                      </div>
-                      <ColumnResizer colKey="stage_status" isResizing={candResizingCol === 'stage_status'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.details}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">Stage Details / Remarks</span>
-                      </div>
-                      <ColumnResizer colKey="details" isResizing={candResizingCol === 'details'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.planned_tat || 155}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">⏱️ Planned Target (IST)</span>
-                      </div>
-                      <ColumnResizer colKey="planned_tat" isResizing={candResizingCol === 'planned_tat'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.actual_logged || 155}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">📅 Actual Logged (IST)</span>
-                      </div>
-                      <ColumnResizer colKey="actual_logged" isResizing={candResizingCol === 'actual_logged'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ width: `${candColWidths.delay_status || 145}px` }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">⚡ Delay Status</span>
-                      </div>
-                      <ColumnResizer colKey="delay_status" isResizing={candResizingCol === 'delay_status'} onResizeStart={handleCandResizeStart} onReset={resetCandColWidth} />
-                    </th>
-                    <th style={{ minWidth: RECRUITER_CANDIDATES_MIN_COL_WIDTHS.date }} className="px-3 py-2 text-[13px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle">
-                      <div className="flex items-center justify-between pr-2">
-                        <span className="whitespace-normal break-words leading-snug">Date Applied</span>
-                      </div>
-                    </th>
+                    {visibleOrderedCandColumns.map((col) => {
+                      const isLast = col.key === candLastVisibleColKey;
+                      const colWidth = Number(candColWidths[col.key]) || RECRUITER_CANDIDATES_DEFAULT_COL_WIDTHS[col.key];
+                      const headerMeta = {
+                        actions: { label: 'Actions', title: 'Actions', center: true, nowrap: true },
+                        name: { label: 'Candidate Name', title: 'Candidate Name' },
+                        applying_for: { label: 'Applying For', title: 'Applying For' },
+                        salary: { label: 'Salary Range', title: 'Salary Range (Position Budget, Current, Expected, Actual)' },
+                        stage_status: { label: 'Stage Status', title: 'Stage Status' },
+                        details: { label: 'Stage Details', title: 'Stage Details' },
+                        last_remark: { label: 'Last Remark', title: 'Last Remark (latest HR note or call remark)' },
+                        planned_tat: { label: '⏱️ Planned Target', title: '⏱️ Planned Target (IST)' },
+                        actual_logged: { label: '📅 Actual Logged', title: '📅 Actual Logged (IST)' },
+                        delay_status: { label: '⚡ Delay Status', title: '⚡ Delay Status' },
+                        date: { label: 'Date Applied', title: 'Date Applied' }
+                      }[col.key] || { label: col.label, title: col.label };
+                      return (
+                        <th
+                          key={col.key}
+                          style={isLast ? { minWidth: `${colWidth}px` } : { width: `${colWidth}px` }}
+                          className={`${col.key === 'actions' ? 'px-1.5 text-center' : 'px-2'} py-1.5 text-[11px] font-bold text-muted sticky top-0 z-10 bg-surface shadow-[inset_0_-1px_0_var(--border-light)] box-border align-middle`}
+                        >
+                          <div className={`flex items-center ${headerMeta.center ? 'justify-center' : 'justify-between'} ${isLast || headerMeta.center ? '' : 'pr-2'} overflow-hidden min-w-0`}>
+                            <span
+                              className={`${headerMeta.nowrap ? 'whitespace-nowrap' : 'whitespace-normal [overflow-wrap:anywhere]'} leading-tight`}
+                              title={headerMeta.title}
+                            >
+                              {headerMeta.label}
+                            </span>
+                          </div>
+                          {!isLast && (
+                            <ColumnResizer
+                              colKey={col.key}
+                              isResizing={candResizingCol === col.key}
+                              onResizeStart={handleCandResizeStart}
+                              onReset={resetCandColWidth}
+                            />
+                          )}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -5054,18 +5954,59 @@ export default function RecruiterDashboard({
                     const candActualObj = cand.updated_at ? new Date(cand.updated_at) : candCreatedObj;
                     const candPlannedStr = formatISTDateTime(candPlannedObj) || 'N/A';
                     const candActualStr = formatISTDateTime(candActualObj) || 'N/A';
-                    const candDelay = getSlaDelayInfo(candPlannedObj, cand.current_stage === 'S09' ? candActualObj : null);
+                    const candPlannedCompactStr = formatCompactISTDateTime(candPlannedObj) || 'N/A';
+                    const candActualCompactStr = formatCompactISTDateTime(candActualObj) || 'N/A';
+                    const candIsTerminal = isTerminalCandidateStatus(cand.candidate_status);
+                    const candS09ActualObj = cand.current_stage === 'S09'
+                      ? (cand.actual_joining_date ? new Date(`${cand.actual_joining_date}T23:59:59+05:30`) : candActualObj)
+                      : null;
+                    const candDelay = candIsTerminal
+                      ? { isDelayed: false, badgeText: '⚪ Closed', color: '#475569', bg: '#e2e8f0' }
+                      : getSlaDelayInfo(candPlannedObj, candS09ActualObj);
+                    const candLatestNote = latestRemarksByCandidate[cand.id] || null;
+
+                    // Resolve linked position & applicant profile for salary/code display
+                    const linkedPos = positions.find(p => p.id === cand.position_id) || cand.recruitment_positions || null;
+                    const posCodeStr = cand.position_id ? `POS-${cand.position_id.substring(0, 8).toUpperCase()}` : '';
+                    let parsedDetailsObj = null;
+                    if (cand.joining_details) {
+                      try {
+                        parsedDetailsObj = typeof cand.joining_details === 'string' ? JSON.parse(cand.joining_details) : cand.joining_details;
+                      } catch (_) {}
+                    }
+                    const candProfObj = (cand.applicant_profile && typeof cand.applicant_profile === 'object')
+                      ? cand.applicant_profile
+                      : (parsedDetailsObj?.applicant_profile || {});
+                    const currentSalaryVal = candProfObj?.current_salary || cand.current_salary || null;
+
+                    const formatShortSalaryRange = (minV, maxV) => {
+                      if (!minV && !maxV) return null;
+                      if (minV && maxV) return `₹${formatCompactSalaryShort(minV)}–${formatCompactSalaryShort(maxV)}/m`;
+                      if (minV) return `₹${formatCompactSalaryShort(minV)}+/m`;
+                      return `≤₹${formatCompactSalaryShort(maxV)}/m`;
+                    };
+                    const formatFullSalaryRange = (minV, maxV) => {
+                      if (!minV && !maxV) return '';
+                      return `${minV ? `₹${Number(minV).toLocaleString('en-IN')}` : '0'} - ${maxV ? `₹${Number(maxV).toLocaleString('en-IN')}` : 'Any'} / month`;
+                    };
+                    const posBudgetShort = formatShortSalaryRange(linkedPos?.salary_min, linkedPos?.salary_max);
+                    const posBudgetFull = formatFullSalaryRange(linkedPos?.salary_min, linkedPos?.salary_max);
+                    const expSalaryShort = formatShortSalaryRange(cand.expected_salary_min, cand.expected_salary_max);
+                    const expSalaryFull = formatFullSalaryRange(cand.expected_salary_min, cand.expected_salary_max);
 
                     // Compute stage details cell
                     let stageDetailsText = <span className="italic text-muted">No remarks logged.</span>;
+                    let stageDetailsTitle = 'No remarks logged.';
                     if (cand.current_stage === 'S02') {
                       stageDetailsText = <span className="text-muted">Registered in S02 - Resume Filtered</span>;
+                      stageDetailsTitle = 'Registered in S02 - Resume Filtered';
                     } else if (cand.current_stage === 'S03') {
+                      stageDetailsTitle = `Interviewer: ${cand.interviewer_name || 'Not assigned'}${cand.interview_feedback ? ` | Feedback: "${cand.interview_feedback}"` : ' | Feedback: Pending comments'}`;
                       stageDetailsText = (
-                        <div className="flex flex-col gap-0.5">
-                          <div>🗣️ Interviewer: <strong>{cand.interviewer_name || 'Not assigned'}</strong></div>
-                          <div>
-                            Feedback: {cand.interview_feedback ? (
+                        <div className="flex flex-col gap-0 min-w-0">
+                          <div className="whitespace-normal [overflow-wrap:anywhere]">🗣️ <strong>{cand.interviewer_name || 'Not assigned'}</strong></div>
+                          <div className="whitespace-normal [overflow-wrap:anywhere]">
+                            {cand.interview_feedback ? (
                               <span className="italic">"{cand.interview_feedback}"</span>
                             ) : (
                               <span className="text-orange-700 dark:text-orange-400 italic">Pending comments</span>
@@ -5074,15 +6015,17 @@ export default function RecruiterDashboard({
                         </div>
                       );
                     } else if (cand.current_stage === 'S04') {
+                      stageDetailsTitle = cand.test_results ? `Test Score: ${cand.test_results}` : 'Test Results Awaiting Update';
                       stageDetailsText = cand.test_results ? (
-                        <span>📊 Test Score: <strong className="tabular-nums">{cand.test_results}</strong></span>
+                        <span className="whitespace-normal [overflow-wrap:anywhere]">📊 Test Score: <strong className="tabular-nums">{cand.test_results}</strong></span>
                       ) : (
                         <span className="text-blue-700 dark:text-blue-400">Test Results Awaiting Update</span>
                       );
                     } else if (cand.current_stage === 'S05') {
+                      stageDetailsTitle = `ED Approval: ${cand.ed_approval_status}`;
                       stageDetailsText = (
-                        <span>
-                          🔑 ED Approval:{' '}
+                        <span className="whitespace-normal [overflow-wrap:anywhere]">
+                          🔑 ED:{' '}
                           <strong className={
                             cand.ed_approval_status === 'Approved'
                               ? 'text-emerald-700 dark:text-emerald-400'
@@ -5095,91 +6038,111 @@ export default function RecruiterDashboard({
                         </span>
                       );
                     } else if (cand.current_stage === 'S06') {
+                      stageDetailsTitle = [
+                        cand.actual_salary ? `Actual Salary: ₹${cand.actual_salary.toLocaleString('en-IN')} / month` : null,
+                        `Structure: ${cand.salary_negotiation_details || 'Negotiation in progress'}`
+                      ].filter(Boolean).join(' | ');
                       stageDetailsText = (
-                        <div className="flex flex-col gap-0.5 tabular-nums">
-                          {cand.actual_salary && <div className="font-semibold text-emerald-700 dark:text-emerald-400">💵 Actual Salary: ₹{cand.actual_salary.toLocaleString('en-IN')} / month</div>}
-                          <div>💰 Structure: {cand.salary_negotiation_details || <span className="text-fuchsia-700 dark:text-fuchsia-400 italic">Negotiation in progress</span>}</div>
+                        <div className="flex flex-col gap-0 tabular-nums min-w-0">
+                          {cand.actual_salary && <div className="font-semibold text-emerald-700 dark:text-emerald-400 whitespace-normal [overflow-wrap:anywhere]">💵 ₹{cand.actual_salary.toLocaleString('en-IN')}/mo</div>}
+                          <div className="whitespace-normal [overflow-wrap:anywhere]">💰 {cand.salary_negotiation_details || <span className="text-fuchsia-700 dark:text-fuchsia-400 italic">Negotiation in progress</span>}</div>
                         </div>
                       );
                     } else if (cand.current_stage === 'S07') {
-                      stageDetailsText = <span className="text-emerald-700 dark:text-emerald-400 font-semibold">✓ Structure Approved (ED Shortlisted)</span>;
+                      stageDetailsTitle = 'Structure Approved (ED Shortlisted)';
+                      stageDetailsText = <span className="text-emerald-700 dark:text-emerald-400 font-semibold whitespace-normal [overflow-wrap:anywhere]">✓ Structure Approved (ED Shortlisted)</span>;
                     } else if (cand.current_stage === 'S08') {
+                      const fmtJoin = formatDDMMYYYY(cand.joining_date);
+                      stageDetailsTitle = `Offer/LOI Status: ${cand.loi_status}${fmtJoin ? ` | Expected Joining: ${fmtJoin}` : ''}`;
                       stageDetailsText = (
-                        <div className="flex flex-col gap-0.5 tabular-nums">
-                          <span>✉️ Offer/LOI Status: <strong>{cand.loi_status}</strong></span>
-                          {cand.joining_date && <span className="text-muted text-xs">📅 Expected Joining: <strong>{cand.joining_date}</strong></span>}
+                        <div className="flex flex-col gap-0 tabular-nums min-w-0">
+                          <span className="whitespace-normal [overflow-wrap:anywhere]">✉️ LOI: <strong>{cand.loi_status}</strong></span>
+                          {fmtJoin && <span className="text-muted text-[10px] whitespace-normal [overflow-wrap:anywhere]">📅 Join: <strong>{fmtJoin}</strong></span>}
                         </div>
                       );
                     } else if (cand.current_stage === 'S09') {
+                      const fmtJoined = formatDDMMYYYY(cand.actual_joining_date);
+                      const s09StatusLower = String(cand.candidate_status || '').toLowerCase();
+                      const rawDetailsText = cand.joining_details && !String(cand.joining_details).trim().startsWith('{')
+                        ? String(cand.joining_details).trim()
+                        : '';
+                      const s09FallbackLabel = s09StatusLower.includes('no show')
+                        ? 'Candidate did not join'
+                        : s09StatusLower.includes('pending')
+                        ? 'Awaiting candidate joining'
+                        : 'Joined - Awaiting onboarding checklist';
+                      const s09FallbackClass = s09StatusLower.includes('no show')
+                        ? 'text-red-700 dark:text-red-400'
+                        : s09StatusLower.includes('pending')
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-emerald-700 dark:text-emerald-400';
+                      stageDetailsTitle = [
+                        fmtJoined ? `Joined Date: ${fmtJoined}` : null,
+                        rawDetailsText ? `Details: ${rawDetailsText}` : s09FallbackLabel
+                      ].filter(Boolean).join(' | ');
                       stageDetailsText = (
-                        <div className="flex flex-col gap-0.5 tabular-nums">
-                          {cand.actual_joining_date && <span className="text-emerald-700 dark:text-emerald-400 text-xs font-semibold">📅 Joined Date: {cand.actual_joining_date}</span>}
-                          {cand.joining_details ? (
-                            <span>🤝 Details: {cand.joining_details}</span>
+                        <div className="flex flex-col gap-0 tabular-nums min-w-0">
+                          {fmtJoined && <span className="text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold whitespace-normal [overflow-wrap:anywhere]">📅 Joined: {fmtJoined}</span>}
+                          {rawDetailsText ? (
+                            <span className="whitespace-normal [overflow-wrap:anywhere]">🤝 {rawDetailsText}</span>
                           ) : (
-                            <span className="text-emerald-700 dark:text-emerald-400">Joined - Awaiting onboarding checklist</span>
+                            <span className={`${s09FallbackClass} whitespace-normal [overflow-wrap:anywhere]`}>{s09FallbackLabel}</span>
                           )}
                         </div>
                       );
                     } else if (cand.current_stage === 'S10') {
-                      let s10Data = {};
-                      try {
-                        const parsed = typeof cand.joining_details === 'string' ? JSON.parse(cand.joining_details) : cand.joining_details;
-                        s10Data = parsed?.s10_doc_collection || {};
-                      } catch (_) {}
+                      const s10Data = parsedDetailsObj?.s10_doc_collection || {};
                       const collectedCount = Object.values(s10Data.checklist || {}).filter(Boolean).length;
+                      stageDetailsTitle = `Docs: ${cand.candidate_status || s10Data.status || 'Pending Documents'} (${collectedCount}/8 Collected)`;
                       stageDetailsText = (
-                        <div className="flex flex-col gap-0.5 tabular-nums">
-                          <div>📁 Docs: <strong>{cand.candidate_status || s10Data.status || 'Pending Documents'}</strong></div>
-                          <div className={`text-xs ${collectedCount >= 8 ? 'text-emerald-700 dark:text-emerald-400' : 'text-orange-700 dark:text-orange-400'}`}>
-                            ✓ {collectedCount} / 8 Documents Collected
+                        <div className="flex flex-col gap-0 tabular-nums min-w-0">
+                          <div className="whitespace-normal [overflow-wrap:anywhere]">📁 <strong>{cand.candidate_status || s10Data.status || 'Pending Documents'}</strong></div>
+                          <div className={`text-[10px] ${collectedCount >= 8 ? 'text-emerald-700 dark:text-emerald-400' : 'text-orange-700 dark:text-orange-400'}`}>
+                            ✓ {collectedCount}/8 Docs
                           </div>
                         </div>
                       );
                     } else if (cand.current_stage === 'S11') {
-                      let s11Data = {};
-                      try {
-                        const parsed = typeof cand.joining_details === 'string' ? JSON.parse(cand.joining_details) : cand.joining_details;
-                        s11Data = parsed?.s11_emp_mapping || {};
-                      } catch (_) {}
+                      const s11Data = parsedDetailsObj?.s11_emp_mapping || {};
+                      stageDetailsTitle = `Emp ID: ${s11Data.employee_id || cand.employee_id || 'Pending Generation'}${s11Data.assigned_branch ? ` | ${s11Data.assigned_branch}` : ''}${s11Data.reporting_manager ? ` | HOD: ${s11Data.reporting_manager}` : ''}`;
                       stageDetailsText = (
-                        <div className="flex flex-col gap-0.5">
-                          <div>🆔 Emp ID: <strong className="text-indigo-800 dark:text-indigo-300 font-mono">{s11Data.employee_id || cand.employee_id || 'Pending Generation'}</strong></div>
-                          {s11Data.assigned_branch && <div className="text-xs text-muted">📍 {s11Data.assigned_branch}</div>}
-                          {s11Data.reporting_manager && <div className="text-xs text-muted">👤 HOD: {s11Data.reporting_manager}</div>}
+                        <div className="flex flex-col gap-0 min-w-0">
+                          <div className="whitespace-normal [overflow-wrap:anywhere]">🆔 <strong className="text-indigo-800 dark:text-indigo-300 font-mono">{s11Data.employee_id || cand.employee_id || 'Pending'}</strong></div>
+                          {(s11Data.assigned_branch || s11Data.reporting_manager) && (
+                            <div className="text-[10px] text-muted whitespace-normal [overflow-wrap:anywhere]">
+                              {s11Data.assigned_branch ? `📍 ${s11Data.assigned_branch}` : ''}{s11Data.assigned_branch && s11Data.reporting_manager ? ' · ' : ''}{s11Data.reporting_manager ? `👤 ${s11Data.reporting_manager}` : ''}
+                            </div>
+                          )}
                         </div>
                       );
                     } else if (cand.current_stage === 'S12') {
-                      let s12Data = {};
-                      try {
-                        const parsed = typeof cand.joining_details === 'string' ? JSON.parse(cand.joining_details) : cand.joining_details;
-                        s12Data = parsed?.s12_working_rating || {};
-                      } catch (_) {}
+                      const s12Data = parsedDetailsObj?.s12_working_rating || {};
                       const ratingVal = s12Data.rating ? Number(s12Data.rating) : null;
+                      stageDetailsTitle = `Rating: ${ratingVal ? ratingVal.toFixed(1) : 'Awaiting Review'} | ${s12Data.probation_status || cand.candidate_status || 'Under Probation'}${s12Data.remarks ? ` | "${s12Data.remarks}"` : ''}`;
                       stageDetailsText = (
-                        <div className="flex flex-col gap-0.5 tabular-nums">
-                          <div>
-                            ⭐ Rating: {ratingVal ? (
+                        <div className="flex flex-col gap-0 tabular-nums min-w-0">
+                          <div className="whitespace-normal [overflow-wrap:anywhere]">
+                            ⭐ {ratingVal ? (
                               <strong className="text-amber-700 dark:text-amber-400">{'⭐'.repeat(Math.min(5, Math.max(1, Math.round(ratingVal))))} ({ratingVal.toFixed(1)})</strong>
                             ) : (
                               <span className="text-muted">Awaiting Review</span>
                             )}
                           </div>
-                          <div className={`text-xs font-semibold ${s12Data.probation_status?.includes('Confirmed') ? 'text-emerald-700 dark:text-emerald-400' : 'text-indigo-700 dark:text-indigo-400'}`}>
+                          <div className={`text-[10px] font-semibold whitespace-normal [overflow-wrap:anywhere] ${s12Data.probation_status?.includes('Confirmed') ? 'text-emerald-700 dark:text-emerald-400' : 'text-indigo-700 dark:text-indigo-400'}`}>
                             {s12Data.probation_status || cand.candidate_status || 'Under Probation'}
                           </div>
-                          {s12Data.remarks && <div className="text-[11px] italic text-muted">"{s12Data.remarks}"</div>}
+                          {s12Data.remarks && <div className="text-[10px] italic text-muted whitespace-normal [overflow-wrap:anywhere]">"{s12Data.remarks}"</div>}
                         </div>
                       );
                     }
 
-                    return (
-                      <tr
-                        key={cand.id}
-                        className="hover:bg-canvas/70 transition-colors"
-                      >
-                        <td style={{ width: `${candColWidths.actions || 125}px` }} className="px-3 py-2.5 text-center box-border">
-                          <div className="inline-flex flex-col items-center gap-1.5 justify-center">
+                    const candCopyToken = `cand-${cand.id}`;
+                    const posCopyToken = `pos-${cand.id}`;
+
+                    const candCellsByKey = {
+                      actions: (
+                        <td key="actions" className="px-1 py-1.5 text-center box-border align-middle overflow-hidden">
+                          <div className="flex flex-wrap items-center gap-1 justify-center">
                             {/* 📝 Edit & Profile Details */}
                             <button
                               type="button"
@@ -5189,7 +6152,7 @@ export default function RecruiterDashboard({
                                 setIsProfileOpen(true);
                               }}
                               title="📝 Edit Candidate Profile & Submit Stage Form"
-                              className="px-2 py-1.5 rounded-md border border-solid border-line bg-surface hover:bg-canvas cursor-pointer text-sm leading-none transition-colors"
+                              className="w-[22px] h-[22px] p-0 inline-flex items-center justify-center rounded border border-solid border-line bg-surface hover:bg-canvas cursor-pointer text-[11px] leading-none transition-colors shrink-0"
                             >
                               📝
                             </button>
@@ -5202,7 +6165,7 @@ export default function RecruiterDashboard({
                                 setIsHistoryModalOpen(true);
                               }}
                               title="📜 View Candidate Stage History & Audit Table"
-                              className="px-2 py-1.5 rounded-md border border-solid border-line bg-surface hover:bg-canvas cursor-pointer text-sm leading-none transition-colors"
+                              className="w-[22px] h-[22px] p-0 inline-flex items-center justify-center rounded border border-solid border-line bg-surface hover:bg-canvas cursor-pointer text-[11px] leading-none transition-colors shrink-0"
                             >
                               📜
                             </button>
@@ -5221,7 +6184,7 @@ export default function RecruiterDashboard({
                                 setIsStageChangeModalOpen(true);
                               }}
                               title={isManagerOrAdmin ? "🔀 Admin / Manager Force Stage Change" : "🔒 Stage Force-Change (Admin/Manager Only)"}
-                              className={`px-2 py-1.5 rounded-md border border-solid border-line text-sm leading-none transition-colors ${
+                              className={`w-[22px] h-[22px] p-0 inline-flex items-center justify-center rounded border border-solid border-line text-[11px] leading-none transition-colors shrink-0 ${
                                 isManagerOrAdmin
                                   ? 'bg-surface hover:bg-canvas cursor-pointer opacity-100'
                                   : 'bg-canvas cursor-not-allowed opacity-45'
@@ -5231,67 +6194,162 @@ export default function RecruiterDashboard({
                             </button>
                           </div>
                         </td>
-                        <td style={{ width: `${candColWidths.name}px` }} className="px-4 py-3 box-border">
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                      ),
+                      name: (
+                        <td key="name" className="px-2 py-1.5 box-border align-middle overflow-hidden">
+                          <div className="flex flex-wrap items-center gap-1 mb-0.5 min-w-0">
+                            {cand.candidate_code && (
+                              <span
+                                className="inline-flex items-center gap-1 max-w-full text-[9.5px] font-mono px-1 py-0 rounded bg-canvas border border-solid border-line text-muted leading-[14px]"
+                                title={`Candidate ID: ${cand.candidate_code}`}
+                              >
+                                <span className="whitespace-normal [overflow-wrap:anywhere]">{cand.candidate_code}</span>
+                                <button
+                                  type="button"
+                                  data-no-row-dblclick="true"
+                                  onClick={(e) => handleCopyTableId(e, candCopyToken, cand.candidate_code)}
+                                  onDoubleClick={(e) => e.stopPropagation()}
+                                  title={copiedTableToken === candCopyToken ? 'Copied!' : 'Copy Candidate ID'}
+                                  aria-label="Copy Candidate ID"
+                                  className={`p-0 bg-transparent border-0 cursor-pointer inline-flex items-center justify-center shrink-0 transition-colors ${
+                                    copiedTableToken === candCopyToken ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted hover:text-accent'
+                                  }`}
+                                >
+                                  {copiedTableToken === candCopyToken ? <Check size={10} /> : <Copy size={10} />}
+                                </button>
+                              </span>
+                            )}
+                            {cand.resume_url ? (
+                              <a
+                                href={cand.resume_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-no-row-dblclick="true"
+                                onClick={(e) => e.stopPropagation()}
+                                onDoubleClick={(e) => e.stopPropagation()}
+                                title="View Resume"
+                                aria-label="View Resume"
+                                className="w-[18px] h-[18px] inline-flex items-center justify-center rounded bg-canvas border border-solid border-line hover:border-accent text-accent no-underline shrink-0 transition-colors"
+                              >
+                                <FileText size={11} />
+                              </a>
+                            ) : (
+                              <span
+                                title="No Resume Uploaded"
+                                aria-label="No Resume Uploaded"
+                                className="w-[18px] h-[18px] inline-flex items-center justify-center rounded bg-canvas/60 border border-solid border-line text-muted opacity-40 shrink-0"
+                              >
+                                <FileText size={11} />
+                              </span>
+                            )}
+                          </div>
+                          <div>
                             <span
-                              onClick={() => { setSelectedCandidate(cand); setIsProfileOpen(true); }}
-                              className="font-semibold text-accent hover:underline cursor-pointer text-sm"
+                              className="font-semibold text-ink text-[12px] leading-[15px] whitespace-normal [overflow-wrap:anywhere]"
                               title={cand.name}
                             >
                               {cand.name}
                             </span>
-                            {cand.candidate_code && (
-                              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-canvas border border-solid border-line text-muted">
-                                {cand.candidate_code}
-                              </span>
-                            )}
                           </div>
-                          <div className="text-xs text-muted mt-1 tabular-nums">
-                            {cand.phone && <span className="mr-3">📞 {cand.phone}</span>}
-                            {cand.email && <span>✉️ {cand.email}</span>}
-                          </div>
+                          {cand.phone && (
+                            <div className="text-[10.5px] leading-[13px] text-muted mt-0.5 tabular-nums whitespace-normal [overflow-wrap:anywhere]" title={cleanPhoneDisplay(cand.phone)}>
+                              📞 {cleanPhoneDisplay(cand.phone)}
+                            </div>
+                          )}
+                          {cand.email && (
+                            <div className="text-[10.5px] leading-[13px] text-muted mt-0.5 whitespace-normal [overflow-wrap:anywhere]" title={cand.email}>
+                              ✉️ {cand.email}
+                            </div>
+                          )}
                           {(cand.total_experience || cand.current_city || cand.highest_qualification || cand.notice_period) && (
-                            <div className="text-[11px] text-muted mt-1 flex gap-2 flex-wrap">
-                              {cand.total_experience && <span title="Total Experience">💼 {cand.total_experience}</span>}
-                              {cand.highest_qualification && <span title="Highest Qualification">🎓 {cand.highest_qualification}</span>}
-                              {cand.current_city && <span title="Current City">📍 {cand.current_city}</span>}
-                              {cand.notice_period && <span className="text-sky-600 dark:text-sky-400" title="Notice Period">⏳ {cand.notice_period}</span>}
-                            </div>
-                          )}
-                          {(cand.expected_salary_min || cand.expected_salary_max) && (
-                            <div className="text-[11px] text-teal-700 dark:text-teal-400 mt-1 font-medium tabular-nums">
-                              💰 Exp: {cand.expected_salary_min ? `₹${cand.expected_salary_min.toLocaleString('en-IN')}` : '0'} - {cand.expected_salary_max ? `₹${cand.expected_salary_max.toLocaleString('en-IN')}` : 'Any'} / month
+                            <div className="text-[9.5px] leading-[12px] text-muted mt-0.5 flex flex-wrap gap-x-1.5 gap-y-0.5 items-center min-w-0">
+                              {cand.total_experience && <span className="whitespace-normal [overflow-wrap:anywhere]" title={`Total Experience: ${cand.total_experience}`}>💼 {cand.total_experience}</span>}
+                              {cand.highest_qualification && <span className="whitespace-normal [overflow-wrap:anywhere]" title={`Highest Qualification: ${cand.highest_qualification}`}>🎓 {cand.highest_qualification}</span>}
+                              {cand.current_city && <span className="whitespace-normal [overflow-wrap:anywhere]" title={`Current City: ${cand.current_city}`}>📍 {cand.current_city}</span>}
+                              {cand.notice_period && <span className="text-sky-600 dark:text-sky-400 whitespace-normal [overflow-wrap:anywhere]" title={`Notice Period: ${cand.notice_period}`}>⏳ {cand.notice_period}</span>}
                             </div>
                           )}
                         </td>
-                        <td style={{ width: `${candColWidths.applying_for}px` }} className="px-4 py-3 text-[13px] text-ink box-border align-top">
-                          <div className="whitespace-normal break-words leading-snug font-medium" title={cand.recruitment_positions?.title || 'Unknown'}>{cand.recruitment_positions?.title || 'Unknown'}</div>
-                          <div className="text-xs text-muted flex gap-1.5 items-center flex-wrap mt-1">
-                            <span className="whitespace-normal break-words">{cand.recruitment_positions?.department}</span>
-                            {cand.position_id && (
-                              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-canvas border border-solid border-line text-muted shrink-0" title={`Full Position ID: ${cand.position_id}`}>
-                                {`POS-${cand.position_id.substring(0, 8).toUpperCase()}`}
+                      ),
+                      applying_for: (
+                        <td key="applying_for" className="px-2 py-1.5 text-ink box-border align-middle overflow-hidden">
+                          {posCodeStr && (
+                            <div className="mb-0.5">
+                              <span
+                                className="inline-flex items-center gap-1 max-w-full text-[9.5px] font-mono px-1 py-0 rounded bg-canvas border border-solid border-line text-muted leading-[14px]"
+                                title={`Position ID: ${posCodeStr} (Full: ${cand.position_id})`}
+                              >
+                                <span className="whitespace-normal [overflow-wrap:anywhere]">{posCodeStr}</span>
+                                <button
+                                  type="button"
+                                  data-no-row-dblclick="true"
+                                  onClick={(e) => handleCopyTableId(e, posCopyToken, posCodeStr)}
+                                  onDoubleClick={(e) => e.stopPropagation()}
+                                  title={copiedTableToken === posCopyToken ? 'Copied!' : 'Copy Position ID'}
+                                  aria-label="Copy Position ID"
+                                  className={`p-0 bg-transparent border-0 cursor-pointer inline-flex items-center justify-center shrink-0 transition-colors ${
+                                    copiedTableToken === posCopyToken ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted hover:text-accent'
+                                  }`}
+                                >
+                                  {copiedTableToken === posCopyToken ? <Check size={10} /> : <Copy size={10} />}
+                                </button>
                               </span>
-                            )}
+                            </div>
+                          )}
+                          <div className="text-[11.5px] font-semibold leading-[14px] whitespace-normal [overflow-wrap:anywhere]" title={linkedPos?.title || cand.recruitment_positions?.title || 'Unknown'}>
+                            {linkedPos?.title || cand.recruitment_positions?.title || 'Unknown'}
+                          </div>
+                          {(linkedPos?.department || cand.recruitment_positions?.department) && (
+                            <div className="text-[10px] leading-[13px] text-muted mt-0.5 whitespace-normal [overflow-wrap:anywhere]" title={linkedPos?.department || cand.recruitment_positions?.department}>
+                              {linkedPos?.department || cand.recruitment_positions?.department}
+                            </div>
+                          )}
+                        </td>
+                      ),
+                      salary: (
+                        <td key="salary" className="px-2 py-1.5 box-border align-middle overflow-hidden tabular-nums">
+                          <div className="flex flex-col gap-0.5 text-[10px] leading-[13px]">
+                            <div
+                              className="whitespace-normal [overflow-wrap:anywhere]"
+                              title={posBudgetFull ? `Position Budget: ${posBudgetFull}` : 'Position Budget: Not set'}
+                            >
+                              <span className="text-muted font-medium">Pos: </span>
+                              <span className={posBudgetShort ? 'text-ink font-semibold' : 'text-muted/60'}>
+                                {posBudgetShort || '—'}
+                              </span>
+                            </div>
+                            <div
+                              className="whitespace-normal [overflow-wrap:anywhere]"
+                              title={currentSalaryVal ? `Current Salary: ₹${Number(currentSalaryVal).toLocaleString('en-IN')} / month` : 'Current Salary: Not set'}
+                            >
+                              <span className="text-muted font-medium">Cur: </span>
+                              <span className={currentSalaryVal ? 'text-sky-700 dark:text-sky-400 font-semibold' : 'text-muted/60'}>
+                                {currentSalaryVal ? `₹${formatCompactSalaryShort(currentSalaryVal)}/m` : '—'}
+                              </span>
+                            </div>
+                            <div
+                              className="whitespace-normal [overflow-wrap:anywhere]"
+                              title={expSalaryFull ? `Expected Salary: ${expSalaryFull}` : 'Expected Salary: Not set'}
+                            >
+                              <span className="text-muted font-medium">Exp: </span>
+                              <span className={expSalaryShort ? 'text-teal-700 dark:text-teal-400 font-semibold' : 'text-muted/60'}>
+                                {expSalaryShort || '—'}
+                              </span>
+                            </div>
+                            <div
+                              className="whitespace-normal [overflow-wrap:anywhere]"
+                              title={cand.actual_salary ? `Actual / Negotiated Salary: ₹${Number(cand.actual_salary).toLocaleString('en-IN')} / month` : 'Actual / Negotiated Salary: Not set'}
+                            >
+                              <span className="text-muted font-medium">Act: </span>
+                              <span className={cand.actual_salary ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-muted/60'}>
+                                {cand.actual_salary ? `₹${formatCompactSalaryShort(cand.actual_salary)}/m` : '—'}
+                              </span>
+                            </div>
                           </div>
                         </td>
-                        <td style={{ width: `${candColWidths.resume}px` }} className="px-4 py-3 text-center box-border">
-                          {cand.resume_url ? (
-                            <a
-                              href={cand.resume_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-canvas border border-solid border-line hover:border-accent/50 text-xs text-accent no-underline font-semibold transition-colors"
-                            >
-                              <FileText size={12} /> View Resume
-                            </a>
-                          ) : (
-                            <span className="text-xs text-muted italic">No Resume</span>
-                          )}
-                        </td>
-
-                        {/* Stage Status Cell with Current Stage & Status (Combined Single Column) */}
-                        <td style={{ width: `${candColWidths.stage_status || (candColWidths.status ? candColWidths.status + 10 : 195)}px` }} className="px-4 py-3 box-border align-middle">
+                      ),
+                      stage_status: (
+                        <td key="stage_status" className="px-2 py-1.5 box-border align-middle overflow-hidden">
                           {(() => {
                             const statusText = cand.candidate_status || getStatusOptions(cand.current_stage || 'S02')[0] || 'Pending';
                             const isNegative = statusText.includes('Rejected') || statusText.includes('Failed') || statusText.includes('Dropped') || statusText.includes('No Show') || statusText.includes('Declined');
@@ -5310,82 +6368,160 @@ export default function RecruiterDashboard({
                               : 'bg-yellow-100 text-yellow-800 border-yellow-200 dark:bg-yellow-500/15 dark:text-yellow-300 dark:border-yellow-500/30';
                             const dotClass = isNoResponse ? 'bg-orange-500' : isReSchedule ? 'bg-indigo-500' : isNegative ? 'bg-red-500' : isPositive ? 'bg-green-500' : 'bg-yellow-500';
 
-                            let reschedObj = null;
-                            let noRespObj = null;
-                            if (cand.joining_details) {
-                              try {
-                                const parsed = typeof cand.joining_details === 'string' ? JSON.parse(cand.joining_details) : cand.joining_details;
-                                reschedObj = parsed?.reschedule_details;
-                                noRespObj = parsed?.no_response_details;
-                              } catch (_) {}
-                            }
+                            const reschedObj = parsedDetailsObj?.reschedule_details || null;
+                            const noRespObj = parsedDetailsObj?.no_response_details || null;
 
                             return (
-                              <div className="flex flex-col gap-1.5 items-start">
-                                {/* Current Stage Badge */}
-                                <span
-                                  className="text-[11px] px-2 py-0.5 rounded-md font-bold inline-flex items-center gap-1 whitespace-nowrap"
-                                  style={{ background: candStageObj?.color || '#cbd5e1', color: candStageObj?.textColor || '#334155' }}
-                                >
-                                  <span>{candStageObj?.id || cand.current_stage || 'S02'}</span>
-                                  {candStageObj?.name?.split(' — ')[1] && (
-                                    <span className="opacity-90">• {candStageObj.name.split(' — ')[1]}</span>
-                                  )}
-                                </span>
+                              <div className="flex flex-col gap-0.5 items-start min-w-0">
+                                <div className="flex flex-wrap items-center gap-1 max-w-full min-w-0">
+                                  {/* Current Stage Badge */}
+                                  <span
+                                    className="text-[10px] px-1.5 py-0.5 rounded font-bold inline-flex items-center gap-0.5 whitespace-normal [overflow-wrap:anywhere] leading-tight max-w-full"
+                                    style={{ background: candStageObj?.color || '#cbd5e1', color: candStageObj?.textColor || '#334155' }}
+                                    title={candStageObj?.name || cand.current_stage || 'S02'}
+                                  >
+                                    <span>{candStageObj?.id || cand.current_stage || 'S02'}</span>
+                                    {candStageObj?.name?.split(' — ')[1] && (
+                                      <span className="opacity-90">• {candStageObj.name.split(' — ')[1]}</span>
+                                    )}
+                                  </span>
 
-                                {/* Stage Status Badge */}
-                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border border-solid whitespace-nowrap leading-tight ${statusPillClass}`}>
-                                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
-                                  {statusText}
-                                </span>
+                                  {/* Stage Status Badge */}
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border border-solid whitespace-normal [overflow-wrap:anywhere] leading-tight max-w-full ${statusPillClass}`}
+                                    title={statusText}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
+                                    <span>{statusText}</span>
+                                  </span>
+                                </div>
 
                                 {/* Dependent Sub-Status Badge when No Response */}
                                 {isNoResponse && (
-                                  <span
-                                    className="text-[11px] text-orange-700 dark:text-orange-300 font-semibold bg-orange-50 dark:bg-orange-500/15 border border-solid border-orange-200 dark:border-orange-500/30 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-normal break-words leading-snug"
-                                    title={noRespObj?.remarks ? `Note: ${noRespObj.remarks}` : (noRespObj?.substatus || 'No Response Reason')}
-                                  >
-                                    📞 {noRespObj?.substatus || 'Call Not Picked / Ringing'}
-                                  </span>
+                                  <div className="flex flex-col gap-0.5 max-w-full min-w-0">
+                                    <span
+                                      className="text-[9.5px] text-orange-700 dark:text-orange-300 font-semibold bg-orange-50 dark:bg-orange-500/15 border border-solid border-orange-200 dark:border-orange-500/30 px-1.5 py-0.5 rounded inline-flex items-center gap-1 max-w-full leading-tight whitespace-normal [overflow-wrap:anywhere]"
+                                      title={noRespObj?.remarks ? `Note: ${noRespObj.remarks}` : (noRespObj?.substatus || 'No Response Reason')}
+                                    >
+                                      <span>
+                                        📞 {noRespObj?.substatus || 'Call Not Picked / Ringing'}
+                                        {Number(noRespObj?.attempt_count || 0) > 0 ? ` · #${noRespObj.attempt_count}` : ''}
+                                      </span>
+                                    </span>
+                                    {noRespObj?.next_callback_at && (
+                                      <span
+                                        className="text-[9px] text-orange-700/90 dark:text-orange-300/90 font-medium tabular-nums whitespace-normal [overflow-wrap:anywhere]"
+                                        title={`Next Callback: ${formatISTDateTime(noRespObj.next_callback_at)}`}
+                                      >
+                                        ⏰ {formatCompactISTDateTime(noRespObj.next_callback_at)}
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
 
                                 {/* Dependent Rescheduled Date & Time Badge when ReSchedule */}
                                 {isReSchedule && (
                                   <span
-                                    className="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold bg-indigo-100 dark:bg-indigo-500/15 border border-solid border-indigo-200 dark:border-indigo-500/30 px-2 py-0.5 rounded inline-flex items-center gap-1 whitespace-normal break-words leading-snug tabular-nums"
+                                    className="text-[9.5px] text-indigo-700 dark:text-indigo-300 font-semibold bg-indigo-100 dark:bg-indigo-500/15 border border-solid border-indigo-200 dark:border-indigo-500/30 px-1.5 py-0.5 rounded inline-flex items-center gap-1 max-w-full leading-tight tabular-nums whitespace-normal [overflow-wrap:anywhere]"
                                     title={reschedObj?.reschedule_remarks || 'Rescheduled target'}
                                   >
-                                    📅 {reschedObj?.reschedule_date ? formatISTDateTime(reschedObj.reschedule_date) : 'Date Not Set (Edit 📝)'}
+                                    <span>📅 {reschedObj?.reschedule_date ? formatCompactISTDateTime(reschedObj.reschedule_date) : 'Date Not Set (Edit 📝)'}</span>
                                   </span>
                                 )}
                               </div>
                             );
                           })()}
                         </td>
-
-                        {/* Stage Details / Remarks Cell */}
-                        <td style={{ width: `${candColWidths.details}px` }} className="px-4 py-3 text-[13px] text-ink box-border align-top">
+                      ),
+                      details: (
+                        <td
+                          key="details"
+                          className="px-2 py-1.5 text-[11px] leading-[14px] text-ink box-border align-middle overflow-hidden whitespace-normal [overflow-wrap:anywhere]"
+                          title={stageDetailsTitle}
+                        >
                           {stageDetailsText}
                         </td>
-                        <td style={{ width: `${candColWidths.planned_tat || 155}px` }} className="px-4 py-3 text-xs text-ink box-border whitespace-normal break-words leading-snug align-top tabular-nums">
-                          <div className="font-semibold">{candPlannedStr}</div>
-                          <div className="text-[11px] text-muted">{candStageObj?.id || 'Stage'} Target ({stageTatHours}h)</div>
+                      ),
+                      last_remark: (
+                        <td
+                          key="last_remark"
+                          className="px-2 py-1.5 text-[10.5px] leading-[13.5px] text-ink box-border align-middle overflow-hidden whitespace-normal [overflow-wrap:anywhere]"
+                          title={
+                            candLatestNote
+                              ? `By ${candLatestNote.created_by}${candLatestNote.created_at ? ` • ${formatISTDateTime(candLatestNote.created_at)}` : ''}: ${candLatestNote.text}`
+                              : (cand.candidate_status === 'No Response' && parsedDetailsObj?.no_response_details?.remarks)
+                              ? `No Response: ${parsedDetailsObj.no_response_details.remarks}`
+                              : (cand.candidate_status === 'ReSchedule' && parsedDetailsObj?.reschedule_details?.reschedule_remarks)
+                              ? `ReSchedule: ${parsedDetailsObj.reschedule_details.reschedule_remarks}`
+                              : 'No remarks logged yet'
+                          }
+                        >
+                          {candLatestNote ? (
+                            <div className="flex flex-col gap-0.5 min-w-0">
+                              <div className="text-[10.5px] text-ink line-clamp-2 whitespace-normal [overflow-wrap:anywhere]">
+                                💬 {candLatestNote.text}
+                              </div>
+                              <div className="text-[9.5px] text-muted leading-[12px] whitespace-normal [overflow-wrap:anywhere]">
+                                {candLatestNote.created_by}
+                                {candLatestNote.created_at ? ` · ${formatCompactISTDateTime(candLatestNote.created_at)}` : ''}
+                              </div>
+                            </div>
+                          ) : (cand.candidate_status === 'No Response' && parsedDetailsObj?.no_response_details?.remarks) ? (
+                            <div className="text-[10.5px] text-orange-700 dark:text-orange-300 italic line-clamp-2 whitespace-normal [overflow-wrap:anywhere]">
+                              💬 {parsedDetailsObj.no_response_details.remarks}
+                            </div>
+                          ) : (cand.candidate_status === 'ReSchedule' && parsedDetailsObj?.reschedule_details?.reschedule_remarks) ? (
+                            <div className="text-[10.5px] text-indigo-700 dark:text-indigo-300 italic line-clamp-2 whitespace-normal [overflow-wrap:anywhere]">
+                              💬 {parsedDetailsObj.reschedule_details.reschedule_remarks}
+                            </div>
+                          ) : (
+                            <span className="text-muted/60">—</span>
+                          )}
                         </td>
-                        <td style={{ width: `${candColWidths.actual_logged || 155}px` }} className="px-4 py-3 text-xs text-ink box-border whitespace-normal break-words leading-snug align-top tabular-nums">
-                          <div className="font-semibold">{candActualStr}</div>
-                          <div className="text-[11px] text-muted">IST Entry</div>
+                      ),
+                      planned_tat: (
+                        <td key="planned_tat" className="px-2 py-1.5 text-ink box-border align-middle overflow-hidden tabular-nums">
+                          <div className="font-semibold text-[10.5px] leading-[13px] whitespace-normal [overflow-wrap:anywhere]" title={candPlannedStr}>{candPlannedCompactStr}</div>
+                          <div className="text-[9.5px] leading-[12px] text-muted mt-0.5 whitespace-normal [overflow-wrap:anywhere]">{candStageObj?.id || 'Stage'} Target ({stageTatHours}h)</div>
                         </td>
-                        <td style={{ width: `${candColWidths.delay_status || 145}px` }} className="px-4 py-3 text-xs box-border align-top">
+                      ),
+                      actual_logged: (
+                        <td key="actual_logged" className="px-2 py-1.5 text-ink box-border align-middle overflow-hidden tabular-nums">
+                          <div className="font-semibold text-[10.5px] leading-[13px] whitespace-normal [overflow-wrap:anywhere]" title={candActualStr}>{candActualCompactStr}</div>
+                          <div className="text-[9.5px] leading-[12px] text-muted mt-0.5 whitespace-normal [overflow-wrap:anywhere]">IST Entry</div>
+                        </td>
+                      ),
+                      delay_status: (
+                        <td key="delay_status" className="px-2 py-1.5 box-border align-middle overflow-hidden">
                           <span
-                            className="inline-block px-2 py-0.5 rounded-full font-bold text-[11px] whitespace-normal break-words leading-snug"
+                            className="inline-flex items-center max-w-full px-1.5 py-0.5 rounded-full font-bold text-[10px] leading-tight whitespace-normal [overflow-wrap:anywhere]"
                             style={{ background: candDelay.bg, color: candDelay.color }}
+                            title={candDelay.badgeText}
                           >
                             {candDelay.badgeText}
                           </span>
                         </td>
-                        <td style={{ width: `${candColWidths.date}px` }} className="px-4 py-3 text-xs text-muted box-border whitespace-nowrap tabular-nums">
+                      ),
+                      date: (
+                        <td key="date" className="px-2 py-1.5 text-[10.5px] text-muted box-border whitespace-normal [overflow-wrap:anywhere] tabular-nums align-middle overflow-hidden">
                           {new Date(cand.created_at).toLocaleDateString()}
                         </td>
+                      )
+                    };
+
+                    return (
+                      <tr
+                        key={cand.id}
+                        onDoubleClick={(e) => {
+                          if (e.target.closest('button, a, input, select, textarea, [data-no-row-dblclick]')) return;
+                          setSelectedCandidate(cand);
+                          setCandidateProfileInitialView('details');
+                          setIsProfileOpen(true);
+                        }}
+                        title="Double-click row to update candidate"
+                        className="hover:bg-canvas/70 transition-colors cursor-pointer"
+                      >
+                        {visibleOrderedCandColumns.map(col => candCellsByKey[col.key])}
                       </tr>
                     );
                   })}
@@ -5417,9 +6553,11 @@ export default function RecruiterDashboard({
         <CandidateProfilePanel
           recruiterScope={recruiterScope}
           candidate={selectedCandidate}
+          linkedPosition={positions.find(p => p.id === selectedCandidate.position_id) || selectedCandidate.recruitment_positions || null}
+          teamMembers={teamMembers}
           isOpen={isProfileOpen}
           onClose={() => { setIsProfileOpen(false); setSelectedCandidate(null); }}
-          onCandidateUpdate={() => { loadData(); }}
+          onCandidateUpdate={() => { loadData(); setRemarksRefreshTick(t => t + 1); }}
           canEdit={canEditStage(selectedCandidate.current_stage)}
           canDecreaseStage={canDecreaseStage}
           stagesConfig={CANDIDATE_STAGES}

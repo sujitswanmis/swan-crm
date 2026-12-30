@@ -376,16 +376,39 @@ export default function RecruiterPipelineConfig({
     setNewStatusInputs(prev => ({ ...prev, [stageId]: '' }));
   };
 
-  // Remove Status Option
+  // Remove Status Option (also clears its transition rule)
   const handleRemoveStatusOption = (stageId, optToRemove) => {
     setConfig(prev => ({
       ...prev,
       stages: (prev.stages || []).map(st => {
         if (st.id === stageId) {
           const opts = Array.isArray(st.status_options) ? st.status_options : [];
-          return { ...st, status_options: opts.filter(o => o !== optToRemove) };
+          const nextTransitions = { ...(st.status_transitions || {}) };
+          delete nextTransitions[optToRemove];
+          return {
+            ...st,
+            status_options: opts.filter(o => o !== optToRemove),
+            status_transitions: nextTransitions
+          };
         }
         return st;
+      })
+    }));
+  };
+
+  // Set per-status transition target stage ('STAY' or 'S03'..'S12')
+  const handleStatusTransitionChange = (stageId, statusLabel, targetStageId) => {
+    setConfig(prev => ({
+      ...prev,
+      stages: (prev.stages || []).map(st => {
+        if (st.id !== stageId) return st;
+        const nextTransitions = { ...(st.status_transitions || {}) };
+        if (!targetStageId || targetStageId === 'STAY') {
+          delete nextTransitions[statusLabel];
+        } else {
+          nextTransitions[statusLabel] = targetStageId;
+        }
+        return { ...st, status_transitions: nextTransitions };
       })
     }));
   };
@@ -514,6 +537,21 @@ export default function RecruiterPipelineConfig({
             <option value="DUAL">Dual Mode (Baseline Planned + Dynamic Cascading Actual to Planned)</option>
             <option value="DYNAMIC">Dynamic Cascading (Actual Done Date + Next Stage TAT = Next Planned)</option>
             <option value="FIXED">Fixed Baseline SLA (Planned Opening/Creation + Master Cumulative TAT)</option>
+          </select>
+        </div>
+
+        {/* Stage Transition Mode (Auto Advance vs Manual) */}
+        <div className="min-w-0 w-full sm:w-auto sm:min-w-[240px] flex-1">
+          <label className="text-xs font-bold text-view-muted block mb-1.5">
+            🚀 Stage Transition Mode
+          </label>
+          <select
+            className="crm-saas-input border border-solid w-full px-3 py-2 text-[13px] font-medium cursor-pointer"
+            value={config.stage_transition_mode || 'auto'}
+            onChange={(e) => setConfig(prev => ({ ...prev, stage_transition_mode: e.target.value }))}
+          >
+            <option value="auto">⚡ Auto Advance (Move to target stage on status save)</option>
+            <option value="manual">✋ Manual (Update status only — change stage manually)</option>
           </select>
         </div>
       </div>
@@ -914,28 +952,64 @@ export default function RecruiterPipelineConfig({
 
               {/* Status Options Editor */}
               <div className="bg-canvas border border-solid border-view-border rounded-xl p-3.5">
-                <label className="text-xs font-bold text-view-muted block mb-2">
-                  🏷️ Candidate Status Options for {stage.id} (Configurable Dropdown Options)
-                </label>
-
-                {/* Status Pills */}
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {statusOpts.map(opt => (
-                    <span
-                      key={opt}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-view-surface border border-solid border-view-border text-xs font-semibold text-view-text"
-                    >
-                      {opt}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveStatusOption(stage.id, opt)}
-                        title="Remove status"
-                        className="bg-transparent border-0 p-0.5 rounded cursor-pointer text-[var(--spc-view-danger)] hover:bg-[var(--spc-view-danger-bg)] flex items-center justify-center transition-colors"
-                      >
-                        <X size={12} />
-                      </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <label className="text-xs font-bold text-view-muted m-0">
+                    🏷️ Candidate Status Options for {stage.id} (Configurable Dropdown Options)
+                  </label>
+                  {stage.id !== 'S00' && stage.id !== 'S01' && (
+                    <span className="text-[11px] text-view-muted">
+                      {(config.stage_transition_mode || 'auto') === 'auto'
+                        ? '⚡ Auto Advance ON — select target stage per status'
+                        : '✋ Manual Mode ON — rules saved for when Auto Advance is enabled'}
                     </span>
-                  ))}
+                  )}
+                </div>
+
+                {/* Status Pills with per-status transition target */}
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {statusOpts.map(opt => {
+                    const isCandidateStage = stage.id !== 'S00' && stage.id !== 'S01';
+                    const transitionMap = (stage.status_transitions && typeof stage.status_transitions === 'object')
+                      ? stage.status_transitions
+                      : {};
+                    const targetStageId = transitionMap[opt] || 'STAY';
+                    const targetOptions = (config.stages || []).filter(s => s.id !== 'S00' && s.id !== 'S01' && s.id !== stage.id);
+
+                    return (
+                      <span
+                        key={opt}
+                        className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-view-surface border border-solid border-view-border text-xs font-semibold text-view-text"
+                      >
+                        <span>{opt}</span>
+                        {isCandidateStage && (
+                          <select
+                            aria-label={`Auto-advance target for ${stage.id} ${opt}`}
+                            value={targetStageId}
+                            onChange={(e) => handleStatusTransitionChange(stage.id, opt, e.target.value)}
+                            title={`When "${opt}" is saved in ${stage.id}, stay or move candidate to target stage`}
+                            className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border border-solid cursor-pointer outline-none ${
+                              targetStageId !== 'STAY'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                                : 'bg-canvas text-view-muted border-view-border'
+                            } ${(config.stage_transition_mode || 'auto') === 'manual' ? 'opacity-60' : ''}`}
+                          >
+                            <option value="STAY">Stay</option>
+                            {targetOptions.map(ts => (
+                              <option key={ts.id} value={ts.id}>→ {ts.id}</option>
+                            ))}
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveStatusOption(stage.id, opt)}
+                          title="Remove status"
+                          className="bg-transparent border-0 p-0.5 rounded cursor-pointer text-[var(--spc-view-danger)] hover:bg-[var(--spc-view-danger-bg)] flex items-center justify-center transition-colors"
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    );
+                  })}
                   {statusOpts.length === 0 && (
                     <span className="text-xs text-view-muted italic">
                       No status options configured. Add one below.

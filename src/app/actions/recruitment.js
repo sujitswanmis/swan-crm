@@ -1640,6 +1640,50 @@ export async function readRecruiterSync(input = {}) {
   }
 }
 
+export async function getLatestCandidateRemarks(candidateIds = [], scopeInput = {}) {
+  try {
+    const scope = await recruiterScope(scopeInput);
+    const validIds = [...new Set((Array.isArray(candidateIds) ? candidateIds : []).filter(id => RECRUITER_UUID.test(String(id || ''))))];
+    if (!validIds.length) return { success: true, remarksByCandidate: {} };
+
+    const visibleRes = await scope.db
+      .from(RECRUITER_ENTITIES.candidates)
+      .select('id, current_stage, position_id, recruitment_positions!inner(' + RECRUITER_PARENT_FIELDS + ')')
+      .in('id', validIds);
+    const allowedIds = new Set(
+      (recruiterData(visibleRes) || [])
+        .filter(c => scope.stages[c.current_stage]?.view && positionInScope(scope, c.recruitment_positions))
+        .map(c => c.id)
+        .filter(Boolean)
+    );
+    const scopedIds = validIds.filter(id => allowedIds.has(id));
+    if (!scopedIds.length) return { success: true, remarksByCandidate: {} };
+
+    const { data, error } = await scope.db
+      .from('recruitment_candidate_notes')
+      .select('candidate_id, note_text, created_at, created_by')
+      .in('candidate_id', scopedIds)
+      .order('created_at', { ascending: false })
+      .limit(Math.max(200, scopedIds.length * 10));
+    if (error) throw error;
+
+    const remarksByCandidate = {};
+    for (const row of (data || [])) {
+      if (!row?.candidate_id || remarksByCandidate[row.candidate_id]) continue;
+      const text = String(row.note_text || '').trim();
+      if (!text) continue;
+      remarksByCandidate[row.candidate_id] = {
+        text,
+        created_at: row.created_at || null,
+        created_by: row.created_by || 'System'
+      };
+    }
+    return { success: true, remarksByCandidate };
+  } catch (error) {
+    return { ...recruiterFailure(error), remarksByCandidate: {} };
+  }
+}
+
 function requireRecruiterWrite(scope, stage, permission) {
   if (!scope.canWrite || !scope.stages[stage]?.[permission]) throw recruiterDenied('Recruiter change is outside your stage permissions.');
 }

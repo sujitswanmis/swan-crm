@@ -77,7 +77,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Resume Selected": "S03"
+          }
         },
         {
           "id": "S03",
@@ -103,7 +106,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Interview Cleared": "S04"
+          }
         },
         {
           "id": "S04",
@@ -129,7 +135,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Test Passed": "S05"
+          }
         },
         {
           "id": "S05",
@@ -158,7 +167,11 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "ED Approved": "S06",
+            "Final Confirmed": "S06"
+          }
         },
         {
           "id": "S06",
@@ -183,7 +196,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Salary Agreed": "S07"
+          }
         },
         {
           "id": "S07",
@@ -206,7 +222,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Shortlisted": "S08"
+          }
         },
         {
           "id": "S08",
@@ -231,7 +250,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "LOI Accepted": "S09"
+          }
         },
         {
           "id": "S09",
@@ -256,7 +278,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Joined": "S10"
+          }
         },
         {
           "id": "S10",
@@ -282,7 +307,10 @@
             "Hold",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "KYC & Verification Completed": "S11"
+          }
         },
         {
           "id": "S11",
@@ -308,7 +336,10 @@
             "Handover Completed",
             "Hold"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Handover Completed": "S12"
+          }
         },
         {
           "id": "S12",
@@ -338,7 +369,8 @@
           "custom_fields": []
         }
       ],
-      "updated_at_ist": "2026-11-22, 18:16:41"
+      "updated_at_ist": "2026-12-31, 00:59:01",
+      "stage_transition_mode": "auto"
     }
   },
   "TNT00001": {
@@ -419,7 +451,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Resume Selected": "S03"
+          }
         },
         {
           "id": "S03",
@@ -445,7 +480,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Interview Cleared": "S04"
+          }
         },
         {
           "id": "S04",
@@ -471,7 +509,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Test Passed": "S05"
+          }
         },
         {
           "id": "S05",
@@ -496,7 +537,10 @@
             "Final Rejected",
             "Final Confirmed"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Final Confirmed": "S06"
+          }
         },
         {
           "id": "S06",
@@ -521,7 +565,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Salary Agreed": "S07"
+          }
         },
         {
           "id": "S07",
@@ -544,7 +591,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Shortlisted": "S08"
+          }
         },
         {
           "id": "S08",
@@ -569,7 +619,10 @@
             "No Response",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "LOI Accepted": "S09"
+          }
         },
         {
           "id": "S09",
@@ -594,7 +647,10 @@
             "ReSchedule",
             "Not Joined"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Joined": "S10"
+          }
         },
         {
           "id": "S10",
@@ -620,7 +676,10 @@
             "Hold",
             "ReSchedule"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "KYC & Verification Completed": "S11"
+          }
         },
         {
           "id": "S11",
@@ -646,7 +705,10 @@
             "Handover Completed",
             "Hold"
           ],
-          "custom_fields": []
+          "custom_fields": [],
+          "status_transitions": {
+            "Handover Completed": "S12"
+          }
         },
         {
           "id": "S12",
@@ -676,7 +738,8 @@
           "custom_fields": []
         }
       ],
-      "updated_at_ist": "2026-11-21, 00:46:36"
+      "updated_at_ist": "2026-11-21, 00:46:36",
+      "stage_transition_mode": "auto"
     }
   }
 }

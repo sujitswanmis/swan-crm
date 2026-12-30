@@ -7,6 +7,105 @@ import { requireAuthenticatedUser, requireAdminUser, resolveScopedTenantId } fro
 
 const CONFIG_FILE_PATH = path.join(process.cwd(), 'src', 'config', 'recruiter_pipeline_config.json');
 
+function getRecruiterConfigStorageKey(tenantCode) {
+  return `recruiter_pipeline_config_${tenantCode}`;
+}
+
+function getAdminSupabaseClient() {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return null;
+  }
+  return createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
+
+async function readAllLocalConfigs() {
+  try {
+    const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
+    const parsed = JSON.parse(fileContent);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+async function readTenantConfig(tenantCode) {
+  const adminClient = getAdminSupabaseClient();
+  if (adminClient) {
+    try {
+      const { data, error } = await adminClient
+        .from('system_settings')
+        .select('value')
+        .eq('key', getRecruiterConfigStorageKey(tenantCode))
+        .maybeSingle();
+      if (!error && data?.value && typeof data.value === 'object') {
+        return { config: data.value, source: 'supabase' };
+      }
+      if (error) {
+        console.warn(`recruiterConfig Supabase read fallback (${tenantCode}):`, error.message);
+      }
+    } catch (dbErr) {
+      console.warn(`recruiterConfig Supabase read error (${tenantCode}):`, dbErr.message);
+    }
+  }
+  const allLocal = await readAllLocalConfigs();
+  if (allLocal[tenantCode] && typeof allLocal[tenantCode] === 'object') {
+    return { config: allLocal[tenantCode], source: 'local_file' };
+  }
+  return { config: null, source: 'default' };
+}
+
+async function writeTenantConfig(tenantCode, tenantConfigObj) {
+  let savedToDb = false;
+  let savedToFile = false;
+  let dbErrorMessage = '';
+
+  const adminClient = getAdminSupabaseClient();
+  if (adminClient) {
+    try {
+      const { error } = await adminClient
+        .from('system_settings')
+        .upsert({
+          key: getRecruiterConfigStorageKey(tenantCode),
+          value: tenantConfigObj,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'key' });
+      if (error) {
+        dbErrorMessage = error.message;
+        console.error(`recruiterConfig Supabase upsert failed (${tenantCode}):`, error.message);
+      } else {
+        savedToDb = true;
+      }
+    } catch (dbErr) {
+      dbErrorMessage = dbErr.message;
+      console.error(`recruiterConfig Supabase upsert exception (${tenantCode}):`, dbErr.message);
+    }
+  }
+
+  // Best-effort local JSON mirror (skipped silently on read-only serverless filesystems like Vercel)
+  try {
+    const allLocal = await readAllLocalConfigs();
+    allLocal[tenantCode] = tenantConfigObj;
+    await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(allLocal, null, 2), 'utf-8');
+    savedToFile = true;
+  } catch (fsErr) {
+    if (!savedToDb) {
+      console.warn(`recruiterConfig local file write failed (${tenantCode}):`, fsErr.message);
+    }
+  }
+
+  if (adminClient && !savedToDb) {
+    throw new Error(`Failed to save Recruiter Config to Supabase: ${dbErrorMessage || 'Unknown error'}`);
+  }
+  if (!savedToDb && !savedToFile) {
+    throw new Error('Failed to save Recruiter Config to both Supabase and local storage.');
+  }
+
+  return { savedToDb, savedToFile, storage: savedToDb ? 'supabase' : 'local_file' };
+}
+
 /**
  * Standard Tenant Code Normalization
  */
@@ -67,6 +166,7 @@ const DEFAULT_STAGES = [
     default_note: "Resumes screened and initial profile matching completed.",
     authorized_roles: ["admin", "hr_manager", "recruiter"],
     status_options: ["Awaiting Screening", "Resume Selected", "Resume Rejected", "No Response", "ReSchedule"],
+    status_transitions: { "Resume Selected": "S03" },
     custom_fields: []
   },
   {
@@ -82,6 +182,7 @@ const DEFAULT_STAGES = [
     default_note: "Technical / HR interview rounds scheduled and conducted.",
     authorized_roles: ["admin", "hr_manager", "recruiter", "interviewer"],
     status_options: ["Interview Scheduled", "Interview Cleared", "Interview Rejected", "No Response", "ReSchedule"],
+    status_transitions: { "Interview Cleared": "S04" },
     custom_fields: []
   },
   {
@@ -97,6 +198,7 @@ const DEFAULT_STAGES = [
     default_note: "Skill assessment, aptitude, or machine test evaluated.",
     authorized_roles: ["admin", "hr_manager", "recruiter", "interviewer"],
     status_options: ["Test Pending", "Test Passed", "Test Failed", "No Response", "ReSchedule"],
+    status_transitions: { "Test Passed": "S05" },
     custom_fields: []
   },
   {
@@ -112,6 +214,7 @@ const DEFAULT_STAGES = [
     default_note: "Candidate dossier submitted for Executive Director final approval.",
     authorized_roles: ["admin", "hr_manager", "ed"],
     status_options: ["No Response", "ReSchedule", "Final Pending", "Final Rejected", "Final Confirmed"],
+    status_transitions: { "ED Approved": "S06", "Final Confirmed": "S06" },
     custom_fields: []
   },
   {
@@ -127,6 +230,7 @@ const DEFAULT_STAGES = [
     default_note: "CTC break-up discussed, benefits outlined, and offer numbers agreed.",
     authorized_roles: ["admin", "hr_manager", "recruiter"],
     status_options: ["Negotiation Pending", "Salary Agreed", "Salary Rejected", "No Response", "ReSchedule"],
+    status_transitions: { "Salary Agreed": "S07" },
     custom_fields: []
   },
   {
@@ -142,6 +246,7 @@ const DEFAULT_STAGES = [
     default_note: "Final candidate structure confirmed and formal approval locked.",
     authorized_roles: ["admin", "hr_manager"],
     status_options: ["Shortlisted", "Dropped", "No Response", "ReSchedule"],
+    status_transitions: { "Shortlisted": "S08" },
     custom_fields: []
   },
   {
@@ -157,6 +262,7 @@ const DEFAULT_STAGES = [
     default_note: "Letter of Intent / Offer letter issued to candidate.",
     authorized_roles: ["admin", "hr_manager", "recruiter"],
     status_options: ["LOI Released", "LOI Accepted", "LOI Declined", "No Response", "ReSchedule"],
+    status_transitions: { "LOI Accepted": "S09" },
     custom_fields: []
   },
   {
@@ -172,6 +278,7 @@ const DEFAULT_STAGES = [
     default_note: "Candidate onboarding formalities, asset allocation, and induction.",
     authorized_roles: ["admin", "hr_manager", "recruiter"],
     status_options: ["Joining Pending", "Joined", "No Show", "No Response", "ReSchedule"],
+    status_transitions: { "Joined": "S10" },
     custom_fields: []
   },
   {
@@ -187,6 +294,7 @@ const DEFAULT_STAGES = [
     default_note: "Post-joining document verification, KYC, and background credentials.",
     authorized_roles: ["admin", "hr_manager", "recruiter"],
     status_options: ["Pending Documents", "Documents Submitted", "KYC & Verification Completed", "Discrepancy Found", "Hold", "ReSchedule"],
+    status_transitions: { "KYC & Verification Completed": "S11" },
     custom_fields: []
   },
   {
@@ -202,6 +310,7 @@ const DEFAULT_STAGES = [
     default_note: "Official Employee Code generation, branch allocation, email creation, and attendance handover.",
     authorized_roles: ["admin", "hr_manager", "recruiter"],
     status_options: ["Mapping Pending", "Employee ID Generated", "Biometric Enrolled", "System & Email Created", "Handover Completed", "Hold"],
+    status_transitions: { "Handover Completed": "S12" },
     custom_fields: []
   },
   {
@@ -223,6 +332,7 @@ const DEFAULT_STAGES = [
 
 const DEFAULT_CONFIG = {
   tat_mode: "DUAL",
+  stage_transition_mode: "auto",
   planned_anchor: "CANDIDATE_CREATION",
   enable_tat_alerts: true,
   stages: DEFAULT_STAGES
@@ -236,15 +346,10 @@ export async function getRecruiterPipelineConfig(tenantId = 'TNT00002', branchNa
     const actor = await requireAuthenticatedUser();
     const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
     const effectiveBranch = branchName || 'All Branches';
-    let allConfigs = {};
-    try {
-      const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
-      allConfigs = JSON.parse(fileContent);
-    } catch (_) {
-      allConfigs = {};
-    }
-
-    const tenantConfig = allConfigs[tenantCode] || allConfigs['TNT00002'] || {};
+    const primaryTenant = await readTenantConfig(tenantCode);
+    const tenantConfig = primaryTenant.config
+      || (tenantCode !== 'TNT00002' ? (await readTenantConfig('TNT00002')).config : null)
+      || {};
     const rawDefaultBranchConfig = tenantConfig['All Branches'] || DEFAULT_CONFIG;
 
     // Ensure all standard DEFAULT_STAGES (S00 to S12) are present in defaultBranchConfig
@@ -314,17 +419,7 @@ export async function saveRecruiterPipelineConfig(tenantId = 'TNT00002', branchN
     const actor = await requireAdminUser({ allowModuleKeys: ['recruiter', 'config_master', 'settings'], requireWrite: true });
     const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
     const effectiveBranch = branchName || 'All Branches';
-    let allConfigs = {};
-    try {
-      const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
-      allConfigs = JSON.parse(fileContent);
-    } catch (_) {
-      allConfigs = {};
-    }
-
-    if (!allConfigs[tenantCode]) {
-      allConfigs[tenantCode] = { 'All Branches': { ...DEFAULT_CONFIG } };
-    }
+    const existing = (await readTenantConfig(tenantCode)).config || { 'All Branches': { ...DEFAULT_CONFIG } };
 
     const nowIST = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata',
@@ -337,19 +432,23 @@ export async function saveRecruiterPipelineConfig(tenantId = 'TNT00002', branchN
       hour12: false
     }).format(new Date());
 
-    allConfigs[tenantCode][effectiveBranch] = {
-      ...(allConfigs[tenantCode][effectiveBranch] || {}),
-      ...updatedConfig,
-      updated_at_ist: nowIST
+    const nextTenantConfig = {
+      ...existing,
+      [effectiveBranch]: {
+        ...(existing[effectiveBranch] || {}),
+        ...updatedConfig,
+        updated_at_ist: nowIST
+      }
     };
 
-    await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(allConfigs, null, 2), 'utf-8');
+    const writeResult = await writeTenantConfig(tenantCode, nextTenantConfig);
 
     return {
       success: true,
       tenantCode,
       branchName: effectiveBranch,
-      savedAtIST: nowIST
+      savedAtIST: nowIST,
+      storage: writeResult.storage
     };
   } catch (err) {
     console.error('saveRecruiterPipelineConfig error:', err);
@@ -466,14 +565,10 @@ export async function getRecruiterWorkloadLimits(tenantId = 'TNT00002') {
   try {
     const actor = await requireAuthenticatedUser();
     const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
-    let allConfigs = {};
-    try {
-      const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
-      allConfigs = JSON.parse(fileContent);
-    } catch (_) {
-      allConfigs = {};
-    }
-    const tenantConfig = allConfigs[tenantCode] || allConfigs['TNT00002'] || {};
+    const primaryTenant = await readTenantConfig(tenantCode);
+    const tenantConfig = primaryTenant.config
+      || (tenantCode !== 'TNT00002' ? (await readTenantConfig('TNT00002')).config : null)
+      || {};
 
     // Live Server-Side Active Positions Counting (Bypasses client RLS)
     const activeCounts = {};
@@ -524,28 +619,24 @@ export async function saveRecruiterWorkloadLimits(tenantId = 'TNT00002', recruit
   try {
     const actor = await requireAdminUser({ allowModuleKeys: ['recruiter', 'config_master', 'settings'], requireWrite: true });
     const tenantCode = normalizeTenantCode(resolveScopedTenantId(actor, tenantId));
-    let allConfigs = {};
-    try {
-      const fileContent = await fs.readFile(CONFIG_FILE_PATH, 'utf-8');
-      allConfigs = JSON.parse(fileContent);
-    } catch (_) {
-      allConfigs = {};
-    }
-    if (!allConfigs[tenantCode]) {
-      allConfigs[tenantCode] = { 'All Branches': { ...DEFAULT_CONFIG } };
-    }
-    if (!allConfigs[tenantCode].workload_limits) {
-      allConfigs[tenantCode].workload_limits = {};
-    }
-    allConfigs[tenantCode].workload_limits[recruiterKey] = {
-      ...(allConfigs[tenantCode].workload_limits[recruiterKey] || {}),
-      ...limitData
+    const existing = (await readTenantConfig(tenantCode)).config || { 'All Branches': { ...DEFAULT_CONFIG } };
+    const nextWorkloadLimits = {
+      ...(existing.workload_limits || {}),
+      [recruiterKey]: {
+        ...((existing.workload_limits || {})[recruiterKey] || {}),
+        ...limitData
+      }
     };
-    await fs.writeFile(CONFIG_FILE_PATH, JSON.stringify(allConfigs, null, 2), 'utf-8');
+    const nextTenantConfig = {
+      ...existing,
+      workload_limits: nextWorkloadLimits
+    };
+    const writeResult = await writeTenantConfig(tenantCode, nextTenantConfig);
     return {
       success: true,
       tenantCode,
-      workload_limits: allConfigs[tenantCode].workload_limits
+      workload_limits: nextWorkloadLimits,
+      storage: writeResult.storage
     };
   } catch (err) {
     console.error('saveRecruiterWorkloadLimits error:', err);
