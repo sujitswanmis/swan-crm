@@ -309,14 +309,13 @@ export async function getFieldComplianceReport({
       }
     }
 
-    // Include LIVE_TRACKING employees + anyone who actually had attendance/pings/tasks/visits in range
+    // Include LIVE_TRACKING employees + anyone with actual field visits/tasks (exclude PUNCH_ONLY desk staff)
     const candidateIds = allowedUsers
       .filter((u) => {
         const policy = u.tracking_policy || u.module_access?.tracking_policy || '';
         const isLive = policy === 'LIVE_TRACKING';
         return (
           isLive ||
-          pingsByUser.has(u.user_id) ||
           subsByUser.has(u.user_id) ||
           tasksByUser.has(u.user_id)
         );
@@ -501,10 +500,12 @@ export async function getFieldComplianceReport({
         }
       }
 
-      // Exact telemetry state intervals during duty windows
-      const gpsOffIntervals = computeStateIntervals(evs, 'GPS_OFF', 'GPS_ON', dutyWindows, nowMs);
-      const powerSaverIntervals = computeStateIntervals(evs, 'POWER_SAVER_ON', 'POWER_SAVER_OFF', dutyWindows, nowMs);
-      const chargingEventIntervals = computeStateIntervals(evs, 'CHARGING_ON', 'CHARGING_OFF', dutyWindows, nowMs);
+      // Clamp unclosed device-state intervals to last heartbeat (+2m grace) so phone silence shows as Gap, not fake GPS OFF
+      const lastHealthMs = Date.parse(health?.last_checked_at || '');
+      const stateClampEndMs = Number.isFinite(lastHealthMs) ? Math.min(nowMs, lastHealthMs + 120000) : nowMs;
+      const gpsOffIntervals = computeStateIntervals(evs, 'GPS_OFF', 'GPS_ON', dutyWindows, stateClampEndMs);
+      const powerSaverIntervals = computeStateIntervals(evs, 'POWER_SAVER_ON', 'POWER_SAVER_OFF', dutyWindows, stateClampEndMs);
+      const chargingEventIntervals = computeStateIntervals(evs, 'CHARGING_ON', 'CHARGING_OFF', dutyWindows, stateClampEndMs);
       const dataOffIntervals = mergeIntervals(offlineIntervals);
 
       const gpsOffMins = sumIntervalMins(gpsOffIntervals);
@@ -630,9 +631,9 @@ export async function getFieldComplianceReport({
       if (gpsOffMins >= 15) alertFlags.push(`GPS OFF ${gpsOffMins}m`);
       if (totalMockGps > 0) alertFlags.push(`Mock GPS ×${totalMockGps}`);
       if (geofenceFlaggedCount > 0) alertFlags.push(`Flagged Visit ×${geofenceFlaggedCount}`);
-      if (dataOffMins >= 20) alertFlags.push(`Data OFF ${dataOffMins}m`);
+      if (dataOffMins >= 45) alertFlags.push(`Data OFF ${dataOffMins}m`);
       if (unconfirmedGapMins >= 45) alertFlags.push(`Gap ${unconfirmedGapMins}m`);
-      if (dutyMins >= 120 && totalVisits === 0) alertFlags.push('0 Visits');
+      if (tasksAssigned > 0 && dutyMins >= 120 && totalVisits === 0) alertFlags.push('0 Visits');
       if (health?.battery_unrestricted === false) alertFlags.push('Battery Restricted');
       if (health?.location_mode && health.location_mode !== 'all_the_time') alertFlags.push(`Perm: ${health.location_mode}`);
 
@@ -649,9 +650,9 @@ export async function getFieldComplianceReport({
       const status =
         activityState === 'NOT_PUNCHED_IN'
           ? (alertFlags.length > 0 ? 'WATCH' : 'IDLE')
-          : finalScore >= 80 && totalMockGps === 0 && geofenceFlaggedCount === 0 && alertFlags.length === 0
+          : finalScore >= 85 && totalMockGps === 0 && geofenceFlaggedCount === 0 && gpsOffMins < 15 && unconfirmedGapMins < 45
             ? 'GOOD'
-            : finalScore >= 55 && totalMockGps === 0 && geofenceFlaggedCount === 0
+            : finalScore >= 65 && totalMockGps === 0 && geofenceFlaggedCount === 0
               ? 'WATCH'
               : 'ALERT';
 
