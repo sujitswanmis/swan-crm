@@ -3418,7 +3418,7 @@ export async function getTeamAttendanceMaster({
       effectiveStatus = 'CPL';
     }
 
-    const isNonWorking = effectiveStatus === 'WEEK_OFF' || effectiveStatus === 'LWP' || effectiveStatus === 'CPL' || effectiveStatus === 'ABSENT';
+    const isNonWorking = effectiveStatus === 'WEEK_OFF' || effectiveStatus === 'LWP' || effectiveStatus === 'CPL' || (effectiveStatus === 'ABSENT' && !r.in_time && !r.out_time);
 
     return {
       ...r,

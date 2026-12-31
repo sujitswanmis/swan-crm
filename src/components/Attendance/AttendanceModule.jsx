@@ -5602,6 +5602,86 @@ export default function AttendanceModule({
     </div>
   ));
 
+  const renderCompactPunchCell = (timeIso, rawLocation, checks, type, fallbackText) => {
+    const typeChecks = (checks || []).filter(check => check && check.type === type);
+    const latestCheck = typeChecks.length > 0 ? typeChecks[typeChecks.length - 1] : null;
+    const locStr = String(rawLocation || '').trim();
+    const coordMatch = locStr.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
+    const lat = Number.isFinite(latestCheck?.latitude) ? latestCheck.latitude : (coordMatch ? Number(coordMatch[1]) : null);
+    const lng = Number.isFinite(latestCheck?.longitude) ? latestCheck.longitude : (coordMatch ? Number(coordMatch[2]) : null);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    const mapsHref = hasCoords ? `https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}` : null;
+
+    const timeText = timeIso ? formatTimeIST(timeIso) : fallbackText;
+    const tooltipParts = [
+      timeIso ? formatTimeIST(timeIso) : '',
+      ...(latestCheck
+        ? [
+            latestCheck.type,
+            latestCheck.mode,
+            latestCheck.status,
+            latestCheck.branch_code,
+            latestCheck.name,
+            latestCheck.distance != null ? `${Math.round(latestCheck.distance)} m / ${latestCheck.radius} m` : '',
+            latestCheck.accuracy != null ? `±${Math.round(latestCheck.accuracy)} m` : '',
+            latestCheck.reason?.category,
+            latestCheck.reason?.note,
+            latestCheck.offline ? 'Offline' : ''
+          ]
+        : []),
+      locStr
+    ].filter(Boolean);
+    const fullTitle = tooltipParts.join(' · ') || fallbackText;
+
+    let badgeLabel = '';
+    let badgeTone = 'text-muted bg-view-raised border-line';
+    if (latestCheck) {
+      const distLabel = latestCheck.distance != null ? `${Math.round(latestCheck.distance)}m` : '';
+      if (latestCheck.status === 'INSIDE') {
+        badgeLabel = distLabel ? `✓${distLabel}` : '✓';
+        badgeTone = 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border-emerald-500/30';
+      } else if (latestCheck.status === 'OUTSIDE') {
+        badgeLabel = distLabel ? `⚠${distLabel}` : '⚠';
+        badgeTone = 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/30';
+      } else if (latestCheck.status === 'FIELD') {
+        badgeLabel = 'F';
+        badgeTone = 'text-sky-700 dark:text-sky-300 bg-sky-500/12 border-sky-500/30';
+      } else if (latestCheck.status === 'GPS') {
+        badgeLabel = 'GPS';
+        badgeTone = 'text-sky-700 dark:text-sky-300 bg-sky-500/12 border-sky-500/30';
+      } else if (latestCheck.status === 'NO_GPS' || latestCheck.status === 'GPS_UNAVAILABLE') {
+        badgeLabel = 'NoGPS';
+      }
+    } else if (timeIso && hasCoords) {
+      badgeLabel = 'GPS';
+      badgeTone = 'text-sky-700 dark:text-sky-300 bg-sky-500/12 border-sky-500/30';
+    }
+
+    const chipClass = `inline-flex items-center px-1.5 py-0.5 rounded-full border border-solid text-[10px] font-bold leading-none whitespace-nowrap shrink-0 ${badgeTone}`;
+
+    return (
+      <div className="inline-flex items-center gap-1 whitespace-nowrap min-w-0 max-w-full" title={fullTitle}>
+        <span className="whitespace-nowrap">{timeText}</span>
+        {badgeLabel && (
+          mapsHref ? (
+            <a
+              href={mapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              title={`${fullTitle} (Open in Google Maps)`}
+              className={`${chipClass} no-underline hover:underline`}
+            >
+              {badgeLabel}
+            </a>
+          ) : (
+            <span className={chipClass}>{badgeLabel}</span>
+          )
+        )}
+      </div>
+    );
+  };
+
   const renderStatusBadge = (status, isRegularized = false, remarks = '') => {
     const rem = (remarks || '').toLowerCase();
     const base = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-solid whitespace-nowrap';
@@ -8095,24 +8175,17 @@ export default function AttendanceModule({
                             <td key="department" className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.department}px` }} title={r.department || 'General'}>
                               {r.department || 'General'}
                             </td>
-                            <td key="in_time" className={`py-3 px-4 box-border align-top tabular-nums ${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.in_time}px` }} title={r.in_time ? `${formatTimeIST(r.in_time)}${r.in_location ? ` · ${r.in_location}` : ''}` : '—'}>
-                              <div className="flex flex-col items-start min-w-0">
-                                <span className="whitespace-nowrap">{r.in_time ? formatTimeIST(r.in_time) : '—'}</span>
-                                {r.in_time && renderPunchLocation(r.in_location)}
-                                {renderFenceChecks(r, "IN")}
-                              </div>
+                            <td key="in_time" className={`py-3 px-2.5 box-border align-top tabular-nums whitespace-nowrap ${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.in_time}px` }}>
+                              {renderCompactPunchCell(r.in_time, r.in_location, r.geofence_checks, 'IN', '—')}
                             </td>
-                            <td key="out_time" className={`py-3 px-4 box-border align-top tabular-nums ${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.out_time}px` }} title={r.out_time ? `${formatTimeIST(r.out_time)}${r.out_location ? ` · ${r.out_location}` : ''}` : '—'}>
-                              <div className="flex flex-col items-start min-w-0">
-                                <span className="whitespace-nowrap">
-                                  {r.out_time
-                                    ? formatTimeIST(r.out_time)
-                                    : (r.attendance_date === getTodayDateString() ? (r.in_time ? 'Working...' : '—') : (r.in_time ? 'Missed Out' : '—'))
-                                  }
-                                </span>
-                                {r.out_time && renderPunchLocation(r.out_location)}
-                                {renderFenceChecks(r, "OUT")}
-                              </div>
+                            <td key="out_time" className={`py-3 px-2.5 box-border align-top tabular-nums whitespace-nowrap ${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.out_time}px` }}>
+                              {renderCompactPunchCell(
+                                r.out_time,
+                                r.out_location,
+                                r.geofence_checks,
+                                'OUT',
+                                r.attendance_date === getTodayDateString() ? (r.in_time ? 'Working...' : '—') : (r.in_time ? 'Missed Out' : '—')
+                              )}
                             </td>
                             <td key="duration" className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.duration}px` }} title={formatMinutesToHours(r.total_working_minutes)}>
                               {formatMinutesToHours(r.total_working_minutes)}
