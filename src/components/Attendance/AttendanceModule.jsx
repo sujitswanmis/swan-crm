@@ -7697,7 +7697,13 @@ export default function AttendanceModule({
                 <AttendancePage
                   rows={filteredTeamRecords} filters={[teamSearchQuery, teamMasterDepartment, teamStartDate, teamEndDate, attendanceFilterMode]}>
                   {mapRows => (
-                  <MobileTableView id="Attendance/AttendanceModule-4" view={teamViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: Object.keys(ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS).filter(key => (key !== 'date' || teamStartDate !== teamEndDate) && (key !== 'actions' || isAdmin || isHodOrManager)).reduce((sum, key) => sum + teamColWidths[key], 0) }}>
+                  <MobileTableView
+                    id="Attendance/AttendanceModule-4"
+                    view={teamViewMode}
+                    hideToggle={true}
+                    summaryKeys={['in_time', 'out_time', 'duration', 'gps']}
+                    keepSummaryOrder={true}
+                  ><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: Object.keys(ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS).filter(key => (key !== 'date' || teamStartDate !== teamEndDate) && (key !== 'actions' || isAdmin || isHodOrManager)).reduce((sum, key) => sum + teamColWidths[key], 0) }}>
                     <thead>
                       <tr className="bg-canvas border-b border-solid border-line text-muted">
                         <th className="py-2.5 px-3 font-semibold relative box-border align-middle" style={{ width: `${teamColWidths.emp_code}px` }}>
@@ -7787,42 +7793,42 @@ export default function AttendanceModule({
                       ) : (
                         mapRows((r, idx) => (
                           <tr key={r.id || `${r.email}_${r.attendance_date}_${idx}`} className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}>
-                            <td className="py-3 px-4 font-bold text-accent font-mono text-[13px] box-border whitespace-nowrap tabular-nums max-md:overflow-visible max-md:text-clip overflow-hidden text-ellipsis align-top" style={{ width: `${teamColWidths.emp_code}px` }} title={r.emp_code || '—'}>
+                            <td key="emp_code" className="py-3 px-4 font-bold text-accent font-mono text-[13px] box-border whitespace-nowrap tabular-nums max-md:overflow-visible max-md:text-clip overflow-hidden text-ellipsis align-top" style={{ width: `${teamColWidths.emp_code}px` }} title={r.emp_code || '—'}>
                               {r.emp_code || '—'}
                             </td>
-                            <td className="py-3 px-4 font-semibold text-ink box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.emp_name}px` }} title={r.emp_name}>
+                            <td key="emp_name" className="py-3 px-4 font-semibold text-ink box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.emp_name}px` }} title={r.emp_name}>
                               {r.emp_name}
                             </td>
                             {teamStartDate !== teamEndDate && (
-                              <td className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.date}px` }} title={r.attendance_date}>
+                              <td key="date" className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.date}px` }} title={r.attendance_date}>
                                 {r.attendance_date}
                               </td>
                             )}
-                            <td className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.email}px` }} title={r.email}>
+                            <td key="email" className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.email}px` }} title={r.email}>
                               {r.email}
                             </td>
-                            <td className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.department}px` }} title={r.department || 'General'}>
+                            <td key="department" className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.department}px` }} title={r.department || 'General'}>
                               {r.department || 'General'}
                             </td>
-                            <td className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.in_time}px` }} title={r.in_time ? formatTimeIST(r.in_time) : '—'}>
+                            <td key="in_time" className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.in_time}px` }} title={r.in_time ? formatTimeIST(r.in_time) : '—'}>
                               {r.in_time ? formatTimeIST(r.in_time) : '—'}
                             </td>
-                            <td className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.out_time}px` }} title={r.out_time ? formatTimeIST(r.out_time) : '—'}>
+                            <td key="out_time" className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.out_time}px` }} title={r.out_time ? formatTimeIST(r.out_time) : '—'}>
                               {r.out_time 
                                 ? formatTimeIST(r.out_time) 
                                 : (r.attendance_date === getTodayDateString() ? (r.in_time ? 'Working...' : '—') : (r.in_time ? 'Missed Out' : '—'))
                               }
                             </td>
-                            <td className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.duration}px` }} title={formatMinutesToHours(r.total_working_minutes)}>
+                            <td key="duration" className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.duration}px` }} title={formatMinutesToHours(r.total_working_minutes)}>
                               {formatMinutesToHours(r.total_working_minutes)}
                             </td>
-                            <td className="py-3 px-4 box-border align-top" style={{ width: `${teamColWidths.status}px` }}>
+                            <td key="status" className="py-3 px-4 box-border align-top" style={{ width: `${teamColWidths.status}px` }}>
                               <div className="flex flex-col gap-1 items-start">
                                 {renderStatusBadge(r.status, r.is_regularized, r.remarks)}
                                 {renderShortLeaveBadge(r)}
                               </div>
                             </td>
-                            <td className="py-3 px-2.5 box-border align-top whitespace-nowrap" style={{ width: `${teamColWidths.gps}px` }}>
+                            <td key="gps" className="py-3 px-2.5 box-border align-top whitespace-nowrap" style={{ width: `${teamColWidths.gps}px` }}>
                               {(() => {
                                 const gs = r.gps_discipline_status;
                                 const offMins = Number(r.gps_off_minutes) || 0;
@@ -7883,11 +7889,11 @@ export default function AttendanceModule({
                                 <button type="button" className="block cursor-pointer text-accent text-[11px] font-semibold mt-1"
                                   onClick={() => setTrackingRow(r)}>View history</button>}
                             </td>
-                            <td className="py-3 px-4 text-xs text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.regularization}px` }} title={r.is_regularized ? 'Yes (HOD Approved)' : 'No'}>
+                            <td key="regularization" className="py-3 px-4 text-xs text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.regularization}px` }} title={r.is_regularized ? 'Yes (HOD Approved)' : 'No'}>
                               {r.is_regularized ? 'Yes (HOD Approved)' : 'No'}
                             </td>
                             {(isAdmin || isHodOrManager) && (
-                              <td className="py-2.5 px-3 text-center align-middle box-border" style={{ width: `${teamColWidths.actions || 120}px` }}>
+                              <td key="actions" className="py-2.5 px-3 text-center align-middle box-border" style={{ width: `${teamColWidths.actions || 120}px` }}>
                                 <button
                                   type="button"
                                   onClick={() => handleOpenDirectCorrectionModal(r)}

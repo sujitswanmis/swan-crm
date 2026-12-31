@@ -120,8 +120,10 @@ export function ExecutiveKpiCard({
   const Tag = isClickable ? 'button' : 'div';
   const hasIcon = Boolean(Icon || iconNode);
 
+  const hasCustomWidth = /(?:^|\s)(?:[a-z]+:)*w-/.test(className || '');
   const rootClass = [
-    'text-left bg-gradient-to-br border border-solid rounded-2xl shadow-sm flex flex-col min-w-0 transition-all w-full',
+    'text-left bg-gradient-to-br border border-solid rounded-2xl shadow-sm flex flex-col min-w-0 transition-all',
+    hasCustomWidth ? '' : 'w-full',
     t.gradient,
     t.border,
     compact ? 'px-2.5 py-2 gap-1' : 'px-3 py-2.5 gap-1.5',

@@ -216,11 +216,16 @@ function isEmptyFieldValue(children) {
   });
 }
 
-function getMobileTileSections({ actions, summary, remaining }) {
+function getMobileTileSections({ actions, summary, remaining }, keepSummaryOrder = false) {
   const fields = [...summary, ...remaining];
   const namedFields = fields.filter(({ cell }) => !(cell.props.colSpan > 1) && cell.props.children != null && cell.props.children !== '');
   const heading = namedFields.find(({ label }) => cardTitleLabel.test(label)) || namedFields.find(({ label }) => cardEntityLabel.test(label));
   const status = namedFields.find(({ label }) => cardStatusLabel.test(label));
+  if (keepSummaryOrder) {
+    const pinnedSummary = summary.filter(field => field !== heading && field !== status).slice(0, 4);
+    const pinnedRemaining = fields.filter(field => field !== heading && field !== status && !pinnedSummary.includes(field));
+    return { actions, heading, status, summary: pinnedSummary, remaining: pinnedRemaining };
+  }
   const detailFields = fields.filter(field => field !== heading && field !== status);
   const nonEmptyDetails = detailFields.filter(field => !isEmptyFieldValue(field.cell.props.children));
   const emptyDetails = detailFields.filter(field => isEmptyFieldValue(field.cell.props.children));
@@ -286,7 +291,7 @@ function interactionProps(props) {
     /^on[A-Z]|^data-|^aria-/.test(key) || ['id', 'title', 'tabIndex', 'role'].includes(key)));
 }
 
-export default function MobileTableView({ id: propId, tableId, children, view: controlledView, hideToggle = false, summaryKeys = [] }) {
+export default function MobileTableView({ id: propId, tableId, children, view: controlledView, hideToggle = false, summaryKeys = [], keepSummaryOrder = false }) {
   const id = propId || tableId || 'table-view-default';
   const [savedView, setView, mobile] = useTableViewPreference(id);
   const view = controlledView === 'table' || controlledView === 'tiles' ? controlledView : savedView;
@@ -342,7 +347,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
             {tiles.slice(pageIndex * 25, (pageIndex + 1) * 25).map((tile, index) => {
               const { row } = tile;
               const sections = getTileSections(tile, summaryKeys);
-              const { actions: rawActions, heading, status, summary, remaining } = mobileCards ? getMobileTileSections(sections) : sections;
+              const { actions: rawActions, heading, status, summary, remaining } = mobileCards ? getMobileTileSections(sections, keepSummaryOrder) : sections;
               const actions = mobileCards
                 ? rawActions.filter(({ cell }) => isMeaningfulActionContent(cell.props.children))
                 : rawActions;
