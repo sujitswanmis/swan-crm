@@ -94,34 +94,110 @@ function emitCollapsedCluster(cluster, output, timed = false) {
   }
 }
 
+// Drop an isolated uncorroborated leading anchor (e.g. a coarse punch-in fix)
+// when the very next fix jumps impossibly far to a cluster confirmed by subsequent pings.
+function removeLeadingOutlierAnchors(points) {
+  let startIdx = 0;
+  const distance = (a, b) => haversineMeters(a.lat, a.lng, b.lat, b.lng);
+  while (points.length - startIdx >= 4 && startIdx < 3) {
+    const first = points[startIdx];
+    const second = points[startIdx + 1];
+    // Never discard a crisp GPS/network start fix in favor of coarse lookahead drift.
+    if (first.accuracy_meters != null && first.accuracy_meters <= 30) break;
+    const firstMs = Date.parse(first.time);
+    const secondMs = Date.parse(second.time);
+    if (!Number.isFinite(firstMs) || !Number.isFinite(secondMs)) break;
+    const dt = (secondMs - firstMs) / 1000;
+    const dist = distance(first, second);
+    const impossibleFirstHop = dist >= 150 && dt <= 30 && (dt <= 0 || dist * 3.6 > 130 * dt);
+    const unverifiedFarStart = first.accuracy_meters == null && dist >= 250 && dt <= 60;
+    if (!impossibleFirstHop && !unverifiedFarStart) break;
+
+    const lookahead = points.slice(startIdx + 1, Math.min(points.length, startIdx + 9)).filter(p => {
+      const ms = Date.parse(p.time);
+      return Number.isFinite(ms) && ms - secondMs <= 180000;
+    });
+    if (lookahead.length < 3) break;
+    const returnsNearFirst = lookahead.some(p => distance(first, p) <= 150);
+    if (returnsNearFirst) break;
+    let hasCorroboratedPair = false;
+    for (let a = 0; a < lookahead.length && !hasCorroboratedPair; a++) {
+      for (let b = a + 1; b < lookahead.length; b++) {
+        if (distance(lookahead[a], lookahead[b]) <= 120) {
+          hasCorroboratedPair = true;
+          break;
+        }
+      }
+    }
+    if (!hasCorroboratedPair) break;
+    startIdx++;
+  }
+  return startIdx > 0 ? points.slice(startIdx) : points;
+}
+
 // Inspect the original time sequence before removing individual spikes. A second
 // displaced fix can look plausible once the first impossible hop is removed.
 function removePlaybackBounces(points, shiftEnd) {
+  points = removeLeadingOutlierAnchors(points);
   const kept = [];
   const distance = (a, b) => haversineMeters(a.lat, a.lng, b.lat, b.lng);
+  const isImpossibleHop = (a, b) => {
+    const d = distance(a, b);
+    if (d < 25) return false;
+    const dt = (Date.parse(b.time) - Date.parse(a.time)) / 1000;
+    return dt <= 0 || d * 3.6 > 130 * dt;
+  };
+  const distinctCount = (fixes) => {
+    let last = fixes[0];
+    let count = 1;
+    for (let k = 1; k < fixes.length; k++) {
+      if (distance(last, fixes[k]) > 25) {
+        last = fixes[k];
+        count++;
+      }
+    }
+    return count;
+  };
   for (let i = 0; i < points.length; i++) {
     const start = points[i];
     kept.push(start);
     const away = points[i + 1];
-    if (!away || start.speed > 3) continue;
+    if (!away) continue;
     const departure = distance(start, away);
-    if (departure < 45 || departure > 1000) continue;
-
-    // Bound the search to one short excursion within this duty session.
     const startMs = Date.parse(start.time);
     const departureSeconds = (Date.parse(away.time) - startMs) / 1000;
-    const impossibleDeparture = departure * 3.6 > 130 * departureSeconds;
+    const impossibleDeparture = departureSeconds <= 0 ? departure >= 25 : departure * 3.6 > 130 * departureSeconds;
     const afterDwell = kept.length >= 3 && kept.slice(-3, -1).every(p =>
       p.speed <= 3 && startMs - Date.parse(p.time) <= 120000 && distance(start, p) <= 40);
+    // Count recent kept fixes near the same base regardless of synthetic fused speed.
+    let recentBaseFixes = 0;
+    for (let k = kept.length - 2; k >= 0; k--) {
+      if (startMs - Date.parse(kept[k].time) > 180000) break;
+      if (distance(start, kept[k]) <= 40) {
+        recentBaseFixes++;
+        if (recentBaseFixes >= 2) break;
+      }
+    }
+    const hasRecentCluster = afterDwell || recentBaseFixes >= 2;
+    // Allow 25-39m excursions on impossible hops (e.g. 38m in 0.9s) or established stationary clusters.
+    if (departure < (impossibleDeparture || hasRecentCluster ? 25 : 40) || departure > 1500) continue;
+    // Do not treat an active moving driver on a crisp plausible step as a stationary base.
+    if (start.speed > 5 && away.speed > 5 && !impossibleDeparture && !hasRecentCluster) continue;
+
     // Two alternating excursions with no intervening progress can each be
     // too slow for the single-spike threshold. Keep the fixes at the base.
-    if (departure >= 65 && i + 4 < points.length) {
+    if (departure >= 45 && i + 4 < points.length) {
       let end = i;
       while (end + 2 < points.length) {
         const out = points[end + 1], back = points[end + 2];
         const span = (Date.parse(back.time) - Date.parse(points[end].time)) / 1000;
-        if (span > 60 || departure * 2 * 3.6 < 9 * span || out.speed > 5 || back.speed > 3 ||
-            distance(away, out) > 25 || distance(start, back) > 25) break;
+        const outHopBad = isImpossibleHop(points[end], out) || isImpossibleHop(out, back);
+        const outProviderFlip = Boolean(points[end].location_provider && out.location_provider &&
+          points[end].location_provider !== out.location_provider);
+        const outPlausibleBounce = outHopBad || outProviderFlip || (out.speed <= 5 && back.speed <= 3) ||
+          (out.accuracy_meters != null && out.accuracy_meters >= 35);
+        if (span > 90 || departure * 2 * 3.6 < 9 * span || !outPlausibleBounce ||
+            distance(away, out) > 35 || distance(start, back) > 35) break;
         end += 2;
       }
       if (end >= i + 4) {
@@ -130,48 +206,113 @@ function removePlaybackBounces(points, shiftEnd) {
         continue;
       }
     }
-    if (away.speed > 3) continue;
+
     let lastDistinct = away;
     let distinctFixes = 1;
     let maxRadius = departure;
-    for (let j = i + 1; j < points.length && j <= i + 12; j++) {
+    let allZeroSoFar = (away.speed || 0) <= 3;
+    const maxScanCount = impossibleDeparture && allZeroSoFar ? 24 : 20;
+    for (let j = i + 1; j < points.length && j <= i + maxScanCount; j++) {
       const fix = points[j];
       const elapsed = (Date.parse(fix.time) - startMs) / 1000;
-      if (elapsed > 60 || fix.speed > 3) break;
+      if (elapsed > 300) break;
       const radius = distance(start, fix);
-      if (radius > 1000) break;
+      if (radius > 1500) break;
       maxRadius = Math.max(maxRadius, radius);
-      if (radius <= 35) {
+      const prevForMidCheck = points[j - 1];
+      const gapFromPrevSec = (Date.parse(fix.time) - Date.parse(prevForMidCheck.time)) / 1000;
+      // Ignore a sub-2s synthetic fused midpoint pulling partway back toward base.
+      const isPullbackMidpoint = radius > 20 && radius <= 40 && gapFromPrevSec <= 2 &&
+        (fix.speed || 0) > 5 && distance(prevForMidCheck, fix) >= 15;
+      const returnRadius = departure < 40 ? 20 : 40;
+      if (radius <= returnRadius && !isPullbackMidpoint) {
         const previous = points[j - 1];
         const step = distance(previous, fix);
         const seconds = (Date.parse(fix.time) - Date.parse(previous.time)) / 1000;
-        const impossibleReturn = step >= 30 && step * 3.6 > 130 * seconds;
+        const impossibleReturn = step >= 25 && (seconds <= 0 || step * 3.6 > 130 * seconds);
+        const excursion = points.slice(i + 1, j);
+        const excursionSpan = (Date.parse(previous.time) - Date.parse(away.time)) / 1000;
+        const allZeroOrLowSpeed = excursion.every(p => (p.speed || 0) <= 3);
+        const lowSpeedMajority = excursion.filter(p => (p.speed || 0) <= 3).length >= Math.max(1, excursion.length - 1);
+        const allCoarse = excursion.every(p => p.accuracy_meters != null && p.accuracy_meters >= 35);
+        const maxExcAcc = excursion.reduce((m, p) => Math.max(m, p.accuracy_meters || 0), 0);
+        const hasMidPoint = excursion.length === 2 && distance(away, previous) <= departure * 0.65;
+        let hasProviderChange = false;
+        let hasInternalImpossible = false;
+        for (let k = 0; k < excursion.length; k++) {
+          const cur = excursion[k];
+          const prevFix = k === 0 ? start : excursion[k - 1];
+          if (isImpossibleHop(prevFix, cur)) hasInternalImpossible = true;
+          if (cur.location_provider && ((start.location_provider && cur.location_provider !== start.location_provider) ||
+              (fix.location_provider && cur.location_provider !== fix.location_provider))) {
+            hasProviderChange = true;
+          }
+        }
         // Zero can mean speed unavailable. Require supporting evidence for
-        // a fast reversal: a provider change or an established stationary cluster.
-        const providerChanged = start.location_provider && away.location_provider && fix.location_provider &&
+        // a fast reversal: impossible hop, provider change, coarse accuracy, or a stationary cluster.
+        const providerChangedStrict = start.location_provider && away.location_provider && fix.location_provider &&
           away.location_provider !== start.location_provider && away.location_provider !== fix.location_provider;
-        const isolatedBounce = Date.parse(previous.time) - Date.parse(away.time) <= 10000 &&
-          ((distinctFixes === 1 && (afterDwell || providerChanged) &&
+        const avgExcursionKmh = elapsed > 0 ? ((departure + step) * 3.6) / elapsed : 999;
+        const legacyIsolatedBounce = elapsed <= 60 && allZeroOrLowSpeed && fix.speed <= 3 && excursionSpan <= 10 &&
+          ((distinctFixes === 1 && (afterDwell || providerChangedStrict) &&
             (departure + step) * 3.6 >= (afterDwell ? 9 : 18) * elapsed) ||
            (afterDwell && distinctFixes === 2 && distance(away, previous) <= departure * 0.3 &&
             (departure + step) * 3.6 >= 36 * elapsed));
-        if (impossibleDeparture || impossibleReturn || isolatedBounce) i = j - 1;
+        const multiSpikeZeroSpdStarburst = elapsed <= 150 && allZeroOrLowSpeed && (impossibleDeparture || impossibleReturn || hasInternalImpossible) &&
+          (hasRecentCluster || impossibleDeparture && impossibleReturn);
+        const impossibleExcursionBounce = elapsed <= 150 && (impossibleDeparture || impossibleReturn || hasInternalImpossible) &&
+          (distinctFixes <= 3 || hasRecentCluster || elapsed <= 90 || multiSpikeZeroSpdStarburst);
+        const providerFlipBounce = hasProviderChange && distinctFixes <= 2 && elapsed <= 120 &&
+          (allZeroOrLowSpeed || excursionSpan <= 25 || hasMidPoint || hasRecentCluster) &&
+          avgExcursionKmh >= (hasRecentCluster ? 8 : 14);
+        const stationaryStarburstBounce = hasRecentCluster && distinctFixes <= 3 && elapsed <= 150 &&
+          (allZeroOrLowSpeed || allCoarse || avgExcursionKmh >= 18 || excursionSpan <= 20 || hasMidPoint) &&
+          maxRadius <= (allCoarse ? 250 : 1200);
+        // Longer indoor GPS drift (<=300s, <=110m radius) stuck off-anchor with low speed that snaps back to base.
+        const extendedIndoorDrift = hasRecentCluster && maxRadius <= 110 && elapsed <= 300 &&
+          lowSpeedMajority && (allZeroOrLowSpeed || excursion.every(p => (p.speed || 0) <= 3 || p.location_provider === 'fused')) &&
+          (hasProviderChange || allCoarse || impossibleDeparture || impossibleReturn || hasInternalImpossible);
+        const coarseBounce = allCoarse && distinctFixes <= 2 && elapsed <= 150 &&
+          maxRadius <= Math.max(120, maxExcAcc * 2.2);
+        const isolatedZeroSpdBounce = allZeroOrLowSpeed && distinctFixes <= 2 && elapsed <= 90 &&
+          (excursionSpan <= 25 || hasMidPoint) && avgExcursionKmh >= 16;
+
+        // Preserve plausible crisp same-provider moving excursions with real Doppler speeds.
+        const genuineCrispMovingTrip = !impossibleDeparture && !impossibleReturn && !hasInternalImpossible &&
+          !hasProviderChange && !allCoarse && !allZeroOrLowSpeed && excursionSpan > 15 &&
+          excursion.every(p => p.speed >= 8 && p.accuracy_meters != null && p.accuracy_meters <= 18);
+        const exactDistinct = distinctCount(excursion);
+        const maxAllowedDistinct = multiSpikeZeroSpdStarburst ? 12 : extendedIndoorDrift ? 8 : 3;
+
+        if (!genuineCrispMovingTrip && exactDistinct <= maxAllowedDistinct && (
+          legacyIsolatedBounce ||
+          impossibleExcursionBounce ||
+          providerFlipBounce ||
+          stationaryStarburstBounce ||
+          extendedIndoorDrift ||
+          coarseBounce ||
+          isolatedZeroSpdBounce
+        )) {
+          i = j - 1;
+        }
         break;
       }
+      if ((fix.speed || 0) > 3) allZeroSoFar = false;
       // A single bad edge must not erase a trip with several independent fixes.
       const separation = distance(lastDistinct, fix);
-      if (separation > 1000) break;
+      if (separation > 1500) break;
       if (separation > 25) {
         lastDistinct = fix;
         distinctFixes++;
-        if (distinctFixes >= 3) break;
+        const maxDistinctCap = impossibleDeparture && allZeroSoFar ? 13 : (hasRecentCluster && maxRadius <= 110 ? 9 : 4);
+        if (distinctFixes >= maxDistinctCap) break;
       }
 
       // A refresh can land mid-bounce. After a confirmed dwell, hold a
       // lone fast displacement or an impossible departure until corroborated.
       // The next refresh evaluates the original records again, including
       // any held points. The independent lastPing still reports device status.
-      if (j === points.length - 1 && maxRadius >= 65 && afterDwell) {
+      if (j === points.length - 1 && maxRadius >= 65 && afterDwell && away.speed <= 3 && fix.speed <= 3) {
         if (impossibleDeparture) return kept;
         if (distinctFixes === 1 && elapsed - departureSeconds <= 10 && departure * 3.6 >= 9 * departureSeconds) {
           // At shift end there may be no future refresh. An independent
@@ -961,13 +1102,13 @@ async function matchPlaybackTrip(trip, options) {
     const movedSamples = source.slice(1);
     const allBlurryMoved =
       movedSamples.length > 0 &&
-      movedSamples.every(p => p.accuracy_meters != null && p.accuracy_meters > 50);
+      movedSamples.every(p => p.accuracy_meters != null && p.accuracy_meters >= 35);
     if (allBlurryMoved) {
       const maxAcc = Math.max(...movedSamples.map(p => Number(p.accuracy_meters || 0)));
       const maxSpread = Math.max(...movedSamples.map(p => haversineMeters(first.lat, first.lng, p.lat, p.lng)));
       const netDisp = haversineMeters(first.lat, first.lng, last.lat, last.lng);
-      const maxUncertainty = Math.min(185, maxAcc * 1.15);
-      if (maxSpread <= maxUncertainty && netDisp <= maxUncertainty) {
+      const maxUncertainty = Math.min(185, maxAcc * 1.35);
+      if (maxSpread <= maxUncertainty && netDisp <= Math.max(45, maxAcc * 1.15)) {
         const synced = movedSamples.some(p => p.isOffline && !p.isBlindGap);
         record('low_movement', first, last, 0, synced);
         if (!points.length) points.push({ ...first, isBlindGap: false });
@@ -985,11 +1126,18 @@ async function matchPlaybackTrip(trip, options) {
     const netDispFromRef = haversineMeters(refPt.lat, refPt.lng, last.lat, last.lng);
     const netRunDisp = haversineMeters(first.lat, first.lng, last.lat, last.lng);
     const maxSampleSpeed = Math.max(...source.map(p => Number(p.speed || 0)));
+    const runSec = Math.max(1, (Date.parse(last.time) - Date.parse(first.time)) / 1000);
+    const avgHopKmh = (rawHopDist / runSec) * 3.6;
     const isStationaryIndoorBounce =
-      maxRadiusFromRef < 65 &&
-      netDispFromRef < 45 &&
-      netRunDisp < 45 &&
-      maxSampleSpeed < 5;
+      (maxRadiusFromRef < 65 &&
+        netDispFromRef < 45 &&
+        netRunDisp < 45 &&
+        maxSampleSpeed < 5) ||
+      (maxRadiusFromRef < 85 &&
+        netDispFromRef < 45 &&
+        netRunDisp < 45 &&
+        avgHopKmh < 6 &&
+        maxSampleSpeed < 10);
     if ((rawHopDist < 65 && maxRadiusFromRef < 65) || isStationaryIndoorBounce) {
       const synced = movedSamples.some(p => p.isOffline && !p.isBlindGap);
       record('low_movement', first, last, 0, synced);
@@ -1145,6 +1293,50 @@ export async function snapRouteSegmentsToRoad(waypoints, { rejectUnsupportedDeto
 
     for (const pt of tripPts) {
       finalPolyline.push(pt);
+    }
+  }
+
+  // Stitch same-compound stoppage/low_movement intervals split only by a brief (<=5s) gps_jump
+  // within 75m of the same anchor so an indoor jump never shatters one stay into multiple pins.
+  if (trackedOnly && intervals.length >= 3) {
+    const isStay = (item) => item && (item.type === 'stoppage' || item.type === 'low_movement');
+    let idx = 0;
+    while (idx + 2 < intervals.length) {
+      const a = intervals[idx];
+      const mid = intervals[idx + 1];
+      const b = intervals[idx + 2];
+      const midSec = (Date.parse(mid.endTime) - Date.parse(mid.startTime)) / 1000;
+      const sameSpot = isStay(a) && mid.type === 'gps_jump' && isStay(b) &&
+        midSec >= 0 && midSec <= 5 &&
+        haversineMeters(a.lat, a.lng, b.lat, b.lng) <= 75;
+      if (sameSpot) {
+        const aEndMs = Date.parse(a.endTime);
+        const bEndMs = Date.parse(b.endTime);
+        const bStartMs = Date.parse(b.startTime);
+        // Pin the stitched points between a.end and b.end to the same stationary anchor to eliminate tiny rays.
+        const aDur = aEndMs - Date.parse(a.startTime);
+        const bDur = bEndMs - bStartMs;
+        const anchorLat = bDur > aDur ? b.lat : a.lat;
+        const anchorLng = bDur > aDur ? b.lng : a.lng;
+        a.lat = anchorLat;
+        a.lng = anchorLng;
+        a.endTime = b.endTime;
+        a.offlineRecorded = Boolean(a.offlineRecorded || b.offlineRecorded);
+        if (bEndMs - Date.parse(a.startTime) >= 300000) a.type = 'stoppage';
+        for (const pt of finalPolyline) {
+          const ptMs = Date.parse(pt.time);
+          if (ptMs >= Date.parse(a.startTime) && ptMs <= bEndMs) {
+            pt.lat = anchorLat;
+            pt.lng = anchorLng;
+            pt.isBlindGap = false;
+            pt.suspectJump = false;
+            pt.speed = 0;
+          }
+        }
+        intervals.splice(idx + 1, 2);
+      } else {
+        idx++;
+      }
     }
   }
 

@@ -5,6 +5,8 @@ import vm from 'node:vm';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import * as geofence from '../src/utils/attendanceGeofence.js';
+import * as store from '../src/lib/attendanceGeofenceStore.js';
 import * as branchAccess from '../src/utils/branchAccess.js';
 import * as permissions from '../src/utils/permissionUtils.js';
 import * as attendanceUtils from '../src/utils/attendanceUtils.js';
@@ -81,6 +83,7 @@ function serverHarness(options = {}) {
       update(row) { operation = 'update'; payload = copy(row); return this; },
       then(resolve, reject) {
         return Promise.resolve().then(() => {
+          if (table === 'user_roles') return { data: { user_id: 'employee', email: EMAIL, tenant_id: TENANT, role: 'agent', is_approved: true, module_access: {} }, error: null };
           if (table !== 'attendance_records') return { data: null, error: null };
           state.queries.push({ operation, filters: copy(filters) });
           const matches = row => filters.every(([key, op, value]) => {
@@ -125,6 +128,7 @@ function serverHarness(options = {}) {
     return query;
   } };
   const actions = loadCompiled('src/app/actions/attendance.js', {
+    '@/utils/attendanceGeofence': geofence, '@/lib/attendanceGeofenceStore': store,
     '@/lib/attendanceGpsDiscipline': gpsHarness(),
     '@/utils/branchAccess': branchAccess,
     'next/headers': { headers: async () => new Headers() },
@@ -347,6 +351,11 @@ function stationHarness(options = {}) {
     '@/components/common/MobileTableView': Object.assign(({ children }) => children, {
       TableViewToggle: () => null, useTableViewPreference: () => ['table', () => {}]
     }),
+    '@/utils/attendanceGeofence': geofence,
+    '@/components/common/TableDataActions': { useDataPowers: () => ({ canExport: false }), ExportSplitButton: () => null },
+    '@/components/common/ExecutiveKpiCard': { ExecutiveKpiCard: () => null },
+    '@/components/common/GlobalAlertDialog': { crmConfirm: async () => true },
+    '@/utils/excelTemplateBuilder': {},
     '@/components/common/StandardTablePagination': 'StandardTablePagination',
     './AttendanceWorkspace.module.css': {},
     '@/components/common/UniversalFilterBar': 'UniversalFilterBar',
@@ -362,7 +371,11 @@ function stationHarness(options = {}) {
     '@/app/actions/attendance': actions,
     '@/utils/attendanceUtils': { ...attendanceUtils, getTodayDateString: () => dayOf(state.now) },
     '@/app/actions/tenantBranches': { getTenantBranches: async () => [] },
-    '@/utils/geoAttendance': { getCurrentGPSLocation: async () => ({ success: false }) },
+    '@/utils/geoAttendance': {
+      getCurrentGPSLocation: async () => ({ success: false }),
+      checkAttendancePlatformAccess: () => ({ allowed: true, platformKey: 'web' }),
+      prepareAttendancePunch: async () => ({ ok: true, location: 'Web Terminal' })
+    },
     '@/utils/gpsDisciplinePolicy': gpsDisciplinePolicy,
     '@/utils/offlineSync': {
       canPerformOfflineAction: () => ({ allowed: true }),

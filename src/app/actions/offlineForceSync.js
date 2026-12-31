@@ -147,51 +147,9 @@ export async function forceSyncOfflineItem(item) {
       }
     } else if (item.entityType === 'attendance') {
       const input = item.payload || {};
-      const tenantId = resolveScopedTenantId(actor, input.tenant_id || input.tenantId || '00000000-0000-0000-0000-000000000001');
-      const payload = {
-        tenant_id: tenantId,
-        user_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(input.user_id || input.userId || ''))
-          ? (input.user_id || input.userId) : null,
-        emp_code: input.emp_code || '',
-        emp_name: input.emp_name || input.empName || '',
-        email: String(input.email || '').trim().toLowerCase(),
-        department: input.department || '',
-        attendance_date: input.attendance_date,
-        in_time: input.in_time || null,
-        out_time: input.out_time || null,
-        in_location: input.in_location || 'Office Web Terminal',
-        out_location: input.out_location || null,
-        in_method: input.in_method || 'WEB_PUNCH',
-        out_method: input.out_method || null,
-        total_working_minutes: input.total_working_minutes || 0,
-        status: input.status || 'PRESENT',
-        is_regularized: false,
-        remarks: input.remarks || null
-      };
-      if (payload.out_time) {
-        const { data, error } = await supabase
-          .from('attendance_records')
-          .update({
-            out_time: payload.out_time,
-            out_location: payload.out_location,
-            out_method: payload.out_method,
-            total_working_minutes: payload.total_working_minutes,
-            status: payload.status,
-            remarks: payload.remarks
-          })
-          .match({ email: payload.email, attendance_date: payload.attendance_date, tenant_id: tenantId })
-          .select('id');
-
-        if (error) throw error;
-        if (!data?.length) throw new Error('Matching attendance punch-in was not found for punch-out');
-      } else {
-        const { error } = await supabase
-          .from('attendance_records')
-          .upsert([payload], { onConflict: 'email,attendance_date' });
-
-        if (error) throw error;
-      }
-      return { success: true, item };
+      const tenant = resolveScopedTenantId(actor, input.tenant_id || input.tenantId);
+      const { syncAttendancePunch } = await import('./attendance');
+      return await syncAttendancePunch({ ...input, tenant_id: tenant });
     } else if (item.entityType === 'lead_note') {
       const payload = item.payload;
       if (payload.lead_id && !String(payload.lead_id).startsWith('queue_')) {

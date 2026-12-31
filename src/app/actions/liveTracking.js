@@ -1706,19 +1706,14 @@ export async function updateAppReleasePolicy(payload = {}) {
       .limit(1);
     const r = roleRows?.[0];
     const roleLower = String(r?.role || '').trim().toLowerCase();
-    const isAllowed =
+    const isMasterCaller =
       roleLower === 'masteradmin' ||
       roleLower === 'master_admin' ||
-      roleLower === 'admin' ||
-      roleLower === 'superadmin' ||
-      roleLower === 'manager' ||
-      roleLower === 'hod' ||
-      roleLower === 'hr' ||
       r?.module_access?.is_master_admin === true ||
-      r?.module_access?.field_force?.is_manager === true;
+      String(user.email || '').trim().toLowerCase() === 'supujacreations@gmail.com';
 
-    if (!isAllowed) {
-      return { success: false, error: 'Only Admin, HR, or Manager can update release policy.' };
+    if (!isMasterCaller) {
+      return { success: false, error: 'Only Master Admin can update global app release policy.' };
     }
 
     const targetPlatform = String(payload?.platform || 'android').trim().toLowerCase();

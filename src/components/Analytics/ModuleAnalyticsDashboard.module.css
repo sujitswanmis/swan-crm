@@ -949,6 +949,177 @@
   }
 }
 
+@container modanalytics (max-width: 640px) {
+  .root {
+    --ma-gap: 9px;
+    --ma-radius: 12px;
+    padding: 0.45rem 0.5rem 0.9rem;
+    font-size: 12px;
+  }
+  .toolbar {
+    padding: 7px 9px;
+    gap: 6px 8px;
+    border-radius: 11px;
+  }
+  .brandIcon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .brandTitle {
+    font-size: 12.5px;
+  }
+  .dbPill {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .iconBtn,
+  .openBtn {
+    height: 28px;
+    font-size: 11.5px;
+    border-radius: 8px;
+  }
+  .iconBtn {
+    width: 28px;
+  }
+  .openBtn {
+    padding: 0 9px;
+  }
+  .metaBar {
+    font-size: 11.5px;
+    gap: 4px 8px;
+  }
+  .metaPill {
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .kpiCard {
+    padding: 10px 11px;
+    gap: 4px;
+    border-radius: 12px;
+  }
+  .kpiGaugeCard {
+    grid-column: 1 / -1;
+    gap: 11px;
+    padding: 9px 12px;
+  }
+  .gaugeWrap {
+    width: 46px;
+    height: 46px;
+  }
+  .gaugeWrap strong {
+    font-size: 13px;
+  }
+  .kpiLabel {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .kpiValue {
+    font-size: 19px;
+  }
+  .kpiDetail {
+    font-size: 10.5px;
+  }
+  .cardHead {
+    padding: 10px 12px;
+  }
+  .cardHead h2 {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .cardMeta {
+    font-size: 11px;
+  }
+  .donutBody {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 11px;
+    padding: 11px 12px;
+  }
+  .donutRing {
+    width: 104px;
+  }
+  .donutCenter {
+    font-size: 9.5px;
+    padding-inline: 10px;
+  }
+  .donutCenter strong {
+    font-size: 15px;
+  }
+  .legendRow {
+    grid-template-columns: 8px minmax(0, 1fr) auto 30px;
+    gap: 6px;
+    padding: 4px 4px;
+    font-size: 11.5px;
+  }
+  .legendRow i {
+    width: 8px;
+    height: 8px;
+  }
+  .legendRow strong {
+    font-size: 11px;
+  }
+  .legendPct {
+    font-size: 10.5px;
+  }
+  .chartLegend {
+    padding: 8px 12px 0;
+    font-size: 11px;
+    gap: 10px;
+  }
+  .chartBox {
+    min-height: 150px;
+    padding: 6px 8px 10px 2px;
+  }
+  .queueRow {
+    padding: 9px 12px;
+    gap: 5px;
+  }
+  .queueRowLabel {
+    font-size: 11.5px;
+  }
+  .queuePill {
+    font-size: 11px;
+    padding: 1px 7px;
+  }
+  .tableHeader {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  .tableTitleGroup h2 {
+    font-size: 13.5px;
+  }
+  .countChip {
+    font-size: 10.5px;
+    padding: 1px 7px;
+  }
+  .chipBar {
+    padding: 8px 12px;
+    gap: 5px;
+  }
+  .filterChip {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .table thead th {
+    padding: 8px 10px;
+    font-size: 10.5px;
+  }
+  .table tbody td {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .badge {
+    font-size: 10.5px;
+    padding: 1px 7px;
+  }
+}
+
 @container modanalytics (max-width: 480px) {
   .tableControls {
     display: contents;
@@ -956,14 +1127,5 @@
   .searchWrap {
     order: 1;
     width: 100%;
-  }
-  .root {
-    padding: 0.5rem 0.55rem 1rem;
-  }
-  .kpiCard {
-    padding: 13px 14px;
-  }
-  .kpiGaugeCard {
-    grid-column: 1 / -1;
   }
 }

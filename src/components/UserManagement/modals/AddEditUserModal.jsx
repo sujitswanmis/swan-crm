@@ -7,6 +7,8 @@ import { getReportingEmail, getReportingFields } from '@/utils/reportingHierarch
 import { DEFAULT_DEPARTMENTS, DESIGNATIONS, WORK_LOCATION_TYPES, EMP_STATUS_OPTIONS } from '../utils/userManagementUtils';
 import { ROLE_PRESETS } from '../utils/rolePresets';
 import { getTenantBranches, resolveKnownTenant } from '@/app/actions/tenantBranches';
+import AttendanceWorkingMode from '@/components/Attendance/AttendanceWorkingMode';
+import { resolveSite } from '@/utils/attendanceGeofence';
 import { getTenantAttendancePolicy } from '@/app/actions/attendance';
 import { getAllTenantsWithSubscriptions } from '@/app/actions/saasSubscription';
 import { getTeamMembers } from '@/app/actions/team';
@@ -354,6 +356,8 @@ function buildInitialFormData(user, departments, tenantId, currentUserCompany) {
       branch_name: user.branch_name || (user.module_access?.branch_name) || '',
       ...branchArrays,
       work_location_type: user.work_location_type || (user.module_access?.work_location_type) || 'Headquarters',
+      attendance_working_mode: user.attendance_working_mode || '',
+      work_location_branch_code: user.work_location_branch_code || '',
       work_location_name: user.work_location_name || (user.module_access?.work_location_name) || '',
       assigned_territory_locations: Array.isArray(user.assigned_territory_locations)
         ? user.assigned_territory_locations
@@ -480,7 +484,7 @@ function mergeChipsIntoFormState(prev, nextChips, tenantCompanyName = '') {
       assigned_branch_names: [],
       assigned_branch_codes: [],
       company: tenantCompanyName || prev.company || '',
-      ...(resetLoc ? { work_location_name: '' } : {})
+      ...(resetLoc && !prev.work_location_branch_code ? { work_location_name: '' } : {})
     };
   }
 
@@ -499,7 +503,7 @@ function mergeChipsIntoFormState(prev, nextChips, tenantCompanyName = '') {
     assigned_branch_codes: codes,
     company: primary.companyToken || tenantCompanyName || prev.company || '',
     ...(primary.locationType ? { work_location_type: primary.locationType } : {}),
-    ...(shouldSyncLoc ? { work_location_name: primary.branchName } : {})
+    ...(shouldSyncLoc && !prev.work_location_branch_code ? { work_location_name: primary.branchName } : {})
   };
 }
 
@@ -703,7 +707,7 @@ export default function AddEditUserModal({
             }
           }
 
-          if (curLocName && curLocName !== 'All Branches' && !activeList.some(b => b.branch_name === curLocName)) {
+          if (curLocName && curLocName !== 'All Branches' && !resolveSite(activeList, user.work_location_branch_code || curLocName)) {
             setCustomLocationInput(true);
           }
 
@@ -804,6 +808,10 @@ export default function AddEditUserModal({
   // Load tenant/branch attendance shifts dynamically using active tenant + branch
   const activeTenantCompanyName = resolvedTenant.companyName || currentUserCompany || '';
   const shiftLookupTenantId = formData.tenant_id || resolvedTenant.tenantId || tenantId || null;
+  const workPlants = useMemo(() => availableBranches.filter(plant =>
+    plant.branch_code && (!shiftLookupTenantId || !plant.tenant_id || plant.tenant_id === shiftLookupTenantId)
+  ), [availableBranches, shiftLookupTenantId]);
+  const workPlant = resolveSite(workPlants, formData.work_location_branch_code || formData.work_location_name);
   const shiftLookupCompany = formData.company || activeTenantCompanyName || '';
   const shiftLookupBranch = formData.branch_name && formData.branch_name !== 'All Branches'
     ? formData.branch_name
@@ -981,6 +989,16 @@ export default function AddEditUserModal({
       emp_id: syncedData.emp_id?.trim() || (isEdit ? (user?.emp_id || '') : `EMP-${Date.now().toString().slice(-5)}`)
     };
 
+    const selectedPlant = resolveSite(workPlants, syncedData.work_location_branch_code || syncedData.work_location_name);
+    if (!selectedPlant && (syncedData.work_location_branch_code ||
+        (syncedData.work_location_name && ['OFFICE', 'HYBRID'].includes(syncedData.attendance_working_mode)
+          && syncedData.tracking_policy !== 'ATTENDANCE_ONLY'))) {
+      setActiveStep('job');
+      setErrorMsg('Select a verified work plant from this workspace in Location / Branch / Plant Name.');
+      return;
+    }
+    payload.work_location_branch_code = selectedPlant?.branch_code || '';
+    payload.attendance_working_mode = syncedData.attendance_working_mode || '';
     onSave(payload);
   };
 
@@ -1174,7 +1192,7 @@ export default function AddEditUserModal({
                           assigned_branches: [],
                           assigned_branch_names: [],
                           assigned_branch_codes: [],
-                          work_location_name: '',
+                          work_location_name: '', work_location_branch_code: '', attendance_working_mode: '',
                           assigned_territory_locations: [],
                           assigned_shift: ''
                         }));
@@ -1548,17 +1566,16 @@ export default function AddEditUserModal({
                     </div>
                     <div className="relative">
                       <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none z-10" />
-                      {!customLocationInput && availableBranches.length > 0 ? (
+                      {!customLocationInput && workPlants.length > 0 ? (
                         <UniversalBranchSelect
-                          value={formData.work_location_name}
+                          valueField="branch_code"
+                          value={workPlant?.branch_code || ''}
                           onChange={val => {
-                            handleChange('work_location_name', val);
-                            const matched = availableBranches.find(b => b.branch_name === val || b.custom_code === val || b.branch_code === val);
-                            if (matched?.location_type) {
-                              handleChange('work_location_type', matched.location_type);
-                            }
+                            const plant = resolveSite(workPlants, val);
+                            setFormData(prev => ({ ...prev, work_location_name: plant?.branch_name || val,
+                              work_location_branch_code: plant?.branch_code || '', work_location_type: plant?.location_type || prev.work_location_type }));
                           }}
-                          branches={availableBranches}
+                          branches={workPlants}
                           placeholder="Select Branch Office / Plant"
                           title="BRANCH OFFICE / PLANT"
                           triggerStyle={{
@@ -1571,7 +1588,7 @@ export default function AddEditUserModal({
                         <input
                           type="text"
                           value={formData.work_location_name || ''}
-                          onChange={e => handleChange('work_location_name', e.target.value)}
+                          onChange={e => setFormData(prev => ({ ...prev, work_location_name: e.target.value, work_location_branch_code: '' }))}
                           placeholder="e.g. Head Office / Factory Unit 1 / Field Territory"
                           className="crm-saas-input border border-solid border-line-strong w-full py-2.5 pr-3 pl-9 text-[0.85rem] box-border"
                         />
@@ -1694,6 +1711,10 @@ export default function AddEditUserModal({
                       </label>
                     </div>
 
+                    <div className="mt-4">
+                      <AttendanceWorkingMode form={formData} branches={workPlants}
+                        onChange={value => handleChange('attendance_working_mode', value)} />
+                    </div>
                     {formData.tracking_policy === 'LIVE_TRACKING' && (
                       <div className="my-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-solid border-emerald-500/25 text-[0.74rem] text-emerald-600 flex items-center gap-2">
                         <span>📱</span>

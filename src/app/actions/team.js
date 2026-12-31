@@ -584,6 +584,12 @@ export async function toggleWritePermissions(userId, canWrite) {
   return { success: !error };
 }
 
+async function workPlantFields(db, tenant, details) {
+  if (!Object.hasOwn(details, 'attendance_working_mode')) return {};
+  const { employeeFenceFields } = await import('@/lib/attendanceGeofenceStore');
+  return employeeFenceFields(db, tenant, details);
+}
+
 export async function registerEmployeeDetails(userId, email, details) {
   details = { ...details, ...getReportingFields(details) };
   const adminClient = getAdminClient();
@@ -666,6 +672,7 @@ export async function registerEmployeeDetails(userId, email, details) {
   }
 
   let targetTenantId = await resolveEmployeeTenantId(adminClient, details, existingUser?.tenant_id);
+  const workFields = isAdminCaller ? await workPlantFields(adminClient, targetTenantId, details) : {};
   const { trackingPolicy, vehicleType, conveyanceRate } = resolveFieldTrackingFields(details);
 
   // SaaS Workspace Seat Limit Enforcement (Only Master HQ Supuja Creations / TNT00001 exempt)
@@ -702,6 +709,7 @@ export async function registerEmployeeDetails(userId, email, details) {
     };
 
     const updatePayload = {
+      ...workFields,
       tenant_id: targetTenantId,
       emp_id: resolvedEmpId || (isCustomer ? 'CUSTOMER' : undefined),
       emp_name: details.emp_name,
@@ -781,6 +789,7 @@ export async function registerEmployeeDetails(userId, email, details) {
     const territoryModuleMeta = extractTerritoryModuleMetadata(details, {});
 
     const insertPayload = {
+      ...workFields,
       user_id: userId,
       tenant_id: targetTenantId,
       email: email,
@@ -882,6 +891,9 @@ export async function updateEmployeeDetailsAdmin(userId, details) {
     details.tenant_id = resolveUserTenantId(currentAuth, currentAuth.email);
   }
 
+  let workFields;
+  try { workFields = await workPlantFields(adminClient, details.tenant_id || currentAuth.tenant_id, details); }
+  catch (error) { return { success: false, error: error.message }; }
   // If email is provided and is different, update it in auth.users
   if (details.email) {
     try {
@@ -920,6 +932,7 @@ export async function updateEmployeeDetailsAdmin(userId, details) {
   };
 
   const updateData = {
+    ...workFields,
     emp_id: details.emp_id,
     emp_name: details.emp_name,
     emp_department: details.emp_department,
@@ -1282,6 +1295,8 @@ export async function createAccountAdmin(emailOrData, maybePassword, maybeDetail
       return { success: false, error: seatErr.message };
     }
   }
+  try { await workPlantFields(adminClient, details.tenant_id || actor.tenantId, details); }
+  catch (error) { return { success: false, error: error.message }; }
   const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
     email,
     password,

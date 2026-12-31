@@ -1972,26 +1972,16 @@ export function sanitizeLeadPayloadForDb(payload, isUpdate = false) {
 /**
  * Synchronizes all pending items with Supabase Postgres database
  */
-function toAttendanceDbPayload(payload = {}) {
-  const userId = String(payload.userId || payload.user_id || '');
+function toAttendanceReplay(payload = {}) {
   return {
-    tenant_id: payload.tenantId || payload.tenant_id || '00000000-0000-0000-0000-000000000001',
-    user_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId) ? userId : null,
-    emp_code: payload.emp_code || '',
-    emp_name: payload.empName || payload.emp_name || '',
+    tenant_id: payload.tenant_id || payload.tenantId,
+    user_id: payload.user_id || payload.userId,
     email: String(payload.email || '').trim().toLowerCase(),
-    department: payload.department || '',
     attendance_date: payload.attendance_date,
-    in_time: payload.in_time || null,
-    out_time: payload.out_time || null,
-    in_location: payload.in_location || 'Office Web Terminal',
-    out_location: payload.out_location || null,
-    in_method: payload.in_method || 'WEB_PUNCH',
-    out_method: payload.out_method || null,
-    total_working_minutes: payload.total_working_minutes || 0,
-    status: payload.status || 'PRESENT',
-    is_regularized: false,
-    remarks: payload.remarks || null
+    in_time: payload.in_time, out_time: payload.out_time,
+    in_location: payload.in_location, out_location: payload.out_location,
+    in_method: payload.in_method, out_method: payload.out_method,
+    evidence: payload.evidence, clientPlatform: payload.clientPlatform
   };
 }
 
@@ -2011,8 +2001,10 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
   let failCount = 0;
   let recruiterUser;
   let contactsQueueUser;
+  const pendingPunchDays = new Set();
 
   for (const item of queue) {
+    let punchDay;
     try {
       if (item.entityType === 'saas_tenant_change') {
         const actor = (await supabaseClient.auth.getUser()).data?.user?.id;
@@ -2151,35 +2143,15 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
           successCount++;
         }
       } else if (item.entityType === 'attendance') {
-        const payload = toAttendanceDbPayload(item.payload);
-        const empDisplay = payload.emp_name || item.payload?.empName || item.payload?.emp_name || payload.email || 'Employee';
-        if (payload.out_time) {
-          const { data, error } = await supabaseClient
-            .from('attendance_records')
-            .update({
-              out_time: payload.out_time,
-              out_location: payload.out_location,
-              out_method: payload.out_method,
-              total_working_minutes: payload.total_working_minutes,
-              status: payload.status,
-              remarks: payload.remarks
-            })
-            .match({ email: payload.email, attendance_date: payload.attendance_date, tenant_id: payload.tenant_id })
-            .select('id');
-
-          if (error) throw error;
-          if (!data?.length) throw new Error('Matching attendance punch-in was not found for punch-out');
-          await removeQueueItem(item.queueId, { ...item, title: `Punch-Out: ${empDisplay}` });
-          successCount++;
-        } else {
-          const { error } = await supabaseClient
-            .from('attendance_records')
-            .upsert([payload], { onConflict: 'email,attendance_date' });
-
-          if (error) throw error;
-          await removeQueueItem(item.queueId, { ...item, title: `Punch-In: ${empDisplay}` });
-          successCount++;
-        }
+        const payload = toAttendanceReplay(item.payload);
+        punchDay = JSON.stringify([payload.tenant_id, payload.email, payload.attendance_date]);
+        if (pendingPunchDays.has(punchDay)) throw new Error('An earlier punch for this day needs verification first.');
+        const { syncAttendancePunch } = await import('@/app/actions/attendance');
+        const res = await syncAttendancePunch(payload);
+        if (!res?.success) throw new Error(res?.error || 'Attendance verification pending');
+        const label = payload.out_time ? 'Punch-Out' : 'Punch-In';
+        await removeQueueItem(item.queueId, { ...item, title: label + ': ' + (item.payload.empName || payload.email) });
+        successCount++;
       } else if (item.entityType === 'lead_note') {
         const payload = item.payload;
         if (payload.lead_id && !String(payload.lead_id).startsWith('queue_')) {
@@ -2406,15 +2378,13 @@ export async function syncPendingQueue(supabaseClient, onProgress = null, option
         successCount++;
       }
     } catch (itemErr) {
+      if (punchDay) pendingPunchDays.add(punchDay);
       // The force action implements only these entity types. An unsupported
       // item must stay queued if its primary sync failed.
-      if (['lead', 'attendance', 'lead_note'].includes(item.entityType)) {
+      if (['lead', 'lead_note'].includes(item.entityType)) {
         try {
           const { forceSyncOfflineItem } = await import('@/app/actions/offlineForceSync');
-          const fallbackItem = item.entityType === 'attendance'
-            ? { ...item, payload: toAttendanceDbPayload(item.payload) }
-            : item;
-          const fallbackRes = await forceSyncOfflineItem(fallbackItem);
+          const fallbackRes = await forceSyncOfflineItem(item);
           if (fallbackRes && fallbackRes.success) {
             await removeQueueItem(item.queueId, fallbackRes.item || item);
             successCount++;

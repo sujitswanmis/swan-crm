@@ -154,6 +154,7 @@ export default function FieldDeviceHealthAudit({
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [availableTenants, setAvailableTenants] = useState([]);
   const [isMasterScope, setIsMasterScope] = useState(Boolean(isMasterAdmin));
+  const canManageReleasePolicy = Boolean(isMasterAdmin && isMasterScope);
   const [branches, setBranches] = useState([]);
   const [rows, setRows] = useState([]);
   const [summaryCounts, setSummaryCounts] = useState({
@@ -356,6 +357,7 @@ export default function FieldDeviceHealthAudit({
   };
 
   const openPolicyModal = () => {
+    if (!canManageReleasePolicy) return;
     const existing = allPolicies?.[policyPlatform] || PLATFORM_RELEASE_DEFAULTS[policyPlatform] || DEFAULT_ANDROID_RELEASE_POLICY;
     setPolicyForm({
       latest_version_code: existing.latest_version_code ?? 1,
@@ -381,6 +383,10 @@ export default function FieldDeviceHealthAudit({
 
   const handleSavePolicy = async (e) => {
     e.preventDefault();
+    if (!canManageReleasePolicy) {
+      setPolicyNotice('Only Master Admin can update global app release policy.');
+      return;
+    }
     setSavingPolicy(true);
     setPolicyNotice('');
     try {
@@ -453,9 +459,6 @@ export default function FieldDeviceHealthAudit({
     }
   };
 
-  const isPrivilegedRole =
-    isMasterAdmin || ['masteradmin', 'master_admin', 'admin', 'superadmin', 'hr', 'manager', 'hod'].includes(String(userRole || '').toLowerCase());
-
   return (
     <div data-spc-module-theme className="w-full min-w-0 text-ink [&_select]:box-border [&_input]:box-border [&_select]:max-w-full [&_td]:[overflow-wrap:anywhere]">
       {/* Header Banner */}
@@ -511,7 +514,7 @@ export default function FieldDeviceHealthAudit({
             <Download size={14} /> <span>Download iOS v{formatAppVersionTag(allPolicies?.ios?.latest_version_code || 1)} (.ipa)</span>
           </a>
 
-          {isPrivilegedRole && (
+          {canManageReleasePolicy && (
             <button
               type="button"
               onClick={() => (showPolicyEditor ? setShowPolicyEditor(false) : openPolicyModal())}
@@ -539,7 +542,7 @@ export default function FieldDeviceHealthAudit({
       </div>
 
       {/* Centered Modal: Dynamic Multi-Platform Release Governance Policy */}
-      {showPolicyEditor && typeof document !== 'undefined' && createPortal(
+      {canManageReleasePolicy && showPolicyEditor && typeof document !== 'undefined' && createPortal(
         <div
           className="crm-saas-modal-backdrop fixed inset-0 z-[10050] bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
           onClick={() => { if (!savingPolicy) setShowPolicyEditor(false); }}

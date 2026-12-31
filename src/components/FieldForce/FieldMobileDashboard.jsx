@@ -17,7 +17,7 @@ import { punchIn, punchOut } from '@/app/actions/attendance';
 import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/utils/offlineSync';
 import {
   checkAttendancePlatformAccess,
-  resolveAttendancePunchGps,
+  prepareAttendancePunch,
   getFastPreWarmGPS
 } from '@/utils/geoAttendance';
 import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
@@ -1173,27 +1173,13 @@ export default function FieldMobileDashboard({
     }
 
     // 2. Exact Smart Attendance 3-Tier GPS Policy Check (no silent WEB_PUNCH bypass for LIVE_TRACKING)
-    const gpsRes = overrideCoords?.location && overrideCoords?.method
-      ? {
-          ok: true,
-          location: overrideCoords.location,
-          method: overrideCoords.method,
-          latitude: overrideCoords.lat,
-          longitude: overrideCoords.lng,
-          accuracy: overrideCoords.accuracy
-        }
-      : await resolveAttendancePunchGps(policyModuleAccess.tracking_policy, {
-          cachedCoords: (userLat != null && userLng != null)
-            ? {
-                lat: userLat,
-                lng: userLng,
-                ageMs: gpsCapturedAtRef.current ? Math.max(0, Date.now() - gpsCapturedAtRef.current) : 0
-              }
-            : null
-        });
+    const gpsRes = await prepareAttendancePunch({ tenant: tenantId, email: userEmail, type,
+      tracking: policyModuleAccess.tracking_policy, overrideCoords,
+      cachedCoords: userLat != null && userLng != null ? { lat: userLat, lng: userLng,
+        ageMs: gpsCapturedAtRef.current ? Math.max(0, Date.now() - gpsCapturedAtRef.current) : Infinity } : null });
     if (!gpsRes.ok) {
       setPunchFeedback({ type: 'error', message: gpsRes.error });
-      setGpsDiagnosticModal({
+      if (gpsRes.needsAppSettings || gpsRes.needsLocationSettings || gpsRes.retryGps || gpsRes.diagnostics) setGpsDiagnosticModal({
         isOpen: true,
         punchType: type,
         issue: gpsRes,
@@ -1214,10 +1200,11 @@ export default function FieldMobileDashboard({
 
     const locationStr = gpsRes.location;
     const methodStr = gpsRes.method;
-    const effTenant = tenantId || '00000000-0000-0000-0000-000000000001';
+    const effTenant = tenantId;
     const normEmail = String(userEmail || '').trim().toLowerCase();
     const isOut = type === 'OUT';
 
+    const punchCapturedAt = Date.now();
     const saveOfflineFieldPunch = async () => {
       const check = canPerformOfflineAction('attendancePunch');
       if (!check.allowed) {
@@ -1225,7 +1212,7 @@ export default function FieldMobileDashboard({
         return false;
       }
 
-      const now = new Date();
+      const now = new Date(punchCapturedAt);
       const nowIso = now.toISOString();
       const todayDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
       const cachedRec = readLocalCachedAttendance();
@@ -1241,6 +1228,7 @@ export default function FieldMobileDashboard({
         : 0;
 
       const offlinePayload = {
+        evidence: gpsRes.evidence, clientPlatform: platCheck.platformKey,
         email: normEmail,
         userId: currentUserId,
         empName: userName,
@@ -1309,9 +1297,9 @@ export default function FieldMobileDashboard({
       const timeNow = now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
       setPunchFeedback({
         type: 'success',
-        message: `⚡ Offline Punch ${isOut ? 'Out' : 'In'} saved at ${timeNow}! Auto-sync queued.`
+        message: `⚡ Offline Punch ${isOut ? 'Out' : 'In'} queued at ${timeNow}. Pending verification.`
       });
-      showSyncToast(`⚡ Offline Punch-${isOut ? 'Out' : 'In'} saved & auto-syncing!`, 'info', 4000);
+      showSyncToast(`⚡ Offline Punch-${isOut ? 'Out' : 'In'} queued for verification.`, 'info', 4000);
       return true;
     };
 
@@ -1332,6 +1320,7 @@ export default function FieldMobileDashboard({
         tenantId: effTenant,
         branchCode: branchCode || branchAccess?.primaryBranchCode || null,
         branchName: branchAccess?.primaryBranchName || null,
+        evidence: gpsRes.evidence,
         clientPlatform: platCheck.platformKey
       });
 

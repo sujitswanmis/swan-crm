@@ -872,18 +872,36 @@
 }
 
 @container executive (max-width: 665px) {
+  .an-overview { --eo-gap: 9px; font-size: 12px; }
   .an-overview :is(.eo-insights, .eo-departments, .eo-employees) { grid-template-columns: minmax(0, 1fr); }
   .an-overview .eo-employees button:nth-child(2) { border-top: 1px solid var(--eo-line); }
-  .an-overview .eo-summary { gap: 10px; }
-  .an-overview .eo-health { padding: 14px; }
-  .an-overview .eo-scores { width: 100%; }
-  .an-overview .eo-kpi { padding: 12px; }
-  .an-overview .eo-label { font-size: 13px; gap: 6px; }
-  .an-overview .eo-health summary { min-height: 32px; }
-  .an-overview .eo-stages button, .an-overview .eo-more button { min-height: 44px; }
-  .an-overview .eo-heading { padding: 13px; }
+  .an-overview .eo-summary { gap: 8px; }
+  .an-overview .eo-card { border-radius: 12px; }
+  .an-overview .eo-health { padding: 10px 12px; gap: 8px; }
+  .an-overview .eo-gauge { width: 46px; font-size: 13px; }
+  .an-overview .eo-health h3 { font-size: 14px; }
+  .an-overview .eo-health-main { gap: 10px; }
+  .an-overview .eo-health-main span { font-size: 11.5px; }
+  .an-overview .eo-scores { width: 100%; font-size: 11px; gap: 10px; }
+  .an-overview .eo-kpi { padding: 10px 11px; gap: 4px; }
+  .an-overview .eo-kpi > strong { font-size: 20px; }
+  .an-overview .eo-label { font-size: 11px; gap: 5px; }
+  .an-overview .eo-meta { font-size: 10.5px; }
+  .an-overview .eo-link { font-size: 11px; }
+  .an-overview .eo-kpi .eo-link { padding-top: 6px; }
+  .an-overview .eo-health summary { min-height: 28px; font-size: 11.5px; }
+  .an-overview .eo-donut { width: 120px; }
+  .an-overview .eo-donut strong { font-size: 17px; }
+  .an-overview .eo-distribution { grid-template-columns: 120px minmax(0, 1fr); gap: 10px; padding: 11px 12px; }
+  .an-overview .eo-stages button { padding: 5px 4px; font-size: 11.5px; min-height: 30px; }
+  .an-overview .eo-more button { min-height: 36px; }
+  .an-overview .eo-heading { padding: 10px 12px; }
+  .an-overview .eo-heading h3 { font-size: 13.5px; }
+  .an-overview :is(.eo-employees, .eo-queue, .eo-group) button { padding: 9px 12px; font-size: 12px; }
+  .an-overview .eo-group summary { padding: 11px 12px; font-size: 13px; }
   .an-overview .eo-title { padding: 4px 0 0; }
-  .an-overview .eo-more { align-items: stretch; flex-direction: column; gap: 0; }
+  .an-overview .eo-title h3 { font-size: 14px; }
+  .an-overview .eo-more { align-items: stretch; flex-direction: column; gap: 0; padding: 8px 12px; }
   .an-overview .eo-more button { justify-content: space-between; }
 }
 
@@ -1547,13 +1565,35 @@
 }
 
 @container anbento (max-width: 640px) {
+  .an-bento { --bn-gap: 9px; --bn-radius: 12px; font-size: 12px; }
   .an-bento .bn-strip,
   .an-bento .bn-strip-4,
-  .an-bento .bn-strip-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .an-bento .bn-gauge-card { grid-column: 1 / -1; }
-  .an-bento .bn-donut-body { grid-template-columns: 1fr; gap: 10px; }
-  .an-bento .bn-donut { width: 148px; }
-  .an-bento .bn-kpi { padding: 13px 14px; }
+  .an-bento .bn-strip-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .an-bento .bn-kpi { padding: 10px 11px; gap: 4px; border-radius: 12px; }
+  .an-bento .bn-gauge-card { grid-column: 1 / -1; gap: 11px; padding: 9px 12px; }
+  .an-bento .bn-gauge { width: 46px; height: 46px; }
+  .an-bento .bn-gauge strong { font-size: 13px; }
+  .an-bento .bn-label { font-size: 11px; gap: 5px; }
+  .an-bento .bn-value { font-size: 19px; }
+  .an-bento .bn-detail { font-size: 10.5px; }
+  .an-bento .bn-banner { padding: 10px 12px; border-radius: 12px; gap: 7px 10px; }
+  .an-bento .bn-banner h3 { font-size: 13.5px; }
+  .an-bento .bn-banner p { font-size: 11px; }
+  .an-bento .bn-link { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+  .an-bento .bn-card-head { padding: 10px 12px; }
+  .an-bento .bn-card-head h4 { font-size: 13px; gap: 6px; }
+  .an-bento .bn-meta { font-size: 11px; }
+  .an-bento .bn-donut-body { grid-template-columns: 104px minmax(0, 1fr); gap: 11px; padding: 11px 12px; }
+  .an-bento .bn-donut { width: 104px; }
+  .an-bento .bn-donut span { font-size: 9.5px; }
+  .an-bento .bn-donut strong { font-size: 15px; }
+  .an-bento .bn-legend-row { grid-template-columns: 8px minmax(0, 1fr) auto 30px; gap: 6px; padding: 4px 4px; font-size: 11.5px; }
+  .an-bento .bn-legend-row i { width: 8px; height: 8px; }
+  .an-bento .bn-legend-row b { font-size: 11px; }
+  .an-bento .bn-legend-pct { font-size: 10.5px; }
+  .an-bento .bn-queue-row { padding: 9px 12px; gap: 5px; }
+  .an-bento .bn-queue-top { font-size: 11.5px; }
+  .an-bento .bn-pill { font-size: 11px; padding: 1px 7px; }
 }
 
 

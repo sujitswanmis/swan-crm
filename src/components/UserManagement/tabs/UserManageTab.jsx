@@ -14,6 +14,8 @@ import {
   UserCheck, UserMinus, X, Columns3
 } from 'lucide-react';
 import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
+import { resolveSite } from '@/utils/attendanceGeofence';
+import { getUserAttendanceSummary } from '@/app/actions/attendance';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { 
   getStatusBadgeStyle, HoverIconButton, isMasterAdmin, EMP_STATUS_OPTIONS 
@@ -76,7 +78,8 @@ function getEmploymentStatus(user) {
 const DEFAULT_USER_MANAGE_COL_WIDTHS = {
   user_employee: 272,
   dept_role: 160,
-  location: 120,
+  location: 200,
+  attendance_policy: 180,
   reporting: 150,
   status: 132,
   approval_status: 128,
@@ -89,7 +92,8 @@ const DEFAULT_USER_MANAGE_COL_WIDTHS = {
 const USER_MANAGE_COL_MIN_WIDTHS = {
   user_employee: 150,
   dept_role: 100,
-  location: 80,
+  location: 135,
+  attendance_policy: 125,
   reporting: 100,
   status: 80,
   approval_status: 116,
@@ -101,7 +105,7 @@ const USER_MANAGE_COL_MIN_WIDTHS = {
 
 // Extra space goes to text columns. Keep the shares stable while a divider is dragged.
 const COLUMN_GROWTH = {
-  user_employee: 4, dept_role: 2, location: 1, reporting: 2,
+  user_employee: 4, dept_role: 2, location: 1, attendance_policy: 1, reporting: 2,
   status: 0.5, approval_status: 0.5, role: 1.5, last_updated_by: 2, update_details: 2
 };
 
@@ -109,6 +113,7 @@ const ALL_USER_MANAGE_COLUMNS = [
   { key: 'user_employee', label: 'User / Employee' },
   { key: 'dept_role', label: 'Department & Designation' },
   { key: 'location', label: 'Location' },
+  { key: 'attendance_policy', label: 'Attendance Policy' },
   { key: 'reporting', label: 'Reporting Structure' },
   { key: 'status', label: 'Status' },
   { key: 'approval_status', label: 'Approval Status' },
@@ -119,7 +124,7 @@ const ALL_USER_MANAGE_COLUMNS = [
 ];
 
 const DEFAULT_VISIBLE_COLUMNS = [
-  'user_employee', 'dept_role', 'location', 'reporting', 'status', 'approval_status', 'role', 'last_updated_by', 'update_details', 'actions'
+  'user_employee', 'dept_role', 'location', 'attendance_policy', 'reporting', 'status', 'approval_status', 'role', 'last_updated_by', 'update_details', 'actions'
 ];
 
 const USER_FILTER_COLUMNS = [
@@ -143,6 +148,71 @@ const USER_FILTER_COLUMNS = [
   { key: 'status_remarks', label: 'Status Remarks' },
   { key: 'approval_remarks', label: 'Approval Remarks' }
 ];
+
+const staffTenant = user => user.tenant_id || user.module_access?._tenantId;
+
+function plantLabel(site, fallback) {
+  if (!site) return fallback || 'Not Assigned';
+  const name = site.custom_code || site.legacy_code || site.branch_name;
+  return name ? name + ' · ' + site.branch_code.split('-').at(-1) : site.branch_code;
+}
+
+function boundaryLabel(mode, tracking, sites, plant) {
+  if (tracking === 'ATTENDANCE_ONLY') return 'No GPS';
+  if (mode === 'FIELD') return 'GPS Anywhere';
+  if (!mode) return '';
+  if (sites === undefined) return 'Loading policy…';
+  if (!sites) return 'Policy unavailable';
+  if (!plant) return 'Unverified work plant';
+  const rule = plant.policy;
+  if (!rule) return 'Not configured';
+  if (!rule.enabled) return 'Geofence disabled';
+  if (!rule.radii.length) return 'No active campus';
+  const action = mode === 'HYBRID'
+    ? (rule.hybridAction === 'REASON' ? 'Reason required' : 'Flag outside')
+    : (rule.mode === 'STRICT_BLOCK' ? 'Strict Block' : 'Flag outside');
+  const timing = { IN: ' · In only', OUT: ' · Out only' }[rule.appliesTo] || '';
+  return rule.radii.map(r => r + ' m').join(' / ') + ' · ' + action + timing;
+}
+
+function staffAttendance(user, sites) {
+  const ma = user.module_access || {};
+  const branch = user.branch_name || ma.branch_name || user.company;
+  const work = user.work_location_branch_code || user.work_location_name || ma.work_location_name;
+  const joining = resolveSite(sites || [], user.branch_code || branch);
+  // Match punch validation. An explicit but unknown work plant cannot fall back to joining.
+  const plant = resolveSite(sites || [], work || branch);
+  const joiningLabel = plantLabel(joining, branch || user.branch_code);
+  const workingLabel = work || ['OFFICE', 'HYBRID'].includes(user.attendance_working_mode)
+    ? plantLabel(plant, work || branch) : 'Not Assigned';
+  const tracking = user.tracking_policy || ma.tracking_policy || 'PUNCH_ONLY';
+  const mode = user.attendance_working_mode;
+  const gps = { LIVE_TRACKING: 'Live Tracking', PUNCH_ONLY: 'Punch GPS Only', ATTENDANCE_ONLY: 'Only Attendance' }[tracking];
+  const workingMode = { OFFICE: 'Office Only', HYBRID: 'Hybrid', FIELD: 'Field Person' }[mode] || 'Not Assigned';
+  const boundary = boundaryLabel(mode, tracking, sites, plant);
+  const title = site => site && [site.branch_code, site.branch_name].join(' — ');
+  const search = [joiningLabel, workingLabel, title(joining), title(plant), user.work_location_branch_code,
+    gps, workingMode, boundary, boundary.replaceAll(' m', 'm')].filter(Boolean).join(' ');
+  return { joiningLabel, workingLabel, joiningTitle: title(joining), workingTitle: title(plant),
+    gps, workingMode, boundary, search };
+}
+
+function CompactMetric({ label, value, active, onClick, tone }) {
+  const shortLabel = { 'Total Workforce': 'Total', 'Active Staff': 'Active', 'Pending Approval': 'Pending',
+    'Inactive / Hold / Other': 'Other' }[label] || label;
+  const colors = {
+    indigo: 'text-indigo-700 dark:text-indigo-300', emerald: 'text-emerald-700 dark:text-emerald-300',
+    amber: 'text-amber-700 dark:text-amber-300', rose: 'text-rose-700 dark:text-rose-300'
+  };
+  return (
+    <button type="button" data-flat="true" aria-label={label + ' ' + value} aria-pressed={active}
+      onClick={onClick}
+      className={`min-w-0 border-0 py-1.5 leading-tight cursor-pointer ${active ? 'bg-accent/10 text-accent' : 'bg-surface text-muted'}`}>
+      <span className={`block text-[15px] font-bold tabular-nums ${colors[tone]}`}>{value}</span>
+      <span className="block text-[11px] font-medium">{shortLabel}</span>
+    </button>
+  );
+}
 
 export default function UserManageTab({
   billingRole, billingAccess,
@@ -193,11 +263,37 @@ export default function UserManageTab({
   });
 
   // Table vs Tiles view preference
-  const [tableView, setTableView] = useTableViewPreference('UserManagement/tabs/UserManageTab-1');
+  const [tableView, , mobile] = useTableViewPreference('UserManagement/tabs/UserManageTab-1');
 
   // Modal toggles for Column Filter and Advanced Multi-Column Filter
   const [showColumnModal, setShowColumnModal] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
+
+  const [directories, setDirectories] = useState(null);
+  React.useEffect(() => {
+    if (loading || !users?.length) return;
+    let current = true;
+    const tenants = new Set(users.filter(u => u.role !== 'customer').map(staffTenant).filter(Boolean));
+    Promise.all([...tenants].map(async tenant => {
+      try {
+        const result = await getUserAttendanceSummary(tenant);
+        return [tenant, result.success ? result.data : null];
+      } catch {
+        return [tenant, null];
+      }
+    })).then(entries => {
+      if (current) setDirectories({ users, sites: new Map(entries) });
+    });
+    return () => { current = false; };
+  }, [users, loading]);
+
+  const attendanceRows = useMemo(() => {
+    const directory = directories?.users === users ? directories.sites : null;
+    return new Map((users || []).map(user => {
+      const tenant = staffTenant(user);
+      return [user, staffAttendance(user, tenant ? directory?.get(tenant) : null)];
+    }));
+  }, [users, directories]);
 
   // Column visibility state
   const [visibleColumns, setVisibleColumns] = useState(() => {
@@ -208,6 +304,11 @@ export default function UserManageTab({
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
             const sanitized = parsed.filter(k => k !== 'last_updated');
+            // Old layouts predate the policy column. Respect an explicit hide in newer layouts.
+            const order = JSON.parse(localStorage.getItem('user_mgmt_tab_column_order_v1') || '[]');
+            if (sanitized.length && !sanitized.includes('attendance_policy') && !order.some(c => c?.key === 'attendance_policy')) {
+              sanitized.push('attendance_policy');
+            }
             if (sanitized.length > 0) return sanitized;
           }
         }
@@ -225,6 +326,11 @@ export default function UserManageTab({
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) {
             const sanitized = parsed.filter(c => c && c.key !== 'last_updated');
+            if (sanitized.length && !sanitized.some(c => c.key === 'attendance_policy')) {
+              const location = sanitized.findIndex(c => c.key === 'location');
+              sanitized.splice(location < 0 ? sanitized.length : location + 1, 0,
+                ALL_USER_MANAGE_COLUMNS.find(c => c.key === 'attendance_policy'));
+            }
             if (sanitized.length > 0) return sanitized;
           }
         }
@@ -505,6 +611,7 @@ export default function UserManageTab({
         const isManualCustomSearch = !matchedRoleForSearch && u.module_access?.is_custom_access === true && !isMasterAdmin(u);
         const roleName = (matchedRoleForSearch?.name || (isManualCustomSearch ? `Custom Access (Manual) ${u.module_access?.custom_access_base_role || ''}` : (u.role || ''))).toLowerCase();
         const branchSearch = [
+          attendanceRows.get(u)?.search,
           u.company,
           u.branch_name,
           u.work_location_name,
@@ -563,7 +670,7 @@ export default function UserManageTab({
     }
 
     return result;
-  }, [branchScopedUsers, selectedStatusTab, approvalQuickFilter, selectedDepartment, selectedSubDepartment, searchQuery, filterRules, filterConditionType, roleTemplates]);
+  }, [branchScopedUsers, selectedStatusTab, approvalQuickFilter, selectedDepartment, selectedSubDepartment, searchQuery, filterRules, filterConditionType, roleTemplates, attendanceRows]);
 
   const hasActiveFilters = searchQuery.trim() !== '' || selectedBranch !== 'All' || selectedDepartment !== 'All' || selectedSubDepartment !== 'All' || activeRuleCount > 0 || selectedStatusTab !== 'All' || approvalQuickFilter !== 'all';
 
@@ -704,7 +811,22 @@ export default function UserManageTab({
           </td>
         );
 
+      case 'attendance_policy': {
+        const { gps, workingMode, boundary } = attendanceRows.get(u);
+        return (
+          <td key="attendance_policy" className="px-2.5 py-1.5 align-top">
+            <div className="flex flex-col items-start gap-1 text-[11.5px] whitespace-normal break-words leading-snug">
+              <span className={`rounded-md px-1.5 py-0.5 font-semibold ${gps === 'Live Tracking'
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'bg-accent/10 text-accent'}`}>{gps}</span>
+              <span className="font-medium text-ink">{workingMode}</span>
+              {boundary && <span className="text-muted">{boundary}</span>}
+            </div>
+          </td>
+        );
+      }
       case 'location': {
+        const info = attendanceRows.get(u);
         const ma = u.module_access || {};
         const scope = String(u.assigned_branch_scope || ma.assigned_branch_scope || '').toUpperCase();
         const assignedNames = Array.isArray(u.assigned_branch_names || ma.assigned_branch_names)
@@ -717,9 +839,15 @@ export default function UserManageTab({
         const branchLabels = assignedNames.length > 0 ? assignedNames : assignedTokens;
         return (
           <td key="location" className="px-2.5 py-1.5 align-top">
-            <div className="inline-flex items-center gap-1 text-[12px] font-medium text-ink whitespace-normal break-words leading-snug">
-              <MapPin size={11} className="text-muted shrink-0" />
-              <span>{u.work_location_name || u.work_location_type || 'Headquarters'}</span>
+            <div className="flex flex-col gap-1 text-[11.5px] whitespace-normal break-words leading-snug">
+              <div title={info.joiningTitle} className="flex items-start gap-1 text-muted">
+                <Building size={12} className="mt-0.5 shrink-0" />
+                <span>Joining · {info.joiningLabel}</span>
+              </div>
+              <div title={info.workingTitle} className="flex items-start gap-1 font-medium text-ink">
+                <MapPin size={12} className="mt-0.5 shrink-0 text-accent" />
+                <span>Working · {info.workingLabel}</span>
+              </div>
             </div>
             {isAllBranches ? (
               <div className="mt-1">
@@ -736,15 +864,11 @@ export default function UserManageTab({
                 className="mt-1 flex flex-wrap items-center gap-1"
               >
                 <span className="text-[11px] text-muted whitespace-normal break-words leading-snug">
-                  {u.company || branchLabels[0]}
+                  Access · {branchLabels[0]}
                 </span>
                 <span className="inline-block rounded-full border border-solid border-emerald-500/25 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
                   +{branchLabels.length - 1} more
                 </span>
-              </div>
-            ) : u.company ? (
-              <div className="mt-0.5 text-[11px] text-muted whitespace-normal break-words leading-snug">
-                {u.company}
               </div>
             ) : null}
             {(() => {
@@ -1164,13 +1288,68 @@ export default function UserManageTab({
     }
   };
 
+  const Metric = mobile ? CompactMetric : ExecutiveKpiCard;
+  const [expandedUser, setExpandedUser] = useState(null);
+  const renderMobileRow = (user, index) => {
+    const key = user.user_id || user.emp_id || user.email || index;
+    const expanded = expandedUser === key;
+    const info = attendanceRows.get(user);
+    const status = getEmploymentStatus(user);
+    const badge = getStatusBadgeStyle(status);
+    const name = user.emp_name || user.email || 'Unnamed Employee';
+    const showId = user.emp_id && !name.endsWith(' - ' + user.emp_id);
+    return (
+      <li key={key} className="min-w-0 border-0 border-b border-solid border-line last:border-0">
+        <button type="button" data-flat="true" aria-expanded={expanded}
+          onClick={() => setExpandedUser(expanded ? null : key)}
+          className="flex w-full min-w-0 items-center gap-2 bg-transparent border-0 px-3 py-2.5 text-left cursor-pointer">
+          <span className="flex-1 min-w-0 leading-snug">
+            <span className="flex items-center gap-2">
+              <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-ink">
+                {visibleColumns.includes('user_employee') ? name : 'Employee ' + ((currentPage - 1) * rowsPerPage + index + 1)}
+                {visibleColumns.includes('user_employee') && showId && <span className="text-muted font-normal"> · {user.emp_id}</span>}
+              </span>
+              {visibleColumns.includes('status') && (
+                <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  style={{ backgroundColor: badge.bg, color: badge.color }}>{status}</span>
+              )}
+            </span>
+            {visibleColumns.includes('location') && (
+              <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted">
+                <MapPin size={12} className="shrink-0 text-accent" aria-hidden />
+                <span className="truncate">Working · {info.workingLabel}</span>
+              </span>
+            )}
+            {visibleColumns.includes('attendance_policy') && (
+              <span className="mt-0.5 block text-[11.5px] text-muted [overflow-wrap:anywhere]">
+                {[info.gps, info.workingMode, info.boundary].filter(Boolean).join(' · ')}
+              </span>
+            )}
+          </span>
+          <ChevronRight size={16} aria-hidden className={`shrink-0 text-muted ${expanded ? 'rotate-90' : ''}`} />
+        </button>
+        {expanded && (
+          <dl className="m-0 grid min-w-0 gap-2.5 bg-canvas/50 p-3 text-[12px]">
+            {orderedVisibleColumns.map(({ key: column, label }) => (
+              <div key={column} className="min-w-0">
+                <dt className="mb-1 font-medium text-muted">{label}</dt>
+                <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">{renderUserCell(user, column, index)?.props.children}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </li>
+    );
+  };
+
   const activeRate = kpiSummary.total > 0 ? Math.round((kpiSummary.active / kpiSummary.total) * 100) : 0;
 
   return (
     <div className="flex flex-col gap-2.5 w-full min-w-0">
-      {/* Compact 4 Clickable Workforce KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <ExecutiveKpiCard
+      <div className={mobile
+        ? 'grid grid-cols-4 overflow-hidden rounded-xl border border-solid border-line bg-surface'
+        : 'grid grid-cols-2 lg:grid-cols-4 gap-2'}>
+        <Metric
           data-flat="true"
           label="Total Workforce"
           value={kpiSummary.total}
@@ -1185,7 +1364,7 @@ export default function UserManageTab({
           }}
         />
 
-        <ExecutiveKpiCard
+        <Metric
           data-flat="true"
           label="Active Staff"
           value={kpiSummary.active}
@@ -1200,7 +1379,7 @@ export default function UserManageTab({
           }}
         />
 
-        <ExecutiveKpiCard
+        <Metric
           data-flat="true"
           label="Pending Approval"
           value={kpiSummary.pendingApproval}
@@ -1215,7 +1394,7 @@ export default function UserManageTab({
           }}
         />
 
-        <ExecutiveKpiCard
+        <Metric
           data-flat="true"
           label="Inactive / Hold / Other"
           value={kpiSummary.nonActive}
@@ -1447,7 +1626,7 @@ export default function UserManageTab({
 
         {/* Row 2: Compact Status Filter Strip */}
         <div className="px-2.5 py-1.5 md:px-3 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-2xl">
-          <div className="mobile-scroll-row flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-1.5 max-w-full min-w-0">
+          <div className={`mobile-scroll-row flex overflow-x-auto whitespace-nowrap no-scrollbar items-center gap-1.5 max-w-full min-w-0 ${mobile ? 'w-full flex-nowrap' : 'flex-wrap'}`}>
             {[
               { id: 'All', label: 'All', dotClass: 'bg-accent' },
               { id: 'Active', label: 'Active', dotClass: 'bg-emerald-500' },
@@ -1528,6 +1707,11 @@ export default function UserManageTab({
       {/* Users Data Table / Tiles */}
       <div ref={tableCardRef} className="crm-saas-card flex min-w-0 flex-col overflow-hidden">
         <div className="min-h-0 min-w-0 overflow-auto [container-type:inline-size]">
+          {mobile && tableView === 'tiles' && paginatedUsers.length > 0 ? (
+            <ul aria-label="Employees" className="m-0 list-none p-0">
+              {paginatedUsers.map(renderMobileRow)}
+            </ul>
+          ) : (
           <MobileTableView id="UserManagement/tabs/UserManageTab-1" view={tableView} hideToggle={true}>
             <table
               data-column-resize-managed="true"
@@ -1577,6 +1761,7 @@ export default function UserManageTab({
               </tbody>
             </table>
           </MobileTableView>
+          )}
         </div>
 
         {/* Unified Standard Bottom Page Navigation */}

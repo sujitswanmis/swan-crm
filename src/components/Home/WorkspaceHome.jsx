@@ -33,7 +33,7 @@ import { canPerformOfflineAction, enqueueOfflineAction, showSyncToast } from '@/
 import { checkIsMasterAdmin } from '@/utils/permissionUtils';
 import {
   checkAttendancePlatformAccess,
-  resolveAttendancePunchGps,
+  prepareAttendancePunch,
   getFastPreWarmGPS,
   openNativeAttendanceSettings
 } from '@/utils/geoAttendance';
@@ -428,13 +428,11 @@ export default function WorkspaceHome({
     const cachedCoords = warm
       ? { lat: warm.lat, lng: warm.lng, accuracy: warm.accuracy, ageMs: Math.max(0, Date.now() - warm.capturedAt) }
       : null;
-    const gpsRes = overrideCoords?.location && overrideCoords?.method
-      ? { ok: true, location: overrideCoords.location, method: overrideCoords.method }
-      : await resolveAttendancePunchGps(trackingPolicy, { cachedCoords });
+    const gpsRes = await prepareAttendancePunch({ tenant: tenantId, email: userEmail, type, tracking: trackingPolicy, cachedCoords, overrideCoords });
     if (!gpsRes.ok) {
       const settingsMode = gpsRes.needsLocationSettings ? 'location' : (gpsRes.needsAppSettings ? 'app' : null);
       setPunchNotice({ type: 'error', message: gpsRes.error, settingsMode });
-      setGpsDiagnosticModal({ isOpen: true, punchType: type, issue: gpsRes });
+      if (gpsRes.needsAppSettings || gpsRes.needsLocationSettings || gpsRes.retryGps || gpsRes.diagnostics) setGpsDiagnosticModal({ isOpen: true, punchType: type, issue: gpsRes });
       setPunching(false);
       setPunchStep('');
       setTimeout(() => { setPunchNotice(null); }, 9000);
@@ -453,6 +451,7 @@ export default function WorkspaceHome({
     const resolvedLocation = gpsRes.location;
     const resolvedMethod = gpsRes.method;
 
+    const punchCapturedAt = Date.now();
     const saveHomeOfflinePunch = async () => {
       const check = canPerformOfflineAction('attendancePunch');
       if (!check.allowed) {
@@ -462,7 +461,7 @@ export default function WorkspaceHome({
         return false;
       }
 
-      const now = new Date();
+      const now = new Date(punchCapturedAt);
       const nowIso = now.toISOString();
       const todayDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
       const normEmail = userEmail.trim().toLowerCase();
@@ -479,6 +478,7 @@ export default function WorkspaceHome({
         : 0;
 
       const offlinePayload = {
+        evidence: gpsRes.evidence, clientPlatform: platCheck.platformKey,
         email: normEmail,
         userId,
         empName: userName,
@@ -538,9 +538,9 @@ export default function WorkspaceHome({
       });
       setPunchNotice({
         type: 'success',
-        message: `⚡ Offline Punch ${type.toLowerCase()} saved at ${timeNow}! Sync pending in Offline Sync Center.`
+        message: `⚡ Offline Punch ${type.toLowerCase()} queued at ${timeNow}. Pending verification.`
       });
-      showSyncToast(`⚡ Offline Punch-${isOut ? 'Out' : 'In'} saved in Offline Sync Center & auto-syncing!`, 'info', 4500);
+      showSyncToast(`⚡ Offline Punch-${isOut ? 'Out' : 'In'} queued for verification in Offline Sync Center.`, 'info', 4500);
       return true;
     };
 
@@ -560,6 +560,7 @@ export default function WorkspaceHome({
         method: resolvedMethod,
         tenantId,
         location: resolvedLocation,
+        evidence: gpsRes.evidence,
         clientPlatform: platCheck.platformKey
       });
 

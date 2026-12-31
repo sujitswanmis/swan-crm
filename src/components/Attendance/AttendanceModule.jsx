@@ -12,7 +12,7 @@ import {
   UserCheck, ShieldCheck, FileSpreadsheet, Filter, Search, ChevronLeft,
   ChevronRight, ChevronsLeft, ChevronsRight, ArrowRight, Check, X, Building, MapPin, Laptop, Smartphone,
   Info, AlertTriangle, FileText, User, Users, Download, Volume2, VolumeX, Play, Sparkles, BookOpen,
-  Award, Sliders, Settings, Plus, Edit2, Trash2, Navigation, ShieldAlert, Database
+  Award, Sliders, Settings, Plus, Edit2, Trash2, Navigation, ShieldAlert, Database, Satellite, Target, Copy, ExternalLink
 } from 'lucide-react';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
@@ -46,7 +46,7 @@ import {
   getAllTenantLeavePolicies,
   getTeamLeaveReport,
   getTenantAttendancePolicy,
-  saveTenantAttendancePolicy,
+  saveTenantAttendancePolicy, attendanceWorkspaces, getOfficeFence, saveOfficeFence,
   saveGpsDisciplinePolicy,
   getGpsDisciplineSettings,
   enforceMyGpsDisciplineAutoPunchOut,
@@ -68,11 +68,12 @@ import {
   SHIFT_RULES
 } from '@/utils/attendanceUtils';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
-import { getCurrentGPSLocation, getFastPreWarmGPS, calculateDistanceMeters, resolveAttendancePunchGps } from '@/utils/geoAttendance';
+import { getCurrentGPSLocation, getFastPreWarmGPS, prepareAttendancePunch, checkAttendancePlatformAccess } from '@/utils/geoAttendance';
 import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
 import { enqueueOfflineAction, canPerformOfflineAction } from '@/utils/offlineSync';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
+import { evaluateFence, geofenceDefaults, resolveSite } from '@/utils/attendanceGeofence';
 import { getUserBranchAccess, matchesCompanyToken } from '@/utils/branchAccess';
 import { createClient } from '@/utils/supabase/client';
 import {
@@ -108,14 +109,52 @@ const ATTENDANCE_TEAM_DEFAULT_COL_WIDTHS = {
   date: 112,
   email: 162,
   department: 122,
-  in_time: 102,
-  out_time: 102,
+  in_time: 132,
+  out_time: 132,
   duration: 100,
   status: 132,
   gps: 122,
   regularization: 112,
   actions: 118
 };
+
+function renderPunchLocation(rawLocation) {
+  const loc = String(rawLocation || '').trim();
+  if (!loc) return null;
+  const coordMatch = loc.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
+  if (coordMatch) {
+    const lat = Number(coordMatch[1]);
+    const lng = Number(coordMatch[2]);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      const label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      const extraText = loc
+        .replace(/GPS\s*\([^)]*\)\s*/i, '')
+        .replace(/^[-–•·:\s]+/, '')
+        .trim();
+      return (
+        <a
+          href={`https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          title={`Open in Google Maps: ${loc}`}
+          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-accent hover:underline leading-tight mt-0.5 break-words whitespace-normal"
+        >
+          <MapPin size={10} className="shrink-0" />
+          <span>{extraText ? `${extraText} (${label})` : label}</span>
+        </a>
+      );
+    }
+  }
+  return (
+    <span
+      title={loc}
+      className="block text-[10.5px] font-normal text-muted leading-tight mt-0.5 break-words whitespace-normal"
+    >
+      {loc}
+    </span>
+  );
+}
 
 const ATTENDANCE_TEAM_MIN_COL_WIDTHS = {
   emp_code: 100,
@@ -520,6 +559,394 @@ function AttendanceGrid({ id, widths, children, ...pageProps }) {
   return <AttendancePage {...pageProps}>{mapRows => children(grid, mapRows)}</AttendancePage>;
 }
 
+function FenceCard({ icon: Icon, title, hint, children }) {
+  return (
+    <section className="crm-saas-card min-w-0 flex flex-col gap-2.5 px-4 py-3.5">
+      <h3 className="m-0 flex items-center gap-2 text-sm font-bold text-ink">
+        <span className="inline-flex shrink-0 items-center justify-center w-7 h-7 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
+          <Icon size={16} aria-hidden="true" />
+        </span>
+        {title}
+      </h3>
+      {children}
+      <p className="m-0 text-xs leading-relaxed text-muted">{hint}</p>
+    </section>
+  );
+}
+
+function GeofenceControls({ settings, onChange, disabled }) {
+  const update = (key, value) => onChange(prev => ({ ...prev, [key]: value }));
+  const selectClass = 'crm-saas-input box-border w-full min-w-0 h-11 px-3 text-[13px] font-semibold text-ink disabled:cursor-not-allowed';
+  const enabled = settings.enable_geofence;
+  const gpsHint = {
+    OFF: 'Employee GPS rules and active boundaries still apply.',
+    AUTO: 'Try GPS automatically. Required location checks still apply.',
+    ON: 'GPS users need a valid location to punch, even away from a campus.'
+  };
+  return (
+    <fieldset disabled={disabled} aria-label="Geofence policy" className="@container m-0 min-w-0 border-0 p-0">
+      <div className="grid grid-cols-1 @min-[580px]:grid-cols-2 @min-[900px]:grid-cols-3 auto-rows-fr gap-3">
+        <FenceCard icon={ShieldCheck} title="Geofence enforcement"
+          hint="Check office and hybrid punches against their assigned work plant.">
+          <button type="button" role="switch" aria-label="Geofence enforcement" aria-checked={enabled}
+            onClick={() => update('enable_geofence', !enabled)}
+            className={`box-border flex items-center justify-between px-3 h-11 w-full rounded-xl border border-solid text-[13px] font-semibold cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-accent ${enabled
+              ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+              : 'bg-canvas border-line text-muted'}`}>
+            {enabled ? 'Enabled' : 'Disabled'}
+            <span aria-hidden="true" className={`flex items-center w-10 h-6 rounded-full transition-colors ${enabled ? 'bg-emerald-600' : 'bg-slate-400'}`}>
+              <span className={`block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${enabled ? 'translate-x-5' : 'translate-x-1'}`} />
+            </span>
+          </button>
+        </FenceCard>
+        <FenceCard icon={Satellite} title="Device GPS" hint={gpsHint[settings.require_gps]}>
+          <select aria-label="Device GPS capture mode" className={selectClass} value={settings.require_gps}
+            onChange={e => update('require_gps', e.target.value)}>
+            <option value="OFF">Off · No extra requirement</option>
+            <option value="AUTO">Auto · Capture if available</option>
+            <option value="ON">On · GPS required</option>
+          </select>
+        </FenceCard>
+        <FenceCard icon={ShieldAlert} title="Office outside punch"
+          hint={settings.geofence_mode === 'STRICT_BLOCK' ? 'Block office staff outside the allowed radius.' : 'Allow the punch and flag it as outside in attendance logs.'}>
+          <select aria-label="Office outside punch" className={selectClass} value={settings.geofence_mode}
+            onChange={e => update('geofence_mode', e.target.value)}>
+            <option value="STRICT_BLOCK">Strict block</option>
+            <option value="FLAG_OUTSIDE">Allow with flag</option>
+          </select>
+        </FenceCard>
+        <FenceCard icon={Clock} title="Apply radius to" hint="Choose when to check the campus boundary.">
+          <select aria-label="Apply radius to" className={selectClass} value={settings.applies_to}
+            onChange={e => update('applies_to', e.target.value)}>
+            <option value="BOTH">Punch In &amp; Out</option>
+            <option value="IN">Punch In only</option>
+            <option value="OUT">Punch Out only</option>
+          </select>
+        </FenceCard>
+        <FenceCard icon={Users} title="Hybrid outside punch"
+          hint={settings.hybrid_action === 'REASON' ? 'Hybrid staff must give a reason when outside the radius.' : 'Flag outside punches without asking for a reason.'}>
+          <select aria-label="Hybrid outside punch" className={selectClass} value={settings.hybrid_action}
+            onChange={e => update('hybrid_action', e.target.value)}>
+            <option value="REASON">Reason required</option>
+            <option value="FLAG">Allow with flag</option>
+          </select>
+        </FenceCard>
+        <FenceCard icon={Target} title="GPS accuracy & freshness" hint="Maximum location error in meters and reading age in seconds.">
+          <div className="grid grid-cols-2 gap-2">
+            {[['accuracy_m', 'Error', 'm', 1000], ['freshness_s', 'Age', 's', 300]].map(([key, label, unit, max]) => (
+              <label key={key} className="crm-saas-input box-border flex items-center min-w-0 h-11 px-2 gap-1 text-xs text-muted focus-within:ring-2 focus-within:ring-accent">
+                {label}
+                <input type="number" min="1" max={max} aria-label={key === 'accuracy_m' ? 'Maximum GPS error in meters' : 'Maximum GPS age in seconds'}
+                  className="min-w-0 w-full p-0 border-0 bg-transparent text-ink font-semibold tabular-nums text-[13px] outline-none"
+                  value={settings[key]} onChange={e => update(key, e.target.value === '' ? '' : Number(e.target.value))} />
+                {unit}
+              </label>
+            ))}
+          </div>
+        </FenceCard>
+      </div>
+    </fieldset>
+  );
+}
+
+// Reuse the workspace's Leaflet assets if another view already loaded them.
+function loadFenceAsset(id, file, integrity) {
+  const existing = document.getElementById(id);
+  const style = file.endsWith('.css');
+  if (style ? existing?.sheet : window.L) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const tag = existing || document.createElement(style ? 'link' : 'script');
+    const done = event => {
+      clearTimeout(timer);
+      tag.removeEventListener('load', done);
+      tag.removeEventListener('error', done);
+      if (event?.type === 'load') resolve();
+      else {
+        if (!existing) tag.remove();
+        reject(new Error('Map unavailable. Check your connection and retry.'));
+      }
+    };
+    const timer = setTimeout(done, 12000);
+    tag.addEventListener('load', done);
+    tag.addEventListener('error', done);
+    if (!existing) {
+      tag.id = id;
+      tag.integrity = integrity;
+      tag.crossOrigin = 'anonymous';
+      const url = 'https://unpkg.com/leaflet@1.9.4/dist/' + file;
+      if (style) { tag.rel = 'stylesheet'; tag.href = url; }
+      else tag.src = url;
+      document.head.appendChild(tag);
+    }
+  });
+}
+
+function CampusRadiusMap({ campus, device }) {
+  const host = useRef(null);
+  const [retry, setRetry] = useState(0);
+  const [status, setStatus] = useState('loading');
+  const lat = Number(campus.latitude);
+  const lng = Number(campus.longitude);
+  const radius = Number(campus.radius_meters);
+  const validCenter = String(campus.latitude ?? '').trim() && String(campus.longitude ?? '').trim()
+    && Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180;
+  const validRadius = Number.isInteger(radius) && radius >= 20 && radius <= 10000;
+  const hint = !validCenter ? 'Enter latitude and longitude to preview the campus.'
+    : !validRadius ? 'Enter a radius from 20 to 10,000 meters.'
+    : Math.abs(lat) > 85.0511 ? 'This latitude is outside the map coverage.' : '';
+  const deviceLat = device?.latitude;
+  const deviceLng = device?.longitude;
+
+  useEffect(() => {
+    if (hint) return;
+    let disposed = false;
+    let map, observer;
+    setStatus('loading');
+    const timer = setTimeout(async () => {
+      try {
+        await Promise.all([
+          loadFenceAsset('leaflet-css', 'leaflet.css', 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='),
+          loadFenceAsset('leaflet-js', 'leaflet.js', 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=')
+        ]);
+        if (disposed || !host.current) return;
+        const L = window.L;
+        const center = [lat, lng];
+        map = L.map(host.current, { scrollWheelZoom: false, zoomSnap: 0.25, maxZoom: 19 }).setView(center, 15);
+        const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        tiles.on('tileerror', () => { if (!disposed) setStatus('tiles'); });
+        const ring = L.circle(center, { radius, color: '#0369a1', fillColor: '#0ea5e9', fillOpacity: 0.16, weight: 2.5 }).addTo(map);
+        const bounds = ring.getBounds();
+        L.circleMarker(center, { radius: 6, color: '#fff', weight: 2, fillColor: '#0369a1', fillOpacity: 1 })
+          .addTo(map).bindTooltip(radius + ' m radius', { permanent: true, direction: 'top', offset: [0, -8] });
+        if (Number.isFinite(deviceLat) && Number.isFinite(deviceLng)) {
+          const point = [deviceLat, deviceLng];
+          L.circleMarker(point, { radius: 7, color: '#fff', weight: 2, fillColor: '#c2410c', fillOpacity: 1 })
+            .addTo(map).bindTooltip('Device location');
+          // Keep a distant device from shrinking the campus circle to a single pixel.
+          if (map.distance(center, point) <= radius * 3) bounds.extend(point);
+        }
+        const fit = () => {
+          map.invalidateSize({ pan: false });
+          map.fitBounds(bounds, { padding: [24, 24], animate: false });
+        };
+        fit();
+        L.control.scale({ imperial: false }).addTo(map);
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(fit);
+          observer.observe(host.current);
+        }
+        setStatus('ready');
+      } catch {
+        if (!disposed) setStatus('error');
+      }
+    }, 300);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      observer?.disconnect();
+      map?.remove();
+    };
+  }, [lat, lng, radius, deviceLat, deviceLng, hint, retry]);
+
+  return (
+    <div className="flex flex-col min-w-0 gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] font-semibold text-ink">
+        <span className="inline-flex items-center gap-2"><Target size={16} className="text-sky-600" />Campus boundary</span>
+        {validRadius && <span className="text-sky-700 dark:text-sky-300 tabular-nums">{radius} m radius</span>}
+      </div>
+      <div className="relative isolate grow min-h-[270px] overflow-hidden rounded-xl border border-solid border-line bg-canvas">
+        {!hint && <div className="absolute inset-0" ref={host} aria-label={`Campus map with a radius of ${radius} meters`} />}
+        {(hint || status === 'loading' || status === 'error') && (
+          <div className="absolute inset-0 z-[1001] flex flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted bg-canvas">
+            <MapPin size={28} className="text-sky-600" />
+            {hint || (status === 'loading' ? 'Loading map…' : 'Map unavailable. Check your connection.')}
+          </div>
+        )}
+      </div>
+      {!hint && (status === 'tiles' || status === 'error') && (
+        <button type="button" onClick={() => setRetry(n => n + 1)} className="cursor-pointer bg-transparent border-0 text-xs text-sky-700 dark:text-sky-300">
+          {status === 'tiles' ? 'Some map tiles could not load. ' : ''}Retry map
+        </button>
+      )}
+      {!hint && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+        <span><span className="text-sky-600">●</span> Campus center</span>
+        {device && <span><span className="text-orange-700 dark:text-orange-400">●</span> Device · Zoom out if off map</span>}
+        <a className="ml-auto text-sky-700 dark:text-sky-300 hover:underline" target="_blank" rel="noopener noreferrer"
+          href={`https://www.google.com/maps?q=${lat},${lng}`}>Open center in Google Maps ↗</a>
+      </div>}
+    </div>
+  );
+}
+
+// Show the measured fix even when its quality prevents a boundary decision.
+function inspectGpsFix(fix, settings, at) {
+  const { accuracy_m, freshness_s, geofence_locations } = settings;
+  const campuses = geofence_locations.filter(site => site.is_active !== false);
+  const age = Number.isFinite(fix.timestamp) ? (at - fix.timestamp) / 1000 : null;
+  const ageOk = age !== null && age >= -5 && age <= freshness_s;
+  const accurate = Number.isFinite(fix.accuracy) && fix.accuracy >= 0 && fix.accuracy <= accuracy_m;
+  const quality = { age, ageOk, accurate, hasCampus: campuses.length > 0 };
+  if (!ageOk || !accurate) {
+    const issues = [];
+    if (!accurate) issues.push('Accuracy insufficient');
+    if (!ageOk) issues.push(age < -5 ? 'Check device clock' : 'Reading too old or undated');
+    return { ...quality, retry: true, message: issues.join(' · ') };
+  }
+  if (!campuses.length) return { ...quality, message: 'No active campus configured' };
+
+  // This preview tests geometry, even if enforcement is off. Only the punch evaluator decides inside/outside.
+  const result = evaluateFence({
+    policy: { ...settings, enable_geofence: true, applies_to: 'BOTH' },
+    tracking: 'PUNCH_ONLY', type: 'IN', mode: 'OFFICE', fix, at
+  });
+  if (result.status === 'RETRY') return { ...quality, result, retry: true, message: 'GPS uncertainty overlaps the boundary' };
+  if (result.status === 'INSIDE') return { ...quality, result, message: 'Inside campus radius' };
+  if (result.status === 'BLOCKED' || result.status === 'OUTSIDE') return { ...quality, result, message: 'Outside campus radius' };
+  return { ...quality, message: result.error || 'Boundary unavailable' };
+}
+
+function GpsBoundaryTester({ settings, branch, ready }) {
+  const [sample, setSample] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [showMap, setShowMap] = useState(false);
+  const [copyMessage, setCopyMessage] = useState('');
+  const run = useRef(0);
+  useEffect(() => () => { run.current++; }, []);
+  const validLimits = Number.isInteger(settings.accuracy_m) && settings.accuracy_m >= 1 && settings.accuracy_m <= 1000
+    && Number.isInteger(settings.freshness_s) && settings.freshness_s >= 1 && settings.freshness_s <= 300;
+  const busy = attempt > 0;
+
+  const testGps = async () => {
+    const id = ++run.current;
+    setShowMap(false);
+    setCopyMessage('');
+    setSample(null);
+    let lastReading;
+    try {
+      for (let i = 1; i <= 3; i++) {
+        setAttempt(i);
+        const fix = await getCurrentGPSLocation({ timeout: 5000, enableHighAccuracy: true, maximumAge: 0, precise: true });
+        if (run.current !== id) return;
+        if (!fix.success || !Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude)) {
+          if (fix.isPermissionDenied) {
+            setSample({ error: 'Location access denied. Allow location in your browser or device settings, then retry.' });
+            return;
+          }
+          const error = fix.isTimeout ? 'Location request timed out. Move to an open area and retry.' :
+            fix.error || 'Location unavailable. Check your device GPS and retry.';
+          setSample(lastReading ? { ...lastReading, error } : { error });
+          if (fix.errorCode < 0) return;
+          continue;
+        }
+        const check = inspectGpsFix(fix, settings, Date.now());
+        lastReading = { fix, check };
+        setSample(lastReading);
+        if (!check.retry) return;
+      }
+    } catch (error) {
+      if (run.current === id) setSample({ ...lastReading, error: error.message || 'GPS test failed. Please retry.' });
+    } finally {
+      if (run.current === id) setAttempt(0);
+    }
+  };
+
+  const { fix, check, error } = sample || {};
+  const coordinates = fix && [fix.latitude, fix.longitude].map(n => n.toFixed(6)).join(', ');
+  const copy = async () => {
+    const id = run.current;
+    try {
+      await navigator.clipboard.writeText(coordinates);
+      if (run.current === id) setCopyMessage('Coordinates copied');
+    } catch {
+      if (run.current === id) setCopyMessage('Select the coordinates below to copy manually.');
+    }
+  };
+  const campus = check?.result;
+  const sites = settings.geofence_locations.filter(site => site.is_active !== false);
+  const mappedSite = sites.find(site => site.id === campus?.campus_id) || (sites.length === 1 ? sites[0] : null);
+  const inside = campus?.status === 'INSIDE';
+  const colour = inside ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300';
+  const warn = 'text-amber-800 dark:text-amber-300';
+  const action = 'inline-flex items-center justify-center gap-2 rounded-lg border border-solid border-line bg-view-surface text-ink font-semibold text-xs px-3 min-h-10 cursor-pointer hover:bg-canvas no-underline';
+
+  return (
+    <section className="crm-saas-card min-w-0 p-4 @container" aria-label="Live GPS boundary tester">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <h3 className="m-0 flex items-center gap-2 text-base font-bold text-ink">
+            <Navigation className="text-sky-600 dark:text-sky-400 shrink-0" size={18} />Live GPS &amp; boundary test
+          </h3>
+          <p className="m-0 mt-1 text-xs text-muted leading-relaxed">
+            Check this device against the current settings. Testing never records a punch.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {fix && !busy && <>
+            {mappedSite && <button type="button" className={action} onClick={() => setShowMap(open => !open)} aria-expanded={showMap}>
+              <Target size={14} /> {showMap ? 'Hide radius' : 'View radius'}
+            </button>}
+            <a href={`https://www.google.com/maps?q=${fix.latitude},${fix.longitude}`} target="_blank" rel="noopener noreferrer" className={action}>
+              <ExternalLink size={14} /> Open GPS pin
+            </a>
+            <button className={action} type="button" onClick={copy}><Copy size={14} /> Copy coordinates</button>
+          </>}
+          <button type="button" disabled={!ready || busy || !validLimits} onClick={testGps}
+            className="inline-flex items-center justify-center gap-2 px-4 min-h-10 rounded-lg border border-solid border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[13px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60">
+            {busy || sample ? <RefreshCw size={15} className={busy ? 'animate-spin' : ''} /> : <MapPin size={15} />}
+            {busy ? `Testing ${attempt}/3` : sample ? 'Retry' : 'Test GPS'}
+          </button>
+        </div>
+      </div>
+      <div role="status" aria-live="polite">
+        {!validLimits && <p className={`mb-0 text-sm ${warn}`}>Enter an error limit of 1–1,000 m and an age limit of 1–300 s.</p>}
+        {copyMessage && <p className="text-xs text-muted mb-0">{copyMessage}</p>}
+        {error && <p className={`text-sm mb-0 ${warn}`}>{error}{fix ? ' Showing the last available reading.' : ''}</p>}
+        {fix && (
+          <div className="mt-3 rounded-xl border border-solid border-line bg-canvas p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className={`flex items-center gap-2 text-sm ${colour}`}>
+                {inside ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                {check.message}
+              </strong>
+              <span className="text-xs text-muted">{branch} · Location access allowed</span>
+            </div>
+            <dl className="grid grid-cols-1 @min-[440px]:grid-cols-2 @min-[920px]:grid-cols-4 gap-3 mt-3 mb-0 text-xs text-muted">
+              <div>
+                <dt>Coordinates</dt>
+                <dd className="m-0 mt-1 font-mono text-ink select-text break-words">{coordinates}</dd>
+              </div>
+              <div>
+                <dt>Accuracy · limit {settings.accuracy_m} m</dt>
+                <dd className={`m-0 mt-1 font-semibold tabular-nums ${check.accurate ? 'text-ink' : warn}`}>
+                  {Number.isFinite(fix.accuracy) && fix.accuracy >= 0 ? `±${Math.ceil(fix.accuracy * 10) / 10} m` : 'Unknown'}
+                </dd>
+              </div>
+              <div>
+                <dt>Age at test · limit {settings.freshness_s} s</dt>
+                <dd className={`m-0 mt-1 font-semibold tabular-nums ${check.ageOk ? 'text-ink' : warn}`}>
+                  {check.age === null ? 'Unknown' : check.age < -5 ? 'Clock mismatch' : `${Math.max(0, Math.ceil(check.age * 10) / 10)} s`}
+                </dd>
+              </div>
+              <div>
+                <dt>Campus boundary</dt>
+                <dd className="m-0 mt-1 font-semibold text-ink break-words">
+                  {!check.hasCampus ? 'No active campus configured' : campus?.name
+                    ? `${campus.name} · ${campus.branch_code} · ${Math.round(campus.distance)} m away · ${campus.radius} m radius`
+                    : mappedSite ? `${mappedSite.name} · ${mappedSite.radius_meters} m · Not evaluated` : 'Not evaluated'}
+                </dd>
+              </div>
+            </dl>
+            {check.retry && !busy && <p className="mb-0 mt-3 text-xs text-muted">Move to an open area and retry for a more precise reading.</p>}
+          </div>
+        )}
+      </div>
+      {showMap && mappedSite && fix && <div className="mt-3"><CampusRadiusMap campus={mappedSite} device={fix} /></div>}
+    </section>
+  );
+}
+
 export default function AttendanceModule({
   userRole = 'agent',
   userId = '',
@@ -544,14 +971,13 @@ export default function AttendanceModule({
   );
 
   const effectiveTenantId = useMemo(() => {
-    if (tenantId && tenantId !== 'default' && tenantId !== '00000000-0000-0000-0000-000000000001') {
-      return tenantId;
-    }
+    if (tenantId && tenantId !== 'default') return tenantId;
+    if (moduleAccess?._tenantId && moduleAccess._tenantId !== 'default') return moduleAccess._tenantId;
     const comp = (userCompany || '').toLowerCase().trim();
     if (comp.includes('supuja')) return '0a37b8e8-1c28-4e19-8891-951fc3f8f8af';
     if (comp.includes('testing')) return '922d3e72-6588-457f-a562-4f1bdbf10d98';
     return tenantId && tenantId !== 'default' ? tenantId : '00000000-0000-0000-0000-000000000001';
-  }, [tenantId, userCompany]);
+  }, [tenantId, userCompany, moduleAccess?._tenantId]);
 
   // Active Sub-Tab: 'my_attendance' | 'monthly_logs' | 'regularization' | 'hod_approvals' | 'team_report'
   const visibleTabs = useMemo(() => {
@@ -592,33 +1018,19 @@ export default function AttendanceModule({
     return 'New Swan Group';
   }, [userCompany, tenantId, effectiveTenantId, userEmail]);
 
-  const resolvedTenantCode = useMemo(() => {
-    const comp = resolvedWorkspaceCompany || '';
-    if (comp.includes('SuPuja')) return 'TNT00001';
-    if (comp.includes('Testing')) return 'TNT00003';
-    return 'TNT00002';
-  }, [resolvedWorkspaceCompany]);
-
+  const [workspaces, setWorkspaces] = useState([]);
+  useEffect(() => {
+    let current = true;
+    if (['shift_rules','geofencing','leave_policy'].includes(activeTab)) {
+      attendanceWorkspaces().then(res => { if (current && res.success) setWorkspaces(res.data); }).catch(() => {});
+    }
+    return () => { current = false; };
+  }, [activeTab, effectiveTenantId]);
+  const resolvedTenantCode = workspaces.find(t => t.id === effectiveTenantId)?.tenant_code || '';
   const initialCompany = resolvedWorkspaceCompany;
   const [selectedShiftPolicyCompany, setSelectedShiftPolicyCompany] = useState(initialCompany);
-  const [selectedShiftPolicyBranch, setSelectedShiftPolicyBranch] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('crm_selected_geofence_branch');
-        if (saved) return saved;
-      } catch {}
-    }
-    return 'All Branches';
-  });
-
-  const handleSelectGeofenceBranch = (branch) => {
-    setSelectedShiftPolicyBranch(branch);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('crm_selected_geofence_branch', branch);
-      } catch {}
-    }
-  };
+  const [selectedShiftPolicyBranch, setSelectedShiftPolicyBranch] = useState('All Branches');
+  const handleSelectGeofenceBranch = branch => setSelectedShiftPolicyBranch(branch);
   const [availablePolicyBranches, setAvailablePolicyBranches] = useState([]);
 
   const effectiveBranchAccess = useMemo(() => {
@@ -733,12 +1145,10 @@ export default function AttendanceModule({
   const [shiftConfigToast, setShiftConfigToast] = useState(null);
 
   // Office Geofencing Policy State
-  const [geofenceSettings, setGeofenceSettings] = useState({
-    enable_geofence: false,
-    require_gps: 'OFF',
-    geofence_mode: 'STRICT_BLOCK',
-    geofence_locations: []
-  });
+  const [geofenceSettings, setGeofenceSettings] = useState({ ...geofenceDefaults, geofence_locations: [] });
+  const [fenceSnapshot, setFenceSnapshot] = useState(null);
+  const [fenceRefresh, setFenceRefresh] = useState(0);
+  const fenceRequest = useRef(0);
   const [savingGeofence, setSavingGeofence] = useState(false);
   const [geofenceToast, setGeofenceToast] = useState(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -751,8 +1161,6 @@ export default function AttendanceModule({
     address: '',
     is_active: true
   });
-  const [testingGps, setTestingGps] = useState(false);
-  const [liveGpsResult, setLiveGpsResult] = useState(null);
 
   // Time formatter helper
   const formatTime12h = (time24) => {
@@ -766,32 +1174,40 @@ export default function AttendanceModule({
     return `${String(h12).padStart(2, '0')}:${m} ${period}`;
   };
 
-  // Helper to resolve specific tenant ID by company name
-  const getCompanyTenantId = (comp) => {
-    const c = (comp || '').toLowerCase().trim();
-    if (c.includes('supuja') || c.includes('tnt00001') || c === '0a37b8e8-1c28-4e19-8891-951fc3f8f8af') return '0a37b8e8-1c28-4e19-8891-951fc3f8f8af';
-    if (c.includes('testing') || c.includes('tnt00003') || c === '922d3e72-6588-457f-a562-4f1bdbf10d98') return '922d3e72-6588-457f-a562-4f1bdbf10d98';
-    return '00000000-0000-0000-0000-000000000001';
+  const getCompanyTenantId = comp => {
+    if (!isMasterAdmin || comp === initialCompany) return effectiveTenantId;
+    return workspaces.find(t => t.tenant_code === comp || t.name === comp)?.id || null;
   };
+  const policyTenant = getCompanyTenantId(selectedShiftPolicyCompany);
+  const policyCompany = workspaces.find(t => t.id === policyTenant)?.name || selectedShiftPolicyCompany;
+  const workspacePicker = (
+    <UniversalBranchSelect compact title="SELECT WORKSPACE" placeholder="Workspace"
+      value={workspaces.find(t => t.id === policyTenant)?.tenant_code || ''}
+      extraTopOptions={workspaces.map(t => ({ value: t.tenant_code, label: t.tenant_code + ' — ' + t.name }))}
+      onChange={code => {
+        setSelectedShiftPolicyCompany(code);
+        setSelectedShiftPolicyBranch('All Branches');
+        setActiveShiftIndex(0);
+      }} />
+  );
 
-  // Fetch branches for selected company
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await getTenantBranches(selectedShiftPolicyCompany);
-        const branchList = Array.isArray(res) ? res : (res?.branches || []);
-        setAvailablePolicyBranches(branchList);
-      } catch (e) {
-        console.warn('Failed to load branches for shift policy:', e);
-      }
-    })();
-  }, [selectedShiftPolicyCompany]);
+    let current = true;
+    setAvailablePolicyBranches([]);
+    if (policyTenant) getTenantBranches(policyTenant).then(res => {
+      if (current) setAvailablePolicyBranches((Array.isArray(res) ? res : res?.branches || []).filter(b => b?.is_active !== false));
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [policyTenant]);
+  const shiftRequest = useRef(0);
 
   // Fetch dynamic shift policy from backend (LocalDB + Delta Sync aware)
   const fetchTenantShiftPolicy = async (comp = selectedShiftPolicyCompany, branch = selectedShiftPolicyBranch, force = false) => {
+    const request = ++shiftRequest.current;
     const cacheKey = `shift_policy|${comp || ''}|${branch || 'All Branches'}`;
     if (!force && !attDirtyKeysRef.current.has('shift_policy')) {
       const cached = await readScopedCacheEntry(cacheKey);
+      if (request !== shiftRequest.current) return;
       if (cached?.data) {
         setTenantShiftPolicy(cached.data);
         return;
@@ -800,7 +1216,9 @@ export default function AttendanceModule({
     if (!tenantShiftPolicy) setLoadingShiftPolicy(true);
     try {
       const targetTenantId = getCompanyTenantId(comp);
+      if (!targetTenantId) return;
       const res = await getTenantAttendancePolicy(targetTenantId, comp, branch);
+      if (request !== shiftRequest.current) return;
       if (res?.success && res.data) {
         setTenantShiftPolicy(res.data);
         attDirtyKeysRef.current.delete('shift_policy');
@@ -821,17 +1239,26 @@ export default function AttendanceModule({
     }
   }, [activeTab, selectedShiftPolicyCompany, selectedShiftPolicyBranch, initialCompany, attCacheScopeKey]);
 
-  // Sync Geofence & GPS Discipline Settings with Loaded Policy
+  const fenceKey = JSON.stringify([policyTenant, selectedShiftPolicyBranch]);
+  const fenceReady = fenceSnapshot?.key === fenceKey;
+  const unsavedFence = fenceReady && JSON.stringify(geofenceSettings) !== fenceSnapshot.value;
   useEffect(() => {
-    if (tenantShiftPolicy) {
-      setGeofenceSettings({
-        enable_geofence: Boolean(tenantShiftPolicy.enable_geofence),
-        require_gps: tenantShiftPolicy.require_gps || 'OFF',
-        geofence_mode: tenantShiftPolicy.geofence_mode || 'STRICT_BLOCK',
-        geofence_locations: Array.isArray(tenantShiftPolicy.geofence_locations) ? tenantShiftPolicy.geofence_locations : []
-      });
-    }
-  }, [tenantShiftPolicy]);
+    if (activeTab !== 'geofencing' || !policyTenant) return;
+    const request = ++fenceRequest.current;
+    setFenceSnapshot(null);
+    setGeofenceSettings({ ...geofenceDefaults, geofence_locations: [] });
+    setGeofenceToast(null);
+    setShowLocationModal(false);
+    getOfficeFence(policyTenant, selectedShiftPolicyBranch).then(res => {
+      if (request !== fenceRequest.current) return;
+      if (!res.success) throw new Error(res.error);
+      setGeofenceSettings(res.data);
+      setFenceSnapshot({ key: fenceKey, value: JSON.stringify(res.data) });
+    }).catch(err => {
+      if (request === fenceRequest.current) setGeofenceToast({ type: 'error', message: err.message });
+    });
+    return () => { fenceRequest.current++; };
+  }, [activeTab, fenceKey, policyTenant, selectedShiftPolicyBranch, fenceRefresh]);
 
   // GPS policy has independent persistence and must not be reset by an older shift cache.
   const [gpsDisciplineSettings, setGpsDisciplineSettings] = useState(DEFAULT_GPS_DISCIPLINE_POLICY);
@@ -898,77 +1325,20 @@ export default function AttendanceModule({
 
   // Save Geofence Policy
   const handleSaveGeofencePolicy = async () => {
+    if (!fenceReady || savingGeofence) return;
+    const request = ++fenceRequest.current;
     setSavingGeofence(true);
     setGeofenceToast(null);
     try {
-      const targetTenantId = getCompanyTenantId(selectedShiftPolicyCompany);
-      const updatedPolicyData = {
-        ...(tenantShiftPolicy || {}),
-        company_name: selectedShiftPolicyCompany,
-        branch_name: selectedShiftPolicyBranch,
-        enable_geofence: Boolean(geofenceSettings.enable_geofence),
-        require_gps: geofenceSettings.require_gps,
-        geofence_mode: geofenceSettings.geofence_mode,
-        geofence_locations: geofenceSettings.geofence_locations || []
-      };
-
-      const res = await saveTenantAttendancePolicy(
-        targetTenantId,
-        selectedShiftPolicyCompany,
-        updatedPolicyData,
-        userName || 'Admin',
-        selectedShiftPolicyBranch
-      );
-
-      if (res?.success) {
-        setGeofenceToast({ type: 'success', message: '🎉 Office Geofencing Policy & GPS Rules saved successfully!' });
-        await fetchTenantShiftPolicy(selectedShiftPolicyCompany, selectedShiftPolicyBranch);
-        setTimeout(() => setGeofenceToast(null), 3000);
-      } else {
-        setGeofenceToast({ type: 'error', message: res?.error || 'Failed to save geofence policy' });
-      }
+      const res = await saveOfficeFence(policyTenant, selectedShiftPolicyBranch, geofenceSettings);
+      if (request !== fenceRequest.current) return;
+      if (!res.success) throw new Error(res.error);
+      setGeofenceSettings(res.data);
+      setFenceSnapshot({ key: fenceKey, value: JSON.stringify(res.data) });
+      setGeofenceToast({ type: 'success', message: 'Geofence settings saved and verified.' });
     } catch (err) {
-      setGeofenceToast({ type: 'error', message: err.message });
-    } finally {
-      setSavingGeofence(false);
-    }
-  };
-
-  // Test Device Live GPS
-  const handleTestLiveGPS = async () => {
-    setTestingGps(true);
-    setLiveGpsResult(null);
-    try {
-      const loc = await getCurrentGPSLocation({ timeout: 5000, enableHighAccuracy: true });
-      if (!loc.success) {
-        setLiveGpsResult({ success: false, error: loc.error || 'Failed to capture GPS coordinates' });
-      } else {
-        const activeLocations = (geofenceSettings.geofence_locations || []).filter(l => l.is_active !== false && l.latitude && l.longitude);
-        let nearestOffice = null;
-        let minDistance = Infinity;
-        for (const office of activeLocations) {
-          const d = calculateDistanceMeters(loc.latitude, loc.longitude, Number(office.latitude), Number(office.longitude));
-          if (d < minDistance) {
-            minDistance = d;
-            nearestOffice = office;
-          }
-        }
-        setLiveGpsResult({
-          success: true,
-          latitude: loc.latitude,
-          longitude: loc.longitude,
-          accuracy: loc.accuracy,
-          mapsUrl: loc.mapsUrl,
-          nearestOffice,
-          minDistance: minDistance === Infinity ? null : minDistance,
-          isWithin: nearestOffice ? (minDistance <= Number(nearestOffice.radius_meters || 200)) : null
-        });
-      }
-    } catch (err) {
-      setLiveGpsResult({ success: false, error: err.message });
-    } finally {
-      setTestingGps(false);
-    }
+      if (request === fenceRequest.current) setGeofenceToast({ type: 'error', message: err.message });
+    } finally { setSavingGeofence(false); }
   };
 
   // Office Location Handlers
@@ -996,8 +1366,8 @@ export default function AttendanceModule({
     setLocationForm({
       name: loc.name || '',
       branch_name: loc.branch_name || (selectedShiftPolicyBranch !== 'All Branches' ? selectedShiftPolicyBranch : 'All Branches'),
-      latitude: loc.latitude || '',
-      longitude: loc.longitude || '',
+      latitude: loc.latitude ?? '',
+      longitude: loc.longitude ?? '',
       radius_meters: loc.radius_meters || 200,
       address: loc.address || '',
       is_active: loc.is_active !== false
@@ -1007,13 +1377,14 @@ export default function AttendanceModule({
 
   const handleSaveLocationForm = (e) => {
     e.preventDefault();
-    if (!locationForm.name.trim() || !locationForm.latitude || !locationForm.longitude) {
+    if (!locationForm.name.trim() || locationForm.latitude === '' || locationForm.longitude === '') {
       alert('Please provide Campus Name, Latitude, and Longitude');
       return;
     }
     const cleanLocation = {
       id: editingLocationIndex !== null ? (geofenceSettings.geofence_locations[editingLocationIndex]?.id || `loc_${Date.now()}`) : `loc_${Date.now()}`,
       name: locationForm.name.trim(),
+      branch_code: resolveSite(scopedPolicyBranches, locationForm.branch_name)?.branch_code || '',
       branch_name: locationForm.branch_name || (selectedShiftPolicyBranch !== 'All Branches' ? selectedShiftPolicyBranch : 'All Branches'),
       latitude: Number(locationForm.latitude),
       longitude: Number(locationForm.longitude),
@@ -1047,7 +1418,7 @@ export default function AttendanceModule({
 
   const handleFetchCurrentCoordsForForm = async () => {
     try {
-      const loc = await getCurrentGPSLocation({ timeout: 5000, enableHighAccuracy: true });
+      const loc = await getCurrentGPSLocation({ timeout: 5000, enableHighAccuracy: true, maximumAge: 0, precise: true });
       if (loc.success) {
         setLocationForm(prev => ({
           ...prev,
@@ -1111,14 +1482,14 @@ export default function AttendanceModule({
       const targetTenantId = getCompanyTenantId(selectedShiftPolicyCompany);
       const res = await saveTenantAttendancePolicy(
         targetTenantId,
-        selectedShiftPolicyCompany,
-        shiftConfigForm,
+        policyCompany,
+        { ...shiftConfigForm, company_name: policyCompany },
         userName || 'Admin',
         selectedShiftPolicyBranch
       );
       if (res?.success) {
         setShiftConfigToast({ type: 'success', message: '🎉 Shift Policy & Timings saved successfully!' });
-        await fetchTenantShiftPolicy(selectedShiftPolicyCompany, selectedShiftPolicyBranch);
+        await fetchTenantShiftPolicy(selectedShiftPolicyCompany, selectedShiftPolicyBranch, true);
         setTimeout(() => setShowShiftConfigModal(false), 900);
       } else {
         setShiftConfigToast({ type: 'error', message: res?.error || 'Failed to save shift policy' });
@@ -3824,7 +4195,8 @@ export default function AttendanceModule({
   };
 
   // A punch is shown as registered only after cloud/offline storage confirms it.
-  const saveOfflinePunch = async (type, record, location, scope) => {
+  const saveOfflinePunch = async (type, record, location, scope, submission) => {
+    if (!submission) return false;
     const check = canPerformOfflineAction('attendancePunch');
     if (!check.allowed) {
       if (scope === attendanceScopeRef.current) setPunchError(check.reason);
@@ -3832,6 +4204,7 @@ export default function AttendanceModule({
     }
     try {
       const queued = await enqueueOfflineAction('create', 'attendance', {
+        ...submission,
         email: normalizedAttendanceEmail,
         userId,
         empName: userName,
@@ -3844,7 +4217,7 @@ export default function AttendanceModule({
       });
       if (!queued) throw new Error('Offline storage could not confirm this punch.');
       updateTodayRecord({ ...record, _offlinePending: type }, scope);
-      if (scope === attendanceScopeRef.current) setPunchMessage('⚡ Punch saved on this device. Server sync pending.');
+      if (scope === attendanceScopeRef.current) setPunchMessage('⚡ Punch saved on this device. Pending verification.');
       return true;
     } catch (error) {
       console.error('Attendance offline save failed:', error);
@@ -3853,88 +4226,12 @@ export default function AttendanceModule({
     }
   };
 
-  /**
-   * Shared, fast GPS/location resolver across Punch In & Punch Out.
-   * Honors 3-tier policy: ATTENDANCE_ONLY (0ms), LIVE_TRACKING (mandatory real GPS / background),
-   * and PUNCH_ONLY (fast cached GPS or non-denied indoor fallback without repeated 5s stalls).
-   */
-  const resolvePunchGpsLocation = async (userTrackingPolicy) => {
-    if (userTrackingPolicy === 'ATTENDANCE_ONLY') {
-      return { ok: true, location: 'Office Web Terminal' };
-    }
-
-    const denied = await checkGeolocationDeniedFast();
-    if (denied) {
-      gpsCacheRef.current = { location: null, timestamp: 0, isFallback: false };
-      if (userTrackingPolicy === 'LIVE_TRACKING') {
-        setShowLiveTrackingPermissionModal(true);
-        return {
-          ok: false,
-          error: '🚗 Live Tracking (Field Force) ke liye Location permission anivarya hai. Kripya Phone Settings me "Allow all the time" allow karein.'
-        };
-      }
-      return {
-        ok: false,
-        error: 'Office/Plant Punch ke liye Location permission zaroori hai. Kripya location access allow karein ("While using the app" ya "Only this time").'
-      };
-    }
-
-    const nowTs = Date.now();
-
-    if (userTrackingPolicy === 'LIVE_TRACKING') {
-      const gpsRes = await resolveAttendancePunchGps('LIVE_TRACKING', {
-        cachedCoords:
-          gpsCacheRef.current.location &&
-          !gpsCacheRef.current.isFallback &&
-          gpsCacheRef.current.location.startsWith('GPS')
-            ? (() => {
-                const m = gpsCacheRef.current.location.match(/GPS\s*\(\s*([0-9.-]+)\s*,\s*([0-9.-]+)\s*\)/i);
-                return m
-                  ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]), ageMs: Math.max(0, nowTs - gpsCacheRef.current.timestamp) }
-                  : null;
-              })()
-            : null
-      });
-      if (gpsRes.ok) {
-        gpsCacheRef.current = { location: gpsRes.location, timestamp: Date.now(), isFallback: false };
-        return { ok: true, location: gpsRes.location };
-      }
-      return gpsRes;
-    }
-
-    // Tier 2: PUNCH_ONLY (Office/Plant) — "dont allow pr kam na kare baki sab pr kam kare"
-    if (gpsCacheRef.current.location) {
-      const ttl = gpsCacheRef.current.isFallback ? 60000 : 300000;
-      if ((nowTs - gpsCacheRef.current.timestamp) < ttl) {
-        return { ok: true, location: gpsCacheRef.current.location };
-      }
-    }
-
-    try {
-      let gps = gpsPreWarmPromiseRef.current ? await gpsPreWarmPromiseRef.current : null;
-      if (!gps) {
-        gps = await getCurrentGPSLocation({ timeout: 1500, enableHighAccuracy: false, maximumAge: 300000 });
-      }
-      if (gps?.success) {
-        const locStr = `GPS (${gps.latitude.toFixed(4)}, ${gps.longitude.toFixed(4)})`;
-        gpsCacheRef.current = { location: locStr, timestamp: Date.now(), isFallback: false };
-        return { ok: true, location: locStr };
-      }
-      if (gps?.isPermissionDenied || gps?.errorCode === 1) {
-        gpsCacheRef.current = { location: null, timestamp: 0, isFallback: false };
-        return {
-          ok: false,
-          error: 'Office/Plant Punch ke liye Location permission zaroori hai. Kripya location access allow karein ("While using the app" ya "Only this time").'
-        };
-      }
-      const fallbackLoc = 'Office/Plant Punch (Indoor GPS)';
-      gpsCacheRef.current = { location: fallbackLoc, timestamp: Date.now(), isFallback: true };
-      return { ok: true, location: fallbackLoc };
-    } catch {
-      const fallbackLoc = 'Office/Plant Punch (Indoor GPS)';
-      gpsCacheRef.current = { location: fallbackLoc, timestamp: Date.now(), isFallback: true };
-      return { ok: true, location: fallbackLoc };
-    }
+  const capturePunch = async (type, overrideCoords) => {
+    const platform = checkAttendancePlatformAccess(moduleAccess, userRole, userEmail);
+    if (!platform.allowed) return { ok: false, error: platform.error };
+    const result = await prepareAttendancePunch({ type, overrideCoords, tenant: effectiveTenantId,
+      email: userEmail, tracking: moduleAccess?.tracking_policy });
+    return { ...result, clientPlatform: platform.platformKey };
   };
 
   const handleConfirmedPunchIn = async (overrideCoords = null) => {
@@ -3975,28 +4272,28 @@ export default function AttendanceModule({
     };
     let accepted = null;
     let punchLocation = 'Office Web Terminal';
+    let submission;
     try {
-      if (!navigator.onLine) {
-        if (await saveOfflinePunch('IN', offlineRecord, punchLocation, scope)) accepted = offlineRecord;
-        return;
-      }
-      // Resolve Attendance & Field GPS Policy (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
       setPunchStage('gps');
-      const gpsResult = overrideCoords?.location
-        ? { ok: true, location: overrideCoords.location }
-        : await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
-      if (!gpsResult.ok) {
-        setPunchStage('');
-        setPunchingIn(false);
-        setLoadingToday(false);
-        setPunchError(gpsResult.error);
-        setGpsDiagnosticModal({ isOpen: true, punchType: 'IN', issue: gpsResult });
+      const gps = await capturePunch('IN', overrideCoords);
+      if (!isCurrent()) return;
+      if (!gps.ok) {
+        setPunchError(gps.error);
+        if (gps.needsAppSettings || gps.needsLocationSettings || gps.retryGps || gps.diagnostics) {
+          setGpsDiagnosticModal({ isOpen: true, punchType: 'IN', issue: gps });
+        }
         return;
       }
-      punchLocation = gpsResult.location;
-
+      punchLocation = gps.location;
+      submission = { evidence: gps.evidence, clientPlatform: gps.clientPlatform };
+      offlineRecord.in_time = new Date().toISOString();
+      if (!navigator.onLine) {
+        if (await saveOfflinePunch('IN', offlineRecord, punchLocation, scope, submission)) accepted = offlineRecord;
+        return;
+      }
       setPunchStage('saving');
       const res = await punchIn({
+        ...submission,
         email: userEmail,
         userId,
         empName: userName,
@@ -4039,7 +4336,7 @@ export default function AttendanceModule({
         (!isDeploymentError && (err?.name === 'TypeError' || /failed to fetch|network\s*error|load\s*failed|fetch failed|network request failed/i.test(msg)));
 
       if (isNetworkFailure && isCurrent()
-        && await saveOfflinePunch('IN', offlineRecord, punchLocation, scope)) accepted = offlineRecord;
+        && await saveOfflinePunch('IN', offlineRecord, punchLocation, scope, submission)) accepted = offlineRecord;
       else {
         if (isDeploymentError) {
           setPunchError('Naya update aaya hai. Kripya page refresh (Ctrl + Shift + R) karein aur Punch In karein.');
@@ -4087,27 +4384,28 @@ export default function AttendanceModule({
     };
     let accepted = false;
     let punchLocation = 'Office Web Terminal';
+    let submission;
     try {
-      if (!navigator.onLine) {
-        accepted = await saveOfflinePunch('OUT', offlineRecord, punchLocation, scope);
-        return;
-      }
-      // Resolve Attendance & Field GPS Policy (ATTENDANCE_ONLY | PUNCH_ONLY | LIVE_TRACKING)
       setPunchStage('gps');
-      const gpsResultOut = overrideCoords?.location
-        ? { ok: true, location: overrideCoords.location }
-        : await resolvePunchGpsLocation(moduleAccess?.tracking_policy || 'PUNCH_ONLY');
-      if (!gpsResultOut.ok) {
-        setPunchStage('');
-        setPunchingOut(false);
-        setLoadingToday(false);
-        setPunchError(gpsResultOut.error);
-        setGpsDiagnosticModal({ isOpen: true, punchType: 'OUT', issue: gpsResultOut });
+      const gps = await capturePunch('OUT', overrideCoords);
+      if (!isCurrent()) return;
+      if (!gps.ok) {
+        setPunchError(gps.error);
+        if (gps.needsAppSettings || gps.needsLocationSettings || gps.retryGps || gps.diagnostics) {
+          setGpsDiagnosticModal({ isOpen: true, punchType: 'OUT', issue: gps });
+        }
         return;
       }
-      punchLocation = gpsResultOut.location;
+      punchLocation = gps.location;
+      submission = { evidence: gps.evidence, clientPlatform: gps.clientPlatform };
+      offlineRecord.out_time = new Date().toISOString();
+      if (!navigator.onLine) {
+        if (await saveOfflinePunch('OUT', offlineRecord, punchLocation, scope, submission)) accepted = true;
+        return;
+      }
       setPunchStage('saving');
       const res = await punchOut({
+        ...submission,
         email: userEmail,
         userId,
         empName: userName,
@@ -4148,7 +4446,7 @@ export default function AttendanceModule({
       const isNetworkFailure = (typeof navigator !== 'undefined' && !navigator.onLine) ||
         (!isDeploymentError && (err?.name === 'TypeError' || /failed to fetch|network\s*error|load\s*failed|fetch failed|network request failed/i.test(msg)));
 
-      if (isNetworkFailure && isCurrent()) accepted = await saveOfflinePunch('OUT', offlineRecord, punchLocation, scope);
+      if (isNetworkFailure && isCurrent()) accepted = await saveOfflinePunch('OUT', offlineRecord, punchLocation, scope, submission);
       else {
         if (isDeploymentError) {
           setPunchError('Naya update aaya hai. Kripya page refresh (Ctrl + Shift + R) karein aur Punch Out karein.');
@@ -5295,6 +5593,15 @@ export default function AttendanceModule({
   };
 
   // Helper formatting for status badges
+  const renderFenceChecks = (record, type) => (record?.geofence_checks || []).filter(check => !type || check.type === type).map((check, i) => (
+    <div key={check.time + i} className="mt-1 whitespace-normal break-words text-[11px] font-medium leading-snug text-muted">
+      {[check.type, check.mode, check.status, check.branch_code, check.name,
+        check.distance != null && Math.round(check.distance) + ' m / ' + check.radius + ' m',
+        check.accuracy != null && '±' + Math.round(check.accuracy) + ' m',
+        check.reason?.category, check.reason?.note, check.offline && 'Offline'].filter(Boolean).join(' · ')}
+    </div>
+  ));
+
   const renderStatusBadge = (status, isRegularized = false, remarks = '') => {
     const rem = (remarks || '').toLowerCase();
     const base = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-solid whitespace-nowrap';
@@ -5658,7 +5965,9 @@ export default function AttendanceModule({
             if (teamReportView === 'DAILY') void fetchTeamMaster(true);
             else if (teamReportView === 'LEAVE_LEDGER') void fetchTeamLeaveReport(true);
             else void fetchTeamMonthlyMatrix(true);
-          } else if (activeTab === 'shift_rules' || activeTab === 'geofencing') {
+          } else if (activeTab === 'geofencing') {
+            setFenceRefresh(n => n + 1);
+          } else if (activeTab === 'shift_rules') {
             void fetchTenantShiftPolicy(selectedShiftPolicyCompany, selectedShiftPolicyBranch, true);
           } else if (activeTab === 'leave_policy') {
             void fetchAllTenantLeavePolicies();
@@ -5757,7 +6066,7 @@ export default function AttendanceModule({
             {activeTab === 'geofencing' && (isAdmin || isMasterAdmin) && visibleTabs.some(t => t.id === 'geofencing') && (
               <button
                 type="button"
-                disabled={savingGeofence}
+                disabled={!fenceReady || savingGeofence}
                 onClick={handleSaveGeofencePolicy}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-0 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 shadow-xs transition-colors whitespace-nowrap"
                 title="Save Geofence Policy"
@@ -6123,20 +6432,7 @@ export default function AttendanceModule({
                     {isMasterAdmin ? (
                       <div className="flex items-center gap-1.5">
                         <Building size={13} className="text-muted" />
-                        <select
-                          className="crm-saas-input px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
-                          value={selectedShiftPolicyCompany}
-                          onChange={(e) => {
-                            setSelectedShiftPolicyCompany(e.target.value);
-                            setSelectedShiftPolicyBranch('All Branches');
-                            setActiveShiftIndex(0);
-                          }}
-                          title="Select Company / Tenant"
-                        >
-                          <option value="New Swan Group">New Swan Group</option>
-                          <option value="SuPuja Creations">SuPuja Creations</option>
-                          <option value="Testing New Swan Group">Testing New Swan Group</option>
-                        </select>
+                        {workspacePicker}
                       </div>
                     ) : (
                       <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink whitespace-nowrap">
@@ -6222,19 +6518,7 @@ export default function AttendanceModule({
                     {isMasterAdmin ? (
                       <div className="flex items-center gap-1.5">
                         <Building size={13} className="text-muted" />
-                        <select
-                          className="crm-saas-input px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-ink text-xs font-semibold outline-none"
-                          value={selectedShiftPolicyCompany}
-                          onChange={(e) => {
-                            setSelectedShiftPolicyCompany(e.target.value);
-                            handleSelectGeofenceBranch('All Branches');
-                          }}
-                          title="Select Company / Tenant"
-                        >
-                          <option value="New Swan Group">New Swan Group</option>
-                          <option value="SuPuja Creations">SuPuja Creations</option>
-                          <option value="Testing New Swan Group">Testing New Swan Group</option>
-                        </select>
+                        {workspacePicker}
                       </div>
                     ) : (
                       <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-solid border-line bg-canvas text-xs font-semibold text-ink whitespace-nowrap">
@@ -6544,6 +6828,7 @@ export default function AttendanceModule({
                 </button>
               </div>
 
+              {renderFenceChecks(todayRecord)}
               {allowMultiPunch && todayRecord?.in_time && (
                 <div className="p-3 rounded-xl bg-view-raised border border-solid border-view-border text-xs text-muted flex flex-col gap-2">
                   <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-1.5">
@@ -7810,14 +8095,24 @@ export default function AttendanceModule({
                             <td key="department" className="py-3 px-4 text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.department}px` }} title={r.department || 'General'}>
                               {r.department || 'General'}
                             </td>
-                            <td key="in_time" className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.in_time}px` }} title={r.in_time ? formatTimeIST(r.in_time) : '—'}>
-                              {r.in_time ? formatTimeIST(r.in_time) : '—'}
+                            <td key="in_time" className={`py-3 px-4 box-border align-top tabular-nums ${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.in_time}px` }} title={r.in_time ? `${formatTimeIST(r.in_time)}${r.in_location ? ` · ${r.in_location}` : ''}` : '—'}>
+                              <div className="flex flex-col items-start min-w-0">
+                                <span className="whitespace-nowrap">{r.in_time ? formatTimeIST(r.in_time) : '—'}</span>
+                                {r.in_time && renderPunchLocation(r.in_location)}
+                                {renderFenceChecks(r, "IN")}
+                              </div>
                             </td>
-                            <td key="out_time" className={`py-3 px-4 whitespace-nowrap box-border align-top tabular-nums ${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.out_time}px` }} title={r.out_time ? formatTimeIST(r.out_time) : '—'}>
-                              {r.out_time 
-                                ? formatTimeIST(r.out_time) 
-                                : (r.attendance_date === getTodayDateString() ? (r.in_time ? 'Working...' : '—') : (r.in_time ? 'Missed Out' : '—'))
-                              }
+                            <td key="out_time" className={`py-3 px-4 box-border align-top tabular-nums ${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted font-normal'}`} style={{ width: `${teamColWidths.out_time}px` }} title={r.out_time ? `${formatTimeIST(r.out_time)}${r.out_location ? ` · ${r.out_location}` : ''}` : '—'}>
+                              <div className="flex flex-col items-start min-w-0">
+                                <span className="whitespace-nowrap">
+                                  {r.out_time
+                                    ? formatTimeIST(r.out_time)
+                                    : (r.attendance_date === getTodayDateString() ? (r.in_time ? 'Working...' : '—') : (r.in_time ? 'Missed Out' : '—'))
+                                  }
+                                </span>
+                                {r.out_time && renderPunchLocation(r.out_location)}
+                                {renderFenceChecks(r, "OUT")}
+                              </div>
                             </td>
                             <td key="duration" className="py-3 px-4 font-semibold text-accent whitespace-nowrap box-border align-top tabular-nums" style={{ width: `${teamColWidths.duration}px` }} title={formatMinutesToHours(r.total_working_minutes)}>
                               {formatMinutesToHours(r.total_working_minutes)}
@@ -10005,156 +10300,21 @@ export default function AttendanceModule({
             </div>
           )}
 
-          {/* Master Controls & Policy Configuration Cards */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-2.5">
-            
-            {/* Card 1: Master Geofencing Enforcement */}
-            <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
-              <div data-panel-toolbar="" className="flex items-center justify-between mb-3">
-                <span className="text-[15px] font-bold text-ink">
-                  1. GPS Geofence Enforcement
-                </span>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={geofenceSettings.enable_geofence}
-                    onChange={(e) => setGeofenceSettings({ ...geofenceSettings, enable_geofence: e.target.checked })}
-                    className="w-[18px] h-[18px] cursor-pointer"
-                  />
-                  <span className={`text-xs font-bold ${geofenceSettings.enable_geofence ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'}`}>
-                    {geofenceSettings.enable_geofence ? 'ENABLED' : 'DISABLED'}
-                  </span>
-                </label>
-              </div>
-              <p className="hidden md:block text-xs text-muted m-0 leading-relaxed">
-                When enabled, mobile & browser check-ins are verified against the physical GPS perimeter of configured office campuses.
-              </p>
-            </div>
-
-            {/* Card 2: GPS Hardware Requirement Mode */}
-            <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
-              <span className="block text-[15px] font-bold text-ink mb-2">
-                2. Device GPS Capture Mode
-              </span>
-              <select
-                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] font-semibold outline-none mb-1.5"
-                value={geofenceSettings.require_gps}
-                onChange={(e) => setGeofenceSettings({ ...geofenceSettings, require_gps: e.target.value })}
-              >
-                <option value="OFF">OFF — GPS Capture Disabled</option>
-                <option value="AUTO">AUTO — Auto-capture GPS (Recommended with fallback)</option>
-                <option value="ON">ON — Strict Mandatory GPS (Blocks punch without location)</option>
-              </select>
-              <p className="text-xs text-muted m-0 leading-snug">
-                {geofenceSettings.require_gps === 'ON' ? '⚠️ Strict Mode: Punch will fail if employee denies GPS permission.' : 'Graceful Mode: Device GPS captured in background without blocking offline work.'}
-              </p>
-            </div>
-
-            {/* Card 3: Boundary Violation Action */}
-            <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
-              <span className="block text-[15px] font-bold text-ink mb-2">
-                3. Outside Boundary Violation Rule
-              </span>
-              <select
-                className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-[13px] font-semibold outline-none mb-1.5"
-                value={geofenceSettings.geofence_mode}
-                onChange={(e) => setGeofenceSettings({ ...geofenceSettings, geofence_mode: e.target.value })}
-              >
-                <option value="STRICT_BLOCK">STRICT BLOCK — Block punch if outside office radius</option>
-                <option value="FLAG_OUTSIDE">FLAG OUTSIDE — Allow punch with [Outside Geofence] flag</option>
-              </select>
-              <p className="text-xs text-muted m-0 leading-snug">
-                {geofenceSettings.geofence_mode === 'STRICT_BLOCK' ? '🚫 Punch is strictly rejected until employee arrives on campus.' : '⚠️ Allows punch for field staff or remote work, but flags distance in attendance logs.'}
-              </p>
-            </div>
-
+          <div className="flex flex-wrap gap-2 text-xs font-semibold text-muted" aria-live="polite">
+            {unsavedFence && <span className="text-amber-600">Unsaved changes · Click Save Geofence</span>}
+            {fenceReady && geofenceSettings.inherited && <span>Using tenant defaults. Saving creates a plant override.</span>}
+            {fenceReady && !geofenceSettings.configured && <span>New policy · Review campus assignments before enabling.</span>}
+            {fenceReady && geofenceSettings.enable_geofence && !geofenceSettings.geofence_locations.some(l => l.is_active !== false) &&
+              <span className="text-red-600">No active campus. Office and Hybrid punches will need a configured campus.</span>}
+            {selectedShiftPolicyBranch === 'All Branches' && <span>All Branches sets defaults. Existing plant overrides remain active.</span>}
           </div>
-
-          {/* Live Device GPS Tester Card */}
-          <div className="crm-saas-card px-6 py-5 bg-view-surface border border-solid border-line rounded-2xl">
-            <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Navigation size={18} className="text-sky-500" />
-                  <h3 className="text-base font-extrabold m-0 text-ink">
-                    Live GPS Terminal & Boundary Tester
-                  </h3>
-                </div>
-                <p className="text-xs text-muted m-0 mt-1">
-                  Test your device GPS receiver right now to verify live coordinates and distance calculation against office campuses.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                disabled={testingGps}
-                onClick={handleTestLiveGPS}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-solid border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/18 text-sky-600 dark:text-sky-400 text-[13px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
-              >
-                <MapPin size={15} /> {testingGps ? 'Capturing GPS...' : '📍 Test My Current GPS Location'}
-              </button>
-            </div>
-
-            {liveGpsResult && (
-              <div className={`mt-4 p-4 rounded-xl border border-solid ${
-                liveGpsResult.success ? 'border-line bg-canvas' : 'border-red-500/30 bg-red-500/8'
-              }`}>
-                {liveGpsResult.success ? (
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3 text-[13px]">
-                    <div>
-                      <span className="text-muted block text-[11px] font-semibold">DEVICE GPS COORDINATES</span>
-                      <strong className="text-ink font-mono tabular-nums">{Number(liveGpsResult.latitude).toFixed(5)}, {Number(liveGpsResult.longitude).toFixed(5)}</strong>
-                      <span className="text-muted ml-1.5 text-xs tabular-nums">(±{liveGpsResult.accuracy}m)</span>
-                    </div>
-
-                    <div>
-                      <span className="text-muted block text-[11px] font-semibold">NEAREST OFFICE CAMPUS</span>
-                      <strong className="text-ink">
-                        {liveGpsResult.nearestOffice ? liveGpsResult.nearestOffice.name : 'No office locations configured yet'}
-                      </strong>
-                    </div>
-
-                    <div>
-                      <span className="text-muted block text-[11px] font-semibold">CALCULATED DISTANCE</span>
-                      {liveGpsResult.minDistance !== null ? (
-                        <strong className={`tabular-nums ${liveGpsResult.isWithin ? 'text-emerald-600 dark:text-emerald-400' : 'text-orange-600 dark:text-orange-400'}`}>
-                          {liveGpsResult.minDistance} Meters Away
-                        </strong>
-                      ) : (
-                        <span className="text-muted">N/A</span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      {liveGpsResult.isWithin !== null && (
-                        <span className={`px-2.5 py-1 rounded-lg font-bold text-xs ${
-                          liveGpsResult.isWithin
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-red-500/15 text-red-700 dark:text-red-300'
-                        }`}>
-                          {liveGpsResult.isWithin ? '✅ Inside Allowed Boundary' : '🚫 Outside Boundary Radius'}
-                        </span>
-                      )}
-                      {liveGpsResult.mapsUrl && (
-                        <a
-                          href={liveGpsResult.mapsUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sky-600 dark:text-sky-400 font-semibold text-xs no-underline hover:underline"
-                        >
-                          Google Maps ↗
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-red-600 dark:text-red-400 text-[13px] font-semibold">
-                    ⚠️ {liveGpsResult.error}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <GeofenceControls settings={geofenceSettings} onChange={setGeofenceSettings} disabled={!fenceReady || savingGeofence} />
+          <GpsBoundaryTester
+            key={JSON.stringify([fenceKey, fenceRefresh, geofenceSettings.accuracy_m, geofenceSettings.freshness_s,
+              geofenceSettings.geofence_locations.map(l => [l.id, l.latitude, l.longitude, l.radius_meters, l.is_active, l.branch_code, l.name])])}
+            settings={geofenceSettings} branch={geofenceSettings.branch_code === '*' ? 'All branches' : geofenceSettings.branch_code || selectedShiftPolicyBranch}
+            ready={fenceReady && !savingGeofence}
+          />
 
           {/* Configured Office Geofence Locations Master Table */}
           <div className="crm-saas-card p-6 bg-view-surface border border-solid border-line rounded-2xl">
@@ -10178,7 +10338,7 @@ export default function AttendanceModule({
                 {(isAdmin || isMasterAdmin) && (
                   <button
                     type="button"
-                    onClick={handleOpenAddLocation}
+                    disabled={!fenceReady || savingGeofence} onClick={handleOpenAddLocation}
                     className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-solid border-sky-500/50 bg-sky-500/10 hover:bg-sky-500/18 text-sky-600 dark:text-sky-400 text-[13px] font-bold cursor-pointer transition-colors"
                   >
                     <Plus size={15} /> Add Office Campus
@@ -10199,7 +10359,7 @@ export default function AttendanceModule({
                 {(isAdmin || isMasterAdmin) && (
                   <button
                     type="button"
-                    onClick={handleOpenAddLocation}
+                    disabled={!fenceReady || savingGeofence} onClick={handleOpenAddLocation}
                     className="px-4 py-2 rounded-lg border-0 bg-sky-500 hover:bg-sky-600 text-white text-[13px] font-bold cursor-pointer transition-colors"
                   >
                     + Add First Office Campus
@@ -10255,7 +10415,7 @@ export default function AttendanceModule({
                           <td className="py-3 px-3.5">
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-view-raised text-ink text-xs font-semibold border border-solid border-line">
                               <Building size={12} className="text-sky-500" />
-                              <span>{loc.branch_name || (selectedShiftPolicyBranch !== 'All Branches' ? selectedShiftPolicyBranch : 'All Branches')}</span>
+                              <span>{loc.branch_code} — {loc.branch_name || (selectedShiftPolicyBranch !== 'All Branches' ? selectedShiftPolicyBranch : 'All Branches')}</span>
                             </span>
                           </td>
                           <td className="py-3 px-3.5">
@@ -10287,7 +10447,7 @@ export default function AttendanceModule({
                                 <>
                                   <button
                                     type="button"
-                                    onClick={() => handleEditLocation(idx)}
+                                    disabled={!fenceReady || savingGeofence} onClick={() => handleEditLocation(idx)}
                                     className="crm-saas-btn-secondary flex items-center gap-1 px-2.5 py-1 rounded-md border border-solid border-line text-xs cursor-pointer"
                                     title="Edit Location"
                                   >
@@ -10295,7 +10455,7 @@ export default function AttendanceModule({
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => handleRemoveLocation(idx)}
+                                    disabled={!fenceReady || savingGeofence} onClick={() => handleRemoveLocation(idx)}
                                     className="flex items-center px-2 py-1 rounded-md border border-solid border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 text-xs cursor-pointer transition-colors"
                                     title="Remove Location"
                                   >
@@ -10318,7 +10478,7 @@ export default function AttendanceModule({
           {/* Add / Edit Office Campus Modal */}
           {showLocationModal && (
             <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex items-center justify-center p-4">
-              <div data-panel-dialog="" className="crm-saas-modal w-full max-w-[560px] rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
+              <div data-panel-dialog="" className="crm-saas-modal box-border w-full rounded-2xl p-4 sm:p-5 max-h-[92dvh] overflow-y-auto" style={{ maxWidth: 1120 }}>
                 <div data-panel-toolbar="" className="flex items-center justify-between mb-5 border-b border-solid border-line pb-3">
                   <div className="flex items-center gap-2.5">
                     <MapPin size={22} className="text-sky-500" />
@@ -10340,137 +10500,145 @@ export default function AttendanceModule({
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveLocationForm} className="flex flex-col gap-4">
-                  {/* Branch / Plant Selector */}
-                  <div>
-                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
-                      Branch / Manufacturing Plant *
-                    </label>
-                    <UniversalBranchSelect
-                      mode="filter"
-                      valueField="name"
-                      value={locationForm.branch_name || selectedShiftPolicyBranch}
-                      onChange={(val) => setLocationForm({ ...locationForm, branch_name: val })}
-                      branches={scopedPolicyBranches}
-                      allValue="All Branches"
-                      allLabel="All Branches (Company-wide Default)"
-                      hideAllOption={!(effectiveBranchAccess?.isAllBranches || isAdmin || isMasterAdmin || scopedPolicyBranches.length > 1)}
-                      title="BRANCH / MANUFACTURING PLANT"
-                      portalZIndex={110050}
-                    />
-                  </div>
+                <form onSubmit={handleSaveLocationForm} className="@container flex flex-col gap-4">
+                  <div className="grid grid-cols-1 gap-4 @min-[780px]:grid-cols-2">
+                    <div className="min-w-0 flex flex-col gap-3">
+                      {/* Branch / Plant Selector */}
+                      <div>
+                        <label className="block text-[13px] font-semibold text-ink mb-1.5">
+                          Branch / Manufacturing Plant *
+                        </label>
+                        <UniversalBranchSelect
+                          mode="filter"
+                          valueField="name"
+                          value={locationForm.branch_name || selectedShiftPolicyBranch}
+                          disabled={selectedShiftPolicyBranch !== 'All Branches'}
+                          onChange={(val) => setLocationForm({ ...locationForm, branch_name: val })}
+                          branches={scopedPolicyBranches}
+                          allValue="All Branches"
+                          allLabel="All Branches (Company-wide Default)"
+                          hideAllOption
+                          title="BRANCH / MANUFACTURING PLANT"
+                          portalZIndex={110050}
+                        />
+                      </div>
 
-                  <div>
-                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
-                      Campus / Unit Name *
-                    </label>
-                    <input
-                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
-                      type="text"
-                      required
-                      placeholder="e.g. Ludhiana Main Plant (NSMLR)"
-                      value={locationForm.name}
-                      onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
-                    />
-                  </div>
+                      <div>
+                        <label className="block text-[13px] font-semibold text-ink mb-1.5">
+                          Campus / Unit Name *
+                        </label>
+                        <input
+                          className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
+                          type="text"
+                          required
+                          placeholder="e.g. Ludhiana Main Plant (NSMLR)"
+                          value={locationForm.name}
+                          onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
+                        />
+                      </div>
 
-                  {/* Coordinates with Auto-Detect */}
-                  <div>
-                    <div data-panel-toolbar="" className="flex items-center justify-between mb-1.5 gap-2">
-                      <label className="text-[13px] font-semibold text-ink">
-                        GPS Coordinates (Latitude & Longitude) *
+                      {/* Coordinates with Auto-Detect */}
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between mb-1.5 gap-2">
+                          <label className="text-[13px] font-semibold text-ink">
+                            GPS coordinates *
+                          </label>
+                          <button
+                            type="button"
+                            onClick={handleFetchCurrentCoordsForForm}
+                            className="flex items-center gap-1 bg-transparent border-0 text-sky-600 dark:text-sky-400 hover:underline cursor-pointer text-xs font-bold"
+                          >
+                            <Navigation size={13} /> Use device GPS
+                          </button>
+                        </div>
+
+                        <div data-form-grid="" className="grid grid-cols-2 gap-3">
+                          <input
+                            className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
+                            type="number"
+                            step="any"
+                            required
+                            aria-label="Latitude" min="-90" max="90" placeholder="Latitude"
+                            value={locationForm.latitude}
+                            onChange={(e) => setLocationForm({ ...locationForm, latitude: e.target.value })}
+                          />
+                          <input
+                            className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
+                            type="number"
+                            step="any"
+                            required
+                            aria-label="Longitude" min="-180" max="180" placeholder="Longitude"
+                            value={locationForm.longitude}
+                            onChange={(e) => setLocationForm({ ...locationForm, longitude: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Allowed Radius */}
+                      <div>
+                        <label className="block text-[13px] font-semibold text-ink mb-1.5">
+                          Allowed Check-in Radius (Meters) *
+                        </label>
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <input
+                            className="crm-saas-input w-[120px] px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm font-bold tabular-nums"
+                            type="number"
+                            aria-label="Allowed check-in radius in meters"
+                            min="20"
+                            max="10000"
+                            required
+                            value={locationForm.radius_meters}
+                            onChange={(e) => setLocationForm({ ...locationForm, radius_meters: e.target.value === '' ? '' : Number(e.target.value) })}
+                          />
+                          <span className="text-[13px] text-muted">Meters</span>
+                        </div>
+
+                        <div className="flex gap-1.5 flex-wrap">
+                          {[100, 200, 300, 500, 1000].map((r) => (
+                            <button
+                              key={r}
+                              aria-pressed={locationForm.radius_meters === r}
+                              type="button"
+                              onClick={() => setLocationForm({ ...locationForm, radius_meters: r })}
+                              className={`px-2.5 py-1 rounded-md border border-solid text-xs font-semibold cursor-pointer tabular-nums transition-colors ${
+                                locationForm.radius_meters === r
+                                  ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                                  : 'border-line bg-canvas text-muted hover:text-ink'
+                              }`}
+                            >
+                              {r}m {r === 200 ? '(Recommended)' : ''}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Address */}
+                      <div>
+                        <label className="block text-[13px] font-semibold text-ink mb-1.5">
+                          Plant Address / Landmark
+                        </label>
+                        <input
+                          className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
+                          type="text"
+                          placeholder="e.g. Focal Point Phase V, Ludhiana"
+                          value={locationForm.address}
+                          onChange={(e) => setLocationForm({ ...locationForm, address: e.target.value })}
+                        />
+                      </div>
+
+                      {/* Active Status */}
+                      <label className="flex items-center gap-2 cursor-pointer text-[13px] font-semibold text-ink">
+                        <input
+                          type="checkbox"
+                          checked={locationForm.is_active}
+                          onChange={(e) => setLocationForm({ ...locationForm, is_active: e.target.checked })}
+                          className="w-4 h-4"
+                        />
+                        Location is Active
                       </label>
-                      <button
-                        type="button"
-                        onClick={handleFetchCurrentCoordsForForm}
-                        className="flex items-center gap-1 bg-transparent border-0 text-sky-600 dark:text-sky-400 hover:underline cursor-pointer text-xs font-bold"
-                      >
-                        <Navigation size={13} /> Auto-Fill Current Device GPS
-                      </button>
                     </div>
-
-                    <div data-form-grid="" className="grid grid-cols-2 gap-3">
-                      <input
-                        className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
-                        type="number"
-                        step="any"
-                        required
-                        placeholder="Latitude (e.g. 30.9010)"
-                        value={locationForm.latitude}
-                        onChange={(e) => setLocationForm({ ...locationForm, latitude: e.target.value })}
-                      />
-                      <input
-                        className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm tabular-nums"
-                        type="number"
-                        step="any"
-                        required
-                        placeholder="Longitude (e.g. 75.8573)"
-                        value={locationForm.longitude}
-                        onChange={(e) => setLocationForm({ ...locationForm, longitude: e.target.value })}
-                      />
-                    </div>
+                    <CampusRadiusMap campus={locationForm} />
                   </div>
-
-                  {/* Allowed Radius */}
-                  <div>
-                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
-                      Allowed Check-in Radius (Meters) *
-                    </label>
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <input
-                        className="crm-saas-input w-[120px] px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm font-bold tabular-nums"
-                        type="number"
-                        min="20"
-                        max="10000"
-                        required
-                        value={locationForm.radius_meters}
-                        onChange={(e) => setLocationForm({ ...locationForm, radius_meters: Number(e.target.value) })}
-                      />
-                      <span className="text-[13px] text-muted">Meters</span>
-                    </div>
-
-                    <div className="flex gap-1.5 flex-wrap">
-                      {[100, 200, 300, 500, 1000].map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => setLocationForm({ ...locationForm, radius_meters: r })}
-                          className={`px-2.5 py-1 rounded-md border border-solid text-xs font-semibold cursor-pointer tabular-nums transition-colors ${
-                            locationForm.radius_meters === r
-                              ? 'border-sky-500 bg-sky-500/15 text-sky-600 dark:text-sky-400'
-                              : 'border-line bg-canvas text-muted hover:text-ink'
-                          }`}
-                        >
-                          {r}m {r === 200 ? '(Recommended)' : ''}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Address */}
-                  <div>
-                    <label className="block text-[13px] font-semibold text-ink mb-1.5">
-                      Plant Address / Landmark
-                    </label>
-                    <input
-                      className="crm-saas-input w-full px-3 py-2 rounded-lg border border-solid border-line bg-canvas text-ink text-sm"
-                      type="text"
-                      placeholder="e.g. Focal Point Phase V, Ludhiana"
-                      value={locationForm.address}
-                      onChange={(e) => setLocationForm({ ...locationForm, address: e.target.value })}
-                    />
-                  </div>
-
-                  {/* Active Status */}
-                  <label className="flex items-center gap-2 cursor-pointer text-[13px] font-semibold text-ink">
-                    <input
-                      type="checkbox"
-                      checked={locationForm.is_active}
-                      onChange={(e) => setLocationForm({ ...locationForm, is_active: e.target.checked })}
-                      className="w-4 h-4"
-                    />
-                    Location is Active
-                  </label>
 
                   {/* Actions */}
                   <div className="flex items-center justify-end gap-3 border-t border-solid border-line pt-4">

@@ -260,7 +260,7 @@ export function getCurrentGPSLocation(options = {}) {
             success: true,
             latitude,
             longitude,
-            accuracy: Math.round(accuracy), // in meters
+            accuracy: options.precise ? accuracy : Math.round(accuracy), // in meters
             mapsUrl: `https://www.google.com/maps?q=${latitude},${longitude}`,
             timestamp: position.timestamp || Date.now()
           });
@@ -661,4 +661,66 @@ export async function resolveAttendancePunchGps(trackingPolicy = 'PUNCH_ONLY', {
     method: 'WEB_PUNCH',
     isFallback: true
   };
+}
+
+// A device may preview a rule, but the server checks the current profile and geometry again.
+export async function prepareAttendancePunch({ tenant, email, tracking, type, cachedCoords, overrideCoords }) {
+  const key = 'attendance:fence:' + tenant + ':' + String(email).trim().toLowerCase();
+  try {
+    const { evaluateFence } = await import('./attendanceGeofence.js');
+    let rules;
+    if (navigator.onLine !== false) {
+      try {
+        const { getMyPunchRules } = await import('@/app/actions/attendance');
+        const result = await getMyPunchRules(tenant);
+        if (!result.success) return { ok: false, error: result.error };
+        rules = result.data;
+        try { localStorage.setItem(key, JSON.stringify(rules)); } catch {}
+      } catch (error) {
+        if (navigator.onLine !== false) throw error;
+      }
+    }
+    if (!rules) {
+      try { rules = JSON.parse(localStorage.getItem(key)); } catch {}
+    }
+    const policy = rules?.tracking || tracking || 'PUNCH_ONLY';
+    if (policy === 'ATTENDANCE_ONLY') return resolveAttendancePunchGps(policy);
+    const settings = rules?.policy;
+    const strict = !rules || rules.mode === 'FIELD' || settings?.enable_geofence || settings?.require_gps === 'ON';
+    let reason;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      let gps;
+      if (strict) {
+        // Retain native background permission checks for employees on live duty.
+        if (!attempt && policy === 'LIVE_TRACKING') {
+          const permission = await resolveAttendancePunchGps(policy, { cachedCoords });
+          if (!permission.ok) return permission;
+        }
+        const fix = await getCurrentGPSLocation({ enableHighAccuracy: true, timeout: 5000, maximumAge: 0, precise: true });
+        if (fix.isPermissionDenied) return { ok: false, needsAppSettings: true, error: fix.error };
+        gps = { ...fix, ok: fix.success };
+      } else {
+        gps = overrideCoords?.location && overrideCoords?.method
+          ? { ...overrideCoords, ok: true, latitude: overrideCoords.lat, longitude: overrideCoords.lng }
+          : await resolveAttendancePunchGps(policy, { cachedCoords });
+        if (!gps.ok) return gps;
+      }
+      const fix = Number.isFinite(gps.latitude) && Number.isFinite(gps.longitude)
+        ? { latitude: gps.latitude, longitude: gps.longitude, accuracy: gps.accuracy, timestamp: gps.timestamp } : null;
+      let result = rules ? evaluateFence({ ...rules, type, fix, reason, at: Date.now() }) : { ok: !!fix, status: 'RETRY' };
+      if (result.status === 'REASON') {
+        const { askOutsideReason } = await import('@/components/Attendance/OutsideGeofenceModal');
+        reason = await askOutsideReason(result);
+        if (!reason) return { ok: false, error: 'Punch cancelled.' };
+        result = evaluateFence({ ...rules, type, fix, reason, at: Date.now() });
+      }
+      if (!result.ok) {
+        if (result.status === 'RETRY' && attempt < 2) continue;
+        return { ok: false, error: result.error || 'Fresh GPS required for offline verification.', retryGps: result.status === 'RETRY' };
+      }
+      return { ...gps, ok: true, evidence: { fix, reason },
+        location: fix ? 'GPS (' + fix.latitude + ', ' + fix.longitude + ')' : (gps.location || 'Indoor GPS unavailable'),
+        method: fix ? 'GPS_PUNCH' : 'WEB_PUNCH' };
+    }
+  } catch (err) { return { ok: false, error: err.message || 'Unable to verify attendance rules.' }; }
 }

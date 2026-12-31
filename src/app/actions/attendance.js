@@ -20,7 +20,7 @@ import {
   resolveShiftFromPolicy,
   matchShiftForPunch
 } from '@/utils/attendanceUtils';
-import { calculateDistanceMeters } from '@/utils/geoAttendance';
+
 import {
   DEFAULT_GPS_DISCIPLINE_POLICY,
   normalizeGpsDisciplinePolicy,
@@ -115,6 +115,7 @@ function cleanAttendanceRecordForDb(rec, tenantId = DEFAULT_TENANT_ID) {
     is_regularized: (rec.status === 'WEEK_OFF' || rec.status === 'WO' || rec.status === 'LWP' || rec.status === 'ABSENT') ? false : !!rec.is_regularized,
     regularization_id: rec.regularization_id && isValidUuid(rec.regularization_id) ? rec.regularization_id : null,
     branch_name: rec.branch_name || null,
+    ...(rec.geofence_checks ? { geofence_checks: rec.geofence_checks } : {}),
     ...(rec.gps_duty_sessions ? { gps_duty_sessions: rec.gps_duty_sessions } : {}),
     remarks: dbRemarks,
     created_at: rec.created_at || new Date().toISOString(),
@@ -162,15 +163,16 @@ async function persistAttendancePunch(adminClient, record, tenantId, existingDb,
       let query;
       if (existingDb?.id) {
         let updateQuery = adminClient.from('attendance_records').update(payload)
-          .eq('id', existingDb.id);
+          .eq('id', existingDb.id).eq('tenant_id', tenantId);
         if (isMultiRePunch) {
-          // Multi-punch re-entry: in_time was set during punch #1, out_time is being cleared
+          updateQuery = updateQuery.eq('out_time', existingDb.out_time);
         } else {
           updateQuery = updateQuery.is(punchType === 'IN' ? 'in_time' : 'out_time', null);
         }
         query = updateQuery;
       } else if (punchType === 'OUT') {
         query = adminClient.from('attendance_records').update(payload)
+          .eq('tenant_id', tenantId)
           .ilike('email', payload.email)
           .eq('attendance_date', payload.attendance_date)
           .is('out_time', null);
@@ -192,6 +194,7 @@ async function persistAttendancePunch(adminClient, record, tenantId, existingDb,
 
       // A concurrent tab/device may have saved first. Return its original times.
       const current = await adminClient.from('attendance_records').select('*')
+        .eq('tenant_id', tenantId)
         .ilike('email', payload.email)
         .eq('attendance_date', payload.attendance_date)
         .order('created_at', { ascending: false })
@@ -366,17 +369,6 @@ async function getFallbackPolicies() {
   }
 }
 
-async function saveFallbackPolicies(data) {
-  try {
-    await fs.mkdir(path.dirname(POLICIES_FILE_PATH), { recursive: true });
-    await fs.writeFile(POLICIES_FILE_PATH, JSON.stringify(data, null, 2), 'utf8');
-    const stat = typeof fs.stat === 'function' ? await fs.stat(POLICIES_FILE_PATH).catch(() => null) : null;
-    fallbackPoliciesMemCache = { mtimeMs: stat?.mtimeMs || 0, ts: Date.now(), data };
-  } catch (err) {
-    console.error('Error saving tenant attendance policies:', err);
-  }
-}
-
 /**
  * Resolve effective tenant_id from company string or tenant code if not an explicit UUID
  */
@@ -411,7 +403,7 @@ function resolveTenantId(tenantId, userCompany = '') {
 
 // Fast in-memory policy and profile caches for <50ms instant punch response
 const tenantPolicyMemCache = new Map();
-const userProfileMemCache = new Map();
+
 
 /**
  * Sanitizes and deduplicates remarks to prevent duplicate sentences and bracket tags
@@ -466,7 +458,7 @@ function sanitizeAttendanceRemarks(remarksStr) {
  * 0. Get Tenant Attendance Policy (Dynamic for each company/tenant with 60s in-memory cache)
  */
 export async function getTenantAttendancePolicy(tenantId = null, userCompany = '', branchName = '') {
-  const effectiveTenantId = resolveTenantId(tenantId, userCompany);
+  const effectiveTenantId = isValidUuid(tenantId) ? tenantId : resolveTenantId(tenantId, userCompany);
   const cleanBranch = branchName && branchName !== 'All Branches' && branchName !== 'All Branches (Default)' ? branchName.trim() : '';
   const cacheKey = `${effectiveTenantId}:${cleanBranch}`;
   const cached = tenantPolicyMemCache.get(cacheKey);
@@ -493,7 +485,7 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
       enable_geofence: db.enable_geofence !== undefined && db.enable_geofence !== null ? Boolean(db.enable_geofence) : Boolean(fb.enable_geofence),
       require_gps: db.require_gps || fb.require_gps || 'OFF',
       geofence_mode: db.geofence_mode || fb.geofence_mode || 'STRICT_BLOCK',
-      geofence_locations: (Array.isArray(db.geofence_locations) && db.geofence_locations.length > 0)
+      geofence_locations: (Array.isArray(db.geofence_locations))
         ? db.geofence_locations
         : (Array.isArray(fb.geofence_locations) ? fb.geofence_locations : []),
       leave_policy: db.leave_policy || fb.leave_policy || DEFAULT_ATTENDANCE_POLICIES[effectiveTenantId]?.leave_policy || DEFAULT_ATTENDANCE_POLICIES[DEFAULT_TENANT_ID]?.leave_policy,
@@ -533,30 +525,6 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
   // 2. Tenant-Wide Policy (All Branches / Default)
   const tenantFallback = fallbackPolicies[`${effectiveTenantId}:All Branches`] || fallbackPolicies[effectiveTenantId] || null;
 
-  // Helper to aggregate all locations across tenant & branches for "All Branches" view
-  const getAllTenantLocations = () => {
-    const locMap = new Map();
-    // 1. From tenant default
-    const baseLocs = tenantFallback?.geofence_locations || fallbackPolicies[effectiveTenantId]?.geofence_locations || [];
-    if (Array.isArray(baseLocs)) {
-      baseLocs.forEach(l => {
-        if (l && (l.id || l.name)) locMap.set(l.id || l.name, { ...l, branch_name: l.branch_name || 'All Branches' });
-      });
-    }
-    // 2. From all branches of this tenant
-    for (const [key, pol] of Object.entries(fallbackPolicies)) {
-      if (key.startsWith(effectiveTenantId) && key.includes(':') && !key.endsWith(':All Branches')) {
-        const bName = pol.branch_name || key.split(':')[1] || 'Branch';
-        if (Array.isArray(pol.geofence_locations)) {
-          pol.geofence_locations.forEach(l => {
-            if (l && (l.id || l.name)) locMap.set(l.id || l.name, { ...l, branch_name: l.branch_name || bName });
-          });
-        }
-      }
-    }
-    return Array.from(locMap.values());
-  };
-
   try {
     if (adminClient) {
       // First check branch_name IS NULL
@@ -571,31 +539,10 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
         const merged = mergePolicy(tenantFallback || {}, dbPolicy);
         if (cleanBranch) {
           merged.branch_name = cleanBranch;
-        } else {
-          // On All Branches, include aggregated locations across all plants
-          const aggregated = getAllTenantLocations();
-          if (aggregated.length > 0) merged.geofence_locations = aggregated;
         }
         return returnCachedPolicy(merged);
       }
 
-      // Fallback check: any policy for this tenant
-      const { data: fallbackDbPolicy } = await adminClient
-        .from('attendance_shift_policies')
-        .select('*')
-        .eq('tenant_id', effectiveTenantId)
-        .maybeSingle();
-
-      if (fallbackDbPolicy && fallbackDbPolicy.tenant_id) {
-        const merged = mergePolicy(tenantFallback || {}, fallbackDbPolicy);
-        if (cleanBranch) {
-          merged.branch_name = cleanBranch;
-        } else {
-          const aggregated = getAllTenantLocations();
-          if (aggregated.length > 0) merged.geofence_locations = aggregated;
-        }
-        return returnCachedPolicy(merged);
-      }
     }
   } catch (err) {
     // Database table not created yet or offline, continue to fallback
@@ -606,25 +553,8 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
     const resPolicy = { ...tenantFallback };
     if (cleanBranch) {
       resPolicy.branch_name = cleanBranch;
-    } else {
-      const aggregated = getAllTenantLocations();
-      if (aggregated.length > 0) resPolicy.geofence_locations = aggregated;
     }
     return returnCachedPolicy(resPolicy);
-  }
-
-  // 4. Match by company name in fallback
-  for (const pol of Object.values(fallbackPolicies)) {
-    if (userCompany && matchesCompany(userCompany, pol.company_name)) {
-      const resPolicy = { ...pol };
-      if (cleanBranch) {
-        resPolicy.branch_name = cleanBranch;
-      } else {
-        const aggregated = getAllTenantLocations();
-        if (aggregated.length > 0) resPolicy.geofence_locations = aggregated;
-      }
-      return returnCachedPolicy(resPolicy);
-    }
   }
 
   // 5. Default Enterprise Template
@@ -648,9 +578,20 @@ export async function getTenantAttendancePolicy(tenantId = null, userCompany = '
  */
 export async function saveTenantAttendancePolicy(tenantId, userCompany, policyData, updatedBy = 'Admin', branchName = '') {
   if (!policyData) return { success: false, error: 'Policy data is required' };
-  const effectiveTenantId = resolveTenantId(tenantId, userCompany || policyData.company_name);
-  const rawBranch = branchName || policyData.branch_name || '';
-  const cleanBranch = (rawBranch && rawBranch !== 'All Branches' && rawBranch !== 'All Branches (Default)') ? rawBranch.trim() : null;
+  const { resolveSite } = await import('@/utils/attendanceGeofence');
+  const { checked, tenantSites } = await import('@/lib/attendanceGeofenceStore');
+  const effectiveTenantId = tenantId;
+  const cleanBranch = branchName && !['All Branches','All Branches (Default)'].includes(branchName) ? branchName.trim() : null;
+  let db, existing;
+  try {
+    const ctx = await attendanceAdmin(tenantId);
+    db = ctx.db;
+    updatedBy = ctx.actor.email;
+    if (cleanBranch && !resolveSite(await tenantSites(db, tenantId), cleanBranch)) throw new Error('Invalid plant.');
+    let query = db.from('attendance_shift_policies').select('*').eq('tenant_id', tenantId);
+    existing = await checked((cleanBranch ? query.eq('branch_name', cleanBranch) : query.is('branch_name', null)).maybeSingle());
+    if (!Array.isArray(policyData.shifts) || !policyData.shifts.length) throw new Error('Add at least one shift.');
+  } catch (error) { return { success: false, error: error.message }; }
 
   // Normalize shifts array if provided
   const rawShifts = Array.isArray(policyData.shifts) && policyData.shifts.length > 0 
@@ -681,21 +622,14 @@ export async function saveTenantAttendancePolicy(tenantId, userCompany, policyDa
 
   const defaultShift = cleanShifts.find(s => s.is_default) || cleanShifts[0] || null;
 
-  const fallbackPoliciesForSave = await getFallbackPolicies();
-  const existingGpsKey = cleanBranch ? `${effectiveTenantId}:${cleanBranch}` : effectiveTenantId;
-  const existingGpsPolicy = fallbackPoliciesForSave[existingGpsKey]?.gps_discipline_policy;
-
   const cleanPolicy = {
     tenant_id: effectiveTenantId,
     branch_name: cleanBranch || null,
     company_name: policyData.company_name || userCompany || 'Enterprise',
-    policy_version: policyData.policy_version || 'v1.0',
     shift_name: defaultShift ? defaultShift.shift_name : (policyData.shift_name || 'Regular Shift'),
     start_time: defaultShift ? defaultShift.start_time : (policyData.start_time || '09:00'),
     end_time: defaultShift ? defaultShift.end_time : (policyData.end_time || '18:30'),
     grace_minutes: defaultShift ? defaultShift.grace_minutes : Number(policyData.grace_minutes ?? 5),
-    short_leave_total_monthly: Number(policyData.short_leave_total_monthly ?? 4),
-    max_short_leave_per_day: Number(policyData.max_short_leave_per_day ?? 1),
     short_leave_1_name: defaultShift ? defaultShift.short_leave_1_name : (policyData.short_leave_1_name || '20-Minute Short Leave'),
     short_leave_1_minutes: defaultShift ? defaultShift.short_leave_1_minutes : Number(policyData.short_leave_1_minutes ?? 20),
     short_leave_1_quota: defaultShift ? defaultShift.short_leave_1_quota : Number(policyData.short_leave_1_quota ?? 2),
@@ -704,135 +638,20 @@ export async function saveTenantAttendancePolicy(tenantId, userCompany, policyDa
     short_leave_2_quota: defaultShift ? defaultShift.short_leave_2_quota : Number(policyData.short_leave_2_quota ?? 2),
     min_half_day_minutes: defaultShift ? defaultShift.min_half_day_minutes : Number(policyData.min_half_day_minutes ?? 270),
     min_full_day_minutes: defaultShift ? defaultShift.min_full_day_minutes : Number(policyData.min_full_day_minutes ?? 450),
-    half_day_deduction_credit: Number(policyData.half_day_deduction_credit ?? 0.5),
-    absent_deduction_credit: Number(policyData.absent_deduction_credit ?? 0.0),
-    enable_short_leaves: policyData.enable_short_leaves !== false,
-    enable_voice_alerts: policyData.enable_voice_alerts !== false,
-    shifts: cleanShifts.length > 0 ? cleanShifts : (Array.isArray(policyData.shifts) ? policyData.shifts : []),
-    policy_notes: policyData.policy_notes || '',
-    enable_geofence: Boolean(policyData.enable_geofence),
-    require_gps: (policyData.require_gps === 'AUTO' || policyData.require_gps === 'auto')
-      ? 'AUTO'
-      : (policyData.require_gps === true || policyData.require_gps === 'ON' || policyData.require_gps === 'true' || policyData.require_gps === 'STRICT')
-        ? 'ON'
-        : 'OFF',
-    geofence_mode: policyData.geofence_mode || 'STRICT_BLOCK',
-    geofence_locations: Array.isArray(policyData.geofence_locations) ? policyData.geofence_locations : [],
+    shifts: cleanShifts,
     updated_by: updatedBy,
     updated_at: new Date().toISOString()
   };
 
-  // 1. Dual-write to local JSON fallback
-  const fallbackPolicies = await getFallbackPolicies();
-  const fileKey = cleanBranch ? `${effectiveTenantId}:${cleanBranch}` : effectiveTenantId;
-  fallbackPolicies[fileKey] = existingGpsPolicy ? { ...cleanPolicy, gps_discipline_policy: existingGpsPolicy } : cleanPolicy;
-  if (!cleanBranch) {
-    fallbackPolicies[`${effectiveTenantId}:All Branches`] = fallbackPolicies[fileKey];
-
-    // Also sync branch-tagged campuses to their respective branch entries
-    if (Array.isArray(cleanPolicy.geofence_locations)) {
-      const branchMap = {};
-      cleanPolicy.geofence_locations.forEach(loc => {
-        if (loc && loc.branch_name && loc.branch_name !== 'All Branches') {
-          if (!branchMap[loc.branch_name]) branchMap[loc.branch_name] = [];
-          branchMap[loc.branch_name].push(loc);
-        }
-      });
-      for (const [bName, locs] of Object.entries(branchMap)) {
-        const bKey = `${effectiveTenantId}:${bName}`;
-        const existingBranchPol = fallbackPolicies[bKey] || cleanPolicy;
-        fallbackPolicies[bKey] = {
-          ...existingBranchPol,
-          branch_name: bName,
-          enable_geofence: cleanPolicy.enable_geofence,
-          require_gps: cleanPolicy.require_gps,
-          geofence_mode: cleanPolicy.geofence_mode,
-          geofence_locations: locs,
-          updated_at: new Date().toISOString()
-        };
-      }
-    }
-  }
-  await saveFallbackPolicies(fallbackPolicies);
-  tenantPolicyMemCache.clear();
-
-  // 2. Dual-write to Supabase DB (Defensive for missing columns & unique constraints)
+  // A shift editor owns only shift columns. Omitted geofence, leave and discipline fields survive.
   try {
-    const adminClient = getAdminClient();
-    if (adminClient) {
-      if (cleanBranch) {
-        const { data: existing } = await adminClient
-          .from('attendance_shift_policies')
-          .select('id')
-          .eq('tenant_id', effectiveTenantId)
-          .eq('branch_name', cleanBranch)
-          .maybeSingle();
-
-        if (existing?.id) {
-          const { error: updateErr } = await adminClient
-            .from('attendance_shift_policies')
-            .update(cleanPolicy)
-            .eq('id', existing.id);
-
-          if (updateErr && (updateErr.code === 'PGRST204' || updateErr.message?.includes('column'))) {
-            const { enable_geofence, require_gps, geofence_mode, geofence_locations, ...basePolicy } = cleanPolicy;
-            await adminClient
-              .from('attendance_shift_policies')
-              .update(basePolicy)
-              .eq('id', existing.id);
-          }
-        } else {
-          const { error: insertErr } = await adminClient
-            .from('attendance_shift_policies')
-            .insert(cleanPolicy);
-
-          if (insertErr && (insertErr.code === 'PGRST204' || insertErr.message?.includes('column'))) {
-            const { enable_geofence, require_gps, geofence_mode, geofence_locations, ...basePolicy } = cleanPolicy;
-            await adminClient
-              .from('attendance_shift_policies')
-              .insert(basePolicy);
-          }
-        }
-      } else {
-        // Tenant-wide policy (branch_name IS NULL)
-        const { data: existingTenant } = await adminClient
-          .from('attendance_shift_policies')
-          .select('id')
-          .eq('tenant_id', effectiveTenantId)
-          .is('branch_name', null)
-          .maybeSingle();
-
-        if (existingTenant?.id) {
-          const { error: updateErr } = await adminClient
-            .from('attendance_shift_policies')
-            .update(cleanPolicy)
-            .eq('id', existingTenant.id);
-
-          if (updateErr && (updateErr.code === 'PGRST204' || updateErr.message?.includes('column'))) {
-            const { enable_geofence, require_gps, geofence_mode, geofence_locations, ...basePolicy } = cleanPolicy;
-            await adminClient
-              .from('attendance_shift_policies')
-              .update(basePolicy)
-              .eq('id', existingTenant.id);
-          }
-        } else {
-          const { error: insertErr } = await adminClient
-            .from('attendance_shift_policies')
-            .insert(cleanPolicy);
-
-          if (insertErr && (insertErr.code === 'PGRST204' || insertErr.message?.includes('column'))) {
-            const { enable_geofence, require_gps, geofence_mode, geofence_locations, ...basePolicy } = cleanPolicy;
-            await adminClient
-              .from('attendance_shift_policies')
-              .insert(basePolicy);
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('Notice: Could not write attendance policy to Supabase table (saved to local config file):', err?.message);
-  }
-  tenantPolicyMemCache.clear();
+    const query = existing
+      ? db.from('attendance_shift_policies').update(cleanPolicy).eq('tenant_id', tenantId).eq('id', existing.id)
+      : db.from('attendance_shift_policies').insert(cleanPolicy);
+    const saved = await checked(query.select('*').single());
+    if (!saved?.id) throw new Error('Shift save was not confirmed.');
+    tenantPolicyMemCache.clear();
+  } catch (error) { return { success: false, error: error.message }; }
 
   // 3. Log Audit
   try {
@@ -1308,39 +1127,8 @@ async function getAttendancePolicyForUserScope(tenantId, userCompany, primaryBra
   };
 }
 
-async function getUserRoleAttendanceProfile(adminClient, normalizedEmail) {
-  if (!adminClient || !normalizedEmail) return null;
-  const cached = userProfileMemCache.get(normalizedEmail);
-  if (cached && (Date.now() - cached.ts) < 60000) return cached.data;
-  try {
-    const { data, error } = await adminClient
-      .from('user_roles')
-      .select('role, tracking_policy, emp_id, emp_name, emp_department, company, tenant_id, branch_name, assigned_shift, module_access')
-      .ilike('email', normalizedEmail)
-      .limit(1)
-      .maybeSingle();
-
-    if (!error) {
-      if (data) userProfileMemCache.set(normalizedEmail, { data, ts: Date.now() });
-      return data || null;
-    }
-
-    if (error.code === '42703' || String(error.message || '').includes('does not exist')) {
-      const { data: fallbackRow } = await adminClient
-        .from('user_roles')
-        .select('*')
-        .ilike('email', normalizedEmail)
-        .limit(1)
-        .maybeSingle();
-      if (fallbackRow) userProfileMemCache.set(normalizedEmail, { data: fallbackRow, ts: Date.now() });
-      return fallbackRow || null;
-    }
-  } catch {}
-  return null;
-}
-
 async function fetchPunchInitialContext({
-  adminClient,
+  actor, adminClient,
   normalizedEmail,
   today,
   startDateStr,
@@ -1356,6 +1144,7 @@ async function fetchPunchInitialContext({
         return await adminClient
           .from('attendance_records')
           .select('*')
+          .eq('tenant_id', tenantId)
           .ilike('email', normalizedEmail)
           .eq('attendance_date', today)
           .order('created_at', { ascending: false })
@@ -1370,6 +1159,7 @@ async function fetchPunchInitialContext({
         return await adminClient
           .from('attendance_records')
           .select('attendance_date, short_leave_type')
+          .eq('tenant_id', tenantId)
           .ilike('email', normalizedEmail)
           .gte('attendance_date', startDateStr)
           .lte('attendance_date', endDateStr);
@@ -1377,7 +1167,7 @@ async function fetchPunchInitialContext({
         return { data: [] };
       }
     })(),
-    getUserRoleAttendanceProfile(adminClient, normalizedEmail),
+    actor,
     getAttendancePolicyForUserScope(tenantId, userCompany, branchName || '').catch(() => null)
   ]);
   return { local, todayDbRes, monthDbRes, userRole, initialPolicyRes };
@@ -1418,6 +1208,7 @@ async function validateServerPunchPolicy({ userRole, normalizedEmail, location, 
   const roleStr = userRole?.role || '';
 
   let effectivePlatform = null;
+  if (clientPlatform && !['web','android','ios','windows'].includes(clientPlatform)) return { ok: false, error: 'Unknown attendance platform.' };
   if (clientPlatform) {
     const key = getActiveClientPlatformKey(clientPlatform);
     if (key && key !== 'all') effectivePlatform = key;
@@ -1471,7 +1262,148 @@ async function validateServerPunchPolicy({ userRole, normalizedEmail, location, 
 /**
  * 2. Punch In (Strict 1-Time Punch In per day)
  */
-export async function punchIn({
+async function attendanceAdmin(tenant, preview = false) {
+  const { actor, db } = await gpsSession();
+  const master = checkIsMasterAdmin(actor.module_access, actor.role, actor.email);
+  if (!isValidUuid(tenant) || (!master && gpsTenant(actor) !== tenant)) throw new Error('Workspace mismatch.');
+  const allowPreview = preview && actor.module_access?.user_management_new?.write === true;
+  if (!master && !allowPreview && !['admin','superadmin','super_admin'].includes(String(actor.role).toLowerCase())) {
+    throw new Error('Admin access required.');
+  }
+  return { actor, db };
+}
+
+export async function attendanceWorkspaces() {
+  try {
+    const { actor, db } = await gpsSession();
+    const { checked } = await import('@/lib/attendanceGeofenceStore');
+    let q = db.from('tenants').select('id,name,tenant_code').order('tenant_code');
+    if (!checkIsMasterAdmin(actor.module_access, actor.role, actor.email)) q = q.eq('id', gpsTenant(actor));
+    return { success: true, data: await checked(q) };
+  } catch (e) { return { success: false, error: e.message }; }
+}
+
+async function fenceContext(tenant, selection, preview) {
+  const { tenantSites } = await import('@/lib/attendanceGeofenceStore');
+  const { resolveSite } = await import('@/utils/attendanceGeofence');
+  const { actor, db } = await attendanceAdmin(tenant, preview);
+  const sites = await tenantSites(db, tenant);
+  const code = selection === 'All Branches' ? '*' : resolveSite(sites, selection)?.branch_code;
+  if (!code) throw new Error('Select a valid work plant.');
+  return { actor, db, sites, code };
+}
+
+export async function getOfficeFence(tenant, selection, preview = false) {
+  try {
+    const { db, sites, code } = await fenceContext(tenant, selection, preview);
+    const { readFence } = await import('@/lib/attendanceGeofenceStore');
+    let data;
+    try {
+      data = await readFence(db, tenant, code, sites);
+    } catch (problem) {
+      if (!/attendance_geofence_.*(schema cache|does not exist)/i.test(problem.message)) throw problem;
+      return { success: false, setupPending: true, error: 'Geofence database setup pending. Existing attendance rules remain active.' };
+    }
+    if (preview) return { success: true, data: {
+      configured: data.configured, enabled: data.enable_geofence,
+      campuses: data.geofence_locations.filter(l => l.is_active).map(l => ({ name: l.name, radius: l.radius_meters }))
+    } };
+    return { success: true, data };
+  } catch (e) { return { success: false, error: e.message }; }
+}
+
+export async function getUserAttendanceSummary(tenant) {
+  try {
+    const { db } = await attendanceAdmin(tenant, true);
+    const { tenantFenceDirectory } = await import('@/lib/attendanceGeofenceStore');
+    return { success: true, data: await tenantFenceDirectory(db, tenant) };
+  } catch {
+    return { success: false, error: 'Attendance summary unavailable.' };
+  }
+}
+
+export async function saveOfficeFence(tenant, selection, input) {
+  try {
+    const { db, sites, code, actor } = await fenceContext(tenant, selection);
+    const { saveFence } = await import('@/lib/attendanceGeofenceStore');
+    const data = await saveFence(db, tenant, code, sites, input, actor.user_id);
+    tenantPolicyMemCache.clear();
+    await logAuditAction({ action: 'UPDATE_ATTENDANCE_POLICY', module: 'ATTENDANCE', tenantId: tenant,
+      performedBy: actor.email, details: { branch_code: code, campuses: data.geofence_locations.length,
+        enabled: data.enable_geofence } }).catch(() => {});
+    return { success: true, data };
+  } catch (e) { return { success: false, error: e.message }; }
+}
+
+export async function getMyPunchRules(tenant) {
+  try {
+    const { db, actor } = await gpsSession();
+    const sessionTenant = gpsTenant(actor);
+    if (!isValidUuid(sessionTenant) || (tenant && tenant !== 'default' && tenant !== sessionTenant)) {
+      throw new Error('Attendance workspace mismatch.');
+    }
+    tenant = sessionTenant;
+    const legacy = actor.attendance_working_mode ? null : (await getAttendancePolicyForUserScope(
+      tenant, actor.company, actor.branch_name || actor.module_access?.branch_name, actor.module_access
+    ))?.data;
+    const { employeeFence } = await import('@/lib/attendanceGeofenceStore');
+    const result = await employeeFence(db, actor, legacy);
+    const { geofence_locations = [], ...settings } = result.policy;
+    const { enable_geofence, require_gps, geofence_mode, freshness_s = 30, accuracy_m = 50, applies_to = 'BOTH', hybrid_action = 'REASON' } = settings;
+    return { success: true, data: { ...result, policy: {
+      enable_geofence, require_gps, geofence_mode, freshness_s, accuracy_m, applies_to, hybrid_action,
+      geofence_locations: geofence_locations.filter(l => l.is_active !== false)
+    } } };
+  } catch (e) { return { success: false, error: e.message }; }
+}
+
+async function punchIdentity(email, tenant, userId, replay, platform) {
+  const { actor, db } = await gpsSession();
+  const tenantId = gpsTenant(actor);
+  if (!isValidUuid(tenantId) || (tenant && tenant !== 'default' && tenant !== tenantId) ||
+    (userId && isValidUuid(userId) && userId !== actor.user_id) ||
+    !actor.email || actor.email.trim().toLowerCase() !== String(email || '').trim().toLowerCase()) {
+    throw new Error('Attendance account or workspace mismatch.');
+  }
+  if ((replay || actor.attendance_working_mode) && !['android','ios','web','windows'].includes(platform)) {
+    throw new Error('Attendance platform missing. Review required.');
+  }
+  return { actor, db, tenantId };
+}
+
+async function checkPunchBoundary(db, actor, legacy, type, evidence, now, existing, offline) {
+  const { employeeFence } = await import('@/lib/attendanceGeofenceStore');
+  const { evaluateFence } = await import('@/utils/attendanceGeofence');
+  const rules = await employeeFence(db, actor, legacy);
+  const result = evaluateFence({ ...rules, type, fix: evidence?.fix, reason: evidence?.reason, at: now.getTime() });
+  if (!result.ok) return { success: false, error: result.error, status: result.status };
+  const entry = { ...result, type, mode: rules.legacy ? 'LEGACY' : rules.mode, offline, time: now.toISOString() };
+  const history = Array.isArray(existing?.geofence_checks) ? existing.geofence_checks : [];
+  const details = [type, entry.mode, entry.status, entry.branch_code, entry.name,
+    entry.distance != null ? Math.round(entry.distance) + 'm / ' + entry.radius + 'm' : '',
+    entry.accuracy != null ? '±' + Math.round(entry.accuracy) + 'm' : '',
+    entry.reason?.category, entry.reason?.note, offline ? 'Offline' : ''].filter(Boolean);
+  return { success: true, checks: Object.hasOwn(actor, 'attendance_working_mode') ? [...history, entry] : undefined,
+    remarks: '[' + details.join(' · ') + ']' };
+}
+
+// Only the offline replay action can supply an event time to the private punch writers.
+export async function syncAttendancePunch(payload) {
+  try {
+    const { replayTime } = await import('@/utils/attendanceGeofence');
+    const date = replayTime(payload);
+    const isOut = Boolean(payload.out_time);
+    const input = { email: payload.email, tenantId: payload.tenant_id || payload.tenantId, userId: payload.userId || payload.user_id,
+      empName: payload.empName || payload.emp_name, method: isOut ? payload.out_method : payload.in_method,
+      location: isOut ? payload.out_location : payload.in_location, evidence: payload.evidence, clientPlatform: payload.clientPlatform };
+    if (!input.tenantId || !['web','android','ios','windows'].includes(input.clientPlatform)) throw new Error('Missing offline workspace or platform. Review required.');
+    return await (isOut ? writePunchOut(input, date) : writePunchIn(input, date));
+  } catch (error) { return { success: false, error: error.message }; }
+}
+
+export async function punchIn(input) { return writePunchIn(input); }
+
+async function writePunchIn({
   email,
   userId,
   empName,
@@ -1479,22 +1411,24 @@ export async function punchIn({
   department,
   location = 'Web Terminal',
   method = 'WEB_PUNCH',
-  tenantId = DEFAULT_TENANT_ID,
+  tenantId = null,
   shiftName = null,
   userCompany = '',
   branchCode = null,
   branchName = null,
-  clientPlatform = null
-}) {
+  clientPlatform = null,
+  evidence = null
+}, replay = null) {
   try {
-    if (!email) return { success: false, error: 'User email is required' };
-    tenantId = resolveTenantId(tenantId, userCompany);
-    const adminClient = getAdminClient();
-    const today = getTodayDateString();
-    const nowIso = new Date().toISOString();
+    const { actor, db: adminClient } = await punchIdentity(email, tenantId, userId, replay, clientPlatform);
+    tenantId = gpsTenant(actor);
+    userCompany = actor.company || actor.module_access?.company_name || '';
+    branchName = actor.branch_name || actor.module_access?.branch_name || actor.module_access?.assigned_branch_names?.[0] || '';
+    branchCode = actor.module_access?.assigned_branch_codes?.[0] || null;
+    const now = replay || new Date();
+    const today = replay ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now) : getTodayDateString();
+    const nowIso = now.toISOString();
     const normalizedEmail = email.trim().toLowerCase();
-
-    const now = new Date();
     const { year: nowYear, month: nowMonth } = getIstDateParts(now);
     const startDateStr = `${nowYear}-${String(nowMonth).padStart(2, '0')}-01`;
     const lastDay = new Date(Date.UTC(nowYear, nowMonth, 0)).getUTCDate();
@@ -1502,7 +1436,7 @@ export async function punchIn({
 
     // Execute all independent reads + policy lookup concurrently in 1 batch
     const { local, todayDbRes, monthDbRes, userRole, initialPolicyRes } = await fetchPunchInitialContext({
-      adminClient,
+      actor, adminClient,
       normalizedEmail,
       today,
       startDateStr,
@@ -1519,12 +1453,30 @@ export async function punchIn({
 
     const existingDb = todayDbRes.data || null;
     const existingLocal = (local?.records || []).find(r => 
-      (r.email || '').toLowerCase() === normalizedEmail && 
+      (r.tenant_id || DEFAULT_TENANT_ID) === tenantId && (r.email || '').toLowerCase() === normalizedEmail &&
       r.attendance_date === today
     );
 
   const currentTodayRec = existingDb || existingLocal;
 
+    if (currentTodayRec?.tenant_id && currentTodayRec.tenant_id !== tenantId) throw new Error('Attendance workspace mismatch.');
+    userId = userRole.user_id;
+    empName = userRole.emp_name || empName;
+    if (replay && existingDb) {
+      const events = existingDb.geofence_checks || [];
+      if (events.some(e => e.type === 'IN' && e.time === nowIso) ||
+        Date.parse(existingDb.in_time) === now.getTime()) return { success: true, data: existingDb };
+      if (now.getTime() <= Math.max(Date.parse(existingDb.in_time) || 0, Date.parse(existingDb.out_time) || 0,
+        ...events.map(e => Date.parse(e.time) || 0))) throw new Error('Offline event order needs review.');
+    }
+    if (evidence?.fix) {
+      location = 'GPS (' + evidence.fix.latitude + ', ' + evidence.fix.longitude + ')';
+      method = 'GPS_PUNCH';
+    }
+    if (gpsTracking(userRole) === 'ATTENDANCE_ONLY') {
+      location = 'Office Web Terminal';
+      method = 'WEB_PUNCH';
+    }
   // Resolve user powers & multi-punch privilege
   const allowMultiPunch = Boolean(
     userRole?.module_access?.allow_multi_punch || 
@@ -1578,7 +1530,7 @@ export async function punchIn({
   let employeeBranchFromDb = branchName || '';
   let employeeModuleAccess = null;
   let roleCompanyFromDb = '';
-  let roleTenantFromDb = null;
+
 
   if (userRole) {
     if (!resolvedEmpCode) resolvedEmpCode = userRole.emp_id || '';
@@ -1590,12 +1542,12 @@ export async function punchIn({
     }
     if (userRole.module_access) employeeModuleAccess = userRole.module_access;
     roleCompanyFromDb = userRole.company || userRole.module_access?.company_name || '';
-    roleTenantFromDb = userRole.tenant_id || userRole.module_access?._tenantId || null;
+
   }
   if (!employeeBranchFromDb && branchCode) employeeBranchFromDb = branchCode;
 
   const effectiveCompany = userCompany || roleCompanyFromDb || '';
-  const effectiveTenant = resolveTenantId(tenantId || roleTenantFromDb, effectiveCompany);
+  const effectiveTenant = tenantId;
   const tenantPolicy = await resolveEffectivePunchPolicy({
     initialPolicyRes,
     requestedTenantId: tenantId,
@@ -1607,71 +1559,9 @@ export async function punchIn({
     employeeModuleAccess
   });
 
-  // 1. Mandatory GPS Permission Check (ON / OFF / AUTO)
-  const rawGpsMode = tenantPolicy?.require_gps;
-  const isStrictGps = rawGpsMode === true || rawGpsMode === 'ON' || rawGpsMode === 'true' || rawGpsMode === 'STRICT';
-  const isAutoGps = rawGpsMode === 'AUTO' || rawGpsMode === 'auto';
-  const isGpsPunch = location && typeof location === 'string' && location.startsWith('GPS');
-
-  let geofenceRemarks = '';
-
-  if (!isGpsPunch) {
-    if (isStrictGps) {
-      return {
-        success: false,
-        error: '⚠️ Mandatory GPS Policy Enforced: Location / GPS permission allow karna anivarya hai. Bina location permission ke Punch In nahi ho sakta.'
-      };
-    }
-    if (isAutoGps) {
-      geofenceRemarks = '[⚠️ GPS Unavailable (Punch Allowed via Auto Fallback)]';
-    }
-  }
-
-  // 2. Geofence Boundary Check
-  if (tenantPolicy?.enable_geofence && Array.isArray(tenantPolicy?.geofence_locations) && tenantPolicy.geofence_locations.length > 0) {
-    const activeLocations = tenantPolicy.geofence_locations.filter(loc => loc.is_active !== false && loc.latitude && loc.longitude);
-    if (activeLocations.length > 0) {
-      const gpsMatch = location?.match(/GPS\s*\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)/i);
-      if (gpsMatch) {
-        const userLat = parseFloat(gpsMatch[1]);
-        const userLon = parseFloat(gpsMatch[2]);
-
-        let minDistance = Infinity;
-        let nearestOffice = null;
-
-        for (const loc of activeLocations) {
-          const dist = calculateDistanceMeters(userLat, userLon, Number(loc.latitude), Number(loc.longitude));
-          if (dist < minDistance) {
-            minDistance = dist;
-            nearestOffice = loc;
-          }
-        }
-
-        if (nearestOffice) {
-          const allowedRadius = Number(nearestOffice.radius_meters || 200);
-          const isWithin = minDistance <= allowedRadius;
-
-          if (!isWithin) {
-            if (tenantPolicy.geofence_mode === 'FLAG_OUTSIDE') {
-              geofenceRemarks = (geofenceRemarks ? geofenceRemarks + ' ' : '') + `[Outside Geofence: ${minDistance}m from ${nearestOffice.name || 'Office'}]`;
-            } else {
-              return {
-                success: false,
-                error: `🚫 Office Geofence Violation: Aap "${nearestOffice.name || 'Office'}" se ${minDistance}m door hain (Allowed radius: ${allowedRadius}m). Kripya office campus me aakar punch karein.`
-              };
-            }
-          } else {
-            geofenceRemarks = (geofenceRemarks ? geofenceRemarks + ' ' : '') + `[Inside Geofence: ${minDistance}m from ${nearestOffice.name || 'Office'}]`;
-          }
-        }
-      } else if (isStrictGps) {
-        return {
-          success: false,
-          error: '⚠️ Mandatory GPS Policy Enforced: Valid GPS coordinates prapt nahi ho sake. Kripya location check karein.'
-        };
-      }
-    }
-  }
+  const boundary = await checkPunchBoundary(adminClient, userRole, tenantPolicy, 'IN', evidence, now, currentTodayRec, !!replay);
+  if (!boundary.success) return boundary;
+  const geofenceRemarks = boundary.remarks;
 
   // Multi-Shift Resolution:
   // 1. Explicitly selected shift during punch (shiftName)
@@ -1702,7 +1592,7 @@ export async function punchIn({
   let combinedRemarks = '';
   if (isMultiRePunch) {
     const existingRemarks = currentTodayRec?.remarks || '';
-    combinedRemarks = sanitizeAttendanceRemarks([existingRemarks, punchInTag].filter(Boolean).join(' '));
+    combinedRemarks = sanitizeAttendanceRemarks([existingRemarks, geofenceRemarks, punchInTag].filter(Boolean).join(' '));
     combinedRemarks = [combinedRemarks, `[SessionStart: ${nowIso}]`].join(' ');
   } else {
     combinedRemarks = sanitizeAttendanceRemarks([geofenceRemarks, evaluation.remarks, punchInTag].filter(Boolean).join(' '));
@@ -1732,6 +1622,7 @@ export async function punchIn({
     shift_name: resolvedShiftName,
     is_regularized: false,
     branch_name: branchName || currentTodayRec?.branch_name || employeeBranchFromDb || null,
+    geofence_checks: boundary.checks,
     remarks: combinedRemarks,
     created_at: currentTodayRec?.created_at || nowIso,
     updated_at: nowIso
@@ -1753,23 +1644,23 @@ export async function punchIn({
     try {
       const gpsMatch = String(location || '').match(/GPS\s*\(\s*([0-9.-]+)\s*,\s*([0-9.-]+)\s*\)/i);
       const resolvedUserId = resultRecord.user_id || (userId && isValidUuid(userId) ? userId : null);
-      if (gpsMatch && resolvedUserId) {
+      if (gpsMatch && resolvedUserId && !replay) {
         const pLat = parseFloat(gpsMatch[1]);
         const pLng = parseFloat(gpsMatch[2]);
         if (Number.isFinite(pLat) && Number.isFinite(pLng) && pLat >= -90 && pLat <= 90 && pLng >= -180 && pLng <= 180) {
           await adminClient.from('employee_live_locations').insert({
             user_id: resolvedUserId,
-            company: userCompany || 'TNT00001',
-            branch_code: null,
+            company: userCompany || null,
+            branch_code: actor.work_location_branch_code || null,
             latitude: Number(pLat.toFixed(7)),
             longitude: Number(pLng.toFixed(7)),
-            accuracy_meters: null,
+            accuracy_meters: evidence?.fix?.accuracy ?? null,
             speed_kmh: 0,
             battery_pct: null,
             is_charging: false,
             is_moving: false,
             is_mock_gps: false,
-            is_offline_synced: false,
+            is_offline_synced: !!replay,
             recorded_at: nowIso
           });
         }
@@ -1820,27 +1711,31 @@ export async function punchIn({
 /**
  * 3. Punch Out (Strict 1-Time Punch Out per day)
  */
-export async function punchOut({
+export async function punchOut(input) { return writePunchOut(input); }
+
+async function writePunchOut({
   email,
   userId,
   empName,
   location = 'Web Terminal',
   method = 'WEB_PUNCH',
-  tenantId = DEFAULT_TENANT_ID,
+  tenantId = null,
   userCompany = '',
   branchCode = null,
   branchName = null,
-  clientPlatform = null
-}) {
+  clientPlatform = null,
+  evidence = null
+}, replay = null) {
   try {
-    if (!email) return { success: false, error: 'User email is required' };
-    tenantId = resolveTenantId(tenantId, userCompany);
-    const adminClient = getAdminClient();
-    const today = getTodayDateString();
-    const nowIso = new Date().toISOString();
+    const { actor, db: adminClient } = await punchIdentity(email, tenantId, userId, replay, clientPlatform);
+    tenantId = gpsTenant(actor);
+    userCompany = actor.company || actor.module_access?.company_name || '';
+    branchName = actor.branch_name || actor.module_access?.branch_name || actor.module_access?.assigned_branch_names?.[0] || '';
+    branchCode = actor.module_access?.assigned_branch_codes?.[0] || null;
+    const now = replay || new Date();
+    const today = replay ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now) : getTodayDateString();
+    const nowIso = now.toISOString();
     const normalizedEmail = email.trim().toLowerCase();
-
-    const now = new Date();
     const { year: nowYear, month: nowMonth } = getIstDateParts(now);
     const startDateStr = `${nowYear}-${String(nowMonth).padStart(2, '0')}-01`;
     const lastDay = new Date(Date.UTC(nowYear, nowMonth, 0)).getUTCDate();
@@ -1848,7 +1743,7 @@ export async function punchOut({
 
     // Execute all independent reads + policy lookup concurrently in 1 batch
     const { local, todayDbRes, monthDbRes, userRole: uRole, initialPolicyRes } = await fetchPunchInitialContext({
-      adminClient,
+      actor, adminClient,
       normalizedEmail,
       today,
       startDateStr,
@@ -1864,7 +1759,7 @@ export async function punchOut({
 
     let existingDb = todayDbRes.data || null;
     let existingLocal = (local?.records || []).find(r => 
-      (r.email || '').toLowerCase() === normalizedEmail && 
+      (r.tenant_id || DEFAULT_TENANT_ID) === tenantId && (r.email || '').toLowerCase() === normalizedEmail &&
       r.attendance_date === today
     );
 
@@ -1873,6 +1768,24 @@ export async function punchOut({
       existing = existingLocal;
     }
 
+    if (existing?.tenant_id && existing.tenant_id !== tenantId) throw new Error('Attendance workspace mismatch.');
+    userId = uRole.user_id;
+    empName = uRole.emp_name || empName;
+    if (replay && existingDb) {
+      const events = existingDb.geofence_checks || [];
+      if (events.some(e => e.type === 'OUT' && e.time === nowIso) ||
+        Date.parse(existingDb.out_time) === now.getTime()) return { success: true, data: existingDb };
+      if (now.getTime() <= Math.max(Date.parse(existingDb.in_time) || 0, Date.parse(existingDb.out_time) || 0,
+        ...events.map(e => Date.parse(e.time) || 0))) throw new Error('Offline event order needs review.');
+    }
+    if (evidence?.fix) {
+      location = 'GPS (' + evidence.fix.latitude + ', ' + evidence.fix.longitude + ')';
+      method = 'GPS_PUNCH';
+    }
+    if (gpsTracking(uRole) === 'ATTENDANCE_ONLY') {
+      location = 'Office Web Terminal';
+      method = 'WEB_PUNCH';
+    }
     if (!existing || !existing.in_time) {
       return {
         success: false,
@@ -1931,7 +1844,7 @@ export async function punchOut({
       if (uRole.module_access) employeeModuleAccess = uRole.module_access;
     }
     if (!employeeBranch && branchCode) employeeBranch = branchCode;
-    const effectiveTenant = resolveTenantId(tenantId || uRole?.tenant_id || uRole?.module_access?._tenantId || existing.tenant_id, effectiveCompany);
+    const effectiveTenant = tenantId;
     const tenantPolicy = await resolveEffectivePunchPolicy({
       initialPolicyRes,
       requestedTenantId: tenantId,
@@ -1943,71 +1856,9 @@ export async function punchOut({
       employeeModuleAccess
     });
 
-    // 1. Mandatory GPS Permission Check (ON / OFF / AUTO)
-    const rawGpsMode = tenantPolicy?.require_gps;
-    const isStrictGps = rawGpsMode === true || rawGpsMode === 'ON' || rawGpsMode === 'true' || rawGpsMode === 'STRICT';
-    const isAutoGps = rawGpsMode === 'AUTO' || rawGpsMode === 'auto';
-    const isGpsPunch = location && typeof location === 'string' && location.startsWith('GPS');
-
-    let geofenceRemarks = '';
-
-    if (!isGpsPunch) {
-      if (isStrictGps) {
-        return {
-          success: false,
-          error: '⚠️ Mandatory GPS Policy Enforced: Location / GPS permission allow karna anivarya hai. Bina location permission ke Punch Out nahi ho sakta.'
-        };
-      }
-      if (isAutoGps) {
-        geofenceRemarks = '[⚠️ GPS Unavailable (Punch Allowed via Auto Fallback)]';
-      }
-    }
-
-    // 2. Geofence Boundary Check
-    if (tenantPolicy?.enable_geofence && Array.isArray(tenantPolicy?.geofence_locations) && tenantPolicy.geofence_locations.length > 0) {
-      const activeLocations = tenantPolicy.geofence_locations.filter(loc => loc.is_active !== false && loc.latitude && loc.longitude);
-      if (activeLocations.length > 0) {
-        const gpsMatch = location?.match(/GPS\s*\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)/i);
-        if (gpsMatch) {
-          const userLat = parseFloat(gpsMatch[1]);
-          const userLon = parseFloat(gpsMatch[2]);
-
-          let minDistance = Infinity;
-          let nearestOffice = null;
-
-          for (const loc of activeLocations) {
-            const dist = calculateDistanceMeters(userLat, userLon, Number(loc.latitude), Number(loc.longitude));
-            if (dist < minDistance) {
-              minDistance = dist;
-              nearestOffice = loc;
-            }
-          }
-
-          if (nearestOffice) {
-            const allowedRadius = Number(nearestOffice.radius_meters || 200);
-            const isWithin = minDistance <= allowedRadius;
-
-            if (!isWithin) {
-              if (tenantPolicy.geofence_mode === 'FLAG_OUTSIDE') {
-                geofenceRemarks = (geofenceRemarks ? geofenceRemarks + ' ' : '') + `[Outside Geofence: ${minDistance}m from ${nearestOffice.name || 'Office'}]`;
-              } else {
-                return {
-                  success: false,
-                  error: `🚫 Office Geofence Violation: Aap "${nearestOffice.name || 'Office'}" se ${minDistance}m door hain (Allowed radius: ${allowedRadius}m). Kripya office campus me aakar punch out karein.`
-                };
-              }
-            } else {
-              geofenceRemarks = (geofenceRemarks ? geofenceRemarks + ' ' : '') + `[Inside Geofence: ${minDistance}m from ${nearestOffice.name || 'Office'}]`;
-            }
-          }
-        } else if (isStrictGps) {
-          return {
-            success: false,
-            error: '⚠️ Mandatory GPS Policy Enforced: Valid GPS coordinates prapt nahi ho sake. Kripya location check karein.'
-          };
-        }
-      }
-    }
+    const boundary = await checkPunchBoundary(adminClient, uRole, tenantPolicy, 'OUT', evidence, now, existing, !!replay);
+    if (!boundary.success) return boundary;
+    const geofenceRemarks = boundary.remarks;
 
     const activeShift = resolveShiftFromPolicy(tenantPolicy, existing.shift_name);
 
@@ -2077,6 +1928,7 @@ export async function punchOut({
       status: evaluation.status,
       short_leave_type: evaluation.short_leave_type,
       branch_name: branchName || existing.branch_name || employeeBranch || null,
+      geofence_checks: boundary.checks,
       remarks: finalRemarks,
       updated_at: nowIso
     };
@@ -2131,23 +1983,23 @@ export async function punchOut({
       try {
         const gpsMatch = String(location || '').match(/GPS\s*\(\s*([0-9.-]+)\s*,\s*([0-9.-]+)\s*\)/i);
         const resolvedUserId = updatedRecord.user_id || (userId && isValidUuid(userId) ? userId : null);
-        if (gpsMatch && resolvedUserId) {
+        if (gpsMatch && resolvedUserId && !replay) {
           const pLat = parseFloat(gpsMatch[1]);
           const pLng = parseFloat(gpsMatch[2]);
           if (Number.isFinite(pLat) && Number.isFinite(pLng) && pLat >= -90 && pLat <= 90 && pLng >= -180 && pLng <= 180) {
             await adminClient.from('employee_live_locations').insert({
               user_id: resolvedUserId,
-              company: userCompany || 'TNT00001',
-              branch_code: null,
+              company: userCompany || null,
+              branch_code: actor.work_location_branch_code || null,
               latitude: Number(pLat.toFixed(7)),
               longitude: Number(pLng.toFixed(7)),
-              accuracy_meters: null,
+              accuracy_meters: evidence?.fix?.accuracy ?? null,
               speed_kmh: 0,
               battery_pct: null,
               is_charging: false,
               is_moving: false,
               is_mock_gps: false,
-              is_offline_synced: false,
+              is_offline_synced: !!replay,
               recorded_at: nowIso
             });
           }
@@ -2157,7 +2009,7 @@ export async function punchOut({
       }
 
       try {
-        const existingIdx = (local?.records || []).findIndex(r => (r.email || '').toLowerCase() === normalizedEmail && r.attendance_date === today);
+        const existingIdx = (local?.records || []).findIndex(r => (r.tenant_id || DEFAULT_TENANT_ID) === tenantId && (r.email || '').toLowerCase() === normalizedEmail && r.attendance_date === today);
         if (existingIdx >= 0) {
           local.records[existingIdx] = updatedRecord;
         } else {
