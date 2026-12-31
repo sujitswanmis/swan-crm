@@ -14,6 +14,7 @@ import {
 } from '@/app/actions/orderPipelineConfig';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { getTeamMembers } from '@/app/actions/team';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const ALL_TENANTS = [
   { code: 'TNT00002', name: 'New Swan Group' },
@@ -298,7 +299,7 @@ export default function OrderPipelineConfig({
 
   // Reset to Defaults
   const handleReset = async () => {
-    if (!window.confirm(`Are you sure you want to restore the 13-stage baseline configuration for ${selectedTenant} (${selectedBranch})? Any custom modifications will be reset.`)) {
+    if (!(await crmConfirm(`Are you sure you want to restore the 13-stage baseline configuration for ${selectedTenant} (${selectedBranch})? Any custom modifications will be reset.`))) {
       return;
     }
     setLoading(true);

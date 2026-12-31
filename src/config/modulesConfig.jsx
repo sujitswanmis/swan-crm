@@ -1,7 +1,7 @@
 import React from 'react';
 import { INTEGRATION_PAGE, INTEGRATION_PAGES, CONFIG_MASTER_PAGES } from './integrationsConfig';
 import { WHATSAPP_LOG_PAGE, WHATSAPP_LOG_PERMISSION_ITEMS } from './whatsappMessageLogsConfig.js';
-import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, BookUser, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck, Target, IndianRupee } from 'lucide-react';
+import { Home, UserPlus, FileText, Users, Building2, CheckCircle, Archive, BookUser, Globe, Bot, Shield, PhoneCall, Phone, MessageCircle, Settings2, PieChart, ShieldCheck, Clock, CheckSquare, WifiOff, GitMerge, Navigation, CalendarCheck, Target, IndianRupee, BadgeCheck } from 'lucide-react';
 
 // Channel Operations / Daily Order Follow-up Sub-Item Groups (Aligned 1:1 with CRM Navigation Bar)
 export const CHANNEL_OPS_ORDER_TABS = [
@@ -445,6 +445,29 @@ export const MODULES_CONFIG = [
   },
 
   // Purchase
+  {
+    id: 'vendor_management',
+    path: 'vendor-management',
+    label: 'Vendor Management',
+    category: 'Purchase',
+    icon: <Building2 size={20} />,
+    subItemsType: 'tabs',
+    subItems: [
+      { id: 'dashboard', label: '📊 Dashboard' },
+      { id: 'materials', label: '📦 Items & Material Master' },
+      { id: 'vendors', label: '🏭 Vendors & KYC' },
+      { id: 'rate_cards', label: '💲 Rate Cards' },
+      { id: 'requisitions_rfq', label: '📝 PR & RFQ (L1)' },
+      { id: 'purchase_orders', label: '🧾 Purchase Orders' },
+      { id: 'approvals', label: '✅ Approvals Inbox' },
+      { id: 'grn_qc', label: '📥 GRN & Quality Check' },
+      { id: 'debit_notes', label: '↩️ Returns & Debit Notes' },
+      { id: 'invoices_payments', label: '💳 Invoices & Payments' },
+      { id: 'analytics_scorecard', label: '📈 Scorecard & Analytics' },
+      { id: 'notifications_audit', label: '🔔 Alerts & Audit Logs' },
+      { id: 'setup', label: '⚙️ Setup & Slabs' }
+    ]
+  },
   { id: 'mrp', path: 'mrp', label: 'MRP System', category: 'Purchase', icon: <Archive size={20} /> },
   { id: 'mrp_against', path: 'mrp_against', label: 'MRP Against', category: 'Purchase', icon: <FileText size={20} /> },
 
@@ -541,6 +564,25 @@ export const MODULES_CONFIG = [
       { id: 'asset_custody', label: '🤝 Issue & Custody' },
       { id: 'maintenance_logs', label: '🔧 Maintenance Logs' },
       { id: 'audit_export', label: '📤 Audit & Exports' }
+    ]
+  },
+  {
+    id: 'visitor_gate_pass',
+    path: 'visitor-gate-pass',
+    label: 'Visitor & Gate Pass',
+    category: 'Operations & Admin',
+    icon: <BadgeCheck size={20} />,
+    subItemsType: 'tabs',
+    subItems: [
+      { id: 'dashboard', label: '📊 Dashboard' },
+      { id: 'security_desk', label: '🛡️ Security Check-In / Out' },
+      { id: 'visitor_passes', label: '🪪 Visitor Passes' },
+      { id: 'employee_passes', label: '🧑‍💼 Employee Gate Pass' },
+      { id: 'material_passes', label: '📦 Material Pass (RGP/NRGP)' },
+      { id: 'rgp_tracker', label: '⏰ RGP Return Tracker' },
+      { id: 'movement_logs', label: '🔄 Gate Movement Logs' },
+      { id: 'audit_export', label: '📤 Audit & Exports' },
+      { id: 'setup', label: '⚙️ Gate Setup & Rules' }
     ]
   },
 

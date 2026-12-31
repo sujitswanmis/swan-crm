@@ -59,6 +59,7 @@ import {
   UsageCostTab,
   DiagnosticsTab,
 } from './AiVoiceOpsTabs';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const AI_VOICE_TAB_ICONS = {
   dashboard: <Megaphone size={17} />,
@@ -878,7 +879,7 @@ function CampaignsTab({ tenantId, onSelectCampaign }) {
   };
 
   const handleDeleteCampaign = async (campaign) => {
-    const ok = window.confirm(
+    const ok = await crmConfirm(
       `Delete campaign "${campaign.campaign_name}" (${campaign.total_contacts || 0} contacts)?\n\nAll contacts inside this campaign will be removed. Historical call logs & transcripts remain preserved.`
     );
     if (!ok) return;
@@ -1487,7 +1488,7 @@ function CampaignImportModal({ campaignId, tenantId, source, onClose, onImported
   const handleImportAllMatched = async () => {
     if (!isLeads || totalMatched === 0) return;
     const cap = Math.min(totalMatched, 5000);
-    const ok = window.confirm(
+    const ok = await crmConfirm(
       `Import up to ${cap.toLocaleString('en-IN')} matching CRM Leads (with valid 10-digit numbers) into this campaign?\n\nDuplicates are automatically skipped.`
     );
     if (!ok) return;
@@ -2046,7 +2047,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
   };
 
   const handleRemoveContacts = async (payload, confirmMsg) => {
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
+    if (confirmMsg && !(await crmConfirm(confirmMsg))) return;
     setBusyAction(true);
     try {
       const r = await fetch(campaignResource(id, tenantId), {
@@ -2093,7 +2094,7 @@ function CampaignDetail({ id, tenantId, onBack }) {
   };
 
   const handleDeleteCurrentCampaign = async () => {
-    const ok = window.confirm(
+    const ok = await crmConfirm(
       `Delete campaign "${data?.campaign?.campaign_name}" permanently?\n\nAll ${data?.contacts?.length || 0} campaign contacts will be removed while call history & recordings remain preserved.`
     );
     if (!ok) return;

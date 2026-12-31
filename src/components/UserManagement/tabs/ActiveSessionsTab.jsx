@@ -19,6 +19,7 @@ import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { parseSessionDeviceSummary } from '@/utils/deviceSessionId';
 import { expandCompanyAliases, matchesCompanyToken } from '@/utils/branchAccess';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const DEFAULT_ACTIVE_SESSIONS_COL_WIDTHS = {
   user_employee: 240,
@@ -350,7 +351,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
     const confirmText = specificSession
       ? `Terminate ONLY the "${devLabel}" session for ${targetName}? Other logged-in devices will remain active.`
       : `Are you sure you want to terminate the active session for ${targetName}? They will be immediately logged out.`;
-    if (!window.confirm(confirmText)) {
+    if (!(await crmConfirm(confirmText))) {
       return;
     }
 
@@ -381,7 +382,7 @@ export default function ActiveSessionsTab({ currentUserCompany = '', tenantId = 
   const handleForceLogoutAllForUser = async (emp) => {
     const targetName = emp.empName || emp.email || 'this employee';
     const count = emp.activeSessionCount || 1;
-    if (!window.confirm(`Are you sure you want to force logout ALL ${count} active devices for ${targetName}?`)) {
+    if (!(await crmConfirm(`Are you sure you want to force logout ALL ${count} active devices for ${targetName}?`))) {
       return;
     }
     setRevokingId(`all_${emp.userId}`);

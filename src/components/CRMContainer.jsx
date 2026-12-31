@@ -43,6 +43,7 @@ import SidebarSubmenu from './SidebarSubmenu';
 import TopNavigation from './TopNavigation';
 import ResponsiveTableResizer from './ResponsiveTableResizer';
 import GlobalSpotlightModal from './GlobalSearch/GlobalSpotlightModal';
+import { crmAlert, crmConfirm } from '@/components/common/GlobalAlertDialog';
 import SessionExpiryTracker from './SessionExpiryTracker';
 import InspectGuard from './InspectGuard';
 import DesktopZoomControl from './DesktopZoomControl';
@@ -96,6 +97,8 @@ const SalesTargetLocationsModule = dynamic(() => import('./SalesTargets/SalesTar
 const FinanceGstModule = dynamic(() => import('./FinanceGst/FinanceGstModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const PayrollModule = dynamic(() => import('./Payroll/PayrollModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const ComplianceAssetsModule = dynamic(() => import('./ComplianceAssets/ComplianceAssetsModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
+const VisitorGatePassModule = dynamic(() => import('./VisitorGatePass/VisitorGatePassModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
+const VendorManagementModule = dynamic(() => import('./VendorManagement/VendorManagementModule'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const AttendanceModule = dynamic(() => import('./Attendance/AttendanceModule'), { loading: () => <WorkspaceSkeleton variant="attendance" /> });
 const TeamManagement = dynamic(() => import('@/components/TeamManagement'), { loading: () => <WorkspaceSkeleton variant="table" /> });
 const UserManagementContainer = dynamic(() => import('@/components/UserManagement/UserManagementContainer'), { loading: () => <WorkspaceSkeleton variant="table" /> });
@@ -403,7 +406,11 @@ export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '
           ? 'payroll'
           : (typeof tabId === 'string' && (tabId.startsWith('compliance_assets/') || tabId.startsWith('compliance-assets/')))
             ? 'compliance_assets'
-            : tabId;
+            : (typeof tabId === 'string' && (tabId.startsWith('visitor_gate_pass/') || tabId.startsWith('visitor-gate-pass/')))
+              ? 'visitor_gate_pass'
+              : (typeof tabId === 'string' && (tabId.startsWith('vendor_management/') || tabId.startsWith('vendor-management/')))
+              ? 'vendor_management'
+              : tabId;
 
   const modKeys =
     baseId === 'dashboard' ? ['analytics'] :
@@ -413,6 +420,8 @@ export function isModuleVisibleOnPlatform(tabId, moduleAccess = {}, userRole = '
     baseId === 'finance_gst' || baseId === 'finance-gst' ? ['finance_gst'] :
     baseId === 'payroll' ? ['payroll'] :
     baseId === 'compliance_assets' || baseId === 'compliance-assets' ? ['compliance_assets'] :
+    baseId === 'visitor_gate_pass' || baseId === 'visitor-gate-pass' ? ['visitor_gate_pass'] :
+    baseId === 'vendor_management' || baseId === 'vendor-management' ? ['vendor_management'] :
     [baseId];
 
   // If any resolved module object explicitly blocks the active platform, deny on this platform
@@ -520,6 +529,12 @@ export function isTabPermitted(tabId, moduleAccess = {}, userRole = '', tenantEn
   if (tabId === 'compliance_assets' || tabId === 'compliance-assets' || (typeof tabId === 'string' && (tabId.startsWith('compliance_assets/') || tabId.startsWith('compliance-assets/')))) {
     return moduleAccess['compliance_assets']?.view === true;
   }
+  if (tabId === 'visitor_gate_pass' || tabId === 'visitor-gate-pass' || (typeof tabId === 'string' && (tabId.startsWith('visitor_gate_pass/') || tabId.startsWith('visitor-gate-pass/')))) {
+    return moduleAccess['visitor_gate_pass']?.view === true;
+  }
+  if (tabId === 'vendor_management' || tabId === 'vendor-management' || (typeof tabId === 'string' && (tabId.startsWith('vendor_management/') || tabId.startsWith('vendor-management/')))) {
+    return moduleAccess['vendor_management']?.view === true;
+  }
   if (tabId === 'public_users') return moduleAccess['public_users']?.view === true;
   if (tabId === 'aiadmin') return moduleAccess['aiadmin']?.view === true;
   if (tabId === 'aiknowledgebase') return moduleAccess['aiknowledgebase']?.view === true;
@@ -579,6 +594,38 @@ export const COMPLIANCE_ASSETS_SUBTABS = [
 ];
 
 export const COMPLIANCE_ASSETS_SUBTAB_TITLES = Object.fromEntries(COMPLIANCE_ASSETS_SUBTABS.map(t => [t.id, t.title]));
+
+export const VISITOR_GATE_PASS_SUBTABS = [
+  { id: 'dashboard', label: '📊 Dashboard', title: 'Dashboard' },
+  { id: 'security_desk', label: '🛡️ Security Check-In / Out', title: 'Security Check-In / Out' },
+  { id: 'visitor_passes', label: '🪪 Visitor Passes', title: 'Visitor Passes' },
+  { id: 'employee_passes', label: '🧑‍💼 Employee Gate Pass', title: 'Employee Gate Pass' },
+  { id: 'material_passes', label: '📦 Material Pass (RGP/NRGP)', title: 'Material Pass (RGP/NRGP)' },
+  { id: 'rgp_tracker', label: '⏰ RGP Return Tracker', title: 'RGP Return Tracker' },
+  { id: 'movement_logs', label: '🔄 Gate Movement Logs', title: 'Gate Movement Logs' },
+  { id: 'audit_export', label: '📤 Audit & Exports', title: 'Audit & Exports' },
+  { id: 'setup', label: '⚙️ Gate Setup & Rules', title: 'Gate Setup & Rules' },
+];
+
+export const VISITOR_GATE_PASS_SUBTAB_TITLES = Object.fromEntries(VISITOR_GATE_PASS_SUBTABS.map(t => [t.id, t.title]));
+
+export const VENDOR_MANAGEMENT_SUBTABS = [
+  { id: 'dashboard', label: '📊 Dashboard', title: 'Dashboard' },
+  { id: 'materials', label: '📦 Items & Material Master', title: 'Items & Material Master' },
+  { id: 'vendors', label: '🏭 Vendors & KYC', title: 'Vendors & KYC' },
+  { id: 'rate_cards', label: '💲 Rate Cards', title: 'Rate Cards' },
+  { id: 'requisitions_rfq', label: '📝 PR & RFQ (L1)', title: 'PR & RFQ (L1)' },
+  { id: 'purchase_orders', label: '🧾 Purchase Orders', title: 'Purchase Orders' },
+  { id: 'approvals', label: '✅ Approvals Inbox', title: 'Approvals Inbox' },
+  { id: 'grn_qc', label: '📥 GRN & Quality Check', title: 'GRN & Quality Check' },
+  { id: 'debit_notes', label: '↩️ Returns & Debit Notes', title: 'Returns & Debit Notes' },
+  { id: 'invoices_payments', label: '💳 Invoices & Payments', title: 'Invoices & Payments' },
+  { id: 'analytics_scorecard', label: '📈 Scorecard & Analytics', title: 'Scorecard & Analytics' },
+  { id: 'notifications_audit', label: '🔔 Alerts & Audit Logs', title: 'Alerts & Audit Logs' },
+  { id: 'setup', label: '⚙️ Setup & Slabs', title: 'Setup & Slabs' },
+];
+
+export const VENDOR_MANAGEMENT_SUBTAB_TITLES = Object.fromEntries(VENDOR_MANAGEMENT_SUBTABS.map(t => [t.id, t.title]));
 
 export const PARTY_SUBTAB_TITLES = {
   dashboard: 'Party Master Dashboard',
@@ -655,6 +702,8 @@ const SHELL_TAB_LABELS = {
   finance_gst: FINANCE_GST_SUBTAB_TITLES,
   payroll: PAYROLL_SUBTAB_TITLES,
   compliance_assets: COMPLIANCE_ASSETS_SUBTAB_TITLES,
+  visitor_gate_pass: VISITOR_GATE_PASS_SUBTAB_TITLES,
+  vendor_management: VENDOR_MANAGEMENT_SUBTAB_TITLES,
   party: PARTY_SUBTAB_TITLES,
 };
 
@@ -812,11 +861,15 @@ export const MODULE_COLORS = {
   sales_target_locations: '#0f766e',
   mrp: '#d97706',
   mrp_against: '#b45309',
+  vendor_management: '#d97706',
+  'vendor-management': '#d97706',
   finance_gst: '#0f766e',
   'finance-gst': '#0f766e',
   payroll: '#0f766e',
   compliance_assets: '#4f46e5',
   'compliance-assets': '#4f46e5',
+  visitor_gate_pass: '#0f766e',
+  'visitor-gate-pass': '#0f766e',
   recruiter: '#ec4899',
   joining: '#10b981',
   user_management_new: '#3b82f6',
@@ -907,11 +960,15 @@ export const MODULE_DISPLAY_NAMES = {
   orders: 'Order Management',
   mrp: 'MRP System',
   mrp_against: 'MRP Against',
+  vendor_management: 'Vendor Management',
+  'vendor-management': 'Vendor Management',
   finance_gst: 'Billing & GST Book',
   'finance-gst': 'Billing & GST Book',
   payroll: 'Payroll & Salary',
   compliance_assets: 'Compliance & Assets',
   'compliance-assets': 'Compliance & Assets',
+  visitor_gate_pass: 'Visitor & Gate Pass',
+  'visitor-gate-pass': 'Visitor & Gate Pass',
   recruiter: 'Recruiter System',
   joining: 'Joining Process',
   attendance: 'Smart Attendance Station',
@@ -1287,6 +1344,12 @@ export default function CRMContainer({
     if (path === 'compliance-assets' || path === 'compliance_assets' || (path && (path.startsWith('compliance_assets/') || path.startsWith('compliance-assets/')))) {
       return 'compliance_assets';
     }
+    if (path === 'visitor-gate-pass' || path === 'visitor_gate_pass' || (path && (path.startsWith('visitor_gate_pass/') || path.startsWith('visitor-gate-pass/')))) {
+      return 'visitor_gate_pass';
+    }
+    if (path === 'vendor-management' || path === 'vendor_management' || (path && (path.startsWith('vendor_management/') || path.startsWith('vendor-management/')))) {
+      return 'vendor_management';
+    }
     if (path === 'aiadmin' || path.startsWith('aiadmin/')) {
       return 'aiadmin';
     }
@@ -1647,6 +1710,38 @@ export default function CRMContainer({
       if (sub && COMPLIANCE_ASSETS_SUBTAB_TITLES[sub]) return sub;
     }
     if (queryTab && COMPLIANCE_ASSETS_SUBTAB_TITLES[queryTab]) return queryTab;
+    return 'dashboard';
+  });
+  const [visitorGatePassMenuExpanded, setVisitorGatePassMenuExpanded] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    return cleanPath === 'visitor_gate_pass' || cleanPath === 'visitor-gate-pass' || cleanPath.startsWith('visitor_gate_pass/') || cleanPath.startsWith('visitor-gate-pass/');
+  });
+  const [visitorGatePassSubTab, setVisitorGatePassSubTab] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    const queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
+    if (cleanPath.startsWith('visitor_gate_pass/') || cleanPath.startsWith('visitor-gate-pass/')) {
+      const sub = cleanPath.split('/')[1];
+      if (sub && VISITOR_GATE_PASS_SUBTAB_TITLES[sub]) return sub;
+    }
+    if (queryTab && VISITOR_GATE_PASS_SUBTAB_TITLES[queryTab]) return queryTab;
+    return 'dashboard';
+  });
+  const [vendorMgmtMenuExpanded, setVendorMgmtMenuExpanded] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    return cleanPath === 'vendor_management' || cleanPath === 'vendor-management' || cleanPath.startsWith('vendor_management/') || cleanPath.startsWith('vendor-management/');
+  });
+  const [vendorMgmtSubTab, setVendorMgmtSubTab] = useState(() => {
+    const raw = (initialRoute || pathname || '');
+    const cleanPath = (typeof raw === 'string' ? raw : '').replace(/^\/+|\/+$/g, '').toLowerCase();
+    const queryTab = (searchParams?.get('tab') || searchParams?.get('subtab') || initialSearchParams?.tab || initialSearchParams?.subtab || '').toLowerCase();
+    if (cleanPath.startsWith('vendor_management/') || cleanPath.startsWith('vendor-management/')) {
+      const sub = cleanPath.split('/')[1];
+      if (sub && VENDOR_MANAGEMENT_SUBTAB_TITLES[sub]) return sub;
+    }
+    if (queryTab && VENDOR_MANAGEMENT_SUBTAB_TITLES[queryTab]) return queryTab;
     return 'dashboard';
   });
   const [partyMenuExpanded, setPartyMenuExpanded] = useState(() => {
@@ -2460,10 +2555,10 @@ export default function CRMContainer({
     if (!tab) return null;
     const cleanTab = String(tab).toLowerCase().trim();
     const salesTabs = ['registration', 'report', 'leads', 'orders', 'party', 'channel_ops', 'channel-operations', 'location_master', 'location_territory', 'sales_target_locations', 'sales-target-locations'];
-    const purchaseTabs = ['mrp', 'mrp_against'];
+    const purchaseTabs = ['mrp', 'mrp_against', 'vendor_management', 'vendor-management'];
     const financeTabs = ['finance_gst', 'finance-gst'];
     const hrTabs = ['recruiter', 'joining', 'payroll'];
-    const opsAdminTabs = ['compliance_assets', 'compliance-assets'];
+    const opsAdminTabs = ['compliance_assets', 'compliance-assets', 'visitor_gate_pass', 'visitor-gate-pass'];
     const communicationTabs = ['whatsapp_official', 'whatsapp_unofficial', 'sms_config', 'rcs_config', 'email_config'];
     const systemTabs = ['team', 'public_users', 'aiadmin', 'aiknowledgebase', 'calladmin', 'admin_message_config', 'offline_rule'];
     const settingsTabs = ['settings'];
@@ -2472,7 +2567,7 @@ export default function CRMContainer({
     if (purchaseTabs.includes(cleanTab)) return 'Purchase';
     if (financeTabs.includes(cleanTab) || cleanTab.startsWith('finance_gst/') || cleanTab.startsWith('finance-gst/')) return 'Finance';
     if (hrTabs.includes(cleanTab) || cleanTab.startsWith('payroll/')) return 'Human Resource';
-    if (opsAdminTabs.includes(cleanTab) || cleanTab.startsWith('compliance_assets/') || cleanTab.startsWith('compliance-assets/')) return 'Operations & Admin';
+    if (opsAdminTabs.includes(cleanTab) || cleanTab.startsWith('compliance_assets/') || cleanTab.startsWith('compliance-assets/') || cleanTab.startsWith('visitor_gate_pass/') || cleanTab.startsWith('visitor-gate-pass/')) return 'Operations & Admin';
     if (cleanTab === 'user_management_new' || cleanTab.startsWith('user_management')) return 'User Management';
     if (cleanTab === 'workplace' || cleanTab === 'workflow' || cleanTab.startsWith('workflow/')) return 'Workflow Builder';
     if (communicationTabs.includes(cleanTab) || cleanTab.startsWith('email-config') || cleanTab.startsWith('email_config')) return 'Communication Center';
@@ -2778,12 +2873,16 @@ export default function CRMContainer({
     const isFinanceGst = cleanTab === 'finance_gst' || cleanTab === 'finance-gst' || cleanTab.startsWith('finance_gst/') || cleanTab.startsWith('finance-gst/');
     const isPayroll = cleanTab === 'payroll' || cleanTab.startsWith('payroll/');
     const isComplianceAssets = cleanTab === 'compliance_assets' || cleanTab === 'compliance-assets' || cleanTab.startsWith('compliance_assets/') || cleanTab.startsWith('compliance-assets/');
+    const isVisitorGatePass = cleanTab === 'visitor_gate_pass' || cleanTab === 'visitor-gate-pass' || cleanTab.startsWith('visitor_gate_pass/') || cleanTab.startsWith('visitor-gate-pass/');
+    const isVendorMgmt = cleanTab === 'vendor_management' || cleanTab === 'vendor-management' || cleanTab.startsWith('vendor_management/') || cleanTab.startsWith('vendor-management/');
 
     if (sidebarAutoCollapseInactive) {
       setAnalyticsMenuExpanded(isAnalytics);
       setFinanceGstMenuExpanded(isFinanceGst);
       setPayrollMenuExpanded(isPayroll);
       setComplianceAssetsMenuExpanded(isComplianceAssets);
+      setVisitorGatePassMenuExpanded(isVisitorGatePass);
+      setVendorMgmtMenuExpanded(isVendorMgmt);
       setRegistrationMenuExpanded(isRegistration);
       setLeadDataExpanded(isLeads);
       setRecruiterMenuExpanded(isRecruiter);
@@ -2812,6 +2911,8 @@ export default function CRMContainer({
       if (isFinanceGst) setFinanceGstMenuExpanded(true);
       if (isPayroll) setPayrollMenuExpanded(true);
       if (isComplianceAssets) setComplianceAssetsMenuExpanded(true);
+      if (isVisitorGatePass) setVisitorGatePassMenuExpanded(true);
+      if (isVendorMgmt) setVendorMgmtMenuExpanded(true);
       if (isRegistration) setRegistrationMenuExpanded(true);
       if (isLeads) setLeadDataExpanded(true);
       if (isRecruiter) setRecruiterMenuExpanded(true);
@@ -3169,7 +3270,7 @@ export default function CRMContainer({
 
   const handleRemoveAvatar = async () => {
     if (!canChangePhoto || photoMutationRef.current) return;
-    if (!confirm("Are you sure you want to remove your profile photo?")) return;
+    if (!(await crmConfirm("Are you sure you want to remove your profile photo?"))) return;
     setIsUploadingAvatar(true);
     photoMutationRef.current = true;
     const request = ++photoRequestRef.current;
@@ -3215,7 +3316,7 @@ export default function CRMContainer({
         if (!isCurrentlyImpersonating && typeof navigator !== 'undefined' && navigator.onLine) {
           const validity = await checkSessionValidity(device);
           if (isMounted && validity && validity.valid === false && validity.forceLogout === true) {
-            alert("Your session ended because you signed in on another device, reached the device limit, or an administrator ended it.");
+            await crmAlert("Your session ended because you signed in on another device, reached the device limit, or an administrator ended it.");
             let sid = '';
             try { sid = getOrCreateClientDeviceId() || ''; } catch (e) {}
             try { lockLocalDbCrypto(); sessionStorage.clear(); } catch (e) {}
@@ -3228,7 +3329,7 @@ export default function CRMContainer({
         if (typeof navigator !== 'undefined' && navigator.onLine) {
           const logRes = await logUserSession(device);
           if (!isCurrentlyImpersonating && isMounted && logRes && logRes.valid === false && logRes.forceLogout === true) {
-            alert("Your session ended because you signed in on another device, reached the device limit, or an administrator ended it.");
+            await crmAlert("Your session ended because you signed in on another device, reached the device limit, or an administrator ended it.");
             let sid = '';
             try { sid = getOrCreateClientDeviceId() || ''; } catch (e) {}
             try { lockLocalDbCrypto(); sessionStorage.clear(); } catch (e) {}
@@ -5059,6 +5160,20 @@ export default function CRMContainer({
       }
       tab = 'compliance_assets';
       setComplianceAssetsMenuExpanded(true);
+    } else if (tab === 'visitor-gate-pass' || tab === 'visitor_gate_pass' || (tab && (tab.startsWith('visitor_gate_pass/') || tab.startsWith('visitor-gate-pass/')))) {
+      const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+      if (sub && VISITOR_GATE_PASS_SUBTAB_TITLES[sub.toLowerCase()]) {
+        setVisitorGatePassSubTab(sub.toLowerCase());
+      }
+      tab = 'visitor_gate_pass';
+      setVisitorGatePassMenuExpanded(true);
+    } else if (tab === 'vendor-management' || tab === 'vendor_management' || (tab && (tab.startsWith('vendor_management/') || tab.startsWith('vendor-management/')))) {
+      const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+      if (sub && VENDOR_MANAGEMENT_SUBTAB_TITLES[sub.toLowerCase()]) {
+        setVendorMgmtSubTab(sub.toLowerCase());
+      }
+      tab = 'vendor_management';
+      setVendorMgmtMenuExpanded(true);
     }
     if (tab) {
       setActiveTab(tab);
@@ -5294,6 +5409,20 @@ export default function CRMContainer({
         }
         tab = 'compliance_assets';
         setComplianceAssetsMenuExpanded(true);
+      } else if (tab === 'visitor-gate-pass' || tab === 'visitor_gate_pass' || (tab && (tab.startsWith('visitor_gate_pass/') || tab.startsWith('visitor-gate-pass/')))) {
+        const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+        if (sub && VISITOR_GATE_PASS_SUBTAB_TITLES[sub.toLowerCase()]) {
+          setVisitorGatePassSubTab(sub.toLowerCase());
+        }
+        tab = 'visitor_gate_pass';
+        setVisitorGatePassMenuExpanded(true);
+      } else if (tab === 'vendor-management' || tab === 'vendor_management' || (tab && (tab.startsWith('vendor_management/') || tab.startsWith('vendor-management/')))) {
+        const sub = tab.includes('/') ? tab.split('/')[1] : (params.get('tab') || params.get('subtab'));
+        if (sub && VENDOR_MANAGEMENT_SUBTAB_TITLES[sub.toLowerCase()]) {
+          setVendorMgmtSubTab(sub.toLowerCase());
+        }
+        tab = 'vendor_management';
+        setVendorMgmtMenuExpanded(true);
       }
       
       if (!tab || tab === 'home') {
@@ -5384,7 +5513,7 @@ export default function CRMContainer({
     if (!isTabPermitted(activeTab, moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail)) {
       const allPossibleTabs = [
         'home', 'dashboard', 'leads', 'attendance', 'checklist', 'delegation', 'field_force',
-        'registration', 'report', 'orders', 'mrp', 'mrp_against', 'recruiter', 'joining',
+        'registration', 'report', 'orders', 'mrp', 'mrp_against', 'vendor_management', 'recruiter', 'joining',
         'party', 'channel_ops', 'location_master', 'sales_target_locations', 'finance_gst', 'ai', 'callcenter', 'call_contacts', 'whatsapp_official',
         'whatsapp_unofficial', 'calladmin', 'aicallcenter', 'email_config', 'user_management_new',
         'team', 'admin_message_config', 'settings'
@@ -5751,6 +5880,25 @@ export default function CRMContainer({
       return;
     }
 
+    if (tabId === 'vendor_management' || tabId === 'vendor-management') {
+      const rawSub = String(explicitSubTab || '').toLowerCase();
+      const targetSub = explicitSubTab
+        ? (VENDOR_MANAGEMENT_SUBTAB_TITLES[rawSub] ? rawSub : 'dashboard')
+        : (vendorMgmtSubTab || 'dashboard');
+      setActiveTab('vendor_management');
+      setVisitedTabs(prev => new Set(prev).add('vendor_management'));
+      if (explicitSubTab) {
+        setVendorMgmtSubTab(targetSub);
+        setVendorMgmtMenuExpanded(true);
+      }
+      const qsSuffix = preserveQuery && String(preserveQuery).startsWith('?') ? preserveQuery : '';
+      window.history.pushState(null, '', `/vendor-management/${targetSub}${qsSuffix}`);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+      return;
+    }
+
     if (tabId === 'compliance_assets' || tabId === 'compliance-assets') {
       const rawSub = String(explicitSubTab || '').toLowerCase();
       const targetSub = explicitSubTab
@@ -5764,6 +5912,25 @@ export default function CRMContainer({
       }
       const qsSuffix = preserveQuery && String(preserveQuery).startsWith('?') ? preserveQuery : '';
       window.history.pushState(null, '', `/compliance-assets/${targetSub}${qsSuffix}`);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+      return;
+    }
+
+    if (tabId === 'visitor_gate_pass' || tabId === 'visitor-gate-pass') {
+      const rawSub = String(explicitSubTab || '').toLowerCase();
+      const targetSub = explicitSubTab
+        ? (VISITOR_GATE_PASS_SUBTAB_TITLES[rawSub] ? rawSub : 'dashboard')
+        : (visitorGatePassSubTab || 'dashboard');
+      setActiveTab('visitor_gate_pass');
+      setVisitedTabs(prev => new Set(prev).add('visitor_gate_pass'));
+      if (explicitSubTab) {
+        setVisitorGatePassSubTab(targetSub);
+        setVisitorGatePassMenuExpanded(true);
+      }
+      const qsSuffix = preserveQuery && String(preserveQuery).startsWith('?') ? preserveQuery : '';
+      window.history.pushState(null, '', `/visitor-gate-pass/${targetSub}${qsSuffix}`);
       if (window.innerWidth <= 768) {
         setIsSidebarOpen(false);
       }
@@ -5854,7 +6021,9 @@ export default function CRMContainer({
           'user-management': 'user_management_new',
           'location-master': 'location_master',
           'workflow': 'workplace',
-          'compliance-assets': 'compliance_assets'
+          'compliance-assets': 'compliance_assets',
+          'visitor-gate-pass': 'visitor_gate_pass',
+          'vendor-management': 'vendor_management'
         };
         const mapped = aliasMap[seg0] || seg0;
         const validTabs = new Set([
@@ -5862,8 +6031,8 @@ export default function CRMContainer({
           'leads', 'registration', 'report', 'checklist', 'delegation', 'task_planner',
           'attendance', 'recruiter', 'joining', 'channel_ops', 'party', 'field_force',
           'workplace', 'callcenter', 'calladmin', 'aicallcenter', 'ai', 'new_swan_ai',
-          'aiadmin', 'aiknowledgebase', 'mrp', 'mrp_against', 'team', 'user_management_new',
-          'location_master', 'settings', 'payroll', 'compliance_assets'
+          'aiadmin', 'aiknowledgebase', 'mrp', 'mrp_against', 'vendor_management', 'team', 'user_management_new',
+          'location_master', 'settings', 'payroll', 'compliance_assets', 'visitor_gate_pass'
         ]);
         if (!validTabs.has(mapped)) return false;
 
@@ -6352,6 +6521,24 @@ export default function CRMContainer({
     }
   };
 
+  const handleVendorMgmtSubTabChange = (subTabId) => {
+    const cleanSub = (subTabId || 'dashboard').toLowerCase();
+    const resolved = VENDOR_MANAGEMENT_SUBTAB_TITLES[cleanSub] ? cleanSub : 'dashboard';
+    setVendorMgmtSubTab(resolved);
+    setVendorMgmtMenuExpanded(true);
+    if (activeTab !== 'vendor_management' && activeTab !== 'vendor-management') {
+      setActiveTab('vendor_management');
+      setVisitedTabs(prev => new Set(prev).add('vendor_management'));
+    }
+    const newPath = `/vendor-management/${resolved}`;
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', newPath);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+    }
+  };
+
   const handleComplianceAssetsSubTabChange = (subTabId) => {
     const cleanSub = (subTabId || 'dashboard').toLowerCase();
     const resolved = COMPLIANCE_ASSETS_SUBTAB_TITLES[cleanSub] ? cleanSub : 'dashboard';
@@ -6362,6 +6549,24 @@ export default function CRMContainer({
       setVisitedTabs(prev => new Set(prev).add('compliance_assets'));
     }
     const newPath = `/compliance-assets/${resolved}`;
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', newPath);
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      }
+    }
+  };
+
+  const handleVisitorGatePassSubTabChange = (subTabId) => {
+    const cleanSub = (subTabId || 'dashboard').toLowerCase();
+    const resolved = VISITOR_GATE_PASS_SUBTAB_TITLES[cleanSub] ? cleanSub : 'dashboard';
+    setVisitorGatePassSubTab(resolved);
+    setVisitorGatePassMenuExpanded(true);
+    if (activeTab !== 'visitor_gate_pass' && activeTab !== 'visitor-gate-pass') {
+      setActiveTab('visitor_gate_pass');
+      setVisitedTabs(prev => new Set(prev).add('visitor_gate_pass'));
+    }
+    const newPath = `/visitor-gate-pass/${resolved}`;
     if (typeof window !== 'undefined') {
       window.history.pushState(null, '', newPath);
       if (window.innerWidth <= 768) {
@@ -6524,6 +6729,7 @@ export default function CRMContainer({
       handleSaasSubTabChange,
       handleConfigMasterSubTabChange,
       handleComplianceAssetsSubTabChange,
+      handleVisitorGatePassSubTabChange,
       handleRecruiterStageChange,
       setRecruiterFilterStage,
     };
@@ -6621,6 +6827,16 @@ export default function CRMContainer({
           if (subTab) handlers.handleComplianceAssetsSubTabChange(subTab);
           else handlers.handleTabChange('compliance_assets');
           break;
+        case 'visitor_gate_pass':
+        case 'visitor-gate-pass':
+          if (subTab) handlers.handleVisitorGatePassSubTabChange(subTab);
+          else handlers.handleTabChange('visitor_gate_pass');
+          break;
+        case 'vendor_management':
+        case 'vendor-management':
+          if (subTab) handlers.handleVendorMgmtSubTabChange(subTab);
+          else handlers.handleTabChange('vendor_management');
+          break;
         default:
           handlers.handleTabChange(tab);
           break;
@@ -6653,6 +6869,8 @@ export default function CRMContainer({
       config_master: configMasterSubTab,
       payroll: payrollSubTab,
       compliance_assets: complianceAssetsSubTab,
+      visitor_gate_pass: visitorGatePassSubTab,
+      vendor_management: vendorMgmtSubTab,
     };
     try {
       window.parent?.postMessage(
@@ -6688,6 +6906,7 @@ export default function CRMContainer({
     configMasterSubTab,
     payrollSubTab,
     complianceAssetsSubTab,
+    visitorGatePassSubTab,
   ]);
 
   // Seamless cross-module navigation directly to Lead profile & table (permission-aware)
@@ -7807,7 +8026,7 @@ export default function CRMContainer({
     task_planner: taskPlannerSubTab, field_force: fieldForceSubTab,
     leads: leadsFilterStage === 'dashboard' ? 'lead_dashboard' : leadsFilterStage || 'all_leads',
     party: partySubTab, channel_ops: channelOpsSubTab, recruiter: recruiterFilterStage,
-    finance_gst: financeGstSubTab, payroll: payrollSubTab, compliance_assets: complianceAssetsSubTab,
+    finance_gst: financeGstSubTab, payroll: payrollSubTab, compliance_assets: complianceAssetsSubTab, visitor_gate_pass: visitorGatePassSubTab, vendor_management: vendorMgmtSubTab,
     user_management_new: userManagementSubTab, workplace: workflowSubTab,
     whatsapp_official: waOfficialSubTab, email_config: emailSubTab,
     settings: currentSettingSubTab === INTEGRATION_PAGE.id ? activeIntegrationSubTab : currentSettingSubTab,
@@ -9174,8 +9393,10 @@ export default function CRMContainer({
                         ((module.id === 'channel_ops' || module.id === 'channel-operations') && channelOpsMenuExpanded) ||
                         (module.id === 'finance_gst' && financeGstMenuExpanded) ||
                         (module.id === 'payroll' && payrollMenuExpanded) ||
-                        (module.id === 'compliance_assets' && complianceAssetsMenuExpanded);
-                      const hasModuleSubmenu = ['registration', 'leads', 'recruiter', 'attendance', 'party', 'channel_ops', 'channel-operations', 'finance_gst', 'payroll', 'compliance_assets'].includes(module.id);
+                        (module.id === 'compliance_assets' && complianceAssetsMenuExpanded) ||
+                        (module.id === 'visitor_gate_pass' && visitorGatePassMenuExpanded) ||
+                        (module.id === 'vendor_management' && vendorMgmtMenuExpanded);
+                      const hasModuleSubmenu = ['registration', 'leads', 'recruiter', 'attendance', 'party', 'channel_ops', 'channel-operations', 'finance_gst', 'payroll', 'compliance_assets', 'visitor_gate_pass', 'vendor_management'].includes(module.id);
                       return (
                         <React.Fragment key={module.id}>
                           {((module.id !== 'channel_ops' && module.id !== 'channel-operations') || isFeatureEntitled('order_followup', effectiveTenantEntitlements, effectiveTenantId)) && (
@@ -9253,6 +9474,22 @@ export default function CRMContainer({
                                 setComplianceAssetsMenuExpanded(!complianceAssetsMenuExpanded);
                               }
                               if (!mobileDrawer) handleTabChange('compliance_assets');
+                            } else if (module.id === 'visitor_gate_pass') {
+                              if (isSidebarCollapsed) {
+                                setIsSidebarCollapsed(false);
+                                setVisitorGatePassMenuExpanded(true);
+                              } else {
+                                setVisitorGatePassMenuExpanded(!visitorGatePassMenuExpanded);
+                              }
+                              if (!mobileDrawer) handleTabChange('visitor_gate_pass');
+                            } else if (module.id === 'vendor_management') {
+                              if (isSidebarCollapsed) {
+                                setIsSidebarCollapsed(false);
+                                setVendorMgmtMenuExpanded(true);
+                              } else {
+                                setVendorMgmtMenuExpanded(!vendorMgmtMenuExpanded);
+                              }
+                              if (!mobileDrawer) handleTabChange('vendor_management');
                             } else {
                               handleTabChange(module.path || module.id); 
                             }
@@ -9263,7 +9500,11 @@ export default function CRMContainer({
                               ? (activeTab === 'registration' || activeTab === 'report')
                               : module.id === 'compliance_assets'
                                 ? (activeTab === 'compliance_assets' || activeTab === 'compliance-assets')
-                                : activeTab === (module.path || module.id)
+                                : module.id === 'visitor_gate_pass'
+                                  ? (activeTab === 'visitor_gate_pass' || activeTab === 'visitor-gate-pass')
+                                : module.id === 'vendor_management'
+                                  ? (activeTab === 'vendor_management' || activeTab === 'vendor-management')
+                                  : activeTab === (module.path || module.id)
                           }
                           data-expanded={isModuleExpanded ? 'true' : undefined}
                           title={isSidebarCollapsed ? module.label : undefined}
@@ -9594,6 +9835,28 @@ export default function CRMContainer({
                           </div>
                         )}
 
+                        {module.id === 'vendor_management' && (
+                          <div className={`submenu-list ${vendorMgmtMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
+                            <div className="submenu-inner">
+                              {VENDOR_MANAGEMENT_SUBTABS.map((sub) => {
+                                const canSeeSub = getSubItemPermissions(moduleAccess, userRole, 'vendor_management', sub.id, ssrSafePlatformKey).view;
+                                if (!canSeeSub) return null;
+                                const isSubActive = (activeTab === 'vendor_management' || activeTab === 'vendor-management') && vendorMgmtSubTab === sub.id;
+                                return (
+                                  <button
+                                    key={sub.id}
+                                    onClick={() => handleVendorMgmtSubTabChange(sub.id)}
+                                    className="submenu-item"
+                                    data-active={isSubActive}
+                                  >
+                                    <span>{sub.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
                         {module.id === 'compliance_assets' && (
                           <div className={`submenu-list ${complianceAssetsMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
                             <div className="submenu-inner">
@@ -9624,6 +9887,28 @@ export default function CRMContainer({
                                   );
                                 });
                               })()}
+                            </div>
+                          </div>
+                        )}
+
+                        {module.id === 'visitor_gate_pass' && (
+                          <div className={`submenu-list ${visitorGatePassMenuExpanded ? 'expanded' : ''}`} style={{ '--nav-item-color': moduleColor }}>
+                            <div className="submenu-inner">
+                              {VISITOR_GATE_PASS_SUBTABS.map((sub) => {
+                                const canSeeSub = getSubItemPermissions(moduleAccess, userRole, 'visitor_gate_pass', sub.id, ssrSafePlatformKey).view;
+                                if (!canSeeSub) return null;
+                                const isSubActive = (activeTab === 'visitor_gate_pass' || activeTab === 'visitor-gate-pass') && visitorGatePassSubTab === sub.id;
+                                return (
+                                  <button
+                                    key={sub.id}
+                                    onClick={() => handleVisitorGatePassSubTabChange(sub.id)}
+                                    className="submenu-item"
+                                    data-active={isSubActive}
+                                  >
+                                    <span>{sub.label}</span>
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
@@ -12685,6 +12970,9 @@ export default function CRMContainer({
                       } else if (tab === 'compliance_assets' || tab === 'compliance-assets') {
                         if (subTab) handleComplianceAssetsSubTabChange(subTab);
                         else handleTabChange('compliance_assets');
+                      } else if (tab === 'visitor_gate_pass' || tab === 'visitor-gate-pass') {
+                        if (subTab) handleVisitorGatePassSubTabChange(subTab);
+                        else handleTabChange('visitor_gate_pass');
                       } else if (tab === 'dashboard' || ['scorecard', 'overview', 'pipeline', 'lead-data', 'leads-data'].includes(tab)) {
                         const targetSub = tab === 'dashboard' ? subTab : ((tab === 'pipeline' || tab === 'leads-data') ? 'lead-data' : tab);
                         if (targetSub) {
@@ -13478,6 +13766,42 @@ export default function CRMContainer({
                     initialSubTab={complianceAssetsSubTab}
                     activeSubTab={complianceAssetsSubTab}
                     onSubTabChange={(tab) => handleComplianceAssetsSubTabChange(tab)}
+                  />
+                </ErrorBoundary>
+              </KeepAliveTab>
+
+              {/* Visitor Management & Gate Pass (In/Out) — Standalone Operations & Admin Module */}
+              <KeepAliveTab
+                isActive={activeTab === 'visitor_gate_pass' || activeTab === 'visitor-gate-pass'}
+                isVisited={isTabPermitted('visitor_gate_pass', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) && (visitedTabs.has('visitor_gate_pass') || visitedTabs.has('visitor-gate-pass') || activeTab === 'visitor_gate_pass' || activeTab === 'visitor-gate-pass')}
+              >
+                <ErrorBoundary>
+                  <VisitorGatePassModule
+                    key={JSON.stringify([effectiveTenantId, userEmail, userRole, moduleAccess?.visitor_gate_pass, adminCompanyFilter])}
+                    adminCompanyFilter={adminCompanyFilter}
+                    tenantId={effectiveTenantId}
+                    userRole={userRole}
+                    moduleAccess={moduleAccess}
+                    branches={liveTenantBranches}
+                    initialSubTab={visitorGatePassSubTab}
+                    activeSubTab={visitorGatePassSubTab}
+                    onSubTabChange={(tab) => handleVisitorGatePassSubTabChange(tab)}
+                  />
+                </ErrorBoundary>
+              </KeepAliveTab>
+
+              {/* Vendor Management & Procurement (Standalone Purchase Module — Phase 1) */}
+              <KeepAliveTab
+                isActive={activeTab === 'vendor_management' || activeTab === 'vendor-management'}
+                isVisited={isTabPermitted('vendor_management', moduleAccess, userRole, effectiveTenantEntitlements, effectiveTenantId, userEmail) && (visitedTabs.has('vendor_management') || visitedTabs.has('vendor-management') || activeTab === 'vendor_management' || activeTab === 'vendor-management')}
+              >
+                <ErrorBoundary>
+                  <VendorManagementModule
+                    key={JSON.stringify([effectiveTenantId, userEmail, userRole, moduleAccess?.vendor_management])}
+                    tenantId={effectiveTenantId}
+                    initialSubTab={vendorMgmtSubTab}
+                    activeSubTab={vendorMgmtSubTab}
+                    onSubTabChange={(tab) => handleVendorMgmtSubTabChange(tab)}
                   />
                 </ErrorBoundary>
               </KeepAliveTab>

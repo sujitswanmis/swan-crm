@@ -15,6 +15,7 @@ import { getTenantBranches } from '@/app/actions/tenantBranches';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const KNOWN_TENANTS = [
   { id: '00000000-0000-0000-0000-000000000001', code: 'TNT00002', name: 'New Swan Group' },
@@ -231,7 +232,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
   };
 
   const handleDelete = async (h) => {
-    if (!window.confirm(`Are you sure you want to delete holiday "${h.name}" on ${h.date}?`)) {
+    if (!(await crmConfirm(`Are you sure you want to delete holiday "${h.name}" on ${h.date}?`))) {
       return;
     }
     setLoading(true);
@@ -251,7 +252,7 @@ export default function HolidaysConfig({ userCompany = '', isMasterAdmin = false
   };
 
   const handleReset = async () => {
-    if (!window.confirm(`Reset holidays calendar for ${selectedCompany} (${currentTenantMeta.code}) back to standard National gazetted holidays? This will restore standard national holidays.`)) {
+    if (!(await crmConfirm(`Reset holidays calendar for ${selectedCompany} (${currentTenantMeta.code}) back to standard National gazetted holidays? This will restore standard national holidays.`))) {
       return;
     }
     setLoading(true);

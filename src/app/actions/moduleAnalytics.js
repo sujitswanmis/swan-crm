@@ -110,9 +110,17 @@ function inRange(dateVal, range) {
   return Boolean(d && d >= range.startDate && d <= range.endDate);
 }
 
+const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001';
+
 const applyAiTenantFilter = (query, tid) => (
-  tid === '00000000-0000-0000-0000-000000000001'
+  tid === DEFAULT_TENANT_ID
     ? query.or(`tenant_id.eq.${tid},tenant_id.is.null`)
+    : query.eq('tenant_id', tid)
+);
+
+const applyFieldForceTenantFilter = (query, tid) => (
+  tid === DEFAULT_TENANT_ID
+    ? query.or(`tenant_id.eq.${tid},and(tenant_id.is.null,company.ilike.%swan%),and(tenant_id.is.null,company.ilike.%nsmlr%),and(tenant_id.is.null,company.ilike.%nstl%),and(tenant_id.is.null,company.ilike.%tnt00002%)`)
     : query.eq('tenant_id', tid)
 );
 
@@ -120,7 +128,7 @@ async function computeModuleWatermark(db, page, tid, range, todayIST) {
   try {
     const hash = createHash('sha256');
     const bucket5m = Math.floor(Date.now() / 300_000);
-    hash.update(`mv1|${page}|${tid}|${range.startDate || ''}|${range.endDate || ''}|${todayIST}|b:${bucket5m}`);
+    hash.update(`mv2|${page}|${tid}|${range.startDate || ''}|${range.endDate || ''}|${todayIST}|b:${bucket5m}`);
 
     const countOnly = (table, filterFn) => {
       let q = db.from(table).select('id', { count: 'exact', head: true });
@@ -168,8 +176,8 @@ async function computeModuleWatermark(db, page, tid, range, todayIST) {
 
     if (page === 'field-force-analytics') {
       const [cRes, lRes] = await Promise.all([
-        countOnly('field_tasks', q => q.eq('tenant_id', tid)),
-        latestCol('field_tasks', 'updated_at', q => q.eq('tenant_id', tid)),
+        countOnly('field_tasks', q => applyFieldForceTenantFilter(q, tid)),
+        latestCol('field_tasks', 'updated_at', q => applyFieldForceTenantFilter(q, tid)),
       ]);
       if (cRes.error || lRes.error) return null;
       hash.update(`|c:${cRes.count ?? 0}|u:${lRes.data?.[0]?.updated_at || ''}`);
@@ -336,15 +344,34 @@ export async function getModuleAnalytics({
       const agentIds = [...agentMap.keys()];
 
       let sessions = [];
+      let exactTotalCount = null;
+      let exactAnsweredCount = null;
       if (agentIds.length) {
         let q = db.from('call_sessions').select('id, agent_id, customer_number, call_direction, status, talk_duration_sec, ringing_duration_sec, created_at').in('agent_id', agentIds);
-        if (rangeStartIso) q = q.gte('created_at', rangeStartIso);
-        if (rangeEndIso) q = q.lte('created_at', rangeEndIso);
-        const { data } = await q.order('created_at', { ascending: false }).limit(3000);
-        sessions = data || [];
+        let tQ = db.from('call_sessions').select('id', { count: 'exact', head: true }).in('agent_id', agentIds);
+        let aQ = db.from('call_sessions').select('id', { count: 'exact', head: true }).in('agent_id', agentIds)
+          .or('talk_duration_sec.gt.0,status.ilike.%completed%,status.ilike.%answered%,status.ilike.%in-progress%,status.ilike.%connected%');
+        if (rangeStartIso) {
+          q = q.gte('created_at', rangeStartIso);
+          tQ = tQ.gte('created_at', rangeStartIso);
+          aQ = aQ.gte('created_at', rangeStartIso);
+        }
+        if (rangeEndIso) {
+          q = q.lte('created_at', rangeEndIso);
+          tQ = tQ.lte('created_at', rangeEndIso);
+          aQ = aQ.lte('created_at', rangeEndIso);
+        }
+        const [dataRes, totalRes, ansRes] = await Promise.all([
+          q.order('created_at', { ascending: false }).limit(3000),
+          tQ,
+          aQ,
+        ]);
+        sessions = dataRes.data || [];
+        if (typeof totalRes?.count === 'number') exactTotalCount = totalRes.count;
+        if (typeof ansRes?.count === 'number') exactAnsweredCount = ansRes.count;
       }
 
-      let answered = 0, missed = 0, totalSec = 0;
+      let sampleAnswered = 0, sampleMissed = 0, totalSec = 0;
       const byStatus = new Map();
       const byDir = new Map();
       const byAgent = new Map();
@@ -354,8 +381,8 @@ export async function getModuleAnalytics({
         const dur = Number(s.talk_duration_sec) || 0;
         totalSec += dur;
         const isAns = dur > 0 || ['completed', 'answered', 'in-progress', 'connected'].some(k => st.includes(k));
-        if (isAns) answered++;
-        else if (['no-answer', 'missed', 'busy', 'failed', 'cancel'].some(k => st.includes(k))) missed++;
+        if (isAns) sampleAnswered++;
+        else if (!['ringing', 'initiated', 'dialing', 'queued'].some(k => st.includes(k))) sampleMissed++;
 
         trend.add(s.created_at, 1, isAns ? 1 : 0);
         addCount(byStatus, formatHumanLabel(st));
@@ -363,7 +390,10 @@ export async function getModuleAnalytics({
         addCount(byAgent, agentMap.get(s.agent_id) || 'Unknown Agent');
       }
 
-      const total = sessions.length;
+      const isSampled = exactTotalCount !== null && exactTotalCount > sessions.length;
+      const total = isSampled ? exactTotalCount : sessions.length;
+      const answered = (isSampled && exactAnsweredCount !== null) ? exactAnsweredCount : sampleAnswered;
+      const missed = (isSampled && exactAnsweredCount !== null) ? Math.max(0, total - answered) : sampleMissed;
       const answerRate = total ? Math.round((answered / total) * 100) : 0;
       return {
         success: true,
@@ -372,11 +402,11 @@ export async function getModuleAnalytics({
         syncedAt,
         chart: { title: 'Daily calling volume', primary: 'Total calls', secondary: 'Answered' },
         kpis: [
-          { key: 'total', label: 'Total Calls', value: total, format: 'count', tone: 'info' },
+          { key: 'total', label: 'Total Calls', value: total, format: 'count', tone: 'info', ...(isSampled ? { subtext: 'Exact DB total' } : {}) },
           { key: 'answered', label: 'Answered', value: answered, format: 'count', tone: 'success' },
           { key: 'missed', label: 'Missed / Failed', value: missed, format: 'count', tone: 'danger' },
           { key: 'rate', label: 'Answer Rate', value: answerRate, format: 'percent', tone: 'violet' },
-          { key: 'talk', label: 'Talk Time', value: Math.round(totalSec / 60), format: 'minutes', tone: 'warning' },
+          { key: 'talk', label: 'Talk Time', value: Math.round(totalSec / 60), format: 'minutes', tone: 'warning', ...(isSampled ? { subtext: 'Latest 3,000 calls' } : {}) },
         ],
         trend: trend.list(),
         breakdowns: [
@@ -482,10 +512,12 @@ export async function getModuleAnalytics({
     // 3. FIELD FORCE & VISITS
     // ------------------------------------------------------------------
     if (page === 'field-force-analytics') {
-      const { data } = await db
-        .from('field_tasks')
-        .select('id, task_code, task_type, status, priority, party_name, scheduled_start_time, created_at')
-        .eq('tenant_id', tid)
+      const { data } = await applyFieldForceTenantFilter(
+        db
+          .from('field_tasks')
+          .select('id, task_code, task_type, status, priority, party_name, scheduled_start_time, created_at'),
+        tid
+      )
         .order('created_at', { ascending: false })
         .limit(3000);
       const rows = (data || []).filter(r => inRange(r.scheduled_start_time || r.created_at, range));
@@ -918,16 +950,42 @@ export async function getModuleAnalytics({
     // ------------------------------------------------------------------
     if (page === 'messaging-analytics') {
       let waRows = [];
+      let exactWaTotal = null;
+      let exactWaFailed = null;
       try {
         let q = db
           .from('whatsapp_message_logs')
           .select('id, lead_id, status, sent_at, created_at, lead:leads!inner(tenant_id, name)')
           .eq('lead.tenant_id', tid)
           .not('status', 'ilike', '[CAMPAIGN_SUMMARY]%');
-        if (rangeStartIso) q = q.gte('created_at', rangeStartIso);
-        if (rangeEndIso) q = q.lte('created_at', rangeEndIso);
-        const { data } = await q.order('created_at', { ascending: false }).limit(2000);
-        waRows = data || [];
+        let tQ = db
+          .from('whatsapp_message_logs')
+          .select('id, lead:leads!inner(tenant_id)', { count: 'exact', head: true })
+          .eq('lead.tenant_id', tid)
+          .not('status', 'ilike', '[CAMPAIGN_SUMMARY]%');
+        let fQ = db
+          .from('whatsapp_message_logs')
+          .select('id, lead:leads!inner(tenant_id)', { count: 'exact', head: true })
+          .eq('lead.tenant_id', tid)
+          .ilike('status', 'failed%');
+        if (rangeStartIso) {
+          q = q.gte('created_at', rangeStartIso);
+          tQ = tQ.gte('created_at', rangeStartIso);
+          fQ = fQ.gte('created_at', rangeStartIso);
+        }
+        if (rangeEndIso) {
+          q = q.lte('created_at', rangeEndIso);
+          tQ = tQ.lte('created_at', rangeEndIso);
+          fQ = fQ.lte('created_at', rangeEndIso);
+        }
+        const [dataRes, totalRes, failRes] = await Promise.all([
+          q.order('created_at', { ascending: false }).limit(2000),
+          tQ,
+          fQ,
+        ]);
+        waRows = dataRes.data || [];
+        if (typeof totalRes?.count === 'number') exactWaTotal = totalRes.count;
+        if (typeof failRes?.count === 'number') exactWaFailed = failRes.count;
       } catch {}
 
       let emailCampaigns = [];
@@ -942,19 +1000,23 @@ export async function getModuleAnalytics({
           .filter(c => c && (!c.tenantId || c.tenantId === tid) && inRange(c.sentAt || c.createdAt, range));
       } catch {}
 
-      let waSent = 0, waFailed = 0, emailSent = 0, emailFailed = 0;
+      let sampleWaSent = 0, sampleWaFailed = 0, emailSent = 0, emailFailed = 0;
       const byWaStatus = new Map();
       const byChannel = new Map();
 
       for (const w of waRows) {
         const st = String(w.status || 'sent').toLowerCase();
         const isFail = st.startsWith('failed');
-        if (isFail) waFailed++;
-        else waSent++;
+        if (isFail) sampleWaFailed++;
+        else sampleWaSent++;
         trend.add(w.sent_at || w.created_at, isFail ? 0 : 1, isFail ? 1 : 0);
         addCount(byWaStatus, isFail ? 'Failed' : formatHumanLabel(st.slice(0, 24)));
-        addCount(byChannel, 'WhatsApp');
       }
+      const waTotal = exactWaTotal !== null ? exactWaTotal : (sampleWaSent + sampleWaFailed);
+      const waFailed = exactWaFailed !== null ? exactWaFailed : sampleWaFailed;
+      const waSent = Math.max(0, waTotal - waFailed);
+      const isWaSampled = exactWaTotal !== null && exactWaTotal > waRows.length;
+      if (waTotal > 0) addCount(byChannel, 'WhatsApp', waTotal);
       for (const c of emailCampaigns) {
         const sc = Number(c.sentCount) || 0;
         const fc = Number(c.failedCount) || 0;
@@ -965,7 +1027,6 @@ export async function getModuleAnalytics({
         addCount(byChannel, 'Email', emailSent > 0 ? emailSent : emailCampaigns.length);
       }
 
-      const waTotal = waSent + waFailed;
       const deliveryPct = waTotal ? Math.round((waSent / waTotal) * 100) : 0;
 
       const records = [
@@ -992,11 +1053,11 @@ export async function getModuleAnalytics({
         syncedAt,
         chart: { title: 'Daily WhatsApp delivery', primary: 'Sent', secondary: 'Failed' },
         kpis: [
-          { key: 'waSent', label: 'WhatsApp Sent', value: waSent, format: 'count', tone: 'success' },
+          { key: 'waSent', label: 'WhatsApp Sent', value: waSent, format: 'count', tone: 'success', ...(isWaSampled ? { subtext: 'Exact DB total' } : {}) },
           { key: 'waFail', label: 'WhatsApp Failed', value: waFailed, format: 'count', tone: 'danger' },
           { key: 'delivery', label: 'WA Delivery Rate', value: deliveryPct, format: 'percent', tone: 'info' },
           { key: 'emails', label: 'Emails Sent', value: emailSent, format: 'count', tone: 'violet', subtext: `${emailCampaigns.length} campaigns${emailFailed ? ` · ${emailFailed} failed` : ''}` },
-          { key: 'total', label: 'Total Messages', value: waTotal + emailSent, format: 'count', tone: 'warning' },
+          { key: 'total', label: 'Total Messages', value: waTotal + emailSent, format: 'count', tone: 'warning', ...(isWaSampled ? { subtext: 'Latest 2,000 in chart/table' } : {}) },
         ],
         trend: trend.list(),
         breakdowns: [

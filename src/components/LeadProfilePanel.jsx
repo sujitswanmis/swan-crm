@@ -21,6 +21,7 @@ import {
   syncTenantProductsDelta
 } from '@/utils/tenantProductsLocalDb';
 import LeadWorkSessionBar, { LeadWorkSessionsHistoryList, isAdminOrSuperAdminRole } from './LeadWorkSessionBar';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 // Standard 7 CRM Stages Fallback Definition
 const DEFAULT_STAGES = [
@@ -1100,7 +1101,7 @@ export default function LeadProfilePanel({
 
   const handleTransferToPartyMaster = async () => {
     if (!lead || isTransferringParty) return;
-    const ok = window.confirm(
+    const ok = await crmConfirm(
       `Kya aap "${lead.company || lead.name}" ko Party Master (S00) me confirm & transfer karna chahte hain?\n\nConfirm hone ke baad Party Master S00 me draft ban jayega aur lead freeze ho jayegi.`
     );
     if (!ok) return;

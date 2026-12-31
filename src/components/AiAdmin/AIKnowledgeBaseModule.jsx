@@ -13,6 +13,7 @@ import {
   computeMaxTimestamp,
   mergeRecordsById,
 } from '@/utils/aiWorkspaceLocalDb';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const CHANNEL_OPTIONS = [
   { id: 'ai_assistant_chat', label: 'AI Assistant Chat' },
@@ -555,7 +556,7 @@ function KnowledgeBaseWorkspace({ userCompany, tenantId }) {
   };
 
   const handleDelete = async (id) => {
-    if(!confirm("Are you sure you want to delete this document? The AI will no longer be able to use it.")) return;
+    if(!(await crmConfirm("Are you sure you want to delete this document? The AI will no longer be able to use it."))) return;
     try {
       const res = await fetch(`/api/ai/knowledge?id=${id}`, { method: 'DELETE' });
       if (res.ok) {

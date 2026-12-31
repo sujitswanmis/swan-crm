@@ -17,6 +17,7 @@ import {
   writeAiCache,
   getAiCacheSync,
 } from '@/utils/aiWorkspaceLocalDb';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const VOICE_SAMPLE = 'नमस्ते, मैं आपकी एआई असिस्टेंट हूँ। आज मैं आपकी क्या मदद कर सकती हूँ?';
 const ASSISTANT_VOICES = {
@@ -969,9 +970,9 @@ function AssistantWorkspace({ userRole, userId, lastScreenCapture, userCompany, 
     saveSessions(updatedSessions);
   };
 
-  const hardDeleteSession = (e, id) => {
+  const hardDeleteSession = async (e, id) => {
     e.stopPropagation();
-    if (!window.confirm('Are you sure you want to permanently delete this chat?')) return;
+    if (!(await crmConfirm('Are you sure you want to permanently delete this chat?'))) return;
     const updatedSessions = sessions.filter(s => s.id !== id);
     saveSessions(updatedSessions);
     if (currentSessionId === id) {

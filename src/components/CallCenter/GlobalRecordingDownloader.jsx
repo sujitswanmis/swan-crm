@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import { Download, CheckCircle, XCircle, Minus, Maximize2, Loader2, AlertCircle, Clock } from 'lucide-react';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 function formatEta(seconds) {
   if (seconds <= 0) return 'Almost done...';
@@ -162,8 +163,8 @@ export default function GlobalRecordingDownloader() {
 
   const percent = downloadState.total > 0 ? Math.round((downloadState.current / downloadState.total) * 100) : 0;
 
-  const handleCancel = () => {
-    if (confirm("Are you sure you want to stop this recordings download?")) {
+  const handleCancel = async () => {
+    if (await crmConfirm("Are you sure you want to stop this recordings download?")) {
       cancelRequestedRef.current = true;
       setDownloadState(null);
       window.dispatchEvent(new CustomEvent('recordings-zip-download-finished', { detail: { cancelled: true } }));

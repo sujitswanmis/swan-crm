@@ -14,6 +14,7 @@ import {
 } from '@/app/actions/partyMasterConfig';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const ALL_TENANTS = [
   { code: 'TNT00002', name: 'New Swan Group' },
@@ -145,7 +146,7 @@ export default function PartyMasterConfig({
 
   // Reset handler
   const handleReset = async () => {
-    if (!window.confirm(`Are you sure you want to reset ${selectedBranch} configuration to standard baseline?`)) {
+    if (!(await crmConfirm(`Are you sure you want to reset ${selectedBranch} configuration to standard baseline?`))) {
       return;
     }
     setIsSaving(true);

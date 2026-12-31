@@ -51,6 +51,7 @@ import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/componen
 import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const VAULT_DEFAULT_WIDTHS = {
   title: 225,
@@ -741,7 +742,7 @@ export default function ComplianceVaultTab({
                               type="button"
                               title="Archive Record"
                               onClick={async () => {
-                                if (typeof window !== 'undefined' && !window.confirm(`Archive "${it.title}"? (History remains preserved)`)) return;
+                                if (typeof window !== 'undefined' && !(await crmConfirm(`Archive "${it.title}"? (History remains preserved)`))) return;
                                 const res = await archiveComplianceRecord({ entityType: 'compliance_items', recordId: it.id, requestedTenantId: tenantId });
                                 if (res.success) {
                                   onToast(`Archived "${it.title}".`, 'success');

@@ -49,6 +49,7 @@ import { createClient } from '@/utils/supabase/client';
 import { enqueueOfflineAction, canPerformOfflineAction, saveChecklistsLocally, getLocalChecklists, getPendingQueue } from '@/utils/offlineSync';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const DEFAULT_MY_CHECKLIST_COL_WIDTHS = {
   sr: 60,
@@ -1871,7 +1872,7 @@ export default function ChecklistModule({
   };
 
   const handleDeleteTemplate = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this checklist template?')) return;
+    if (!(await crmConfirm('Are you sure you want to delete this checklist template?'))) return;
     try {
       const res = await deleteChecklistTemplate(id, effectiveTenantId);
       if (res.success) {

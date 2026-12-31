@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const supabase = createClient();
 
@@ -104,7 +105,7 @@ export default function PublicChatPage() {
 
   const handleDeleteSession = async (e, sessionIdToDelete) => {
     e.stopPropagation();
-    if (!confirm("Are you sure you want to delete this chat session?")) return;
+    if (!(await crmConfirm("Are you sure you want to delete this chat session?"))) return;
 
     try {
       if (user) {

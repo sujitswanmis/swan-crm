@@ -7,6 +7,7 @@ import {
   Share2, Building2, AlignLeft, AlignCenter, AlignRight, 
   Sliders, Link, Sparkles, Check, RefreshCw, Eye, Package
 } from 'lucide-react';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 export const DEFAULT_DRAG_DROP_BLOCKS = [
   {
@@ -448,8 +449,8 @@ export default function EmailDragDropBuilder({
           </span>
           <button
             type="button"
-            onClick={() => {
-              if (confirm('Reset canvas to default responsive template blocks?')) {
+            onClick={async () => {
+              if (await crmConfirm('Reset canvas to default responsive template blocks?')) {
                 setBlocks(DEFAULT_DRAG_DROP_BLOCKS.map(b => ({
                   ...b,
                   id: `blk_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`

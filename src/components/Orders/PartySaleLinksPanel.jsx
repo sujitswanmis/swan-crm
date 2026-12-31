@@ -12,6 +12,7 @@ import { managePartySaleLink, bulkGeneratePartySaleLinks } from '@/app/actions/p
 import { partyCode, endCustomerDealerCompany } from '@/utils/endCustomerTransfer';
 import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import { downloadExcelRows, downloadCsvRows } from '@/utils/excelTemplateBuilder';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 function getPartyS08Status(party) {
   if (!party || typeof party !== 'object') return '';
@@ -142,8 +143,8 @@ export default function PartySaleLinksPanel({
 
   const runAction = async (party, action) => {
     if (!canManage || busyPartyId) return;
-    if (action === 'regenerate' && !window.confirm(`Regenerate link for "${party.firm_name || party.name}"? Their OLD link will stop working immediately.`)) return;
-    if (action === 'reset_pin' && !window.confirm(`Generate a new 4-digit PIN for "${party.firm_name || party.name}"?`)) return;
+    if (action === 'regenerate' && !(await crmConfirm(`Regenerate link for "${party.firm_name || party.name}"? Their OLD link will stop working immediately.`))) return;
+    if (action === 'reset_pin' && !(await crmConfirm(`Generate a new 4-digit PIN for "${party.firm_name || party.name}"?`))) return;
     setBusyPartyId(String(party.id));
     setErrorMsg('');
     try {
@@ -164,7 +165,7 @@ export default function PartySaleLinksPanel({
       setErrorMsg('All active parties already have links generated.');
       return;
     }
-    if (!window.confirm(`Generate Party Sale links & 4-digit PINs for ${missing.length} active parties?`)) return;
+    if (!(await crmConfirm(`Generate Party Sale links & 4-digit PINs for ${missing.length} active parties?`))) return;
     setBulkBusy(true);
     setErrorMsg('');
     try {

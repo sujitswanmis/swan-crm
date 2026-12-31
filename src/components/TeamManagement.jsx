@@ -16,6 +16,7 @@ import { createClient } from '@/utils/supabase/client';
 import { getReportingEmail } from '@/utils/reportingHierarchy';
 
 import { MODULES_CONFIG } from '@/config/modulesConfig';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 
 const DEFAULT_TEAM_COL_WIDTHS = {
@@ -1098,7 +1099,7 @@ export default function TeamManagement({ initialUsers = [], currentUserCompany =
   };
 
   const handleCleanupDummyAccounts = async () => {
-    const isConfirm = window.confirm("Are you sure you want to clean up all auto-generated dummy test accounts (e.g. 40121@swanagro.in, 41802@swanagro.in)? Real accounts with actual emails will NOT be affected.");
+    const isConfirm = await crmConfirm("Are you sure you want to clean up all auto-generated dummy test accounts (e.g. 40121@swanagro.in, 41802@swanagro.in)? Real accounts with actual emails will NOT be affected.");
     if (!isConfirm) return;
 
     setLoading(true);

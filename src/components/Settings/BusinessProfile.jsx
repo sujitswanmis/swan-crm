@@ -15,6 +15,7 @@ import { TableViewToggle, useTableViewPreference } from '@/components/common/Mob
 import tileStyles from '@/components/common/MobileTableView.module.css';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { useTableColumnResize, ColumnResizer } from '@/utils/tableColumnResize';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const LOCATION_TYPES = [
   { id: 'Headquarters', label: 'Headquarters / Main Office', icon: Building },
@@ -251,7 +252,7 @@ export default function BusinessProfile({ userCompany = '', billingRole, billing
   };
 
   const handleDeleteBranch = async (branchId, branchName) => {
-    if (!window.confirm(`Are you sure you want to remove branch "${branchName}"?`)) {
+    if (!(await crmConfirm(`Are you sure you want to remove branch "${branchName}"?`))) {
       return;
     }
     try {

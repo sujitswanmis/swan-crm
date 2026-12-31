@@ -63,6 +63,7 @@ import {
 import { filterVisibleSubTabs, getSubItemPermissions, checkIsMasterAdmin } from '@/utils/permissionUtils';
 import { ExportSplitButton, ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const DEFAULT_COUNTRY_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -771,7 +772,7 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
   };
 
   const handleDelete = async (locationType, row, label) => {
-    if (!window.confirm(`Delete "${label}"? This cannot be undone.`)) return;
+    if (!(await crmConfirm(`Delete "${label}"? This cannot be undone.`))) return;
     try {
       if (locationType === 'ZONE') {
         await deleteZoneCentral(row.id);

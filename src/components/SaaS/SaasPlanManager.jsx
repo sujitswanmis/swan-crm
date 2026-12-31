@@ -12,6 +12,7 @@ import {
 } from '@/utils/saasPlanLocalDb';
 import SaasQuotePreview from './SaasQuotePreview';
 import s from './SaasPlanManager.module.css';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const ist = value => new Date(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const numeric = event => event.target.value === '' ? '' : Number(event.target.value);
@@ -169,7 +170,7 @@ function CatalogEditor() {
       const clean = validatePlanCatalog(catalog);
       const when = operation === 'publish' && effective ? effective + ':00+05:30' : null;
       if (when && !(Date.parse(when) > Date.now())) throw new Error('Choose a future IST time or clear the date.');
-      if (operation === 'publish' && !window.confirm('Publish this catalog revision for Master Admin review? Existing tenant billing and access will stay unchanged.')) return;
+      if (operation === 'publish' && !(await crmConfirm('Publish this catalog revision for Master Admin review? Existing tenant billing and access will stay unchanged.'))) return;
       const data = { actor: snapshot.userId, expected: revision, catalog: clean, operation, effective: when };
       if (snapshot.missing) {
         if (operation !== 'draft') return;
@@ -215,7 +216,7 @@ function CatalogEditor() {
 
   async function recover() {
     try {
-      if (!window.confirm('Move this pending change back to the editor for review against the latest version?')) return;
+      if (!(await crmConfirm('Move this pending change back to the editor for review against the latest version?'))) return;
       const draft = await reopenQueuedDraft(pending.id, snapshot.userId);
       setPending(null);
       setEdits({ catalog: draft, base: revision });
@@ -315,8 +316,8 @@ function CatalogEditor() {
       </details>
       <div className={s.flex}>
         <button type="button" disabled={!snapshot || !!stale} onClick={() => submit('draft')}><Save size={15}/>{snapshot?.missing ? 'Save browser draft' : 'Save draft'}</button>
-        <button type="button" disabled={!edits} onClick={() => {
-          if (window.confirm('Reset unsaved edits to the current saved version?')) {
+        <button type="button" disabled={!edits} onClick={async () => {
+          if (await crmConfirm('Reset unsaved edits to the current saved version?')) {
             setEdits(null);
             setMessage('');
           }

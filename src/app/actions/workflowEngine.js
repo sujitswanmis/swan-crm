@@ -159,7 +159,8 @@ export async function createWorkflowDefinition(workflowData, tenantId) {
 export async function importWorkflowDefinition(workflowData) {
   const ctx = await access('add');
   const allDefs = await definitions(ctx);
-  const existing = allDefs.find(w => w.workflow_code === workflowData.workflow_code || (isUUID(workflowData.id) && w.id === workflowData.id));
+  const existing = (isUUID(workflowData.id) && allDefs.find(w => w.id === workflowData.id))
+    || allDefs.find(w => !w.is_deleted && w.tenant_id === ctx.tenantId && w.workflow_code === workflowData.workflow_code);
   if (existing) {
     return { workflow: existing, alreadyExisted: true };
   }

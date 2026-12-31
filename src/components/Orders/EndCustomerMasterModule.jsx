@@ -34,6 +34,7 @@ import { downloadEndCustomerFile, exportEndCustomerRows, partyCode } from '@/uti
 import { getSubItemPermissions } from '@/utils/permissionUtils';
 import { matchesEntityBranchScope } from '@/utils/branchAccess';
 import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
+import { crmConfirm, crmPrompt } from '@/components/common/GlobalAlertDialog';
 
 function formatSlaAge(iso) {
   if (!iso) return { text: '—', overdue: false };
@@ -337,7 +338,7 @@ export default function EndCustomerMasterModule({
 
   const handleRejectSubmission = async (sub) => {
     if (!sectionPerms.approvals.add && !sectionPerms.approvals.edit) return;
-    const reason = window.prompt(`Enter rejection reason for "${sub.full_name}" (${sub.linked_party_name}):`, 'Invoice or chassis photo is unclear. Please resubmit.');
+    const reason = await crmPrompt(`Enter rejection reason for "${sub.full_name}" (${sub.linked_party_name}):`, 'Invoice or chassis photo is unclear. Please resubmit.');
     if (!reason || !reason.trim()) return;
     setApprovalBusyId(sub.id);
     setTransferError('');
@@ -358,7 +359,7 @@ export default function EndCustomerMasterModule({
 
   const handleBulkApprove = async () => {
     if (!selectedPendingIds.length || bulkApproveBusy) return;
-    if (!window.confirm(`Approve ${selectedPendingIds.length} selected pending submissions into End Customer Master?`)) return;
+    if (!(await crmConfirm(`Approve ${selectedPendingIds.length} selected pending submissions into End Customer Master?`))) return;
     setBulkApproveBusy(true);
     setTransferError('');
     try {
@@ -504,7 +505,7 @@ export default function EndCustomerMasterModule({
 
   const handleDeleteCustomer = async (cust) => {
     if (!effectivePerms.delete || !cust?.id || deletingId) return;
-    const confirmed = window.confirm(`Delete end customer "${cust.full_name || cust.customer_code}"? This cannot be undone.`);
+    const confirmed = await crmConfirm(`Delete end customer "${cust.full_name || cust.customer_code}"? This cannot be undone.`);
     if (!confirmed) return;
     setDeletingId(cust.id);
     setTransferError('');

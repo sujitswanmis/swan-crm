@@ -17,6 +17,7 @@ import {
   writeAiCache,
   sanitizeBillingSnapshotForCache,
 } from '@/utils/aiWorkspaceLocalDb';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const AI_ADMIN_TABS = [
   { id: 'users', label: 'AI Chatbot Users', Icon: Users },
@@ -569,7 +570,7 @@ export default function AiAdminModule({ userRole, userId, userCompany, tenantId,
   };
 
   const handleDeleteDocument = async (id) => {
-    if (!confirm("Are you sure you want to delete this document?")) return;
+    if (!(await crmConfirm("Are you sure you want to delete this document?"))) return;
     try {
       const res = await fetch(`/api/ai/knowledge?id=${id}`, { method: 'DELETE' });
       if (res.ok) {

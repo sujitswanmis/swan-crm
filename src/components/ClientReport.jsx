@@ -20,6 +20,7 @@ import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 export const EDITABLE_COLUMNS = [
   { key: 'state_name', label: 'State' },
@@ -140,7 +141,7 @@ function ColumnDataManagerModal({
     if (['city_name', 'tehsil_name', 'block_name'].includes(selectedColumn)) cleanVal = normalizeCityName(cleanVal);
     if (['entry_by', 'created_by'].includes(selectedColumn)) cleanVal = normalizeEmployeeName(cleanVal, teamMembers);
 
-    if (!confirm(`Are you sure you want to update "${selectedColObj.label}" to "${cleanVal || '(Blank)'}" for ${targets.length} lead(s)?`)) {
+    if (!(await crmConfirm(`Are you sure you want to update "${selectedColObj.label}" to "${cleanVal || '(Blank)'}" for ${targets.length} lead(s)?`))) {
       return;
     }
 
@@ -187,7 +188,7 @@ function ColumnDataManagerModal({
       return;
     }
 
-    if (!confirm(`Are you sure you want to replace "${frFindText}" with "${frReplaceText}" in column "${selectedColObj.label}" for ${matchingFrLeads.length} lead(s)?`)) {
+    if (!(await crmConfirm(`Are you sure you want to replace "${frFindText}" with "${frReplaceText}" in column "${selectedColObj.label}" for ${matchingFrLeads.length} lead(s)?`))) {
       return;
     }
 
@@ -1270,7 +1271,7 @@ export default function ClientReport({
     
     const assigneeObj = teamMembers.find(m => (m.user_id || m.id) === selectedAssignee);
     const assigneeName = assigneeObj?.emp_name || assigneeObj?.email || 'Agent';
-    if (!confirm(`Are you sure you want to assign ${selectedRows.length} lead(s) to ${assigneeName}?`)) return;
+    if (!(await crmConfirm(`Are you sure you want to assign ${selectedRows.length} lead(s) to ${assigneeName}?`))) return;
 
     try {
       setIsAssigning(true);

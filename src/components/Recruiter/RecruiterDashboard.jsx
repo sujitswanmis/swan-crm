@@ -23,6 +23,7 @@ import PositionDetailsPanel from './PositionDetailsPanel';
 import { getRecruitersList, getTeamMembers } from '@/app/actions/team';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
+import { crmPrompt } from '@/components/common/GlobalAlertDialog';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import { showSyncToast } from '@/utils/offlineSync';
@@ -1521,7 +1522,7 @@ export default function RecruiterDashboard({
       setTimeout(() => setCopiedPosId(null), 2500);
     } catch (err) {
       console.warn('Clipboard writeText failed:', err);
-      prompt('Copy the application link below:', `${window.location.origin}/apply/${posId}`);
+      await crmPrompt('Copy the application link below:', `${window.location.origin}/apply/${posId}`);
     }
   };
   
@@ -7625,7 +7626,7 @@ export default function RecruiterDashboard({
                     await navigator.clipboard.writeText(selectedJdPosition.jd_text || '');
                     alert('Job Description copied to clipboard! ✓');
                   } catch (e) {
-                    prompt('Copy JD text below:', selectedJdPosition.jd_text || '');
+                    await crmPrompt('Copy JD text below:', selectedJdPosition.jd_text || '');
                   }
                 }}
                 className="crm-saas-btn-secondary px-4 py-2 text-[13px] font-semibold inline-flex items-center gap-1.5"

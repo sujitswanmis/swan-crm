@@ -9,6 +9,7 @@ import { listMasterSalesPipeline, updateSalesEnquiryStage, updateMasterTrialPoli
 import { getMasterReferralOverview, updateMasterReferralSettings, saveMasterPartner, createMasterReferralCode, reviewCommission } from '@/app/actions/saasReferrals';
 import { getMasterSaasAnalytics } from '@/app/actions/saasAnalytics';
 import s from './TenantSubscriptionCenter.module.css';
+import { crmPrompt } from '@/components/common/GlobalAlertDialog';
 
 const fmt = paise => new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -379,7 +380,7 @@ export default function SaasMasterGrowthPanel() {
             <small>{c.notes} {c.paid_reference}</small>
             <div className={s.row}>{(c.status==='PENDING'?['APPROVED','REVERSED']:c.status==='APPROVED'?['PAID','REVERSED']:c.status==='FRAUD_REVIEW'?['REVERSED']:[]).map(action=>
               <button key={action} disabled={busy} onClick={async()=>{
-                const reference=action==='APPROVED'?'':window.prompt(action==='PAID'?'Confirmed bank transfer reference':'Reversal reason or recovery reference');
+                const reference=action==='APPROVED'?'':(await crmPrompt(action==='PAID'?'Confirmed bank transfer reference':'Reversal reason or recovery reference'));
                 if(reference===null) return;
                 setBusy(true);
                 try{const res=await reviewCommission({id:c.id,action,reference});if(res.success){setNotice(res.message);await load();}else setError(res.error);}

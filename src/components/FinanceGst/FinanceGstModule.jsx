@@ -64,6 +64,7 @@ import {
   applyFinanceWorkspaceDelta,
   computeFinanceDerivedState,
 } from '@/utils/financeGstLocalDb';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: IndianRupee },
@@ -967,7 +968,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                         <button
                           type="button"
                           onClick={async () => {
-                            if (!window.confirm(`Mark ${doc.doc_number} as ${doc.status === 'DRAFT' ? 'CANCELLED' : 'REVERSED'}?`)) return;
+                            if (!(await crmConfirm(`Mark ${doc.doc_number} as ${doc.status === 'DRAFT' ? 'CANCELLED' : 'REVERSED'}?`))) return;
                             const res = await cancelOrReverseDocument({ documentId: doc.id, reason: 'User requested reversal' }, { requestedTenantId: workspace?.tenantId || tenantId });
                             if (!res.success) return notify(res.error, 'error');
                             notify(`${doc.doc_number} updated.`, 'success');
@@ -1428,7 +1429,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  if (!window.confirm(`Reverse payment ${p.payment_number}? Linked invoice balances will reopen.`)) return;
+                                  if (!(await crmConfirm(`Reverse payment ${p.payment_number}? Linked invoice balances will reopen.`))) return;
                                   const res = await reverseFinancePayment({ paymentId: p.id, reason: 'Manual reversal' }, { requestedTenantId: workspace?.tenantId || tenantId });
                                   if (!res.success) return notify(res.error, 'error');
                                   notify('Payment reversed.', 'success');

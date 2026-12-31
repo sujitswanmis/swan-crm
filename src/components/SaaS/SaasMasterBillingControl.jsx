@@ -14,6 +14,7 @@ import { updateSaasTaxConfig } from '@/app/actions/saasInvoices';
 import { getMasterLifecyclePolicy, updateMasterLifecyclePolicy } from '@/app/actions/saasLifecycle';
 import { listMasterUsageRates, updateMasterUsageRate } from '@/app/actions/saasUsageBilling';
 import s from './TenantSubscriptionCenter.module.css';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const fmt = paise => new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -60,7 +61,7 @@ export default function SaasMasterBillingControl() {
 
   async function handleManualVerify(e) {
     e.preventDefault();
-    if (!window.confirm('Verify this offline payment and atomically activate the subscription & immutable Tax Invoice?')) return;
+    if (!(await crmConfirm('Verify this offline payment and atomically activate the subscription & immutable Tax Invoice?'))) return;
     setBusy(true);
     setNotice('');
     setError('');
@@ -74,7 +75,7 @@ export default function SaasMasterBillingControl() {
   }
 
   async function saveTax() {
-    if (!taxDraft || !window.confirm('Save updated GST & seller legal profile?')) return;
+    if (!taxDraft || !(await crmConfirm('Save updated GST & seller legal profile?'))) return;
     setBusy(true);
     setNotice('');
     try {
@@ -170,7 +171,7 @@ export default function SaasMasterBillingControl() {
           event.preventDefault();
           const form=event.currentTarget;
           const details=Object.fromEntries(new FormData(form));
-          if (!window.confirm('Record completed bank refund of ₹'+details.amount+' for '+details.checkoutId+'?')) return;
+          if (!(await crmConfirm('Record completed bank refund of ₹'+details.amount+' for '+details.checkoutId+'?'))) return;
           setBusy(true);
           try {
             const res=await recordExternalRefund(details);
@@ -197,7 +198,7 @@ export default function SaasMasterBillingControl() {
           event.preventDefault();
           const form=event.currentTarget;
           const details=Object.fromEntries(new FormData(form));
-          if (!window.confirm('Request live Cashfree refund of ₹'+details.refundAmountRupees+' on '+details.merchantOrderId+'?')) return;
+          if (!(await crmConfirm('Request live Cashfree refund of ₹'+details.refundAmountRupees+' on '+details.merchantOrderId+'?'))) return;
           setBusy(true);
           try {
             const key='saas-refund:'+details.merchantOrderId;
@@ -220,7 +221,7 @@ export default function SaasMasterBillingControl() {
           event.preventDefault();
           const form=event.currentTarget;
           const details=Object.fromEntries(new FormData(form));
-          if (!window.confirm('Post credit adjustment of ₹'+details.amountRupees+' to tenant '+details.tenantId+'?')) return;
+          if (!(await crmConfirm('Post credit adjustment of ₹'+details.amountRupees+' to tenant '+details.tenantId+'?'))) return;
           setBusy(true);
           try {
             const res=await addMasterCreditAdjustment(details);
@@ -346,11 +347,11 @@ export default function SaasMasterBillingControl() {
           <h4>Tenant Lifecycle Override (Extend / Suspend / Reactivate)</h4>
           <form className={s.row} onSubmit={async event=>{
             event.preventDefault();
-            const details=Object.fromEntries(new FormData(event.currentTarget));
-            if (!window.confirm('Apply '+details.status+' override to '+details.tenantId+'?')) return;
+            const form=event.currentTarget;
+            const details=Object.fromEntries(new FormData(form));
+            if (!(await crmConfirm('Apply '+details.status+' override to '+details.tenantId+'?'))) return;
             setBusy(true);
             try {
-              const form=event.currentTarget;
               const res=await overrideMasterLifecycleStatus(details);
               if (!res.success) setError(res.error); else {setNotice(res.message);form.reset();await load();}
             } finally {setBusy(false);}

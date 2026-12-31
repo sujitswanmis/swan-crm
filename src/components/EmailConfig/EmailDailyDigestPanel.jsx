@@ -8,6 +8,7 @@ import {
   sendTestDailyDigestEmail,
   processDailyWorkDigestQueue
 } from '@/app/actions/emailDailyDigest';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 export default function EmailDailyDigestPanel({
   companyOrTenantId = '',
@@ -108,7 +109,7 @@ export default function EmailDailyDigestPanel({
 
   const handleRunSlotNow = async (slot) => {
     const label = slot === 'evening' ? "Tomorrow's Upcoming Schedule (Evening Digest)" : "Today's Work Schedule (Morning Digest)";
-    if (!confirm(`Send 1 consolidated email per employee for "${label}" now? (Skips anyone already sent today for this slot)`)) return;
+    if (!(await crmConfirm(`Send 1 consolidated email per employee for "${label}" now? (Skips anyone already sent today for this slot)`))) return;
     setRunningSlot(slot);
     setNotice(null);
     try {

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { logAuditAction } from '@/app/actions/audit';
 import { Trash2, Plus, Search, Building2, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 export default function ManageDepartments() {
   const supabase = useMemo(() => createClient(), []);
@@ -82,7 +83,7 @@ export default function ManageDepartments() {
   };
 
   const handleDeleteDept = async (deptId, deptName) => {
-    if (!confirm(`Are you sure you want to delete the department "${deptName}"? This might affect users or requirements assigned to this department.`)) {
+    if (!(await crmConfirm(`Are you sure you want to delete the department "${deptName}"? This might affect users or requirements assigned to this department.`))) {
       return;
     }
 

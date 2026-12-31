@@ -35,6 +35,7 @@ import {
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ExportSplitButton, ImportActionButton, useDataPowers } from '@/components/common/TableDataActions';
 import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 function formatHolderDashId(name = '', empCode = '') {
   const code = String(empCode || '').trim();
@@ -855,7 +856,7 @@ export default function AssetsRegisterTab({
                               type="button"
                               title="Archive Asset"
                               onClick={async () => {
-                                if (typeof window !== 'undefined' && !window.confirm(`Archive asset "${a.asset_tag} (${a.asset_name})"?`)) return;
+                                if (typeof window !== 'undefined' && !(await crmConfirm(`Archive asset "${a.asset_tag} (${a.asset_name})"?`))) return;
                                 const res = await archiveComplianceRecord({ entityType: 'company_assets', recordId: a.id, requestedTenantId: tenantId });
                                 if (res.success) {
                                   onToast(`Archived asset ${a.asset_tag}.`, 'success');

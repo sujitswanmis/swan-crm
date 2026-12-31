@@ -27,6 +27,7 @@ import {
   transitionPayrollRunStatus,
   updatePayrollRunItem,
 } from '@/app/actions/payroll';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const INPUT_CLS =
   'px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-[13px] bg-surface text-ink box-border outline-none focus:border-accent';
@@ -127,7 +128,7 @@ export default function PayrollRunWizardTab({
   const handleStatusChange = async (targetStatus) => {
     if (!activeRun) return;
     if (targetStatus === 'LOCKED') {
-      const ok = window.confirm(
+      const ok = await crmConfirm(
         `Lock ${activeRun.run_code}?\n\nLocking freezes attendance counts, assigns permanent payslip numbers, and deducts active Loan EMIs.`
       );
       if (!ok) return;

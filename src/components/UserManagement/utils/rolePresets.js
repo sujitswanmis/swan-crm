@@ -17,6 +17,21 @@ const COMPLIANCE_ASSETS_PRESET_SUB_ITEMS = {
   maintenance_logs: { view: true, add: true, edit: true, delete: false },
   audit_export: { view: true, add: true, edit: true, delete: false }
 };
+const VENDOR_MANAGEMENT_PRESET_SUB_ITEMS = {
+  dashboard: { view: true, add: true, edit: true, delete: false },
+  materials: { view: true, add: true, edit: true, delete: false },
+  vendors: { view: true, add: true, edit: true, delete: false },
+  rate_cards: { view: true, add: true, edit: true, delete: false },
+  requisitions_rfq: { view: true, add: true, edit: true, delete: false },
+  purchase_orders: { view: true, add: true, edit: true, delete: false },
+  approvals: { view: true, add: true, edit: true, delete: false },
+  grn_qc: { view: true, add: true, edit: true, delete: false },
+  debit_notes: { view: true, add: true, edit: true, delete: false },
+  invoices_payments: { view: true, add: true, edit: true, delete: false },
+  analytics_scorecard: { view: true, add: true, edit: true, delete: false },
+  notifications_audit: { view: true, add: true, edit: true, delete: false },
+  setup: { view: true, add: true, edit: true, delete: false }
+};
 
 // Theme Config access follows verified account roles outside assignable presets.
 export const THEME_CONFIG_ADMIN_ROLES = Object.freeze(['admin', 'masteradmin', 'master_admin']);
@@ -138,6 +153,7 @@ export const ROLE_PRESETS = [
       location_master: { view: true, read: true, write: true, edit: true, export: true },
       mrp: { view: true, read: true, write: true, edit: true, export: true },
       mrp_against: { view: true, read: true, write: true, edit: true, export: true },
+      vendor_management: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true, sub_items: VENDOR_MANAGEMENT_PRESET_SUB_ITEMS },
       finance_gst: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
       payroll: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
       compliance_assets: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true, sub_items: COMPLIANCE_ASSETS_PRESET_SUB_ITEMS },
@@ -286,6 +302,7 @@ export const ROLE_PRESETS = [
       location_master: { view: true, read: true, write: true, edit: true, export: true },
       mrp: { view: true, read: true, write: true, edit: true, export: true },
       mrp_against: { view: true, read: true, write: true, edit: true, export: true },
+      vendor_management: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true, sub_items: VENDOR_MANAGEMENT_PRESET_SUB_ITEMS },
       finance_gst: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
       payroll: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true },
       compliance_assets: { view: true, read: true, add: true, write: true, edit: true, delete: false, export: true, is_manager: true, sub_items: COMPLIANCE_ASSETS_PRESET_SUB_ITEMS },

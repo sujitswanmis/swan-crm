@@ -15,6 +15,7 @@ import {
   Plus, RefreshCw, QrCode, LogOut, Loader2, 
   CheckCircle2, Copy, Check, RotateCcw, AlertTriangle, Shield, Settings 
 } from 'lucide-react';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 export default function InstanceManagement({ userId, onNavigateToSettings }) {
   const [instances, setInstances] = useState([]);
@@ -119,7 +120,7 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
   };
 
   const handleReboot = async (instanceId) => {
-    if (!window.confirm('Reboot will log out the session and generate a fresh QR scan. Do you want to continue?')) return;
+    if (!(await crmConfirm('Reboot will log out the session and generate a fresh QR scan. Do you want to continue?'))) return;
     setActionLoadingId(instanceId);
     const res = await rebootInstanceDb(instanceId);
     setActionLoadingId(null);
@@ -132,7 +133,7 @@ export default function InstanceManagement({ userId, onNavigateToSettings }) {
   };
 
   const handleLogout = async (id) => {
-    if (!window.confirm('Are you sure you want to log out this WhatsApp account?')) return;
+    if (!(await crmConfirm('Are you sure you want to log out this WhatsApp account?'))) return;
     setActionLoadingId(id);
     await logoutInstance(id);
     setActionLoadingId(null);

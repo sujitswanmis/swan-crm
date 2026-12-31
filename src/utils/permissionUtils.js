@@ -222,7 +222,7 @@ function resolveModulePermissions(moduleAccess, userRole, moduleId, platformKey)
   }
 
   if (typeof m === 'object') {
-    if (moduleId === 'sales_target_locations' || moduleId === 'finance_gst' || moduleId === 'payroll' || moduleId === 'compliance_assets') {
+    if (moduleId === 'sales_target_locations' || moduleId === 'finance_gst' || moduleId === 'payroll' || moduleId === 'compliance_assets' || moduleId === 'vendor_management' || moduleId === 'visitor_gate_pass') {
       if (m.view !== true) {
         return { view: false, add: false, edit: false, delete: false, is_manager: false };
       }
@@ -349,7 +349,7 @@ function resolveSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, 
   if (isAdmin) {
     return { view: true, add: true, edit: true, delete: true };
   }
-  if (moduleId === 'sales_target_locations' || moduleId === 'finance_gst' || moduleId === 'payroll' || moduleId === 'compliance_assets') {
+  if (moduleId === 'sales_target_locations' || moduleId === 'finance_gst' || moduleId === 'payroll' || moduleId === 'compliance_assets' || moduleId === 'vendor_management' || moduleId === 'visitor_gate_pass') {
     if (subRaw === true) {
       return { view: true, add: parentPerms.add, edit: parentPerms.edit, delete: false };
     }

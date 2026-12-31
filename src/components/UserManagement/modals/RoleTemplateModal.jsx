@@ -29,6 +29,7 @@ import {
   togglePlatformKeyInMap,
   cleanPlatformsForSave
 } from '../components/PlatformAccessPills';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const OPERATIONAL_POWERS = [
   { key: 'can_import_data', label: '📥 Import Data Power (Excel / CSV)', desc: 'Allows bulk uploading and importing Excel/CSV files across permitted CRM modules' },
@@ -867,8 +868,8 @@ export default function RoleTemplateModal({ onClose, onSave, saving = false, use
     });
   };
 
-  const handleClearAll = () => {
-    if (window.confirm('Clear all selected permissions?')) {
+  const handleClearAll = async () => {
+    if (await crmConfirm('Clear all selected permissions?')) {
       setPermissions({});
     }
   };

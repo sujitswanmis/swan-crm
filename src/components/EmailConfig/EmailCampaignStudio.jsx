@@ -25,6 +25,7 @@ import {
   cancelScheduledEmailCampaign,
   deleteEmailCampaignRecord
 } from '@/app/actions/emailCampaigns';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const EMAIL_AUDIENCE_TYPES = [
   {
@@ -482,7 +483,7 @@ export default function EmailCampaignStudio({
   };
 
   const handleCancelScheduledCampaign = async (camp) => {
-    if (!confirm(`Cancel scheduled email campaign "${camp.campaignName}"?`)) return;
+    if (!(await crmConfirm(`Cancel scheduled email campaign "${camp.campaignName}"?`))) return;
     try {
       const res = await cancelScheduledEmailCampaign({ campaignId: camp.id, companyOrTenantId });
       if (res?.success) {
@@ -497,7 +498,7 @@ export default function EmailCampaignStudio({
   };
 
   const handleDeleteCampaignEntry = async (camp) => {
-    if (!confirm(`Delete campaign record "${camp.campaignName}"?`)) return;
+    if (!(await crmConfirm(`Delete campaign record "${camp.campaignName}"?`))) return;
     try {
       const res = await deleteEmailCampaignRecord({ campaignId: camp.id, companyOrTenantId });
       if (res?.success) {

@@ -7,6 +7,7 @@ import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { getLocationMasterHierarchyCentral } from '@/app/actions/centralLocationMaster';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 // 🔍 Searchable & Selectable Assignee Dropdown
 function SearchableAssignToDropdown({ value, onChange, teamMembers, disabled }) {
@@ -571,7 +572,7 @@ export default function LeadFormModal({
         alert(`${msg}\n\nDuplicate lead entry is blocked. Please update the existing lead instead.`);
         return;
       }
-      const proceed = window.confirm(`${msg}\n\n[Admin Override] Do you still want to register this duplicate lead?`);
+      const proceed = await crmConfirm(`${msg}\n\n[Admin Override] Do you still want to register this duplicate lead?`);
       if (!proceed) return;
     }
 

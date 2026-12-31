@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { getInstances, getInstanceAuths, saveInstanceAuth, removeInstanceAuth } from '@/app/actions/whatsappUnofficialDb';
 import { getTeamMembers } from '@/app/actions/team';
 import { Shield, Save, Trash2, CheckSquare, Square } from 'lucide-react';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 export default function UserAuthorization() {
   const [instances, setInstances] = useState([]);
@@ -71,7 +72,7 @@ export default function UserAuthorization() {
   };
 
   const handleRemoveAuth = async (id) => {
-    if (!window.confirm('Remove access for this user?')) return;
+    if (!(await crmConfirm('Remove access for this user?'))) return;
     const { success } = await removeInstanceAuth(id);
     if (success) {
       await loadAuths(selectedInstance);

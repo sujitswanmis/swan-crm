@@ -26,6 +26,7 @@ import {
   rejectRegularizationRequest,
 } from '@/app/actions/attendance';
 import { MONTH_NAMES, formatISTDate, getISTYearMonth } from '@/lib/payrollCalculations';
+import { crmPrompt } from '@/components/common/GlobalAlertDialog';
 
 const INPUT_CLS =
   'px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-xs bg-surface text-ink box-border outline-none focus:border-accent';
@@ -146,7 +147,7 @@ export default function PayrollAttendanceTab({
 
   const handleRegAction = async (reqItem, approve = true) => {
     const fn = approve ? approveRegularizationRequest : rejectRegularizationRequest;
-    const remarks = approve ? 'Approved from Payroll Desk' : (window.prompt('Reason for rejection:', 'Invalid punch claim') || '');
+    const remarks = approve ? 'Approved from Payroll Desk' : ((await crmPrompt('Reason for rejection:', 'Invalid punch claim')) || '');
     if (!approve && !remarks) return;
 
     const res = await fn({
@@ -186,7 +187,7 @@ export default function PayrollAttendanceTab({
   const handleLeaveAction = async (lv, approve = true) => {
     const remarks = approve
       ? 'Approved from Payroll Desk'
-      : (window.prompt('Rejection remarks (required):', 'Leave not approved') || '');
+      : ((await crmPrompt('Rejection remarks (required):', 'Leave not approved')) || '');
     if (!approve && !remarks.trim()) return;
 
     const fn = approve ? approveLeaveRequest : rejectLeaveRequest;

@@ -33,6 +33,7 @@ import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import LocationNameSelect from '@/components/SalesTargets/LocationNameSelect';
 import { getSalesTargetLocations } from '@/app/actions/salesTargetLocations';
 import { ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const IMPORT_FIELDS = [
   { key: 'lead_date', label: 'Lead Date', standardHeaders: ['Lead Date', 'leaddate', 'date'] },
@@ -1528,7 +1529,7 @@ export default function ClientRegistration({
         alert(`${alertSummary}\n\n🚫 Duplicate registration is blocked. Please open/update existing Lead #${activeDup.lead_ref_id || activeDup.id} instead.`);
         return;
       }
-      const proceed = window.confirm(`${alertSummary}\n\n${isRegistrationAdmin ? '[Admin Override] ' : ''}Do you still want to register this duplicate lead?`);
+      const proceed = await crmConfirm(`${alertSummary}\n\n${isRegistrationAdmin ? '[Admin Override] ' : ''}Do you still want to register this duplicate lead?`);
       if (!proceed) {
         return;
       }
@@ -2301,7 +2302,7 @@ export default function ClientRegistration({
     // Check if at least one contact field or GST is mapped
     const hasContactMapped = ALL_CONTACT_KEYS.some(k => mapping[k]) || mapping['business_gst'];
     if (!hasContactMapped) {
-      if (!confirm("Warning: You have not mapped any Contact/Mobile Number or Business GST. Duplicate checking will be skipped and all rows will be marked ready. Do you want to proceed?")) {
+      if (!(await crmConfirm("Warning: You have not mapped any Contact/Mobile Number or Business GST. Duplicate checking will be skipped and all rows will be marked ready. Do you want to proceed?"))) {
         return;
       }
     }

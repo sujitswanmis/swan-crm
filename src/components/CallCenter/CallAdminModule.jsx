@@ -22,6 +22,7 @@ import DateRangePicker, { computeDateRange } from '@/components/common/DateRange
 import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
+import { crmConfirm, crmPrompt } from '@/components/common/GlobalAlertDialog';
 
 const getCrmDefaultPageSize = () => {
   if (typeof window !== 'undefined') {
@@ -473,7 +474,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
 
   const handleAuthorization = async (agent) => {
     if (saving[agent.id]) return;
-    if (!window.confirm(`Unauthorize ${getAgentLabel(agent)} from the call center? Call history and SIP settings will be kept.`)) return;
+    if (!(await crmConfirm(`Unauthorize ${getAgentLabel(agent)} from the call center? Call history and SIP settings will be kept.`))) return;
     setSaving(previous => ({ ...previous, [agent.id]: true }));
     try {
       const result = await setCallAgentAuthorizationAdmin(agent.id, false);
@@ -497,7 +498,7 @@ function TabAgents({ agents, endpoints, endpointsReady = true, users, onRefresh,
   };
 
   const handleSetPassword = async (agentId) => {
-    const newPassword = prompt("Enter the SIP password for this endpoint:");
+    const newPassword = await crmPrompt("Enter the SIP password for this endpoint:");
     if (!newPassword) return;
 
     await saveAgentChange(agentId, () => updateCallAgentAdmin(agentId, { plivo_password: newPassword }), 'Password saved');
@@ -842,20 +843,20 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
     setVisiblePasswords(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleCopyPassword = (pwd, key) => {
+  const handleCopyPassword = async (pwd, key) => {
     if (!pwd) return;
     if (typeof navigator !== 'undefined' && navigator?.clipboard?.writeText) {
       navigator.clipboard.writeText(pwd);
       setCopiedEndpoint(key);
       setTimeout(() => setCopiedEndpoint(null), 2500);
     } else {
-      prompt("Copy SIP password:", pwd);
+      await crmPrompt("Copy SIP password:", pwd);
     }
   };
 
   const handleUpdatePassword = async (ep) => {
     if (!verified || passwordSaveRef.current) return;
-    const newPwd = prompt(`Enter new SIP Password for "${ep.alias}" (${ep.username}):`, ep.password || '');
+    const newPwd = await crmPrompt(`Enter new SIP Password for "${ep.alias}" (${ep.username}):`, ep.password || '');
     if (!newPwd || !newPwd.trim()) return;
 
     passwordSaveRef.current = true; setSavingPassword(true); setPasswordFeedback('');
@@ -889,7 +890,7 @@ function TabEndpoints({ scope = '', initialEndpoints = [], userCompany = '', ten
 
   const handleUpdateAlias = async (ep) => {
     const currentAlias = ep.alias || '';
-    const newAlias = prompt(`Enter new Friendly Name / Alias for endpoint (${ep.username}):`, currentAlias);
+    const newAlias = await crmPrompt(`Enter new Friendly Name / Alias for endpoint (${ep.username}):`, currentAlias);
     if (newAlias === null) return;
     const trimmed = newAlias.trim();
     if (!trimmed) {

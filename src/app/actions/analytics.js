@@ -1206,7 +1206,7 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
             totalSec += dur;
             if (dur > 0 || ['completed', 'answered', 'in-progress', 'connected'].some(k => st.includes(k))) {
               answered++;
-            } else if (['no-answer', 'missed', 'busy', 'failed', 'cancel'].some(k => st.includes(k))) {
+            } else if (!['ringing', 'initiated', 'dialing', 'queued'].some(k => st.includes(k))) {
               missed++;
             }
           }
@@ -1219,11 +1219,13 @@ export async function getDashboardSummaries({ targetDate = null, startDate = nul
         }),
 
         safeTask('fieldForce', async () => {
-          const { data } = await supabase
+          let fQuery = supabase
             .from('field_tasks')
-            .select('id, status, scheduled_start_time, created_at')
-            .eq('tenant_id', effectiveTenantId)
-            .limit(3000);
+            .select('id, status, scheduled_start_time, created_at');
+          fQuery = effectiveTenantId === '00000000-0000-0000-0000-000000000001'
+            ? fQuery.or(`tenant_id.eq.${effectiveTenantId},and(tenant_id.is.null,company.ilike.%swan%),and(tenant_id.is.null,company.ilike.%nsmlr%),and(tenant_id.is.null,company.ilike.%nstl%),and(tenant_id.is.null,company.ilike.%tnt00002%)`)
+            : fQuery.eq('tenant_id', effectiveTenantId);
+          const { data } = await fQuery.limit(3000);
           let total = 0, active = 0, completed = 0, overdue = 0;
           for (const t of (data || [])) {
             const st = String(t.status || '').toUpperCase();

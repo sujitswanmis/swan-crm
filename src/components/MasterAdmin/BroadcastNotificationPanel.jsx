@@ -23,6 +23,7 @@ import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataA
 import LivePlacementPreview from './LivePlacementPreview';
 import MasterDataTable from './MasterDataTable';
 import { NOTIFICATION_PLACEMENTS, NOTIFICATION_SIZES, NOTIFICATION_ANIMATIONS, NOTIFICATION_ANIMATION_SPEEDS, RECOMMENDED_NOTIFICATION_PLACEMENTS, normalizeNotificationPresentation } from '@/utils/notificationPresentation';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const ist = value => value ? new Date(value).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '—';
 
@@ -755,7 +756,7 @@ export default function BroadcastNotificationPanel() {
   async function handleStatusChange(action) {
     if (!reportId || statusBusy) return;
     if (action === 'cancel') {
-      const ok = window.confirm('Kya aap is announcement ko permanently cancel karna chahte hain?\n\nCancel karne par sabhi unread users ke screen aur inbox se yeh turant revoke ho jayega.');
+      const ok = await crmConfirm('Kya aap is announcement ko permanently cancel karna chahte hain?\n\nCancel karne par sabhi unread users ke screen aur inbox se yeh turant revoke ho jayega.');
       if (!ok) return;
     }
     setStatusBusy(true); setError('');
@@ -806,7 +807,7 @@ export default function BroadcastNotificationPanel() {
   }
 
   async function handleDeleteDraft(id) {
-    if (!window.confirm('Aap is draft ko permanently delete karna chahte hain?')) return;
+    if (!(await crmConfirm('Aap is draft ko permanently delete karna chahte hain?'))) return;
     try {
       const res = await deleteBroadcastDraft(id);
       if (!res.success) throw new Error(res.error || 'Could not delete draft');

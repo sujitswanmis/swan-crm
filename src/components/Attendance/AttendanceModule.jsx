@@ -88,6 +88,7 @@ import {
 } from '@/utils/attendanceLocalCache';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
 import LiveFieldTrackingMap from './LiveFieldTrackingMap';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const ALL_ATTENDANCE_TABS = [
   { id: 'my_attendance', label: 'Daily Punch Station' },
@@ -1035,8 +1036,8 @@ export default function AttendanceModule({
     setShowLocationModal(false);
   };
 
-  const handleRemoveLocation = (index) => {
-    if (!confirm('Are you sure you want to remove this office geofence location?')) return;
+  const handleRemoveLocation = async (index) => {
+    if (!(await crmConfirm('Are you sure you want to remove this office geofence location?'))) return;
     const updated = (geofenceSettings.geofence_locations || []).filter((_, i) => i !== index);
     setGeofenceSettings({
       ...geofenceSettings,

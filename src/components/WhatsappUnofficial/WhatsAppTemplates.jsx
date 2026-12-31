@@ -15,6 +15,7 @@ import {
   sendTestWhatsAppTemplate 
 } from '@/app/actions/tenantMessageTemplates';
 import { getInstances } from '@/app/actions/whatsappUnofficialDb';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 function compileTemplateVariables(rawText, variables = {}) {
   let text = String(rawText || '');
@@ -420,7 +421,7 @@ export default function WhatsAppTemplates({ userId, isAdmin }) {
   };
 
   const handleDelete = async (tplId) => {
-    if (!window.confirm('Are you sure you want to delete this template?')) return;
+    if (!(await crmConfirm('Are you sure you want to delete this template?'))) return;
     const res = await deleteWhatsAppTemplate({ templateId: tplId });
     if (res.success) {
       await loadData();

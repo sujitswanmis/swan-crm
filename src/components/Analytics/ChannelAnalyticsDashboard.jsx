@@ -153,6 +153,81 @@ function ActivityChart({ report, rows, compact = false }) {
   );
 }
 
+const DONUT_PALETTE = ['#06b6d4', '#7850e8', '#059669', '#f59e0b', '#4655e5', '#e11d48', '#0d9488', '#64748b'];
+
+function DonutBreakdown({ group, total, onSelect }) {
+  const rows = (group?.rows || []).filter(r => Number(r.count) > 0);
+  const sum = total ?? (rows.reduce((acc, r) => acc + (Number(r.count) || 0), 0) || 1);
+  let offset = 0;
+  const arcs = rows.map((row, idx) => {
+    const share = sum > 0 ? (Number(row.count) / sum) * 100 : 0;
+    const arc = { ...row, color: DONUT_PALETTE[idx % DONUT_PALETTE.length], share, start: offset };
+    offset += share;
+    return arc;
+  });
+
+  return (
+    <section className={styles.panel} aria-label={group.title}>
+      <h2>{group.title}</h2>
+      {arcs.length === 0 ? (
+        <p className={styles.panelCaption}>No breakdown data in this period.</p>
+      ) : (
+        <div className={styles.donutBody}>
+          <div className={styles.donutRing}>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              {arcs.map(arc => (
+                <circle
+                  key={arc.label}
+                  cx="60"
+                  cy="60"
+                  r="49"
+                  fill="none"
+                  stroke={arc.color}
+                  strokeWidth="15"
+                  pathLength="100"
+                  strokeDasharray={`${arcs.length === 1 ? 100 : Math.max(0.6, arc.share - Math.min(0.6, arc.share * 0.1))} 100`}
+                  strokeDashoffset={-arc.start}
+                  transform="rotate(-90 60 60)"
+                  style={{ cursor: onSelect ? 'pointer' : 'default' }}
+                  onClick={onSelect ? event => onSelect('outcome', arc.key, arc.label, event.currentTarget) : undefined}
+                >
+                  <title>{`${arc.label}: ${(group.format === 'currency' ? valueFormats.currency : valueFormats.count).format(arc.count)}`}</title>
+                </circle>
+              ))}
+            </svg>
+            <span className={styles.donutCenter}>
+              <strong>{(group.format === 'currency' ? valueFormats.currency : valueFormats.count).format(total ?? sum)}</strong>
+              {group.format === 'currency' ? 'Total' : 'Records'}
+            </span>
+          </div>
+          <div className={styles.donutLegend}>
+            {arcs.map(arc => onSelect ? (
+              <button
+                key={arc.label}
+                type="button"
+                className={styles.donutLegendRow}
+                onClick={event => onSelect('outcome', arc.key, arc.label, event.currentTarget)}
+              >
+                <i style={{ backgroundColor: arc.color }} aria-hidden="true" />
+                <span title={arc.label}>{arc.label}</span>
+                <strong>{valueFormats.count.format(arc.count)}</strong>
+                <span className={styles.donutLegendPct}>{arc.share < 1 ? '<1' : Math.round(arc.share)}%</span>
+              </button>
+            ) : (
+              <div key={arc.label} className={styles.donutLegendRow}>
+                <i style={{ backgroundColor: arc.color }} aria-hidden="true" />
+                <span title={arc.label}>{arc.label}</span>
+                <strong>{(group.format === 'currency' ? valueFormats.currency : valueFormats.count).format(arc.count)}</strong>
+                <span className={styles.donutLegendPct}>{arc.share < 1 ? '<1' : Math.round(arc.share)}%</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Breakdown({ group, total, onSelect }) {
   const denominator = (total ?? group.rows[0]?.count) || 1;
   return (
@@ -503,16 +578,36 @@ function OrderDeskDashboard({ report, data, request, onOpenOperations }) {
 
   return (
     <>
-      <div className={styles.kpis + ' lux-stagger'} aria-label="Calling metrics">
-        {report.metrics.map(([key, label, Icon, format = 'count', accent = '#4f46e5']) => {
+      <div className={styles.kpis} aria-label="Calling metrics">
+        {report.metrics.map(([key, label, Icon, format = 'count', accent = '#4655e5']) => {
           const outcome = outcomeKeys[key];
+          if (key === 'conversion') {
+            const pctVal = kpis[key] == null ? 0 : Math.max(0, Math.min(100, Math.round(Number(kpis[key]) * 100)));
+            const gaugeTone = pctVal >= 40 ? '#059669' : pctVal >= 15 ? '#d97706' : '#7850e8';
+            return (
+              <div key={key} className={styles.metric + ' ' + styles.gaugeMetric} style={{ '--kpi-accent': gaugeTone }}>
+                <div className={styles.gaugeWrap}>
+                  <svg viewBox="0 0 80 80" aria-hidden="true">
+                    <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeOpacity="0.14" strokeWidth="7" />
+                    <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round"
+                      pathLength="100" strokeDasharray={`${pctVal} 100`} transform="rotate(-90 40 40)" />
+                  </svg>
+                  <strong>{kpis[key] == null ? '—' : `${pctVal}%`}</strong>
+                </div>
+                <div className={styles.metricBody}>
+                  <span className={styles.callMetricLabel}>{label}</span>
+                  <span className={styles.metricSub}>Orders ÷ calls</span>
+                </div>
+              </div>
+            );
+          }
           const subText = key === 'unreachable'
             ? (unreachableRate || 'No calls in period')
             : outcome ? 'Click to inspect' : 'Orders ÷ calls';
           const contents = <>
             <span className={styles.metricTop}>
+              <span className={styles.metricIcon}><Icon size={15} aria-hidden="true" /></span>
               <span className={styles.callMetricLabel}>{label}</span>
-              <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
             </span>
             <strong className={styles.callMetricValue}>{kpis[key] == null ? '—' : valueFormats[format].format(kpis[key])}</strong>
             <span className={styles.metricSub}>{subText}</span>
@@ -525,14 +620,10 @@ function OrderDeskDashboard({ report, data, request, onOpenOperations }) {
         })}
       </div>
       {detail && <CallingRecords key={detail.kind + ':' + detail.filterKey} filter={detail} request={request} onClose={closeRecords} />}
-      <div className={styles.reports}>
-        <div className={styles.breakdowns}>
-          {total ? <>
-            <ActivityChart report={report} rows={trend} />
-            <ActivityChart report={ordersChart} rows={trend} compact />
-          </> : <div className={styles.status} role="status">No calls match the selected filters.</div>}
-        </div>
-        <div className={styles.breakdowns}>
+      <div className={styles.callOverview}>
+        <div className={styles.reports}>
+          {total ? <ActivityChart report={report} rows={trend} />
+            : <div className={styles.status} role="status">No calls match the selected filters.</div>}
           <section className={styles.panel} aria-label="Callback queue">
             <h2>Callback queue</h2>
             <p className={styles.panelCaption}>Open callbacks as of now (IST)</p>
@@ -561,14 +652,19 @@ function OrderDeskDashboard({ report, data, request, onOpenOperations }) {
               ))}
             </ul>}
           </section>
-          {total > 0 && <Breakdown group={breakdowns[0]} total={total} onSelect={showRecords} />}
-          {calling.comparison && <CallComparison comparison={calling.comparison} current={kpis} />}
-          {calling.comparisonUnavailable && <p className={styles.status} role="status">Previous-period comparison unavailable.</p>}
+          {total > 0 && <>
+            <ActivityChart report={ordersChart} rows={trend} compact />
+            <DonutBreakdown group={breakdowns[0]} total={total} onSelect={showRecords} />
+          </>}
         </div>
+        {(calling.comparison || calling.comparisonUnavailable || (total > 0 && calling.groups.length > 0)) && (
+          <div className={styles.callGroups}>
+            {calling.comparison && <CallComparison comparison={calling.comparison} current={kpis} />}
+            {calling.comparisonUnavailable && <div className={styles.status} role="status">Previous-period comparison unavailable.</div>}
+            {total > 0 && calling.groups.map(group => <Breakdown key={group.title} group={group} total={total} />)}
+          </div>
+        )}
       </div>
-      {total > 0 && <div className={styles.callGroups}>
-        {calling.groups.map(group => <Breakdown key={group.title} group={group} total={total} />)}
-      </div>}
       <LiveAnalyticsRecordsTable page="order_followup" records={data.records || []} onOpenOperations={onOpenOperations} />
     </>
   );
@@ -900,11 +996,11 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
         ) : (
           <>
             <dl className={styles.kpis} aria-busy="true">
-              {report.metrics.map(([key, label, Icon, , accent = '#4f46e5']) => (
+              {report.metrics.map(([key, label, Icon, , accent = '#4655e5']) => (
                 <div className={styles.metric} key={key} style={{ '--kpi-accent': accent }}>
                   <div className={styles.metricTop}>
+                    <span className={styles.metricIcon}><Icon size={15} aria-hidden="true" /></span>
                     <dt>{label}</dt>
-                    <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
                   </div>
                   <dd>—</dd>
                   <span className={styles.metricSub}>Loading…</span>
@@ -931,12 +1027,12 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
             <OrderDeskDashboard key={cacheKey} data={current} report={report} request={request} onOpenOperations={onOpenOperations} />
           ) : (
             <>
-              <dl className={styles.kpis + ' lux-stagger'}>
-                {report.metrics.map(([key, label, Icon, format = 'count', accent = '#4f46e5']) => (
+              <dl className={styles.kpis}>
+                {report.metrics.map(([key, label, Icon, format = 'count', accent = '#4655e5']) => (
                   <div className={styles.metric} key={key} style={{ '--kpi-accent': accent }}>
                     <div className={styles.metricTop}>
+                      <span className={styles.metricIcon}><Icon size={15} aria-hidden="true" /></span>
                       <dt>{label}</dt>
-                      <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
                     </div>
                     <dd>{current.kpis[key] == null ? '—' : valueFormats[format].format(current.kpis[key])}</dd>
                     <span className={styles.metricSub}>{displayRange || 'All Time'}</span>
@@ -947,11 +1043,16 @@ export default function ChannelAnalyticsDashboard({ page, tenantId, viewer, bran
               {current.total === 0 ? (
                 <div className={styles.status} role="status">No activity matches the current filters.</div>
               ) : (
-                <div className={styles.reports}>
+                <div className={styles.reportCharts}>
                   <ActivityChart report={report} rows={current.trend} />
-                  <div className={styles.breakdowns}>
-                    {current.breakdowns.map(group => <Breakdown key={group.title} group={group} />)}
-                  </div>
+                  {current.breakdowns[0] && <DonutBreakdown group={current.breakdowns[0]} />}
+                  {current.breakdowns.length > 1 && (
+                    <div className={styles.reportBreakdowns}>
+                      {current.breakdowns.slice(1).map(group => (
+                        <Breakdown key={group.title} group={group} />
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               <LiveAnalyticsRecordsTable page={page} records={current.records || []} onOpenOperations={onOpenOperations} />

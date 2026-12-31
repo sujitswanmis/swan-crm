@@ -39,6 +39,7 @@ import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { getAllTenantsWithSubscriptions, updateTenantSmtpLimit } from '@/app/actions/saasSubscription';
 import { PREBUILT_EMAIL_TEMPLATES } from '@/config/crmPreBuiltTemplates';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const ALL_EMAIL_CONFIG_TABS = [
   { id: 'smtp', label: '⚙️ SMTP Server Settings' },
@@ -881,7 +882,7 @@ export default function EmailConfigModule({
   };
 
   const handleDeleteSmtpAccount = async (accId, accName) => {
-    if (!confirm(`Are you sure you want to delete SMTP Server "${accName}"?`)) return;
+    if (!(await crmConfirm(`Are you sure you want to delete SMTP Server "${accName}"?`))) return;
     try {
       const res = await deleteSmtpAccount(accId, getActiveComp());
       if (res.success) {
@@ -1148,7 +1149,7 @@ export default function EmailConfigModule({
 
   const handleBulkDelete = async () => {
     if (selectedTemplateIds.length === 0) return;
-    if (!confirm(`Are you sure you want to permanently delete ${selectedTemplateIds.length} selected email template(s)?`)) return;
+    if (!(await crmConfirm(`Are you sure you want to permanently delete ${selectedTemplateIds.length} selected email template(s)?`))) return;
     setDeletingBulkTemplates(true);
     try {
       const targetComp = getActiveComp();
@@ -1217,7 +1218,7 @@ export default function EmailConfigModule({
   };
 
   const handleDeleteTemplate = async (templateId) => {
-    if (!confirm('Are you sure you want to delete this email template?')) return;
+    if (!(await crmConfirm('Are you sure you want to delete this email template?'))) return;
     const targetComp = getActiveComp();
     const res = await deleteEmailTemplate(templateId, targetComp);
     if (res.success) {
@@ -1247,7 +1248,7 @@ export default function EmailConfigModule({
   };
 
   const handleSeedPreBuiltTemplates = async () => {
-    if (!confirm('Import 20 pre-built professional Marketing & HR templates? Any existing templates will remain safe and intact.')) return;
+    if (!(await crmConfirm('Import 20 pre-built professional Marketing & HR templates? Any existing templates will remain safe and intact.'))) return;
     setSeedingTemplates(true);
     try {
       const targetComp = getActiveComp();
@@ -1405,7 +1406,7 @@ export default function EmailConfigModule({
   };
 
   const handleDeleteAutomation = async (autoId) => {
-    if (!confirm('Are you sure you want to delete this automation rule?')) return;
+    if (!(await crmConfirm('Are you sure you want to delete this automation rule?'))) return;
     const targetComp = getActiveComp();
     const res = await deleteEmailAutomation(autoId, targetComp);
     if (res.success) {

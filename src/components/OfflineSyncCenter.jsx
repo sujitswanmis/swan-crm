@@ -27,6 +27,7 @@ import { resyncSingleOperationalModule } from '@/utils/moduleResyncRunner';
 import { getOperationalSyncCloudCounts } from '@/app/actions/syncHealthCounts';
 import { getOfflineRuleSettings } from '@/app/actions/offlineRules';
 import { createClient } from '@/utils/supabase/client';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 function formatSyncTimestamp(iso) {
   if (!iso) return 'Never';
@@ -501,7 +502,7 @@ export default function OfflineSyncCenter({
     const includesLeads = targets.some((t) => t.id === 'leads');
     if (targets.length > 1 || includesLeads) {
       const names = targets.map((t) => t.label).join(', ');
-      if (typeof window !== 'undefined' && !window.confirm(`Resync outdated modules from Cloud: ${names}?\nAlready synced modules will be skipped.`)) {
+      if (typeof window !== 'undefined' && !(await crmConfirm(`Resync outdated modules from Cloud: ${names}?\nAlready synced modules will be skipped.`))) {
         return;
       }
     }

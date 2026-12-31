@@ -4,10 +4,6 @@ import './AnalyticsDashboard.css';
 import MobileTableView, { useTableViewPreference } from '@/components/common/MobileTableView';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, Legend, LabelList
-} from 'recharts';
 import { getDashboardMetrics, getUserAssignedWorkSummary, getDashboardSummaries } from '@/app/actions/analytics';
 import {
   Activity, Loader2, Users, AlertTriangle, TrendingUp, ArrowRight,
@@ -42,7 +38,7 @@ const PHASE31_TABLES = {
       ['score', 'Overall Score', 112, 'center'],
       ['leads', 'Leads Touched', 132, 'center'],
       ['recruiting', 'Recruiter (30p)', 158],
-      ['followup', 'Follow-up Discipline (25p)', 172],
+      ['followup', 'Follow-ups / Requisitions (25p)', 172],
       ['checklists', 'Checklists (20p)', 128],
       ['tasks', 'Tasks (15p)', 126],
       ['attendance', 'Attendance (10p)', 138],
@@ -173,35 +169,25 @@ const formatCompactINR = (val) => {
   return `₹${Math.round(num).toLocaleString('en-IN')}`;
 };
 
-function AnalyticsStageChart({ data, height, colored = false, onBarClick }) {
+function AnalyticsStageChart({ data, stages, total, onOpen }) {
   return (
-    <div className="an-phase-chart">
-      <ResponsiveContainer width="100%" height={height} minWidth={0}>
-        <BarChart data={data} margin={{ top: 18, right: 12, left: 0, bottom: 8 }} accessibilityLayer>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--spc-view-border)" />
-          <XAxis dataKey="name" axisLine={false} tickLine={false} minTickGap={12}
-            tickFormatter={name => name.replace(/\s+Stage$/i, '')} tick={{ fontSize: 11, fill: 'var(--an-report-muted)' }} />
-          <YAxis width={42} axisLine={false} tickLine={false} allowDecimals={false} tick={{ fill: 'var(--an-report-muted)', fontSize: 11 }} />
-          <RechartsTooltip cursor={{ fill: 'var(--spc-view-raised)' }}
-            contentStyle={{ backgroundColor: 'color-mix(in srgb, var(--spc-view-surface) 92%, transparent)', border: '1px solid var(--spc-view-border)', color: 'var(--spc-view-text)', borderRadius: '10px', backdropFilter: 'blur(12px)' }}
-            itemStyle={{ color: 'var(--spc-view-text)' }} />
-          <Bar
-            dataKey="count"
-            name="Leads"
-            fill="var(--an-report-accent)"
-            radius={[6, 6, 0, 0]}
-            maxBarSize={56}
-            isAnimationActive={false}
-            cursor={onBarClick ? 'pointer' : undefined}
-            onClick={onBarClick ? (barData) => onBarClick(barData?.payload || barData) : undefined}
-          >
-            {colored && data.map((entry, idx) => (
-              <Cell key={entry.name || idx} fill={STAGE_COLORS[entry.name] || COLORS[idx % COLORS.length]} />
-            ))}
-            <LabelList dataKey="count" position="top" style={{ fill: 'var(--spc-view-text)', fontSize: 11, fontWeight: 700 }} />
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+    <div className="ld-chart">
+      {stages.map(stage => {
+        const count = data.find(row => row.fullStage === stage.fullStage)?.count ?? 0;
+        const share = total ? count / total * 100 : 0;
+        const name = stage.shortName.replace(/ Stage$/, '');
+        return (
+          <button key={stage.fullStage} type="button" onClick={() => onOpen(stage.fullStage)}
+            style={{ '--ld-stage': stage.color }} title={`Open ${stage.fullStage} in Leads`}>
+            <span className="ld-index">{stage.fullStage.slice(0, 2)}</span>
+            <span className="ld-stage-name">{name}</span>
+            <span className="ld-track"><span style={{ width: `${share}%` }} /></span>
+            <strong>{count.toLocaleString('en-IN')}</strong>
+            <span className="ld-share">{share > 0 && share < 0.1 ? '<0.1' : Number(share.toFixed(1))}%</span>
+            <ChevronRight size={15} />
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -2174,6 +2160,18 @@ export default function AnalyticsDashboard({
           </div>
 
           <div className="flex items-center justify-between md:justify-end gap-1.5 w-full md:w-auto shrink-0">
+            {(activeTab === 'lead-data' || activeTab === 'pipeline') && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('leads')}
+                aria-label="Open leads database"
+                className="inline-flex items-center gap-1 rounded-lg border border-solid border-line bg-surface px-2 py-1.5 text-xs font-semibold text-accent cursor-pointer hover:border-accent"
+              >
+                <Database size={14} aria-hidden="true" />
+                <span className="hidden sm:inline">Open leads database</span>
+                <span className="sm:hidden">Leads</span>
+              </button>
+            )}
             {/* Local DB / Delta Sync Status Badge */}
             {isSyncing ? (
               <span
@@ -2210,577 +2208,324 @@ export default function AnalyticsDashboard({
       {/* 📊 TAB 1: EXECUTIVE OVERVIEW (360° ALL-MODULE REPORT)                     */}
       {/* ========================================================================= */}
       {activeTab === 'overview' && (() => {
-        const ringR = 31;
-        const ringC = 2 * Math.PI * ringR;
-        const ringOffset = ringC * (1 - Math.max(0, Math.min(100, workHealthScore)) / 100);
-        const healthColor = workHealthScore >= 75 ? '#10b981' : workHealthScore >= 45 ? '#f59e0b' : '#ef4444';
-        const healthLabel = workHealthScore >= 80 ? 'Outstanding' : workHealthScore >= 50 ? 'On Track' : 'Needs Attention';
         const topRep = filteredScorecard[0] || teamScorecardData[0];
         const runnerUp = filteredScorecard[1] || teamScorecardData[1];
-        const totalStaff = Math.max(1, attendanceStats.total);
-        const attPunchedPct = (attendanceStats.punched / totalStaff) * 100;
-        const attCrmPct = (attendanceStats.crmActiveOnly / totalStaff) * 100;
-        const attLeavePct = ((attendanceStats.onLeaveCount || 0) / totalStaff) * 100;
-        const attAbsentPct = Math.max(0, 100 - attPunchedPct - attCrmPct - attLeavePct);
         const complianceAlerts = (moduleSums.complianceAssets.expired || 0) + (moduleSums.complianceAssets.expiringSoon || 0);
         const maxUpdates = overviewActivity.reduce((m, a) => Math.max(m, a.actions || 0), 1);
-        const hasAnyAlert = kpis.overdueFollowups > 0 || kpis.todayFollowups > 0 || delegation.overdue > 0 || effectiveChecklistSummary.pending > 0 || moduleSums.complaints.breached > 0 || complianceAlerts > 0;
-        const taskDonePct = delegation.total > 0 ? Math.round((delegation.completed / delegation.total) * 100) : 0;
+        const taskDonePct = delegation.total > 0 ? Math.round((delegation.completed / delegation.total) * 100) : null;
+        const healthLabel = workHealthScore >= 80 ? 'Outstanding' : workHealthScore >= 50 ? 'On track' : 'Needs attention';
+        const hasChecks = effectiveChecklistSummary.totalSlots > 0;
+        const healthWeights = taskDonePct !== null
+          ? (hasChecks ? '20% leads · 40% checklists · 40% tasks' : '40% leads · 60% tasks')
+          : (hasChecks ? '30% leads · 70% checklists' : '100% leads');
+        const count = value => (value ?? 0).toLocaleString('en-IN');
+        const staffTotal = Math.max(1, attendanceStats.total);
+        const openLeads = () => onNavigateTab?.('leads');
+        const openTasks = () => setActiveTab('delegation');
+        const openChecks = () => setActiveTab('checklist');
+        const openComplaints = () => onSubTabChange?.('complaint-dashboard');
+        const metricsCards = [
+          {
+            tone: 'lavender',
+            label: isAllTime ? 'Total leads' : dateFilterLabel.length > 12 ? 'Leads in period' : `Leads · ${dateFilterLabel}`, icon: Target, value: kpis.total,
+            detail: <>{count(kpis.newLeads)} new · {count(kpis.won)} won{!isAllTime && ` · ${count(leads.length)} in CRM`}</>,
+            action: openLeads, link: 'Open leads'
+          },
+          {
+            tone: 'mint', label: 'In pipeline', icon: MessageSquare, value: kpis.inPipeline,
+            detail: <>{count(kpis.won)} won · {loading ? '…' : count(metrics.whatsappStats.period)} WhatsApp</>,
+            action: () => setActiveTab('lead-data'), link: 'Lead data'
+          },
+          {
+            tone: 'rose', label: 'Overdue follow-ups', icon: CalendarClock, value: kpis.overdueFollowups,
+            urgent: kpis.overdueFollowups > 0, detail: <>{count(kpis.todayFollowups)} due today · All dates</>,
+            action: openLeads, link: 'Review leads'
+          },
+          {
+            tone: 'peach', label: 'Delegated tasks', icon: CheckSquare, value: delegation.active ?? (delegation.pending + delegation.inProgress),
+            busy: loadingAssignedWork,
+            detail: <>Active · <span className={delegation.overdue > 0 ? 'eo-urgent' : ''}>{count(delegation.overdue)} overdue</span> · {count(delegation.completed)} done</>,
+            action: openTasks, link: 'View tasks'
+          }
+        ];
+        const priorities = [
+          { label: 'Overdue follow-ups', value: kpis.overdueFollowups, action: openLeads, urgent: true },
+          { label: 'Overdue tasks', value: delegation.overdue, action: openTasks, urgent: true },
+          { label: 'SLA breaches', value: moduleSums.complaints.breached, action: openComplaints, urgent: true },
+          { label: 'Follow-ups due today', value: kpis.todayFollowups, action: openLeads },
+          { label: 'Compliance due', value: complianceAlerts, action: () => onNavigateTab?.('compliance_assets') },
+          { label: 'Pending checklists', value: effectiveChecklistSummary.pending, action: openChecks }
+        ].filter(item => item.value > 0);
+
+        const stages = stageData.map((stage, index) => {
+          const share = stage.count / Math.max(1, kpis.total) * 100;
+          const start = stageData.slice(0, index).reduce((sum, row) => sum + row.count, 0) / Math.max(1, kpis.total) * 100;
+          return {
+            ...stage, share, start, color: STAGE_COLORS[stage.name] || COLORS[index % COLORS.length],
+            open: () => onNavigateTab?.('leads', null, stage.fullStage)
+          };
+        });
+        const { partyMaster, orderDesk, orderPipeline, complaints, callCenter, fieldForce, taskPlanner, financeGst, complianceAssets } = moduleSums;
+        const departments = [
+          {
+            name: 'Sales & channel', icon: Layers, reports: [
+              {
+                label: 'Party Master', icon: Building2, value: count(partyMaster.total),
+                detail: `${count(partyMaster.active)} active · ${count(partyMaster.onboarding)} onboarding · ${count(partyMaster.newInPeriod)} new`,
+                open: () => onSubTabChange?.('party-master-dashboard')
+              },
+              {
+                label: 'Order Desk Calling', icon: PhoneCall, value: `${count(orderDesk.callsLogged)} calls`,
+                detail: `${count(orderDesk.ordersPlaced)} orders · ${orderDesk.conversionRate}% conversion · ${count(orderDesk.dueSchedule)} due`,
+                open: () => onSubTabChange?.('order-desk-calling')
+              },
+              {
+                label: 'Order Pipeline', icon: Package, value: formatCompactINR(orderPipeline.bookedValue),
+                detail: `${count(orderPipeline.ordersBooked)} booked · ${count(orderPipeline.openOrders)} open · ${count(orderPipeline.deliveredOrders)} delivered`,
+                open: () => onSubTabChange?.('order-pipeline')
+              },
+              {
+                label: 'Complaints', icon: ShieldAlert, value: `${count(complaints.open)} open`,
+                detail: `${count(complaints.closed)} closed · ${count(complaints.breached)} breached · ${count(complaints.newInPeriod)} new`,
+                open: openComplaints
+              }
+            ]
+          },
+          {
+            name: 'People & productivity', icon: Users, reports: [
+              {
+                label: 'Attendance', icon: UserCheck, value: `${attendanceStats.effectivePresent} / ${attendanceStats.total} active`,
+                detail: `${attendanceStats.punched} punched · ${attendanceStats.crmActiveOnly} CRM · ${attendanceStats.onLeaveCount || 0} off · ${attendanceStats.absent} absent`,
+                progress: (
+                  <span className="eo-track" aria-hidden="true">
+                    <span className="eo-present" style={{ width: `${attendanceStats.punched / staffTotal * 100}%` }} />
+                    <span style={{ width: `${attendanceStats.crmActiveOnly / staffTotal * 100}%` }} />
+                    <span className="eo-off" style={{ width: `${(attendanceStats.onLeaveCount || 0) / staffTotal * 100}%` }} />
+                  </span>
+                ),
+                open: () => setActiveTab('attendance')
+              },
+              {
+                label: 'Daily Checklists', icon: ClipboardList, value: `${effectiveChecklistSummary.complianceRate}% compliance`,
+                detail: `${count(effectiveChecklistSummary.completed)} done · ${count(effectiveChecklistSummary.pending)} pending · ${count(effectiveChecklistSummary.late)} late`,
+                progress: (
+                  <span className="eo-track" aria-hidden="true">
+                    <span className="eo-present" style={{ width: `${effectiveChecklistSummary.complianceRate}%` }} />
+                  </span>
+                ),
+                open: openChecks
+              },
+              {
+                label: 'Top reps', icon: Award, value: topRep ? `${topRep.totalScore}%` : '—',
+                detail: topRep ? <>#1 {topRep.empName} · {count(topRep.updatesCount)} updates{runnerUp && <><br />#2 {runnerUp.empName} · {runnerUp.totalScore}%</>}</> : 'No scores available',
+                open: () => setActiveTab('scorecard')
+              },
+              {
+                label: 'Recruiter Hub', icon: Briefcase, value: `${scopedRecruitment.openPositions} open roles`,
+                detail: `${scopedRecruitment.activePipeline} active · ${scopedRecruitment.activeInInterview} interview · ${scopedRecruitment.activeHired} hired · ${scopedRecruitment.newInPeriod} applied`,
+                open: () => setActiveTab('recruiter')
+              }
+            ]
+          },
+          {
+            name: 'Operations & finance', icon: Building2, reports: [
+              {
+                label: 'Call Center', icon: Headphones, value: `${count(callCenter.totalCalls)} calls`,
+                detail: `${count(callCenter.answered)} answered · ${count(callCenter.missed)} missed · ${callCenter.talkMinutes} min`,
+                open: () => onSubTabChange?.('call-center-analytics')
+              },
+              {
+                label: 'Field Force', icon: Navigation, value: `${count(fieldForce.active)} active`,
+                detail: `${count(fieldForce.completed)} done · ${count(fieldForce.overdue)} overdue`,
+                open: () => onSubTabChange?.('field-force-analytics')
+              },
+              {
+                label: 'Task Planner', icon: CalendarCheck, value: `${count(taskPlanner.open)} open`,
+                detail: `${count(taskPlanner.completed)} done · ${count(taskPlanner.carriedForward)} carried forward`,
+                open: () => onSubTabChange?.('task-planner-analytics')
+              },
+              {
+                label: 'Finance & GST', icon: IndianRupee, value: formatCompactINR(financeGst.salesValue),
+                detail: `${count(financeGst.docsInPeriod)} documents · ${count(financeGst.pendingCount)} pending`,
+                open: () => onSubTabChange?.('finance-gst-analytics')
+              },
+              {
+                label: 'Compliance & Assets', icon: ShieldCheck, value: `${count(complianceAssets.activeCompliances)} items`,
+                detail: `${count(complianceAlerts)} due or expired · ${count(complianceAssets.totalAssets)} assets`,
+                open: () => onSubTabChange?.('compliance-assets-analytics')
+              }
+            ]
+          }
+        ];
 
         return (
-          <div className="an-phase-body">
-            {/* BAND 1: EXECUTIVE HERO (Work Health Ring + 4 Core KPI Cards) */}
-            <div className="an-exec-hero lux-stagger">
-              {/* Work Health Circular Gauge */}
-              <div className="an-exec-health-card">
-                <div className="an-exec-ring-wrap" aria-label={`Work health ${workHealthScore}%`}>
-                  <svg className="an-exec-ring-svg" viewBox="0 0 78 78">
-                    <circle className="an-exec-ring-track" cx="39" cy="39" r={ringR} />
-                    <circle
-                      className="an-exec-ring-fill"
-                      cx="39"
-                      cy="39"
-                      r={ringR}
-                      stroke={healthColor}
-                      strokeDasharray={ringC}
-                      strokeDashoffset={ringOffset}
-                    />
-                  </svg>
-                  <span className="an-exec-ring-label">{workHealthScore}%</span>
-                </div>
-                <div className="flex flex-col gap-1.5 min-w-0 flex-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Work Health</span>
-                  <span className="inline-flex items-center gap-1 text-xs font-extrabold" style={{ color: phaseInk(healthColor) }}>
-                    {workHealthScore >= 80 ? <Award size={13} /> : workHealthScore >= 50 ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
-                    {healthLabel}
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold text-[var(--an-report-muted)]">
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)]">Leads {leadActionScore}%</span>
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)]">Check {effectiveChecklistSummary.complianceRate}%</span>
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)]">Tasks {delegation.total > 0 ? `${taskDonePct}%` : '—'}</span>
+          <div className="an-phase-body an-overview">
+            <div className="eo-summary">
+              <section className="eo-card eo-health">
+                <div className="eo-health-main">
+                  <div className="eo-gauge">
+                    <svg viewBox="0 0 80 80" aria-hidden="true">
+                      <circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" strokeOpacity="0.13" strokeWidth="7" />
+                      <circle cx="40" cy="40" r="35" fill="none" stroke="currentColor" strokeWidth="7"
+                        strokeLinecap="round" pathLength="100" strokeDasharray={`${workHealthScore} 100`} transform="rotate(-90 40 40)" />
+                    </svg>
+                    <strong>{workHealthScore}%</strong>
+                  </div>
+                  <div>
+                    <h3>Work health</h3>
+                    <span>{healthLabel}</span>
                   </div>
                 </div>
-              </div>
-
-              {/* KPI 1: Leads Active */}
-              <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
-                <div className="an-pastel-kpi-top">
-                  <span className="an-pastel-kpi-label">
-                    {isAllTime ? 'Total Leads' : `Leads (${dateFilterLabel})`}
-                  </span>
-                  <span className="an-pastel-kpi-icon">
-                    <Target size={14} />
-                  </span>
+                <div className="eo-scores">
+                  <span>Leads <b>{leadActionScore}%</b></span>
+                  <span>Checklists <b>{hasChecks ? `${effectiveChecklistSummary.complianceRate}%` : '—'}</b></span>
+                  <span>Tasks <b>{taskDonePct === null ? '—' : `${taskDonePct}%`}</b></span>
                 </div>
-                <div className="an-pastel-kpi-val md:text-3xl!">
-                  {kpis.total.toLocaleString('en-IN')}
-                </div>
-                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
-                  <span className="font-bold text-[var(--an-report-info)]">{kpis.newLeads} New</span>
-                  <span className="font-bold text-[var(--an-report-success)]">{kpis.won} Won</span>
-                  {!isAllTime && <span>({leads.length.toLocaleString('en-IN')} CRM)</span>}
-                </div>
-                <button type="button" onClick={() => onNavigateTab?.('leads')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-info)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                  <span>Open Leads</span> <ArrowRight size={12} />
+                <details>
+                  <summary>How it’s scored <ChevronRight size={14} /></summary>
+                  <p>{healthWeights}. The lead score is the share of leads outside the New and Follow Up stages. It defaults to 100% when there are no leads. Checklists use compliance and tasks use completion.</p>
+                </details>
+              </section>
+              {metricsCards.map(({ tone, label, icon: Icon, value, detail, urgent, busy, action, link }) => (
+                <button key={link} type="button" onClick={action} className="eo-card eo-kpi" data-tone={tone}>
+                  <span className="eo-label"><Icon size={17} />{label}</span>
+                  <strong className={urgent ? 'eo-urgent' : ''}>{busy ? '—' : count(value)}</strong>
+                  <span className="eo-meta">{busy ? 'Loading…' : detail}</span>
+                  <span className="eo-link">{link}<ArrowRight size={15} /></span>
                 </button>
-              </div>
-
-              {/* KPI 2: Follow-ups (Stage-matched + CRM-wide Overdue & Today) */}
-              <div className="an-pastel-kpi" style={{ '--kpi-accent': kpis.overdueFollowups > 0 ? '#e11d48' : '#d97706' }}>
-                <div className="an-pastel-kpi-top">
-                  <span className="an-pastel-kpi-label">Follow-ups</span>
-                  <span className="an-pastel-kpi-icon">
-                    <CalendarClock size={14} />
-                  </span>
-                </div>
-                <div className="an-pastel-kpi-val md:text-3xl!">
-                  {kpis.followUps.toLocaleString('en-IN')}
-                </div>
-                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
-                  <span className={`font-bold ${kpis.overdueFollowups > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-muted)]'}`}>
-                    {kpis.overdueFollowups.toLocaleString('en-IN')} Overdue
-                  </span>
-                  <span className="font-semibold text-[var(--an-report-warning)]">{kpis.todayFollowups.toLocaleString('en-IN')} Today</span>
-                </div>
-                <button type="button" onClick={() => onNavigateTab?.('leads', null, '04 - Follow Up Stage')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-warning)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                  <span>Follow-up Queue</span> <ArrowRight size={12} />
-                </button>
-              </div>
-
-              {/* KPI 3: Pipeline & WhatsApp (consolidated, zero duplication) */}
-              <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
-                <div className="an-pastel-kpi-top">
-                  <span className="an-pastel-kpi-label">Pipeline &amp; WA</span>
-                  <span className="an-pastel-kpi-icon">
-                    <MessageSquare size={14} />
-                  </span>
-                </div>
-                <div className="an-pastel-kpi-val md:text-3xl!">
-                  {kpis.inPipeline.toLocaleString('en-IN')}
-                </div>
-                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
-                  <span className="font-semibold text-[var(--an-report-success)]">{kpis.won} Won</span>
-                  <span className="font-bold text-[var(--an-report-info)]">WA: {loading ? '…' : metrics.whatsappStats.period.toLocaleString('en-IN')}</span>
-                </div>
-                <button type="button" onClick={() => setActiveTab('lead-data')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-success)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                  <span>Lead Data View</span> <ArrowRight size={12} />
-                </button>
-              </div>
-
-              {/* KPI 4: Delegated Tasks (active/overdue always visible) */}
-              <div className="an-pastel-kpi" style={{ '--kpi-accent': delegation.overdue > 0 ? '#e11d48' : '#7c3aed' }}>
-                <div className="an-pastel-kpi-top">
-                  <span className="an-pastel-kpi-label">Delegated Tasks</span>
-                  <span className="an-pastel-kpi-icon">
-                    {loadingAssignedWork ? <Loader2 size={14} className="animate-spin" /> : <CheckSquare size={14} />}
-                  </span>
-                </div>
-                <div className="an-pastel-kpi-val md:text-3xl!">
-                  {loadingAssignedWork ? '—' : (delegation.active !== undefined ? delegation.active : delegation.pending + delegation.inProgress)}
-                </div>
-                <div className="an-pastel-kpi-sub flex gap-2 flex-wrap items-center">
-                  <span className={delegation.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : 'text-[var(--an-report-muted)] font-medium'}>
-                    {loadingAssignedWork ? 'Loading…' : (delegation.overdue > 0 ? `${delegation.overdue} Overdue` : `${delegation.pending + delegation.inProgress} Open`)}
-                  </span>
-                  {!loadingAssignedWork && <span className="font-semibold text-[var(--an-report-success)]">{delegation.completed} Done</span>}
-                </div>
-                <button type="button" onClick={() => setActiveTab('delegation')} className="flex items-center justify-between bg-transparent border-0 border-t border-[var(--spc-view-border)] text-[var(--an-report-violet)] text-xs font-semibold cursor-pointer pt-2 mt-auto hover:underline">
-                  <span>Task Manager</span> <ArrowRight size={12} />
-                </button>
-              </div>
+              ))}
             </div>
 
-            {/* BAND 2: UNIFIED ACTION REQUIRED STRIP */}
-            {hasAnyAlert && (
-              <div className="flex flex-wrap gap-2 items-center px-3.5 py-2.5 bg-[var(--spc-view-surface)] rounded-xl border border-[var(--spc-view-border)] shadow-xs">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--an-report-muted)] uppercase tracking-wider shrink-0 mr-1">
-                  <Zap size={13} className="text-[var(--an-report-warning)]" /> Action Required
-                </span>
-                {kpis.overdueFollowups > 0 && (
-                  <button type="button" onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-[var(--an-report-danger-line)] cursor-pointer hover:brightness-95">
-                    <AlertTriangle size={12} /> {kpis.overdueFollowups.toLocaleString('en-IN')} Overdue Follow-ups <ArrowRight size={11} />
-                  </button>
-                )}
-                {kpis.todayFollowups > 0 && (
-                  <button type="button" onClick={() => onNavigateTab?.('leads')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30 cursor-pointer hover:brightness-95">
-                    <CalendarClock size={12} /> {kpis.todayFollowups.toLocaleString('en-IN')} Due Today <ArrowRight size={11} />
-                  </button>
-                )}
-                {delegation.overdue > 0 && (
-                  <button type="button" onClick={() => setActiveTab('delegation')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-[var(--an-report-danger-line)] cursor-pointer hover:brightness-95">
-                    <AlertTriangle size={12} /> {delegation.overdue} Tasks Overdue <ArrowRight size={11} />
-                  </button>
-                )}
-                {effectiveChecklistSummary.pending > 0 && (
-                  <button type="button" onClick={() => setActiveTab('checklist')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-info-bg)] text-[var(--an-report-info)] border border-[var(--an-report-info-line)] cursor-pointer hover:brightness-95">
-                    <CheckSquare size={12} /> {effectiveChecklistSummary.pending.toLocaleString('en-IN')} Checklists Pending <ArrowRight size={11} />
-                  </button>
-                )}
-                {moduleSums.complaints.breached > 0 && (
-                  <button type="button" onClick={() => onSubTabChange?.('complaint-dashboard')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-danger-bg)] text-[var(--an-report-danger)] border border-[var(--an-report-danger-line)] cursor-pointer hover:brightness-95">
-                    <ShieldAlert size={12} /> {moduleSums.complaints.breached} SLA Breached <ArrowRight size={11} />
-                  </button>
-                )}
-                {complianceAlerts > 0 && (
-                  <button type="button" onClick={() => onNavigateTab?.('compliance_assets')} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30 cursor-pointer hover:brightness-95">
-                    <ShieldCheck size={12} /> {complianceAlerts} Compliance Due <ArrowRight size={11} />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* BAND 3: SALES & CHANNEL OPERATIONS (4 MODULE CARDS) */}
-            <div className="an-exec-section-head">
-              <h3><Layers size={13} /> Sales &amp; Channel Operations</h3>
-              <span>{dateFilterLabel} · Click card to open report</span>
-            </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
-              <button type="button" onClick={() => onSubTabChange?.('party-master-dashboard')} className="an-exec-module-card" style={{ '--mod-accent': '#2563eb' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <Building2 size={14} className="text-[var(--an-report-info)]" /> Party Master
-                  </span>
-                  <ArrowRight size={13} className="text-[var(--an-report-info)]" />
+            <div className="eo-insights">
+              <section className="eo-card eo-pipeline">
+                <div className="eo-heading">
+                  <h3><TrendingUp size={18} /> Leads by stage</h3>
+                  <button type="button" className="eo-link" onClick={() => setActiveTab('lead-data')}>Lead data <ArrowRight size={14} /></button>
                 </div>
-                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {moduleSums.partyMaster.total.toLocaleString('en-IN')}
-                </div>
-                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
-                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.partyMaster.active} Active</span>
-                  <span className="text-[var(--an-report-warning)] font-semibold">{moduleSums.partyMaster.onboarding} Onboarding</span>
-                  <span>+{moduleSums.partyMaster.newInPeriod} New</span>
-                </div>
-              </button>
-
-              <button type="button" onClick={() => onSubTabChange?.('order-desk-calling')} className="an-exec-module-card" style={{ '--mod-accent': '#0891b2' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <PhoneCall size={14} className="text-[var(--an-report-info)]" /> Order Desk Calling
-                  </span>
-                  <ArrowRight size={13} className="text-[var(--an-report-info)]" />
-                </div>
-                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {moduleSums.orderDesk.callsLogged.toLocaleString('en-IN')} <span className="text-xs font-semibold text-[var(--an-report-muted)]">calls</span>
-                </div>
-                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
-                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.orderDesk.ordersPlaced} Orders</span>
-                  <span className="text-[var(--an-report-info)] font-semibold">{moduleSums.orderDesk.conversionRate}% Conv.</span>
-                  <span className={moduleSums.orderDesk.dueSchedule > 0 ? 'text-[var(--an-report-warning)] font-semibold' : ''}>{moduleSums.orderDesk.dueSchedule} Due</span>
-                </div>
-              </button>
-
-              <button type="button" onClick={() => onSubTabChange?.('order-pipeline')} className="an-exec-module-card" style={{ '--mod-accent': '#059669' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <Package size={14} className="text-[var(--an-report-success)]" /> Order Pipeline
-                  </span>
-                  <ArrowRight size={13} className="text-[var(--an-report-success)]" />
-                </div>
-                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {formatCompactINR(moduleSums.orderPipeline.bookedValue)}
-                </div>
-                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
-                  <span className="text-[var(--an-report-info)] font-semibold">{moduleSums.orderPipeline.ordersBooked} Booked</span>
-                  <span className="text-[var(--an-report-warning)] font-semibold">{moduleSums.orderPipeline.openOrders} Open</span>
-                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.orderPipeline.deliveredOrders} Delivered</span>
-                </div>
-              </button>
-
-              <button type="button" onClick={() => onSubTabChange?.('complaint-dashboard')} className="an-exec-module-card" style={{ '--mod-accent': moduleSums.complaints.breached > 0 ? '#dc2626' : '#f59e0b' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <ShieldAlert size={14} className={moduleSums.complaints.breached > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--an-report-warning)]'} /> Complaints
-                  </span>
-                  <ArrowRight size={13} className="text-[var(--an-report-warning)]" />
-                </div>
-                <div className="text-xl md:text-2xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {moduleSums.complaints.open.toLocaleString('en-IN')} <span className="text-xs font-semibold text-[var(--an-report-muted)]">open</span>
-                </div>
-                <div className="text-[11px] flex flex-wrap gap-2 text-[var(--an-report-muted)]">
-                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.complaints.closed} Closed</span>
-                  <span className={moduleSums.complaints.breached > 0 ? 'text-[var(--an-report-danger)] font-bold' : ''}>{moduleSums.complaints.breached} Breached</span>
-                  <span>{moduleSums.complaints.newInPeriod} New</span>
-                </div>
-              </button>
-            </div>
-
-            {/* BAND 4: HR, TEAM & PRODUCTIVITY (4 PROGRESS CARDS) */}
-            <div className="an-exec-section-head">
-              <h3><Users size={13} /> HR, Team &amp; Productivity</h3>
-              <span>Live staff operations &amp; hiring pipeline</span>
-            </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
-              {/* Attendance Ops */}
-              <button type="button" onClick={() => setActiveTab('attendance')} className="an-exec-module-card" style={{ '--mod-accent': '#2563eb' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <UserCheck size={14} className="text-[var(--an-report-info)]" /> Attendance Ops
-                  </span>
-                  <span className="text-[11px] font-semibold text-[var(--an-report-info)]">View →</span>
-                </div>
-                <div className="text-lg md:text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {attendanceStats.effectivePresent} / {attendanceStats.total} <span className="text-xs font-semibold text-[var(--an-report-muted)]">active</span>
-                </div>
-                <div className="an-exec-seg-bar" aria-hidden="true">
-                  <span style={{ width: `${attPunchedPct}%`, backgroundColor: '#10b981' }} />
-                  <span style={{ width: `${attCrmPct}%`, backgroundColor: '#3b82f6' }} />
-                  <span style={{ width: `${attLeavePct}%`, backgroundColor: '#8b5cf6' }} />
-                  <span style={{ width: `${attAbsentPct}%`, backgroundColor: '#ef4444', opacity: 0.45 }} />
-                </div>
-                <div className="text-[11px] flex gap-2 flex-wrap items-center">
-                  <span className="text-[var(--an-report-success)] font-semibold">{attendanceStats.punched} Punched</span>
-                  <span className="text-[var(--an-report-info)] font-semibold">{attendanceStats.crmActiveOnly} CRM</span>
-                  {(attendanceStats.onLeaveCount || 0) > 0 && <span className="text-[var(--an-report-violet)] font-semibold">{attendanceStats.onLeaveCount} Off</span>}
-                  <span className="text-[var(--an-report-danger)] font-semibold">{attendanceStats.absent} Absent</span>
-                </div>
-              </button>
-
-              {/* Daily Checklists */}
-              <button type="button" onClick={() => setActiveTab('checklist')} className="an-exec-module-card" style={{ '--mod-accent': '#059669' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <ClipboardList size={14} className="text-[var(--an-report-success)]" /> Daily Checklists
-                  </span>
-                  <span className="text-[11px] font-semibold text-[var(--an-report-success)]">View →</span>
-                </div>
-                <div className="text-lg md:text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {effectiveChecklistSummary.complianceRate}% <span className="text-xs font-semibold text-[var(--an-report-muted)]">compliance</span>
-                </div>
-                <div className="an-exec-seg-bar" aria-hidden="true">
-                  <span style={{ width: `${effectiveChecklistSummary.complianceRate}%`, backgroundColor: effectiveChecklistSummary.complianceRate >= 75 ? '#10b981' : effectiveChecklistSummary.complianceRate >= 40 ? '#f59e0b' : '#ef4444' }} />
-                </div>
-                <div className="text-[11px] flex gap-2 flex-wrap items-center">
-                  <span className="text-[var(--an-report-success)] font-semibold">{effectiveChecklistSummary.completed.toLocaleString('en-IN')} Done</span>
-                  <span className="text-[var(--an-report-warning)] font-semibold">{effectiveChecklistSummary.pending.toLocaleString('en-IN')} Pending</span>
-                  {effectiveChecklistSummary.late > 0 && (
-                    <span className="text-[var(--an-report-danger)] font-semibold">{effectiveChecklistSummary.late} Late</span>
-                  )}
-                </div>
-              </button>
-
-              {/* Top Reps Spotlight */}
-              <button type="button" onClick={() => setActiveTab('scorecard')} className="an-exec-module-card" style={{ '--mod-accent': '#d97706' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <Award size={14} className="text-[var(--an-report-warning)]" /> Top Reps
-                  </span>
-                  <span className="text-[11px] font-semibold text-[var(--an-report-warning)]">Scorecard →</span>
-                </div>
-                <div className="text-base md:text-lg font-extrabold text-[var(--spc-view-text)] truncate w-full">
-                  #1 {topRep?.empName || 'Team'}
-                </div>
-                <div className="text-[11px] text-[var(--an-report-muted)] w-full truncate">
-                  Score <strong className="text-[var(--an-report-success)] tabular-nums">{topRep?.totalScore || 0}%</strong> · {topRep?.updatesCount || 0} updates ({dateFilterLabel})
-                </div>
-                {runnerUp && (
-                  <div className="text-[10px] text-[var(--an-report-muted)] w-full truncate">
-                    #2 {runnerUp.empName} · {runnerUp.totalScore}%
+                {stages.length === 0 ? (
+                  <div className="eo-empty">{loading ? 'Loading leads…' : 'No leads in this period.'}</div>
+                ) : (
+                  <div className="eo-distribution">
+                    <div className="eo-donut">
+                      <svg viewBox="0 0 120 120" aria-hidden="true">
+                        {stages.map(stage => (
+                          <circle key={stage.fullStage} cx="60" cy="60" r="50" fill="none" strokeWidth="15"
+                            pathLength="100" stroke={stage.color} transform="rotate(-90 60 60)"
+                            strokeDasharray={`${stages.length === 1 ? 100 : stage.share - Math.min(0.6, stage.share * 0.1)} 100`}
+                            strokeDashoffset={-stage.start} onClick={stage.open}>
+                            <title>{`${stage.name} · ${count(stage.count)}`}</title>
+                          </circle>
+                        ))}
+                      </svg>
+                      <span><strong>{count(kpis.total)}</strong>Leads</span>
+                    </div>
+                    <div className="eo-stages">
+                      {stages.map(stage => (
+                        <button key={stage.fullStage} type="button" onClick={stage.open}>
+                          <i style={{ backgroundColor: stage.color }} />
+                          <span>{stage.name.replace(/\s+Stage$/i, '')}</span>
+                          <strong>{count(stage.count)}</strong>
+                          <span className="eo-meta">{stage.share < 1 ? '<1' : Math.round(stage.share)}%</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
-              </button>
+                <button type="button" className="eo-link eo-caption" onClick={() => onNavigateTab?.('leads', null, '04 - Follow Up Stage')}>
+                  {dateFilterLabel} · {count(kpis.followUps)} in Follow Up stage <ArrowRight size={15} />
+                </button>
+              </section>
 
-              {/* Recruiter Hub (Live active pipeline, never zeroed out on Today!) */}
-              <button type="button" onClick={() => setActiveTab('recruiter')} className="an-exec-module-card" style={{ '--mod-accent': '#7c3aed' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1.5">
-                    <Briefcase size={14} className="text-[var(--an-report-violet)]" /> Recruiter Hub
-                  </span>
-                  <span className="text-[11px] font-semibold text-[var(--an-report-violet)]">Talent →</span>
+              <section className="eo-card eo-actions">
+                <div className="eo-heading">
+                  <h3><Zap size={17} /> Action required</h3>
+                  <span className="eo-meta">{priorities.length} {priorities.length === 1 ? 'category' : 'categories'}</span>
                 </div>
-                <div className="text-lg md:text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {scopedRecruitment.openPositions} <span className="text-xs font-semibold text-[var(--an-report-muted)]">open roles</span>
+                {priorities.length > 0 ? (
+                  <div className="eo-queue">
+                    {priorities.map(item => (
+                      <button key={item.label} type="button" onClick={item.action}>
+                        <span>{item.label}</span>
+                        <strong className={item.urgent ? 'eo-urgent' : ''}>{count(item.value)}</strong>
+                        <ChevronRight size={15} />
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="eo-empty">{loading || loadingAssignedWork || loadingSummaries ? 'Checking work…' : 'No outstanding alerts.'}</div>
+                )}
+              </section>
+
+              <section className="eo-card eo-activity">
+                <div className="eo-heading">
+                  <h3><Activity size={18} /> Employee activity</h3>
+                  <span className="eo-meta">{overviewActivity.length} active</span>
                 </div>
-                <div className="text-[11px] flex gap-2 flex-wrap items-center">
-                  <span className="text-[var(--an-report-violet)] font-semibold">{scopedRecruitment.activePipeline} Active</span>
-                  <span className="text-[var(--an-report-info)] font-semibold">{scopedRecruitment.activeInInterview} Interview</span>
-                  <span className="text-[var(--an-report-success)] font-semibold">{scopedRecruitment.activeHired} Hired</span>
-                </div>
-                <div className="text-[10px] text-[var(--an-report-muted)]">
-                  +{scopedRecruitment.newInPeriod} applied ({dateFilterLabel})
-                </div>
-              </button>
+                {loading ? (
+                  <div className="eo-empty">Loading activity…</div>
+                ) : !overviewActivity.length ? (
+                  <div className="eo-empty">No activity recorded for {dateFilterLabel.toLowerCase()}.</div>
+                ) : (
+                  <div className="eo-employees">
+                    {overviewActivity.slice(0, 15).map((act, index) => {
+                      const selected = Boolean(act.email && selectedEmployeeEmails.some(e => e.toLowerCase() === act.email.toLowerCase()));
+                      return (
+                        <button key={act.email || act.employee} type="button" disabled={!act.email}
+                          aria-pressed={selected}
+                          onClick={() => setSelectedEmployeeEmails(selected && selectedEmployeeEmails.length === 1 ? [] : [act.email])}>
+                          <span className="eo-rank">{index + 1}</span>
+                          <span className="eo-person">
+                            <b title={act.employee}>{act.employee}</b>
+                            <span className="eo-meta">
+                              {count(act.uniqueLeads)} {act.uniqueLeads === 1 ? 'lead' : 'leads'} · {count(act.actions)} {act.actions === 1 ? 'update' : 'updates'}
+                            </span>
+                            <span className="eo-track"><span style={{ width: `${((act.actions || 0) / maxUpdates) * 100}%` }} /></span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <button type="button" className="eo-link eo-caption" onClick={() => setActiveTab('scorecard')}>
+                  Team scorecard <ArrowRight size={15} />
+                </button>
+              </section>
             </div>
 
-            {/* BAND 5: CALLING, FIELD, PLANNER & ENTERPRISE MODULES (5 COMPACT CARDS) */}
-            <div className="an-exec-section-head">
-              <h3><Building2 size={13} /> Calling, Field &amp; Enterprise Modules</h3>
-              <span>Live cross-module overview</span>
+            <div className="eo-heading eo-title">
+              <h3>Department reports</h3>
+              <span className="eo-meta">{dateFilterLabel}</span>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 lux-stagger">
-              <button type="button" onClick={() => onSubTabChange?.('call-center-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#0284c7' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
-                    <Headphones size={13} className="text-[var(--an-report-info)]" /> Call Center
-                  </span>
-                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
-                </div>
-                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {moduleSums.callCenter.totalCalls.toLocaleString('en-IN')}
-                </div>
-                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
-                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.callCenter.answered} Ans</span>
-                  <span className="text-[var(--an-report-danger)] font-semibold">{moduleSums.callCenter.missed} Miss</span>
-                  <span>{moduleSums.callCenter.talkMinutes}m</span>
-                </div>
-              </button>
-
-              <button type="button" onClick={() => onSubTabChange?.('field-force-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#0d9488' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
-                    <Navigation size={13} className="text-[var(--an-report-success)]" /> Field Force
-                  </span>
-                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
-                </div>
-                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {moduleSums.fieldForce.active.toLocaleString('en-IN')} <span className="text-[11px] font-semibold text-[var(--an-report-muted)]">active</span>
-                </div>
-                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
-                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.fieldForce.completed} Done</span>
-                  <span className={moduleSums.fieldForce.overdue > 0 ? 'text-[var(--an-report-danger)] font-bold' : ''}>{moduleSums.fieldForce.overdue} Overdue</span>
-                </div>
-              </button>
-
-              <button type="button" onClick={() => onSubTabChange?.('task-planner-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#7c3aed' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
-                    <CalendarCheck size={13} className="text-[var(--an-report-violet)]" /> Task Planner
-                  </span>
-                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
-                </div>
-                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {moduleSums.taskPlanner.open.toLocaleString('en-IN')} <span className="text-[11px] font-semibold text-[var(--an-report-muted)]">open</span>
-                </div>
-                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
-                  <span className="text-[var(--an-report-success)] font-semibold">{moduleSums.taskPlanner.completed} Done</span>
-                  <span>{moduleSums.taskPlanner.carriedForward} Carried</span>
-                </div>
-              </button>
-
-              <button type="button" onClick={() => onSubTabChange?.('finance-gst-analytics')} className="an-exec-module-card" style={{ '--mod-accent': '#16a34a' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
-                    <IndianRupee size={13} className="text-[var(--an-report-success)]" /> Finance &amp; GST
-                  </span>
-                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
-                </div>
-                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {formatCompactINR(moduleSums.financeGst.salesValue)}
-                </div>
-                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
-                  <span>{moduleSums.financeGst.docsInPeriod} Docs</span>
-                  <span className={moduleSums.financeGst.pendingCount > 0 ? 'text-[var(--an-report-warning)] font-semibold' : ''}>{moduleSums.financeGst.pendingCount} Pending</span>
-                </div>
-              </button>
-
-              <button type="button" onClick={() => onSubTabChange?.('compliance-assets-analytics')} className="an-exec-module-card max-md:col-span-2" style={{ '--mod-accent': complianceAlerts > 0 ? '#d97706' : '#6366f1' }}>
-                <div className="flex justify-between items-center w-full">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)] flex items-center gap-1">
-                    <ShieldCheck size={13} className={complianceAlerts > 0 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-info)]'} /> Compliance &amp; Assets
-                  </span>
-                  <ArrowRight size={12} className="text-[var(--an-report-muted)]" />
-                </div>
-                <div className="text-xl font-extrabold tabular-nums text-[var(--spc-view-text)] leading-none">
-                  {moduleSums.complianceAssets.activeCompliances.toLocaleString('en-IN')} <span className="text-[11px] font-semibold text-[var(--an-report-muted)]">items</span>
-                </div>
-                <div className="text-[10px] flex flex-wrap gap-1.5 text-[var(--an-report-muted)]">
-                  <span className={complianceAlerts > 0 ? 'text-[var(--an-report-danger)] font-bold' : ''}>{complianceAlerts} Due/Exp</span>
-                  <span>{moduleSums.complianceAssets.totalAssets} Assets</span>
-                </div>
-              </button>
+            <div className="eo-departments">
+              {departments.map(({ name, icon: Icon, reports }) => (
+                <details className="eo-card eo-group" key={name} open>
+                  <summary><Icon size={17} />{name}<ChevronRight size={16} /></summary>
+                  {reports.map(({ label, icon: ReportIcon, value, detail, progress, open }) => (
+                    <button type="button" key={label} onClick={open}>
+                      <ReportIcon size={16} />
+                      <span className="eo-report">
+                        <span><b>{label}</b><strong>{value}</strong></span>
+                        <span className="eo-meta">{detail}</span>
+                        {progress}
+                      </span>
+                      <ChevronRight size={14} />
+                    </button>
+                  ))}
+                </details>
+              ))}
             </div>
-
-            {/* Quick-Jump Row for Additional Module Analytics Sub-Pages (20/20 Complete Coverage) */}
-            <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)]">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--an-report-muted)] mr-1">More Reports</span>
+            <div className="eo-card eo-more">
+              <b>More reports</b>
               {[
                 { id: 'ai-voice-analytics', label: 'AI Voice Call Center' },
                 { id: 'sales-targets-analytics', label: 'Sales Targets & Locations' },
                 { id: 'payroll-analytics', label: 'Payroll & Salary' },
                 { id: 'messaging-analytics', label: 'WhatsApp & Email Campaigns' },
               ].map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSubTabChange?.(item.id)}
-                  className="an-exec-stage-chip"
-                >
-                  <span>{item.label}</span>
-                  <ArrowRight size={11} className="text-[var(--an-report-accent)]" />
+                <button key={item.id} type="button" onClick={() => onSubTabChange?.(item.id)} className="eo-link">
+                  {item.label}<ArrowRight size={14} />
                 </button>
               ))}
-            </div>
-
-            {/* BAND 6: VISUAL REPORT (2:1 Interactive Stage Funnel + Employee Activity Leaderboard) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
-              {/* Left 2 Columns: Color-coded Interactive Leads by Stage Funnel */}
-              <div className="lg:col-span-2 card an-card-hover p-4 md:p-5 rounded-xl shadow-xs bg-[var(--spc-view-surface)] border border-[var(--spc-view-border)] flex flex-col gap-3">
-                <div className="flex justify-between items-center flex-wrap gap-2">
-                  <div>
-                    <h3 className="m-0 text-sm font-bold text-[var(--spc-view-text)] flex items-center gap-1.5">
-                      <TrendingUp size={15} className="text-[var(--an-report-accent)]" /> Leads by Stage Funnel
-                    </h3>
-                    <span className="text-[11px] text-[var(--an-report-muted)]">Click any bar or stage pill to open those leads</span>
-                  </div>
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--spc-view-raised)] border border-[var(--spc-view-border)] text-[var(--spc-view-text)] tabular-nums">
-                    {kpis.total.toLocaleString('en-IN')} in scope
-                  </span>
-                </div>
-
-                {stageData.length === 0 ? (
-                  <div className="an-report-empty text-xs">No leads match the selected period.</div>
-                ) : (
-                  <>
-                    <AnalyticsStageChart
-                      data={stageData}
-                      height={250}
-                      colored
-                      onBarClick={(bar) => {
-                        if (bar?.fullStage) onNavigateTab?.('leads', null, bar.fullStage);
-                      }}
-                    />
-                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--spc-view-border)]">
-                      {stageData.map((st, idx) => {
-                        const pct = kpis.total > 0 ? Math.round((st.count / kpis.total) * 100) : 0;
-                        const dotColor = STAGE_COLORS[st.name] || COLORS[idx % COLORS.length];
-                        return (
-                          <button
-                            key={st.fullStage || st.name}
-                            type="button"
-                            onClick={() => onNavigateTab?.('leads', null, st.fullStage)}
-                            className="an-exec-stage-chip"
-                          >
-                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: dotColor }} />
-                            <span>{st.name.replace(/\s+Stage$/i, '')}</span>
-                            <strong className="tabular-nums">{st.count.toLocaleString('en-IN')}</strong>
-                            <span className="text-[var(--an-report-muted)] tabular-nums">({pct}%)</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Right 1 Column: Live Employee Activity Leaderboard */}
-              <div className="card an-card-hover p-0 overflow-hidden min-w-0 rounded-xl shadow-xs bg-[var(--spc-view-surface)] border border-[var(--spc-view-border)] flex flex-col">
-                <div className="px-4 py-3 flex justify-between items-center border-b border-[var(--spc-view-border)] bg-[var(--spc-view-raised)]">
-                  <h3 className="m-0 text-sm font-bold flex items-center gap-1.5 text-[var(--spc-view-text)] whitespace-nowrap">
-                    <Activity size={15} className="text-[var(--an-report-accent)]" /> Employee Activity
-                  </h3>
-                  <span className="text-[11px] font-semibold text-[var(--an-report-muted)] whitespace-nowrap">{overviewActivity.length} active · {dateFilterLabel}</span>
-                </div>
-                {loading ? (
-                  <div className="p-8 text-center text-[var(--an-report-muted)]">
-                    <Loader2 size={22} className="animate-spin inline-block" />
-                  </div>
-                ) : overviewActivity.length === 0 ? (
-                  <div className="an-report-empty text-xs">No activity recorded for {dateFilterLabel.toLowerCase()}.</div>
-                ) : (
-                  <div className="overflow-y-auto max-h-[340px]">
-                    {overviewActivity.slice(0, 15).map((act, i) => {
-                      const pct = Math.max(4, Math.round(((act.actions || 0) / maxUpdates) * 100));
-                      const barColor = i === 0 ? '#f59e0b' : i === 1 ? '#3b82f6' : i === 2 ? '#10b981' : 'var(--an-report-accent)';
-                      const isSel = act.email && selectedEmployeeEmails.some(e => e.toLowerCase() === act.email.toLowerCase());
-                      return (
-                        <button
-                          key={act.employee}
-                          type="button"
-                          onClick={() => {
-                            if (!act.email) return;
-                            const target = act.email.toLowerCase();
-                            if (selectedEmployeeEmails.length === 1 && selectedEmployeeEmails[0].toLowerCase() === target) {
-                              setSelectedEmployeeEmails([]);
-                            } else {
-                              setSelectedEmployeeEmails([act.email]);
-                            }
-                          }}
-                          className="an-exec-leader-row"
-                          style={isSel ? { backgroundColor: 'var(--an-report-info-bg)' } : undefined}
-                        >
-                          <div className="flex items-center justify-between gap-2 w-full">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[10px] font-extrabold"
-                                style={phaseAvatar(i < 3 ? barColor : '#64748b')}
-                              >
-                                {i + 1}
-                              </span>
-                              <span className="text-xs font-semibold truncate" title={act.employee}>{act.employee}</span>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0 text-xs tabular-nums">
-                              <span className="text-[var(--an-report-muted)] font-medium">{act.uniqueLeads}L</span>
-                              <strong style={{ color: phaseInk(barColor) }}>{act.actions}</strong>
-                            </div>
-                          </div>
-                          <div className="an-exec-leader-bar">
-                            <span style={{ width: `${pct}%`, backgroundColor: barColor }} />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         );
@@ -2789,454 +2534,332 @@ export default function AnalyticsDashboard({
       {/* ========================================================================= */}
       {/* 🏆 TAB 2: TEAM SCORECARD & LEADERBOARD (SCORING DASHBOARD)                */}
       {/* ========================================================================= */}
-      {activeTab === 'scorecard' && (
-        <div className="an-phase-body">
-          {/* Header Banner */}
-          <div className="flex justify-between items-center flex-wrap gap-3 md:gap-4 bg-[var(--bg-surface)] p-3 md:p-4.5 rounded-xl border border-[var(--border-light)] shadow-sm">
-            <div>
-              <h3 className="m-0 text-[15px] md:text-lg font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                <Award size={22} className="text-[var(--an-report-warning)]" /> Team Performance Scorecard & Leaderboard
-              </h3>
-              <p className="hidden md:block mt-1 mb-0 text-xs text-[var(--text-secondary)]">
-                Multi-process operational index (100 pts max) across Calling/Recruitment (30 pts), Follow-up Adherence (25 pts), Daily Checklists (20 pts), Delegation Tasks (15 pts), and Attendance (10 pts).
-              </p>
-            </div>
+      {activeTab === 'scorecard' && (() => {
+        const roles = [
+          { key: 'ALL', label: 'All roles' },
+          { key: 'SALES', label: 'Sales & calls' },
+          { key: 'RECRUITER', label: 'Recruiter & HR' },
+          { key: 'OPERATIONS', label: 'Operations' }
+        ];
+        const activeReps = filteredScorecard.filter(s => s.hasActiveWork);
+        const avgScore = activeReps.length > 0 ? Math.round(activeReps.reduce((a, b) => a + (b.totalScore || 0), 0) / activeReps.length) : 0;
+        const bands = [
+          { label: 'Star performers', hint: '80% and above', icon: Award, tone: '#059669', value: activeReps.filter(s => s.totalScore >= 80).length },
+          { label: 'On track', hint: '60–79%', icon: TrendingUp, tone: '#0284c7', value: activeReps.filter(s => s.totalScore >= 60 && s.totalScore < 80).length },
+          { label: 'Needs attention', hint: 'Below 60% · Active', icon: AlertTriangle, tone: '#eb761a', value: activeReps.filter(s => s.totalScore < 60).length },
+          { label: 'Inactive', hint: 'No activity in period', icon: Clock, tone: '#64748b', value: filteredScorecard.length - activeReps.length }
+        ];
+        const roleName = rep => rep.roleCategory === 'RECRUITER' ? 'Recruiter' : rep.roleCategory === 'SALES' ? 'Sales' : 'Operations';
+        const tierName = rep => rep.hasActiveWork ? rep.tierLabel : 'Inactive';
+        const tierStyle = rep => ({ '--sc-tier': rep.tier === 'ON_TRACK' ? '#0284c7' : rep.tierColor });
+        const points = process => process.applicable ? `${process.score} / ${process.max}` : 'Exempt';
+        const filterEmployee = email => {
+          if (!email) return;
+          const selected = selectedEmployeeEmails.length === 1 && selectedEmployeeEmails[0].toLowerCase() === email.toLowerCase();
+          setSelectedEmployeeEmails(selected ? [] : [email]);
+        };
 
-            <div className="flex items-center gap-2.5 md:gap-3 flex-wrap w-full lg:w-auto">
-              {/* Role filter buttons */}
-              <div className="an-phase-filters flex max-md:flex-nowrap! max-md:overflow-x-auto no-scrollbar max-md:w-full gap-1.5 bg-[var(--bg-primary)] p-1 rounded-lg border border-[var(--border-light)]" role="group" aria-label="Filter scorecard by role">
-                {[
-                  { key: 'ALL', label: 'All Roles', count: teamScorecardData.length },
-                  { key: 'SALES', label: 'Sales & Calls', count: teamScorecardData.filter(s => s.roleCategory === 'SALES').length },
-                  { key: 'RECRUITER', label: 'Recruiter & HR', count: teamScorecardData.filter(s => s.roleCategory === 'RECRUITER').length },
-                  { key: 'OPERATIONS', label: 'Operations', count: teamScorecardData.filter(s => s.roleCategory === 'OPERATIONS').length }
-                ].map(tab => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    aria-pressed={scorecardDeptFilter === tab.key}
-                    onClick={() => setScorecardDeptFilter(tab.key)}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0 ${
-                      scorecardDeptFilter === tab.key
-                        ? 'bg-blue-500/10 text-[var(--accent-color,#2563eb)] font-bold border border-[var(--accent-color,#2563eb)]/30 shadow-xs'
-                        : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
-                    }`}
-                  >
-                    {tab.label} <span className="opacity-80 text-[11px] tabular-nums">({tab.count})</span>
+        return (
+          <div className="an-phase-body an-scorecard">
+            <section className="sc-tools sc-panel">
+              <div className="sc-title">
+                <h3><Award size={20} /> Team performance</h3>
+                <span>{dateFilterLabel}</span>
+              </div>
+              <label className="sc-search">
+                <Search size={16} />
+                <input type="search" aria-label="Search executive or department" placeholder="Search name or department"
+                  value={scorecardSearch} onChange={e => setScorecardSearch(e.target.value)} />
+              </label>
+              <div className="sc-roles" role="group" aria-label="Filter scorecard by role">
+                {roles.map(role => (
+                  <button key={role.key} type="button" aria-pressed={scorecardDeptFilter === role.key}
+                    onClick={() => setScorecardDeptFilter(role.key)}>
+                    {role.label}
+                    <span>{role.key === 'ALL' ? teamScorecardData.length : teamScorecardData.filter(s => s.roleCategory === role.key).length}</span>
                   </button>
                 ))}
               </div>
+            </section>
 
-              {/* Search Box */}
-              <div className="relative w-full sm:w-56">
-                <input
-                  type="text"
-                  aria-label="Search executive or department"
-                  placeholder="Search executive or dept..."
-                  value={scorecardSearch}
-                  onChange={(e) => setScorecardSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[var(--border-light)] bg-[var(--bg-primary)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
-                />
-                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
-              </div>
-            </div>
-          </div>
-
-          {/* Score Distribution Summary Hero Strip */}
-          {(() => {
-            const activeReps = filteredScorecard.filter(s => s.hasActiveWork);
-            const avgScore = activeReps.length > 0 ? Math.round(activeReps.reduce((a, b) => a + (b.totalScore || 0), 0) / activeReps.length) : 0;
-            const stars = filteredScorecard.filter(s => s.totalScore >= 80 && s.hasActiveWork).length;
-            const onTrack = filteredScorecard.filter(s => s.totalScore >= 60 && s.totalScore < 80 && s.hasActiveWork).length;
-            const needsAttn = filteredScorecard.filter(s => s.totalScore < 60 && s.hasActiveWork).length;
-            const ringR = 24;
-            const ringC = 2 * Math.PI * ringR;
-            const avgColor = avgScore >= 75 ? '#10b981' : avgScore >= 50 ? '#f59e0b' : '#ef4444';
-            return (
-              <div className="an-exec-hero">
-                <div className="an-exec-health-card">
-                  <div className="relative w-14 h-14 shrink-0 grid place-items-center">
-                    <svg className="w-14 h-14 -rotate-90" viewBox="0 0 60 60">
-                      <circle fill="none" stroke="var(--spc-view-border)" strokeWidth="6" cx="30" cy="30" r={ringR} />
-                      <circle fill="none" stroke={avgColor} strokeWidth="6" strokeLinecap="round" cx="30" cy="30" r={ringR} strokeDasharray={ringC} strokeDashoffset={ringC * (1 - avgScore / 100)} />
-                    </svg>
-                    <span className="absolute inset-0 grid place-items-center text-sm font-extrabold tabular-nums text-[var(--spc-view-text)]">{avgScore}%</span>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--an-report-muted)]">Team Avg Score</div>
-                    <div className="text-xs font-semibold text-[var(--spc-view-text)] mt-0.5">{activeReps.length} active of {filteredScorecard.length}</div>
-                  </div>
+            <div className="sc-summary">
+              <div className="sc-stat sc-average" style={{ '--sc-tone': '#6554e9' }}>
+                <div className="sc-ring">
+                  <svg viewBox="0 0 72 72" aria-hidden="true">
+                    <circle cx="36" cy="36" r="32" stroke="currentColor" strokeOpacity=".13" fill="none" strokeWidth="6" />
+                    {avgScore > 0 && <circle cx="36" cy="36" r="32" stroke="currentColor" fill="none" strokeWidth="6"
+                      strokeLinecap="round" pathLength="100" strokeDasharray={`${avgScore} 100`} transform="rotate(-90 36 36)" />}
+                  </svg>
+                  <strong>{activeReps.length ? `${avgScore}%` : '—'}</strong>
                 </div>
-                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
-                  <div className="an-pastel-kpi-top">
-                    <span className="an-pastel-kpi-label">Star Performers</span>
-                    <span className="an-pastel-kpi-icon"><Award size={14} /></span>
-                  </div>
-                  <div className="an-pastel-kpi-val">{stars}</div>
-                  <span className="an-pastel-kpi-sub">Score ≥ 80%</span>
-                </div>
-                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0284c7' }}>
-                  <div className="an-pastel-kpi-top">
-                    <span className="an-pastel-kpi-label">On Track</span>
-                    <span className="an-pastel-kpi-icon"><TrendingUp size={14} /></span>
-                  </div>
-                  <div className="an-pastel-kpi-val">{onTrack}</div>
-                  <span className="an-pastel-kpi-sub">Score 60% – 79%</span>
-                </div>
-                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#d97706' }}>
-                  <div className="an-pastel-kpi-top">
-                    <span className="an-pastel-kpi-label">Needs Attention</span>
-                    <span className="an-pastel-kpi-icon"><AlertTriangle size={14} /></span>
-                  </div>
-                  <div className="an-pastel-kpi-val">{needsAttn}</div>
-                  <span className="an-pastel-kpi-sub">Active &lt; 60%</span>
-                </div>
-                <div className="an-pastel-kpi" style={{ '--kpi-accent': '#64748b' }}>
-                  <div className="an-pastel-kpi-top">
-                    <span className="an-pastel-kpi-label">Inactive / Pending</span>
-                    <span className="an-pastel-kpi-icon"><Clock size={14} /></span>
-                  </div>
-                  <div className="an-pastel-kpi-val">{Math.max(0, filteredScorecard.length - activeReps.length)}</div>
-                  <span className="an-pastel-kpi-sub">No logs in period</span>
+                <div>
+                  <b>Team average</b>
+                  <span>{activeReps.length} of {filteredScorecard.length} active</span>
                 </div>
               </div>
-            );
-          })()}
-
-          {/* Top 3 Podium Highlights (Strictly Verified Active Performers) */}
-          {activePodiumWinners.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lux-stagger">
-              {activePodiumWinners.map((rep, idx) => (
-                <div
-                  key={rep.empEmail}
-                  className="card an-card-hover p-4.5 cursor-pointer rounded-xl bg-[var(--bg-surface)] shadow-sm relative overflow-hidden transition-all"
-                  onClick={() => setSelectedEmployeeEmails([rep.empEmail])}
-                  style={{
-                    borderTop: idx === 0 ? '4px solid #f59e0b' : idx === 1 ? '4px solid #94a3b8' : '4px solid #b45309'
-                  }}
-                >
-                  <div className="flex justify-between items-start">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0 ${
-                        idx === 0 ? 'bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-amber-500/30' : idx === 1 ? 'bg-[var(--an-report-neutral-bg)] text-[var(--an-report-muted)] border border-slate-500/30' : 'bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] border border-orange-500/30'
-                      }`}>
-                        #{idx + 1}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h4 className="m-0 text-sm font-bold text-[var(--text-primary)]">{rep.empName}</h4>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
-                            rep.roleCategory === 'RECRUITER' ? 'bg-[var(--an-report-violet-bg)] text-[var(--an-report-violet)] border-purple-500/25' : rep.roleCategory === 'SALES' ? 'bg-[var(--an-report-info-bg)] text-[var(--an-report-info)] border-blue-500/25' : 'bg-[var(--an-report-neutral-bg)] text-[var(--an-report-muted)] border-slate-500/25'
-                          }`}>
-                            {rep.roleCategory === 'RECRUITER' ? 'Recruiter' : rep.roleCategory === 'SALES' ? 'Sales' : 'Ops'}
-                          </span>
-                        </div>
-                        <span className="text-xs text-[var(--text-secondary)]">{rep.department} · {rep.designation}</span>
-                      </div>
-                    </div>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: rep.tierBg, color: phaseInk(rep.tierColor) }}>
-                      {rep.tierLabel}
-                    </span>
-                  </div>
-
-                  <div className="flex items-baseline gap-1.5 mt-3.5 mb-2">
-                    <span className="text-3xl font-extrabold tabular-nums leading-none text-[var(--text-primary)]">{rep.totalScore}%</span>
-                    <span className="text-xs text-[var(--text-secondary)]">Performance Index</span>
-                  </div>
-
-                  <div className="w-full h-1.5 bg-[var(--border-light)] rounded-full overflow-hidden mb-3">
-                    <div className="h-full rounded-full transition-all duration-500" style={{ width: `${rep.totalScore}%`, backgroundColor: rep.tierColor }} />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-2.5 border-t border-[var(--border-light)]">
-                    <div>
-                      <span className="text-[10px] uppercase text-[var(--text-secondary)] block">{rep.primaryProcess.name}</span>
-                      <strong className="text-[var(--text-primary)]">{rep.primaryProcess.metricText || rep.primaryProcess.metric || 'No Activity'}</strong>
-                      <span className="text-[var(--text-secondary)] ml-1">({rep.primaryProcess.score}/{rep.primaryProcess.max}p)</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-[var(--text-secondary)] block">{rep.followupProcess.name}</span>
-                      <strong className="text-[var(--text-primary)]">{rep.followupProcess.metricText || rep.followupProcess.metric}</strong>
-                      <span className="text-[var(--text-secondary)] ml-1">({rep.followupProcess.score}/{rep.followupProcess.max}p)</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-[var(--text-secondary)] block">Checklists</span>
-                      <strong className="text-[var(--text-primary)]">{rep.checklistProcess.applicable ? (rep.checklistProcess.metricText || rep.checklistProcess.metric) : 'Exempt'}</strong>
-                      <span className="text-[var(--text-secondary)] ml-1">({rep.checklistProcess.score}/{rep.checklistProcess.max}p)</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-[var(--text-secondary)] block">Tasks</span>
-                      <strong className="text-[var(--text-primary)]">{rep.taskProcess.applicable ? (rep.taskProcess.metricText || rep.taskProcess.metric) : 'Exempt'}</strong>
-                      <span className="text-[var(--text-secondary)] ml-1">({rep.taskProcess.score}/{rep.taskProcess.max}p)</span>
-                    </div>
-                    <div className="col-span-2">
-                      <span className="text-[10px] uppercase text-[var(--text-secondary)] block">Attendance</span>
-                      <strong className="text-[var(--text-primary)]">{rep.attendanceProcess.metricText || rep.attendanceProcess.metric}</strong>
-                      <span className="text-[var(--text-secondary)] ml-1">({rep.attendanceProcess.score}/{rep.attendanceProcess.max}p)</span>
-                    </div>
-                  </div>
+              {bands.map(({ label, icon: Icon, value, hint, tone }) => (
+                <div key={label} className="sc-stat" style={{ '--sc-tone': tone }}>
+                  <b><Icon size={17} />{label}</b>
+                  <div className="sc-count"><strong>{value}</strong><span>{hint}</span></div>
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="card an-card-hover p-5 text-center bg-[var(--bg-surface)] border border-dashed border-[var(--border-light)] rounded-xl">
-              <div className="inline-flex p-2.5 rounded-full bg-[var(--an-report-warning-bg)] text-[var(--an-report-warning)] mb-2">
-                <Clock size={24} />
-              </div>
-              <h4 className="m-0 mb-1 text-sm font-bold text-[var(--text-primary)]">Live Shift In Progress — Scoring Active</h4>
-              <p className="m-0 text-xs text-[var(--text-secondary)] max-w-lg mx-auto">
-                Executives are actively clocking in, updating CRM leads, candidate pipelines, and fulfilling checklist slots. As operational actions are recorded today, top performers will automatically take the podium!
-              </p>
+
+            <div className="sc-section">
+              <h3><Star size={17} /> Top performers</h3>
+              <details className="sc-guide">
+                <summary>How scores work <ChevronRight size={15} /></summary>
+                <p>Active employees earn a percentage of the points that apply to them. Exempt work is excluded. The team average includes active employees only.</p>
+                <p>Recruiters earn up to 30 points for hiring and 25 for requisitions. Other roles earn up to 30 for calling and 25 for follow-ups. Checklists add up to 20, tasks 15 and attendance 10.</p>
+              </details>
             </div>
-          )}
-
-          {/* Full Leaderboard Table with Process Performance Breakdown */}
-          <div className="card an-card-hover p-0 overflow-hidden rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-            <div className="px-4.5 py-3 border-b border-[var(--border-light)] bg-[var(--th-bg)] flex justify-between items-center flex-wrap gap-2">
-              <div>
-                <h4 className="m-0 text-sm font-bold text-[var(--text-primary)]">
-                  Process-Wise Performance Leaderboard ({filteredScorecard.length})
-                </h4>
-                <div className="hidden md:block text-xs text-[var(--text-secondary)] mt-0.5">
-                  Transparent scoring breakdown: Calling/Leads (30p) + Recruiter (30p) + Follow-up/Requisitions (25p) + Checklists (20p) + Delegation (15p) + Attendance (10p)
-                </div>
+            {activePodiumWinners.length ? (
+              <div className="sc-leaders">
+                {activePodiumWinners.map((rep, idx) => {
+                  const processes = [rep.primaryProcess, rep.followupProcess, rep.checklistProcess, rep.taskProcess, rep.attendanceProcess];
+                  const scored = processes.filter(p => p.applicable);
+                  const earned = scored.reduce((sum, p) => sum + p.score, 0);
+                  const available = scored.reduce((sum, p) => sum + p.max, 0);
+                  return (
+                    <article className="sc-panel sc-leader" key={rep.empEmail} data-rank={idx + 1} style={tierStyle(rep)}>
+                      <button type="button" onClick={() => setSelectedEmployeeEmails([rep.empEmail])}
+                        aria-label={`Filter by ${rep.empName}, rank ${idx + 1}, score ${rep.totalScore}%`}>
+                        <span className="sc-person">
+                          <span className="sc-medal">#{idx + 1}</span>
+                          <span className="sc-identity">
+                            <strong>{rep.empName}</strong>
+                            <span title={`${rep.department} · ${rep.designation}`}>{rep.department} · {rep.designation}</span>
+                          </span>
+                          <ChevronRight size={16} />
+                        </span>
+                        <span className="sc-result">
+                          <strong>{rep.totalScore}%</strong>
+                          <span>{earned} / {available} pts</span>
+                          <span className="sc-tier">{tierName(rep)}</span>
+                        </span>
+                        <span className="sc-bar"><span style={{ width: `${rep.totalScore}%` }} /></span>
+                      </button>
+                      <details className="sc-breakdown">
+                        <summary><span>{roleName(rep)}</span> Score breakdown <ChevronRight size={15} /></summary>
+                        {processes.map(process => (
+                          <div key={process.name}>
+                            <div><b>{process.name}</b><span>{process.metricText || process.metric}</span></div>
+                            <strong className={!process.applicable ? 'sc-exempt' : undefined}>{points(process)}</strong>
+                          </div>
+                        ))}
+                      </details>
+                    </article>
+                  );
+                })}
               </div>
-              <span className="text-xs text-[var(--text-secondary)]">Click any executive row to filter dashboard</span>
-            </div>
+            ) : (
+              <div className="sc-panel sc-empty">
+                {phaseLoading ? 'Loading performance…' : filteredScorecard.length
+                  ? 'No active employees with a positive score in this period.'
+                  : 'No employees match your filters.'}
+              </div>
+            )}
 
-            <AnalyticsPhaseTable table={PHASE31_TABLES.scorecard} rows={filteredScorecard}
-              resetKey={JSON.stringify([phaseScopeKey, scorecardDeptFilter, scorecardSearch])}
-              empty={phaseLoading ? 'Loading team performance…' : 'No team members found matching the selected filter.'}
-              renderRow={(row, idx) => {
-                const isSelected = selectedEmployeeEmails.some(e => e.toLowerCase() === (row.empEmail || '').toLowerCase());
-                return (
-                  <tr
-                    key={row.empEmail}
-                    onClick={() => {
-                      const target = (row.empEmail || '').toLowerCase();
-                      if (selectedEmployeeEmails.length === 1 && selectedEmployeeEmails[0].toLowerCase() === target) {
-                        setSelectedEmployeeEmails([]);
-                      } else {
-                        setSelectedEmployeeEmails([row.empEmail]);
-                      }
-                    }}
-                    className={`border-b border-[var(--border-light)] cursor-pointer transition-all duration-150 ${
-                      isSelected
-                        ? 'bg-[var(--table-row-selected,var(--th-filtered-bg))] border-l-[3px] border-l-[var(--accent-color)] active-row'
-                        : `${idx % 2 === 0 ? 'bg-[var(--table-row-odd,var(--bg-surface))]' : 'bg-[var(--table-row-even,var(--bg-primary))]'} border-l-[3px] border-l-transparent hover:bg-[var(--th-bg)]`
-                    }`}
-                  >
-                    {/* Rank */}
-                    <td className={`text-center px-2 py-2.5 font-extrabold ${idx < 3 && row.totalScore > 0 ? 'text-[var(--an-report-warning)]' : 'text-[var(--text-secondary)]'}`}>
-                      {row.totalScore > 0 ? `#${idx + 1}` : '—'}
-                    </td>
-
-                    {/* Executive & Role */}
-                    <td className="px-3 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <div
-                        className="w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-[10px] font-bold"
-                        style={phaseAvatar(COLORS[idx % COLORS.length])}
-                        >
-                          {row.empName.substring(0, 2).toUpperCase()}
+            <section className="sc-panel sc-board">
+              <div className="sc-section">
+                <h3><Users size={17} /> Leaderboard <span>{filteredScorecard.length}</span></h3>
+                <span>Select a row to filter by employee</span>
+              </div>
+              <AnalyticsPhaseTable table={PHASE31_TABLES.scorecard} rows={filteredScorecard}
+                resetKey={JSON.stringify([phaseScopeKey, scorecardDeptFilter, scorecardSearch])}
+                empty={phaseLoading ? 'Loading team performance…' : 'No team members found matching the selected filter.'}
+                renderRow={(row, idx) => {
+                  const isSelected = selectedEmployeeEmails.some(e => e.toLowerCase() === (row.empEmail || '').toLowerCase());
+                  const recruiter = row.roleCategory === 'RECRUITER';
+                  const processCell = (process, counted = true, warning = false) => (
+                    <td key={process.name}>
+                      {process.applicable ? (
+                        <div className="sc-metric">
+                          <b className={warning ? 'sc-warning' : undefined}>{process.metricText || process.metric}</b>
+                          <span>{points(process)} pts{!counted && ' · Not counted'}</span>
                         </div>
-                        <div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-[var(--text-primary)]">{row.empName}</span>
-                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
-                              row.roleCategory === 'RECRUITER' ? 'bg-[var(--an-report-violet-bg)] text-[var(--an-report-violet)] border-purple-500/25' : row.roleCategory === 'SALES' ? 'bg-[var(--an-report-info-bg)] text-[var(--an-report-info)] border-blue-500/25' : 'bg-[var(--an-report-neutral-bg)] text-[var(--an-report-muted)] border-slate-500/25'
-                            }`}>
-                              {row.roleCategory === 'RECRUITER' ? 'Recruiter' : row.roleCategory === 'SALES' ? 'Sales' : 'Operations'}
-                            </span>
-                            {row.leadsAssigned > 0 && (
-                              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-[var(--th-bg)] text-[var(--text-secondary)]">
-                                {row.leadsAssigned.toLocaleString('en-IN')} Leads
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] text-[var(--text-secondary)]">
-                            {row.department} · {row.designation}
-                          </div>
+                      ) : <span className="sc-exempt">Exempt</span>}
+                    </td>
+                  );
+                  return (
+                    <tr key={row.empEmail} onClick={() => filterEmployee(row.empEmail)}
+                      className={isSelected ? 'active-row' : undefined}>
+                      <td className="sc-center">
+                        <span className="sc-position" data-rank={row.totalScore > 0 && idx < 3 ? idx + 1 : undefined}>
+                          {row.totalScore > 0 ? `#${idx + 1}` : '—'}
+                        </span>
+                      </td>
+                      <td>
+                        <button type="button" className="sc-person sc-select" aria-pressed={isSelected}
+                          onClick={e => { e.stopPropagation(); filterEmployee(row.empEmail); }}>
+                          <span className="sc-avatar" style={phaseAvatar(COLORS[idx % COLORS.length])}>
+                            {row.empName.substring(0, 2).toUpperCase()}
+                          </span>
+                          <span className="sc-identity">
+                            <strong>{row.empName}</strong>
+                            <span>{roleName(row)} · {row.department} · {row.designation}</span>
+                          </span>
+                        </button>
+                      </td>
+                      <td className="sc-center">
+                        <div className="sc-total" style={tierStyle(row)}>
+                          <strong>{row.totalScore}%</strong>
+                          <span className="sc-tier">{tierName(row)}</span>
                         </div>
-                      </div>
-                    </td>
-
-                    {/* Overall Score */}
-                    <td className="text-center px-2 py-2.5">
-                      <div className="text-base font-extrabold leading-none" style={{ color: phaseInk(row.tierColor) }}>
-                        {row.totalScore}%
-                      </div>
-                      <span
-                        className="text-[10px] font-bold px-1.5 py-0.5 rounded-full inline-block mt-1"
-                        style={{ backgroundColor: row.tierBg, color: phaseInk(row.tierColor) }}
-                      >
-                        {row.tierLabel}
-                      </span>
-                    </td>
-
-                    {/* Leads Touched & Calling Score */}
-                    <td className="text-center px-2.5 py-2.5">
-                      <div className={`text-sm font-extrabold ${row.leadsTouched > 0 ? 'text-[var(--accent-color,#2563eb)]' : 'text-[var(--text-secondary)]'}`}>
-                        {row.leadsTouched > 0 ? row.leadsTouched.toLocaleString('en-IN') : (row.updatesCount > 0 ? '0' : '—')}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                        {row.callingProcess?.applicable
-                          ? `${row.callingProcess.score} / 30 pts · ${row.leadsAssigned > 0 ? `${row.leadsAssigned.toLocaleString('en-IN')} assigned` : (row.updatesCount > 0 ? `${row.updatesCount} updates` : '0 assigned')}`
-                          : 'Exempt (No leads)'}
-                      </div>
-                    </td>
-
-                    {/* Recruiter & Hiring Pipeline (30p) */}
-                    <td className="px-2.5 py-2.5">
-                      <div className="font-semibold text-[var(--text-primary)] text-xs">
-                        {row.recruiterProcess?.applicable ? (row.recruiterProcess.metricText || 'No Candidates') : 'Exempt (Not a Recruiter)'}
-                      </div>
-                      <div className={`text-[11px] font-semibold ${row.recruiterProcess?.applicable && row.recruiterProcess.score > 0 ? 'text-[var(--accent-color,#2563eb)]' : 'text-[var(--text-secondary)]'}`}>
-                        {row.recruiterProcess?.applicable ? `${row.recruiterProcess.score} / ${row.recruiterProcess.max || 30} pts` : 'Exempt (Not scored)'}
-                      </div>
-                    </td>
-
-                    {/* Follow-up / Requisitions */}
-                    <td className="px-2.5 py-2.5">
-                      <div className={`font-semibold text-xs ${row.overdueFollowups > 0 ? 'text-[var(--an-report-danger)]' : 'text-[var(--text-primary)]'}`}>
-                        {row.followupProcess.metricText || row.followupProcess.metric}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-secondary)] font-semibold">
-                        {row.followupProcess.score} / {row.followupProcess.max} pts
-                      </div>
-                    </td>
-
-                    {/* Checklists */}
-                    <td className="px-2.5 py-2.5">
-                      <div className="font-semibold text-[var(--text-primary)] text-xs">
-                        {row.checklistProcess.applicable ? (row.checklistProcess.metricText || row.checklistProcess.metric) : 'Exempt (No slots)'}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-secondary)] font-semibold">
-                        {row.checklistProcess.applicable ? `${row.checklistProcess.score} / ${row.checklistProcess.max} pts` : 'Exempt (Not scored)'}
-                      </div>
-                    </td>
-
-                    {/* Tasks */}
-                    <td className="px-2.5 py-2.5">
-                      <div className="font-semibold text-[var(--text-primary)] text-xs">
-                        {row.taskProcess.applicable ? (row.taskProcess.metricText || row.taskProcess.metric) : 'Exempt (No tasks)'}
-                      </div>
-                      <div className="text-[11px] text-[var(--text-secondary)] font-semibold">
-                        {row.taskProcess.applicable ? `${row.taskProcess.score} / ${row.taskProcess.max} pts` : 'Exempt (Not scored)'}
-                      </div>
-                    </td>
-
-                    {/* Attendance */}
-                    <td className="px-2.5 py-2.5">
-                      <div className="font-semibold text-[var(--text-primary)] text-xs">
-                        {row.attendanceProcess.metricText || row.attendanceProcess.metric}
-                      </div>
-                      <div className={`text-[11px] font-semibold ${row.attendanceProcess.score >= 7 ? 'text-[var(--an-report-success)]' : 'text-[var(--text-secondary)]'}`}>
-                        {row.attendanceProcess.score} / {row.attendanceProcess.max} pts
-                      </div>
-                    </td>
-                  </tr>
-                );
-              }}
-            />
+                      </td>
+                      <td className="sc-center">
+                        {row.callingProcess.applicable ? (
+                          <div className="sc-metric">
+                            <b>{row.leadsTouched.toLocaleString('en-IN')} touched</b>
+                            <span>{row.leadsAssigned ? `${row.leadsAssigned.toLocaleString('en-IN')} assigned` : `${row.updatesCount} updates`}</span>
+                            <span>{points(row.callingProcess)} pts{recruiter && ' · Not counted'}</span>
+                          </div>
+                        ) : <span className="sc-exempt">Exempt</span>}
+                      </td>
+                      {processCell(row.recruiterProcess, recruiter)}
+                      {processCell(row.followupProcess, true, !recruiter && row.overdueFollowups > 0)}
+                      {processCell(row.checklistProcess)}
+                      {processCell(row.taskProcess)}
+                      {processCell(row.attendanceProcess)}
+                    </tr>
+                  );
+                }}
+              />
+            </section>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* 📋 TAB 3: DELEGATION TASKS DASHBOARD                                      */}
       {/* ========================================================================= */}
       {activeTab === 'delegation' && (
-        <div className="an-phase-body">
-          {/* Header Metric Cards */}
-          <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#7c3aed' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Total Tasks</span>
-                <span className="an-pastel-kpi-icon"><CheckSquare size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">{loadingAssignedWork ? '—' : delegation.total}</div>
-              <div className="an-pastel-kpi-sub">{loadingAssignedWork ? 'Loading…' : 'In current scope'}</div>
-            </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">In Progress / Active</span>
-                <span className="an-pastel-kpi-icon"><Clock size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingAssignedWork ? '—' : (delegation.active !== undefined ? delegation.active : Math.max(0, delegation.total - delegation.completed))}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingAssignedWork ? 'Loading…' : `${delegation.inProgress || 0} In-Prog · ${delegation.pending || 0} Pending${delegation.submitted ? ` · ${delegation.submitted} Rev` : ''}${delegation.reopened ? ` · ${delegation.reopened} Reopen` : ''}`}
-              </div>
-            </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Completed</span>
-                <span className="an-pastel-kpi-icon"><CheckCircle2 size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">{loadingAssignedWork ? '—' : delegation.completed}</div>
-              <div className="an-pastel-kpi-sub">
-                {loadingAssignedWork ? 'Loading…' : (delegation.total > 0 ? `${Math.round((delegation.completed / delegation.total) * 100)}% Done` : '0% Done')}
-              </div>
-            </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': delegation.overdue > 0 ? '#e11d48' : '#059669' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Overdue Tasks</span>
-                <span className="an-pastel-kpi-icon">{delegation.overdue > 0 ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}</span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">{loadingAssignedWork ? '—' : delegation.overdue}</div>
-              <div className="an-pastel-kpi-sub">
-                {loadingAssignedWork ? 'Loading…' : (delegation.overdue > 0 ? 'Action required' : 'All on time')}
-              </div>
-            </div>
-
-            <div className="an-pastel-kpi max-md:col-span-2" style={{ '--kpi-accent': '#d97706' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Priority Split</span>
-                <span className="an-pastel-kpi-icon"><Zap size={14} /></span>
-              </div>
-              <div className="text-xs flex flex-col gap-1 mt-0.5 tabular-nums">
-                <span className="inline-flex items-center gap-1.5 text-[var(--an-report-danger)] font-bold"><span className="w-2 h-2 rounded-full bg-red-500 shrink-0" /> High: {delegation.priorityBreakdown?.high || 0}</span>
-                <span className="inline-flex items-center gap-1.5 text-[var(--an-report-warning)] font-semibold"><span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" /> Medium: {delegation.priorityBreakdown?.medium || 0}</span>
-                <span className="inline-flex items-center gap-1.5 text-[var(--an-report-success)] font-semibold"><span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" /> Low: {delegation.priorityBreakdown?.low || 0}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Completion & Priority Visual Split Bar */}
+        <div className="an-phase-body an-bento">
+          {/* Header Metric Strip (Codex-grade Bento) */}
           {(() => {
             const hi = delegation.priorityBreakdown?.high || 0;
             const med = delegation.priorityBreakdown?.medium || 0;
             const lo = delegation.priorityBreakdown?.low || 0;
-            const pSum = Math.max(1, hi + med + lo);
+            const pTotal = hi + med + lo;
             const donePct = delegation.total > 0 ? Math.round((delegation.completed / delegation.total) * 100) : 0;
+            const gaugeTone = donePct >= 75 ? '#059669' : donePct >= 40 ? '#d97706' : '#e11d48';
+            const prioritySegs = [
+              { label: 'High (P1–P3)', count: hi, color: '#e11d48' },
+              { label: 'Medium (P4)', count: med, color: '#f59e0b' },
+              { label: 'Low (P5)', count: lo, color: '#059669' },
+            ].filter(s => s.count > 0);
+            let pOff = 0;
+            const pArcs = prioritySegs.map(s => {
+              const share = pTotal > 0 ? (s.count / pTotal) * 100 : 0;
+              const arc = { ...s, share, start: pOff };
+              pOff += share;
+              return arc;
+            });
+            const statusRows = [
+              { label: 'In Progress', count: delegation.inProgress || 0, color: '#4655e5' },
+              { label: 'Pending', count: delegation.pending || 0, color: '#d97706' },
+              ...(delegation.submitted ? [{ label: 'In Review', count: delegation.submitted, color: '#7850e8' }] : []),
+              ...(delegation.reopened ? [{ label: 'Reopened', count: delegation.reopened, color: '#e11d48' }] : []),
+              { label: 'Completed', count: delegation.completed || 0, color: '#059669' },
+              { label: 'Overdue', count: delegation.overdue || 0, color: '#e11d48' },
+            ];
+            const sMax = Math.max(1, ...statusRows.map(r => r.count));
             return (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col gap-2">
-                  <div className="flex justify-between items-center text-xs">
-                    <strong className="text-[var(--spc-view-text)] flex items-center gap-1.5"><CheckCircle2 size={14} className="text-[var(--an-report-success)]" /> Completion Progress</strong>
-                    <span className="font-extrabold tabular-nums text-[var(--an-report-success)]">{donePct}%</span>
+              <>
+                <div className="bn-strip">
+                  <div className="bn-kpi bn-gauge-card" style={{ '--tone': gaugeTone }}>
+                    <div className="bn-gauge">
+                      <svg viewBox="0 0 80 80" aria-hidden="true">
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeOpacity="0.14" strokeWidth="7" />
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round"
+                          pathLength="100" strokeDasharray={`${donePct} 100`} transform="rotate(-90 40 40)" />
+                      </svg>
+                      <strong>{loadingAssignedWork ? '—' : `${donePct}%`}</strong>
+                    </div>
+                    <div className="min-w-0 flex flex-col gap-0.5">
+                      <span className="bn-label">Completion rate</span>
+                      <span className="bn-detail">{loadingAssignedWork ? 'Loading…' : `${delegation.completed} of ${delegation.total} done`}</span>
+                    </div>
                   </div>
-                  <div className="an-exec-seg-bar"><span style={{ width: `${donePct}%`, backgroundColor: '#10b981' }} /></div>
-                  <div className="text-[11px] text-[var(--an-report-muted)]">{delegation.completed} of {delegation.total} tasks completed</div>
+                  <div className="bn-kpi" style={{ '--tone': '#7850e8' }}>
+                    <span className="bn-label"><CheckSquare size={15} /> Total tasks</span>
+                    <strong className="bn-value">{loadingAssignedWork ? '—' : delegation.total}</strong>
+                    <span className="bn-detail">{loadingAssignedWork ? 'Loading…' : 'In current scope'}</span>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': '#4655e5' }}>
+                    <span className="bn-label"><Clock size={15} /> Active</span>
+                    <strong className="bn-value">{loadingAssignedWork ? '—' : (delegation.active !== undefined ? delegation.active : Math.max(0, delegation.total - delegation.completed))}</strong>
+                    <span className="bn-detail">{loadingAssignedWork ? 'Loading…' : `${delegation.inProgress || 0} in-prog · ${delegation.pending || 0} pending`}</span>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': '#059669' }}>
+                    <span className="bn-label"><CheckCircle2 size={15} /> Completed</span>
+                    <strong className="bn-value">{loadingAssignedWork ? '—' : delegation.completed}</strong>
+                    <span className="bn-detail">{loadingAssignedWork ? 'Loading…' : `${donePct}% done`}</span>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': delegation.overdue > 0 ? '#e11d48' : '#059669' }}>
+                    <span className="bn-label">{delegation.overdue > 0 ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />} Overdue</span>
+                    <strong className="bn-value">{loadingAssignedWork ? '—' : delegation.overdue}</strong>
+                    <span className="bn-detail">{loadingAssignedWork ? 'Loading…' : (delegation.overdue > 0 ? 'Action required' : 'All on time')}</span>
+                  </div>
                 </div>
-                <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col gap-2">
-                  <div className="flex justify-between items-center text-xs">
-                    <strong className="text-[var(--spc-view-text)] flex items-center gap-1.5"><Flame size={14} className="text-[var(--an-report-danger)]" /> Priority Mix</strong>
-                    <span className="text-[var(--an-report-muted)] tabular-nums">{hi} High · {med} Med · {lo} Low</span>
-                  </div>
-                  <div className="an-exec-seg-bar">
-                    <span style={{ width: `${(hi / pSum) * 100}%`, backgroundColor: '#ef4444' }} />
-                    <span style={{ width: `${(med / pSum) * 100}%`, backgroundColor: '#f59e0b' }} />
-                    <span style={{ width: `${(lo / pSum) * 100}%`, backgroundColor: '#10b981' }} />
-                  </div>
-                  <div className="text-[11px] text-[var(--an-report-muted)]">High = P1–P3 · Medium = P4 · Low = P5</div>
+
+                <div className="bn-insights">
+                  <section className="bn-card" aria-label="Priority mix">
+                    <div className="bn-card-head">
+                      <h4><Flame size={16} /> Priority mix</h4>
+                      <span className="bn-meta">{pTotal} tasks</span>
+                    </div>
+                    {pArcs.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-[var(--bn-muted)]">No priority data in current scope.</div>
+                    ) : (
+                      <div className="bn-donut-body">
+                        <div className="bn-donut">
+                          <svg viewBox="0 0 120 120" aria-hidden="true">
+                            {pArcs.map(a => (
+                              <circle key={a.label} cx="60" cy="60" r="49" fill="none" stroke={a.color} strokeWidth="15"
+                                pathLength="100" strokeDasharray={`${pArcs.length === 1 ? 100 : Math.max(0.6, a.share - Math.min(0.6, a.share * 0.1))} 100`}
+                                strokeDashoffset={-a.start} transform="rotate(-90 60 60)">
+                                <title>{`${a.label}: ${a.count}`}</title>
+                              </circle>
+                            ))}
+                          </svg>
+                          <span><strong>{pTotal}</strong>Tasks</span>
+                        </div>
+                        <div className="bn-legend">
+                          {pArcs.map(a => (
+                            <div key={a.label} className="bn-legend-row">
+                              <i style={{ backgroundColor: a.color }} />
+                              <span className="truncate">{a.label}</span>
+                              <b>{a.count}</b>
+                              <span className="bn-legend-pct">{Math.round(a.share)}%</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="bn-card" aria-label="Status breakdown">
+                    <div className="bn-card-head">
+                      <h4><Layers size={16} /> Status breakdown</h4>
+                      <span className="bn-meta">{dateFilterLabel}</span>
+                    </div>
+                    <div className="bn-queue-list">
+                      {statusRows.map(r => (
+                        <div key={r.label} className="bn-queue-row">
+                          <div className="bn-queue-top">
+                            <span className="bn-queue-label"><i style={{ backgroundColor: r.color }} />{r.label}</span>
+                            <span className="bn-pill">{r.count}</span>
+                          </div>
+                          <div className="bn-track">
+                            <span style={{ width: `${r.count > 0 ? Math.max(4, Math.round((r.count / sMax) * 100)) : 0}%`, backgroundColor: r.color }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
                 </div>
-              </div>
+              </>
             );
           })()}
 
@@ -3248,7 +2871,7 @@ export default function AnalyticsDashboard({
                 <span className="text-xs text-[var(--text-secondary)]">Status & Deadline Tracking</span>
               </div>
 
-              <div className="an-phase-filters flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="an-phase-filters an-table-actions flex flex-wrap items-center gap-2">
                 <div className="relative w-full sm:w-52">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
                   <input
@@ -3318,88 +2941,128 @@ export default function AnalyticsDashboard({
         </div>
       )}
       {activeTab === 'checklist' && (
-        <div className="flex flex-col gap-5">
-          {/* Header Metric Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Scheduled Slots</span>
-                <span className="an-pastel-kpi-icon"><CalendarCheck size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : checklistAggregates.assignedTotal}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : `${checklistAggregates.distinctSlots} unique templates${checklistAggregates.workingDays > 1 ? ` · ${checklistAggregates.workingDays}d` : ''}`}
-              </div>
-            </div>
+        <div className="an-bento">
+          {/* Header Metric Strip (Codex-grade Bento) */}
+          {(() => {
+            const comp = Math.max(0, Math.min(100, checklistAggregates.compliance || 0));
+            const gaugeTone = comp >= 75 ? '#059669' : comp >= 40 ? '#d97706' : '#e11d48';
+            const onTime = Math.max(0, (checklistAggregates.completedTotal || 0) - (checklistAggregates.completedLate || 0));
+            const late = checklistAggregates.completedLate || 0;
+            const pending = checklistAggregates.pendingTotal || 0;
+            const totalSlots = checklistAggregates.assignedTotal || (onTime + late + pending);
+            const segs = [
+              { label: 'On Time', count: onTime, color: '#059669' },
+              { label: 'Completed Late', count: late, color: '#e11d48' },
+              { label: 'Pending Slots', count: pending, color: '#f59e0b' },
+            ].filter(s => s.count > 0);
+            const sSum = segs.reduce((a, b) => a + b.count, 0) || 1;
+            let sOff = 0;
+            const sArcs = segs.map(s => {
+              const share = (s.count / sSum) * 100;
+              const arc = { ...s, share, start: sOff };
+              sOff += share;
+              return arc;
+            });
+            const qRows = [
+              { label: 'Completed On Time', count: onTime, color: '#059669' },
+              { label: 'Pending Slots', count: pending, color: '#d97706' },
+              { label: 'Completed Late', count: late, color: '#e11d48' },
+              { label: 'Unique Templates', count: checklistAggregates.distinctSlots || 0, color: '#4655e5' },
+            ];
+            const qMax = Math.max(1, ...qRows.map(r => r.count));
+            return (
+              <>
+                <div className="bn-strip bn-strip-hero">
+                  <div className="bn-kpi bn-gauge-card" style={{ '--tone': gaugeTone }}>
+                    <div className="bn-gauge">
+                      <svg viewBox="0 0 80 80" aria-hidden="true">
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeOpacity="0.14" strokeWidth="7" />
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round"
+                          pathLength="100" strokeDasharray={`${comp} 100`} transform="rotate(-90 40 40)" />
+                      </svg>
+                      <strong>{loadingSummaries ? '—' : `${comp}%`}</strong>
+                    </div>
+                    <div className="min-w-0 flex flex-col gap-0.5">
+                      <span className="bn-label">Checklist compliance</span>
+                      <span className="bn-detail">{loadingSummaries ? 'Loading…' : `${checklistAggregates.completedTotal} done / ${totalSlots} expected`}</span>
+                    </div>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': '#4655e5' }}>
+                    <span className="bn-label"><CalendarCheck size={15} /> Scheduled slots</span>
+                    <strong className="bn-value">{loadingSummaries ? '—' : checklistAggregates.assignedTotal}</strong>
+                    <span className="bn-detail">{loadingSummaries ? 'Loading…' : `${checklistAggregates.distinctSlots} templates${checklistAggregates.workingDays > 1 ? ` · ${checklistAggregates.workingDays}d` : ''}`}</span>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': '#d97706' }}>
+                    <span className="bn-label"><Clock size={15} /> Pending slots</span>
+                    <strong className="bn-value">{loadingSummaries ? '—' : pending}</strong>
+                    <span className="bn-detail">{loadingSummaries ? 'Loading…' : 'Awaiting submission'}</span>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': late > 0 ? '#e11d48' : '#059669' }}>
+                    <span className="bn-label">{late > 0 ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />} Completed late</span>
+                    <strong className="bn-value">{loadingSummaries ? '—' : late}</strong>
+                    <span className="bn-detail">{loadingSummaries ? 'Loading…' : 'Past deadline cutoff'}</span>
+                  </div>
+                </div>
 
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Completed</span>
-                <span className="an-pastel-kpi-icon"><CheckCircle2 size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : checklistAggregates.completedTotal}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : `${checklistAggregates.compliance}% Compliance`}
-              </div>
-            </div>
+                <div className="bn-insights">
+                  <section className="bn-card" aria-label="Slot completion mix">
+                    <div className="bn-card-head">
+                      <h4><CheckCircle2 size={16} /> Completion distribution</h4>
+                      <span className="bn-meta">{totalSlots.toLocaleString('en-IN')} slots</span>
+                    </div>
+                    {sArcs.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-[var(--bn-muted)]">No checklist slots in selected period.</div>
+                    ) : (
+                      <div className="bn-donut-body">
+                        <div className="bn-donut">
+                          <svg viewBox="0 0 120 120" aria-hidden="true">
+                            {sArcs.map(a => (
+                              <circle key={a.label} cx="60" cy="60" r="49" fill="none" stroke={a.color} strokeWidth="15"
+                                pathLength="100" strokeDasharray={`${sArcs.length === 1 ? 100 : Math.max(0.6, a.share - Math.min(0.6, a.share * 0.1))} 100`}
+                                strokeDashoffset={-a.start} transform="rotate(-90 60 60)">
+                                <title>{`${a.label}: ${a.count.toLocaleString('en-IN')}`}</title>
+                              </circle>
+                            ))}
+                          </svg>
+                          <span><strong>{totalSlots.toLocaleString('en-IN')}</strong>Slots</span>
+                        </div>
+                        <div className="bn-legend">
+                          {sArcs.map(a => (
+                            <div key={a.label} className="bn-legend-row">
+                              <i style={{ backgroundColor: a.color }} />
+                              <span className="truncate">{a.label}</span>
+                              <b>{a.count.toLocaleString('en-IN')}</b>
+                              <span className="bn-legend-pct">{a.share < 1 ? '<1' : Math.round(a.share)}%</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
 
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#d97706' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Pending Slots</span>
-                <span className="an-pastel-kpi-icon"><Clock size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : checklistAggregates.pendingTotal}
-              </div>
-              <div className="an-pastel-kpi-sub">{loadingSummaries ? 'Loading…' : 'Awaiting submission'}</div>
-            </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': checklistAggregates.completedLate > 0 ? '#e11d48' : '#059669' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Completed Late</span>
-                <span className="an-pastel-kpi-icon">{checklistAggregates.completedLate > 0 ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}</span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : checklistAggregates.completedLate}
-              </div>
-              <div className="an-pastel-kpi-sub">{loadingSummaries ? 'Loading…' : 'Past deadline cutoff'}</div>
-            </div>
-          </div>
-
-          {/* Compliance Progress Visual Strip */}
-          <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="relative w-14 h-14 shrink-0 grid place-items-center">
-              <svg className="w-14 h-14 -rotate-90" viewBox="0 0 60 60">
-                <circle fill="none" stroke="var(--spc-view-border)" strokeWidth="6" cx="30" cy="30" r={24} />
-                <circle
-                  fill="none"
-                  stroke={checklistAggregates.compliance >= 75 ? '#10b981' : checklistAggregates.compliance >= 40 ? '#f59e0b' : '#ef4444'}
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                  cx="30"
-                  cy="30"
-                  r={24}
-                  strokeDasharray={2 * Math.PI * 24}
-                  strokeDashoffset={(2 * Math.PI * 24) * (1 - checklistAggregates.compliance / 100)}
-                />
-              </svg>
-              <span className="absolute inset-0 grid place-items-center text-xs font-extrabold tabular-nums text-[var(--spc-view-text)]">{checklistAggregates.compliance}%</span>
-            </div>
-            <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-              <div className="flex justify-between items-center text-xs flex-wrap gap-1">
-                <strong className="text-[var(--spc-view-text)]">Overall Checklist Compliance</strong>
-                <span className="text-[var(--an-report-muted)] tabular-nums">{checklistAggregates.completedTotal} done / {checklistAggregates.assignedTotal} expected</span>
-              </div>
-              <div className="an-exec-seg-bar">
-                <span style={{ width: `${checklistAggregates.compliance}%`, backgroundColor: '#10b981' }} />
-                <span style={{ width: `${Math.max(0, 100 - checklistAggregates.compliance)}%`, backgroundColor: '#f59e0b', opacity: 0.4 }} />
-              </div>
-            </div>
-          </div>
+                  <section className="bn-card" aria-label="Compliance summary">
+                    <div className="bn-card-head">
+                      <h4><ClipboardList size={16} /> Slot summary</h4>
+                      <span className="bn-meta">{dateFilterLabel}</span>
+                    </div>
+                    <div className="bn-queue-list">
+                      {qRows.map(r => (
+                        <div key={r.label} className="bn-queue-row">
+                          <div className="bn-queue-top">
+                            <span className="bn-queue-label"><i style={{ backgroundColor: r.color }} />{r.label}</span>
+                            <span className="bn-pill">{r.count.toLocaleString('en-IN')}</span>
+                          </div>
+                          <div className="bn-track">
+                            <span style={{ width: `${r.count > 0 ? Math.max(4, Math.round((r.count / qMax) * 100)) : 0}%`, backgroundColor: r.color }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              </>
+            );
+          })()}
 
           {/* Checklist Dual View Selector & Actions */}
           <div className="card an-card-hover p-0 overflow-hidden rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
@@ -3431,7 +3094,7 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* Search & Direct Link */}
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <div className="an-table-actions flex flex-wrap items-center gap-2">
                 <div className="relative w-full sm:w-56">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
                   <input
@@ -3602,89 +3265,122 @@ export default function AnalyticsDashboard({
       {/* 🎯 TAB 5: ATTENDANCE & TEAM ACTIVITY STATUS                               */}
       {/* ========================================================================= */}
       {activeTab === 'attendance' && (
-        <div className="flex flex-col gap-5">
-          {/* Header Metric Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-3.5 lux-stagger">
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Approved Staff</span>
-                <span className="an-pastel-kpi-icon"><Users size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">{attendanceStats.total}</div>
-              <div className="an-pastel-kpi-sub">Active team members</div>
-            </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#059669' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">
-                  {isAttendanceRange ? 'Period Presence Rate' : 'Effective Present'}
-                </span>
-                <span className="an-pastel-kpi-icon"><UserCheck size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : (isAttendanceRange ? `${attendanceStats.effectivePercent}%` : attendanceStats.effectivePresent)}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : (isAttendanceRange ? `${attendanceStats.totalPresentLogs || 0} Total Present Logs` : `${attendanceStats.effectivePercent}% Presence Rate`)}
-              </div>
-            </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0284c7' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">
-                  {isAttendanceRange ? 'Working Days in Period' : 'Active on CRM'}
-                </span>
-                <span className="an-pastel-kpi-icon"><Zap size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {isAttendanceRange ? `${attendanceWorkingDays}d` : attendanceStats.crmActiveOnly}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {isAttendanceRange ? 'Mon–Sat in selected period' : 'Working without punch'}
-              </div>
-            </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': (!isAttendanceRange && attendanceStats.absent > 0) ? '#e11d48' : '#059669' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">
-                  {isAttendanceRange ? 'Active Punched Staff' : 'Absent'}
-                </span>
-                <span className="an-pastel-kpi-icon">{(!isAttendanceRange && attendanceStats.absent > 0) ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}</span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : (isAttendanceRange ? `${attendanceStats.punched} / ${attendanceStats.total}` : attendanceStats.absent)}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : (isAttendanceRange ? `${attendanceStats.absent} Staff with zero punches` : 'No punch or activity')}
-              </div>
-            </div>
-          </div>
-
-          {/* 4-Color Workforce Presence Segmented Bar */}
+        <div className="an-bento">
+          {/* Header Metric Strip (Codex-grade Bento) */}
           {(() => {
             const tot = Math.max(1, attendanceStats.total);
-            const pPct = (attendanceStats.punched / tot) * 100;
-            const cPct = (attendanceStats.crmActiveOnly / tot) * 100;
-            const lPct = ((attendanceStats.onLeaveCount || 0) / tot) * 100;
-            const aPct = Math.max(0, 100 - pPct - cPct - lPct);
+            const rate = Math.max(0, Math.min(100, Math.round(attendanceStats.effectivePercent || 0)));
+            const gaugeTone = rate >= 75 ? '#059669' : rate >= 45 ? '#d97706' : '#e11d48';
+            const segments = [
+              { key: 'PRESENT', label: 'Punched Present', count: attendanceStats.punched || 0, color: '#059669' },
+              { key: 'CRM_ACTIVE', label: 'CRM Active Only', count: attendanceStats.crmActiveOnly || 0, color: '#0284c7' },
+              { key: 'ON_LEAVE', label: 'Leave / Week Off', count: attendanceStats.onLeaveCount || 0, color: '#7850e8' },
+              { key: 'ABSENT', label: isAttendanceRange ? 'Zero Punches' : 'Absent', count: attendanceStats.absent || 0, color: '#e11d48' },
+            ];
+            const nonZero = segments.filter(s => s.count > 0);
+            let aOff = 0;
+            const arcs = nonZero.map(s => {
+              const share = (s.count / tot) * 100;
+              const arc = { ...s, share, start: aOff };
+              aOff += share;
+              return arc;
+            });
             return (
-              <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] flex flex-col gap-2">
-                <div className="flex justify-between items-center text-xs flex-wrap gap-2">
-                  <strong className="text-[var(--spc-view-text)] flex items-center gap-1.5"><UserCheck size={14} className="text-[var(--an-report-info)]" /> Workforce Presence Breakdown</strong>
-                  <div className="flex flex-wrap gap-3 text-[11px] font-semibold">
-                    <span className="text-[var(--an-report-success)]">● {attendanceStats.punched} Punched ({Math.round(pPct)}%)</span>
-                    <span className="text-[var(--an-report-info)]">● {attendanceStats.crmActiveOnly} CRM Active ({Math.round(cPct)}%)</span>
-                    <span className="text-[var(--an-report-violet)]">● {attendanceStats.onLeaveCount || 0} Leave/Off ({Math.round(lPct)}%)</span>
-                    <span className="text-[var(--an-report-danger)]">● {attendanceStats.absent} Absent ({Math.round(aPct)}%)</span>
+              <>
+                <div className="bn-strip bn-strip-hero">
+                  <div className="bn-kpi bn-gauge-card" style={{ '--tone': gaugeTone }}>
+                    <div className="bn-gauge">
+                      <svg viewBox="0 0 80 80" aria-hidden="true">
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeOpacity="0.14" strokeWidth="7" />
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round"
+                          pathLength="100" strokeDasharray={`${rate} 100`} transform="rotate(-90 40 40)" />
+                      </svg>
+                      <strong>{loadingSummaries ? '—' : `${rate}%`}</strong>
+                    </div>
+                    <div className="min-w-0 flex flex-col gap-0.5">
+                      <span className="bn-label">{isAttendanceRange ? 'Period presence' : 'Presence rate'}</span>
+                      <span className="bn-detail">
+                        {loadingSummaries ? 'Loading…' : (isAttendanceRange ? `${attendanceStats.totalPresentLogs || 0} present logs` : `${attendanceStats.effectivePresent} of ${attendanceStats.total} active`)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': '#4655e5' }}>
+                    <span className="bn-label"><Users size={15} /> Approved staff</span>
+                    <strong className="bn-value">{attendanceStats.total}</strong>
+                    <span className="bn-detail">{attendanceStats.punched} punched · {attendanceStats.lateCount || 0} late</span>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': '#0284c7' }}>
+                    <span className="bn-label"><Zap size={15} /> {isAttendanceRange ? 'Working days' : 'CRM active'}</span>
+                    <strong className="bn-value">{isAttendanceRange ? `${attendanceWorkingDays}d` : attendanceStats.crmActiveOnly}</strong>
+                    <span className="bn-detail">{isAttendanceRange ? 'Mon–Sat in period' : 'Active without punch'}</span>
+                  </div>
+                  <div className="bn-kpi" style={{ '--tone': (!isAttendanceRange && attendanceStats.absent > 0) ? '#e11d48' : '#059669' }}>
+                    <span className="bn-label">{(!isAttendanceRange && attendanceStats.absent > 0) ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />} {isAttendanceRange ? 'Punched staff' : 'Absent'}</span>
+                    <strong className="bn-value">{loadingSummaries ? '—' : (isAttendanceRange ? `${attendanceStats.punched}/${attendanceStats.total}` : attendanceStats.absent)}</strong>
+                    <span className="bn-detail">{loadingSummaries ? 'Loading…' : (isAttendanceRange ? `${attendanceStats.absent} zero punches` : 'No punch or activity')}</span>
                   </div>
                 </div>
-                <div className="an-exec-seg-bar" style={{ height: '10px' }}>
-                  <span style={{ width: `${pPct}%`, backgroundColor: '#10b981' }} />
-                  <span style={{ width: `${cPct}%`, backgroundColor: '#3b82f6' }} />
-                  <span style={{ width: `${lPct}%`, backgroundColor: '#8b5cf6' }} />
-                  <span style={{ width: `${aPct}%`, backgroundColor: '#ef4444', opacity: 0.45 }} />
+
+                <div className="bn-insights">
+                  <section className="bn-card" aria-label="Workforce presence donut">
+                    <div className="bn-card-head">
+                      <h4><UserCheck size={16} /> Workforce presence</h4>
+                      <span className="bn-meta">{attendanceStats.total} staff</span>
+                    </div>
+                    {arcs.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-[var(--bn-muted)]">No attendance records loaded.</div>
+                    ) : (
+                      <div className="bn-donut-body">
+                        <div className="bn-donut">
+                          <svg viewBox="0 0 120 120" aria-hidden="true">
+                            {arcs.map(a => (
+                              <circle key={a.key} cx="60" cy="60" r="49" fill="none" stroke={a.color} strokeWidth="15"
+                                pathLength="100" strokeDasharray={`${arcs.length === 1 ? 100 : Math.max(0.6, a.share - Math.min(0.6, a.share * 0.1))} 100`}
+                                strokeDashoffset={-a.start} transform="rotate(-90 60 60)"
+                                style={{ cursor: 'pointer' }}
+                                onClick={() => setAttendanceFilter(prev => prev === a.key ? 'ALL' : a.key)}>
+                                <title>{`${a.label}: ${a.count}`}</title>
+                              </circle>
+                            ))}
+                          </svg>
+                          <span><strong>{attendanceStats.total}</strong>Staff</span>
+                        </div>
+                        <div className="bn-legend">
+                          {arcs.map(a => (
+                            <button key={a.key} type="button" className="bn-legend-row"
+                              onClick={() => setAttendanceFilter(prev => prev === a.key ? 'ALL' : a.key)}>
+                              <i style={{ backgroundColor: a.color }} />
+                              <span className="truncate">{a.label}</span>
+                              <b>{a.count}</b>
+                              <span className="bn-legend-pct">{Math.round(a.share)}%</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="bn-card" aria-label="Presence breakdown queue">
+                    <div className="bn-card-head">
+                      <h4><Layers size={16} /> Team breakdown</h4>
+                      <span className="bn-meta">{dateFilterLabel}</span>
+                    </div>
+                    <div className="bn-queue-list">
+                      {segments.map(s => (
+                        <div key={s.key} className="bn-queue-row">
+                          <div className="bn-queue-top">
+                            <span className="bn-queue-label"><i style={{ backgroundColor: s.color }} />{s.label}</span>
+                            <span className="bn-pill">{s.count}</span>
+                          </div>
+                          <div className="bn-track">
+                            <span style={{ width: `${s.count > 0 ? Math.max(4, Math.round((s.count / tot) * 100)) : 0}%`, backgroundColor: s.color }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
                 </div>
-              </div>
+              </>
             );
           })()}
 
@@ -3827,448 +3523,337 @@ export default function AnalyticsDashboard({
       {/* ========================================================================= */}
       {/* 🎯 TAB 6: LEAD DATA & PIPELINE DASHBOARD                                  */}
       {/* ========================================================================= */}
-      {(activeTab === 'lead-data' || activeTab === 'pipeline') && (
-        <div className="an-phase-body">
-          {/* Header Action Banner */}
-          <div className="flex justify-between items-center flex-wrap gap-3 md:gap-3.5 p-3 md:p-4.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
-            <div>
-              <h3 className="m-0 text-[15px] md:text-base font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                <Database size={18} className="text-[var(--accent-color)]" />
-                Lead Data & Pipeline Analytics
-              </h3>
-              <div className="hidden md:block text-xs text-[var(--text-secondary)] mt-1">
-                Total lead distribution across CRM sales stages, outreach touchpoints, and caller allocations
-              </div>
-            </div>
+      {(activeTab === 'lead-data' || activeTab === 'pipeline') && (() => {
+        const format = value => value == null ? '—' : value.toLocaleString('en-IN');
+        const openStage = stage => onNavigateTab?.('leads', null, stage);
+        const openLeads = () => onNavigateTab?.('leads');
+        const activeStages = detailedStageBreakdown.filter(stage => stage.count > 0);
+        const stageCountsDiffer = detailedStageBreakdown.some(stage =>
+          stage.count !== (stageData.find(row => row.fullStage === stage.fullStage)?.count ?? 0));
+        const winRate = kpis.total ? (kpis.won / kpis.total * 100).toFixed(2) : '0.00';
+        const cards = [
+          { label: isAllTime ? 'Total leads' : 'Active leads', value: kpis.total, tone: '#5458e7', hint: dateFilterLabel, icon: Database },
+          { label: 'New stage', value: kpis.newLeads, tone: '#0284c7', hint: 'Stage 01', icon: Zap },
+          { label: 'In pipeline', value: kpis.inPipeline, tone: '#8551e8', hint: 'Stages 02, 03, 05 & 06', icon: Target },
+          { label: 'Follow-up stage', value: kpis.followUps, tone: '#ea7718', hint: 'Stage 04', icon: CalendarClock },
+          { label: 'Deals won', value: kpis.won, tone: '#059669', hint: 'Won in Stage 07', icon: CheckCircle2 },
+          { label: 'WhatsApp sent', value: loading ? null : metrics.whatsappStats.period, tone: '#119c77', hint: dateFilterLabel, icon: MessageSquare }
+        ];
+        const sources = sourceBreakdown.map((source, index) => ({
+          ...source,
+          share: kpis.total ? source.count / kpis.total * 100 : 0,
+          color: source.name === 'Others' ? '#94a3b8' : COLORS[index % COLORS.length]
+        }));
 
-            <button
-              onClick={() => onNavigateTab?.('leads')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--an-report-info-bg)] text-[var(--accent-color,#2563eb)] border border-[var(--accent-color,#2563eb)]/30 text-xs font-bold cursor-pointer hover:bg-[var(--an-report-info-bg)] transition-colors shadow-xs"
-            >
-              <span>Open Full Leads Database</span>
-              <ArrowRight size={15} />
-            </button>
-          </div>
-
-          {/* Quick Stats Grid */}
-          <div className="an-phase-kpis max-md:grid-cols-2! max-md:gap-2! lux-stagger">
-            {[
-              { label: isAllTime ? 'Total Leads in CRM' : `Leads Active (${dateFilterLabel})`, value: kpis.total, color: '#4f46e5', sub: 'Filtered scope', icon: Database },
-              { label: isAllTime ? 'Fresh / New Leads' : 'New Leads Created', value: kpis.newLeads, color: '#0284c7', sub: 'Created in period', icon: Zap },
-              { label: 'In Active Pipeline', value: kpis.inPipeline, color: '#7c3aed', sub: 'Open stages', icon: Target },
-              { label: isAllTime ? 'Follow-ups Pending' : 'Follow-ups in Period', value: kpis.followUps, color: '#d97706', sub: `${kpis.todayFollowups} due today`, icon: Clock },
-              { label: isAllTime ? 'Deals Won / Converted' : 'Deals Won in Period', value: kpis.won, color: '#059669', sub: 'Stage 08 · Party', icon: CheckCircle2 },
-              { label: `WhatsApp Sent (${dateFilterLabel})`, value: loading ? '—' : metrics.whatsappStats.period, color: '#16a34a', sub: loading ? 'Loading…' : `${metrics.whatsappStats.total.toLocaleString('en-IN')} total`, icon: MessageSquare }
-            ].map(card => {
-              const Icon = card.icon;
-              return (
-                <div key={card.label} className="an-pastel-kpi" style={{ '--kpi-accent': card.color }}>
-                  <div className="an-pastel-kpi-top">
-                    <span className="an-pastel-kpi-label">{card.label}</span>
-                    <span className="an-pastel-kpi-icon"><Icon size={14} /></span>
-                  </div>
-                  <div className="an-pastel-kpi-val">
-                    {typeof card.value === 'number' ? card.value.toLocaleString('en-IN') : card.value}
-                  </div>
-                  <span className="an-pastel-kpi-sub">{card.sub}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Pipeline Stage & Sub-Stage Breakdown Interactive Grid */}
-          <div className="card an-card-hover p-3 md:p-5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-            <div className="flex justify-between items-center mb-3 md:mb-4 flex-wrap gap-2">
-              <div>
-                <h3 className="m-0 text-[15px] md:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <Layers size={18} className="text-[var(--accent-color)]" />
-                  Pipeline Stage & Sub-Stage Breakdown
-                </h3>
-                <p className="hidden md:block mt-1 mb-0 text-xs text-[var(--text-secondary)]">
-                  Click any stage card to jump directly to those filtered leads in the database.
-                </p>
-              </div>
-              <span className="text-xs bg-[var(--th-bg)] px-2.5 py-1 rounded-lg border border-[var(--border-light)] text-[var(--text-secondary)] font-semibold">
-                {filteredLeadsSync.length.toLocaleString('en-IN')} Total Filtered Leads
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-8 gap-2 md:gap-3.5">
-              {detailedStageBreakdown.map(item => (
-                <div
-                  key={item.fullStage}
-                  onClick={() => onNavigateTab?.('leads', null, item.fullStage)}
-                  className="an-card-hover bg-[var(--bg-surface)] p-2.5 md:p-3.5 rounded-xl border cursor-pointer transition-all duration-150 flex flex-col"
-                  style={{
-                    borderColor: `${item.color}33`,
-                    borderLeftWidth: '4px',
-                    borderLeftColor: item.color
-                  }}
-                >
-                  <div className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider">
-                    {item.fullStage.split(' - ')[0]}
-                  </div>
-                  <div className="text-sm font-bold text-[var(--text-primary)] mt-1 min-h-[2.25rem] leading-snug line-clamp-2" title={item.shortName}>
-                    {item.shortName}
-                  </div>
-                  <div className="flex justify-between items-baseline mt-2 gap-2">
-                    <span className="text-xl font-extrabold tabular-nums" style={{ color: phaseInk(item.color) }}>{item.count.toLocaleString('en-IN')}</span>
-                    <span className="text-xs font-semibold flex items-center gap-1 shrink-0" style={{ color: phaseInk(item.color) }}>
-                      View <ArrowRight size={11} />
-                    </span>
-                  </div>
-
-                  {/* Sub-stages count breakdown list */}
-                  {item.substages && item.substages.length > 0 && (
-                    <div className="mt-2.5 pt-2 border-t border-dashed border-[var(--border-light)] flex flex-col gap-1 max-h-28 overflow-y-auto">
-                      {item.substages.slice(0, 4).map(sub => (
-                        <div key={sub.label} className="flex justify-between items-center text-xs">
-                          <span className="text-[var(--text-secondary)] truncate max-w-[75%]" title={sub.label}>
-                            ↳ {sub.label}
-                          </span>
-                          <span className="font-bold bg-[var(--th-bg)] px-1.5 py-0.5 rounded text-[10px] border border-[var(--border-light)]" style={{ color: phaseInk(item.color) }}>
-                            {sub.count}
-                          </span>
-                        </div>
-                      ))}
-                      {item.substages.length > 4 && (
-                        <div className="text-[10px] text-[var(--text-secondary)] text-right italic">
-                          +{item.substages.length - 4} more
-                        </div>
-                      )}
-                    </div>
-                  )}
+        return (
+          <div className="an-phase-body an-lead-report">
+            <div className="ld-cards">
+              {cards.map(({ label, value, hint, tone, icon: Icon }) => (
+                <div className="ld-card" key={label} style={{ '--ld-tone': tone }}>
+                  <b><Icon size={17} />{label}</b>
+                  <strong>{value === null ? '—' : format(value)}</strong>
+                  <span>{value === null ? 'Loading…' : hint}</span>
                 </div>
               ))}
             </div>
-          </div>
 
-          {/* Stage Funnel Table & Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="card an-card-hover p-5 lg:col-span-2 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="m-0 text-sm font-bold text-[var(--text-primary)]">Sales Pipeline Stage Distribution</h3>
-                <span className="text-xs text-[var(--text-secondary)]">{filteredLeadsSync.length.toLocaleString('en-IN')} Leads in View</span>
+            <div className="ld-insights">
+              <section className="ld-panel ld-distribution">
+                <div className="ld-heading">
+                  <h3><Layers size={17} /> Leads by stage</h3>
+                  <span>{format(kpis.total)} leads</span>
+                </div>
+                <AnalyticsStageChart data={stageData} stages={detailedStageBreakdown} total={kpis.total} onOpen={openStage} />
+                <div className="ld-foot">Select a stage to open its leads</div>
+              </section>
+
+              <section className="ld-panel ld-detail">
+                <div className="ld-heading">
+                  <h3><Filter size={16} /> Sub-stages</h3>
+                  <span>{activeStages.length} of 8 stages</span>
+                </div>
+                {stageCountsDiffer && (
+                  <div className="ld-foot">Some status labels map to different stages in the chart and the sub-stage report.</div>
+                )}
+                {activeStages.length ? (
+                  <div className="ld-groups">
+                    {activeStages.map((stage, idx) => (
+                      <details key={stage.fullStage} open={idx < 2} style={{ '--ld-stage': stage.color }}>
+                        <summary>
+                          <ChevronRight size={15} />
+                          <b>{stage.shortName}</b>
+                          <strong>{format(stage.count)}</strong>
+                        </summary>
+                        {stage.substages.map(sub => (
+                          <div className="ld-sub" key={sub.label}>
+                            <span>{sub.label || 'Unspecified'}</span>
+                            <b>{format(sub.count)}</b>
+                          </div>
+                        ))}
+                        <button type="button" className="ld-link" onClick={() => openStage(stage.fullStage)}>
+                          View stage <ArrowRight size={14} />
+                        </button>
+                      </details>
+                    ))}
+                  </div>
+                ) : <div className="ld-empty">{loading ? 'Loading stages…' : 'No leads in this selection.'}</div>}
+              </section>
+
+              <section className="ld-panel ld-sources">
+                <div className="ld-heading">
+                  <h3><Target size={17} /> Lead sources</h3>
+                  <span>{sources.length} {sources.length === 1 ? 'group' : 'groups'}</span>
+                </div>
+                {sources.length ? (
+                  <div className="ld-source-list">
+                    <div className="ld-strip" aria-hidden="true">
+                      {sources.map(({ name, color, share }, idx) => (
+                        <span key={idx} style={{ backgroundColor: color, width: `${share}%` }} title={name} />
+                      ))}
+                    </div>
+                    {sources.map(({ name, color, count, share }, idx) => (
+                      <div key={idx} className="ld-source">
+                        <i style={{ backgroundColor: color }} />
+                        <span>{name || 'Unspecified'}</span>
+                        <b>{format(count)}</b>
+                        <span>{share > 0 && share < 0.1 ? '<0.1' : Number(share.toFixed(1))}%</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : <div className="ld-empty">{loading ? 'Loading sources…' : 'No sources for this selection.'}</div>}
+                <div className="ld-outreach">
+                  <div>
+                    <span><TrendingUp size={15} /> Win rate</span>
+                    <b>{winRate}%</b>
+                    <small>{format(kpis.won)} of {format(kpis.total)} leads</small>
+                  </div>
+                  <div>
+                    <span><MessageSquare size={15} /> WhatsApp</span>
+                    <b>{format(metrics.whatsappStats.total)}</b>
+                    <small>All time</small>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div className="ld-due ld-panel">
+              <CalendarClock size={17} />
+              <strong>Follow-ups</strong>
+              <span>All dates</span>
+              <button type="button" onClick={openLeads}>
+                <span><b className={kpis.overdueFollowups > 0 ? 'ld-overdue' : undefined}>{format(kpis.overdueFollowups)}</b> overdue</span>
+                <span><b>{format(kpis.todayFollowups)}</b> due today</span> <ArrowRight size={14} />
+              </button>
+            </div>
+
+            <section className="ld-panel ld-team">
+              <div className="ld-heading">
+                <h3><Users size={17} /> Leads by representative <span>{filteredLeadMatrixData.length}</span></h3>
+                <div className="ld-tools">
+                  <label className="ld-search">
+                    <Search size={15} />
+                    <input type="search" aria-label="Filter lead representatives" placeholder="Search name or department"
+                      value={leadBreakdownSearch} onChange={e => setLeadBreakdownSearch(e.target.value)} />
+                  </label>
+                  <div className="ld-filters" role="group" aria-label="Filter lead representatives by activity">
+                    {[
+                      { id: 'ALL', label: 'All reps' },
+                      { id: 'WITH_LEADS', label: 'With leads' },
+                      { id: 'TOP_PERFORMERS', label: 'Touch rate ≥50%' }
+                    ].map(filter => (
+                      <button key={filter.id} type="button" aria-pressed={leadBreakdownFilter === filter.id}
+                        onClick={() => setLeadBreakdownFilter(filter.id)}>
+                        {filter.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="ld-link" onClick={openLeads}>Leads table <ArrowRight size={14} /></button>
+                </div>
               </div>
-              <AnalyticsStageChart
-                data={stageData}
-                height={260}
-                colored
-                onBarClick={(bar) => {
-                  if (bar?.fullStage) onNavigateTab?.('leads', null, bar.fullStage);
+              <AnalyticsPhaseTable table={PHASE31_TABLES.leads} rows={filteredLeadMatrixData}
+                resetKey={JSON.stringify([phaseScopeKey, leadBreakdownFilter, leadBreakdownSearch])}
+                empty={phaseLoading ? 'Loading lead activity…' : 'No representatives found matching the selected filter.'}
+                renderRow={(row, idx) => {
+                  const contactRate = row.contactRate !== undefined ? row.contactRate : (row.leadsAssigned > 0 ? Math.round((row.leadsTouched / row.leadsAssigned) * 100) : 0);
+                  return (
+                    <tr key={row.empEmail || idx} className="border-b border-[var(--border-light)] hover:bg-[var(--th-bg)] transition-colors">
+                      <td className="px-3 py-2 font-semibold text-[var(--text-primary)] border-r border-[var(--border-light)]">
+                        {row.empName}
+                      </td>
+                      <td className="px-3 py-2 text-[var(--text-secondary)] border-r border-[var(--border-light)]">
+                        {row.department || 'Sales & Telecalling'}
+                      </td>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map(stNum => {
+                        const count = isAllTime
+                          ? (row.assignedStageBreakdown?.[stNum] ?? 0)
+                          : (row.stageBreakdown?.[stNum] ?? 0);
+                        const colors = ['#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#ec4899', '#10b981', '#6366f1', '#0d9488'];
+                        const colColor = colors[stNum - 1];
+                        return (
+                          <td
+                            key={stNum}
+                            className="px-2 py-2 text-center text-xs border-r border-[var(--border-light)]"
+                            style={{
+                              fontWeight: count > 0 ? 700 : 400,
+                              color: count > 0 ? phaseInk(colColor) : 'var(--an-report-muted)',
+                              backgroundColor: count > 0 ? `${colColor}0D` : 'transparent'
+                            }}
+                          >
+                            {count > 0 ? count : '—'}
+                          </td>
+                        );
+                      })}
+                      <td className="px-3 py-2 text-right font-bold tabular-nums text-[var(--an-report-info)] border-r border-[var(--border-light)]">
+                        {row.leadsAssigned.toLocaleString('en-IN')}
+                      </td>
+                      <td className="px-3 py-2 text-right font-bold tabular-nums text-[var(--an-report-success)] border-r border-[var(--border-light)]">
+                        {row.leadsAssigned > 0 ? row.leadsTouched.toLocaleString('en-IN') : '—'}
+                      </td>
+                      <td className={`px-3 py-2 text-right font-bold border-r border-[var(--border-light)] ${contactRate >= 70 ? 'text-[var(--an-report-success)]' : contactRate >= 40 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'}`}>
+                        {row.leadsAssigned > 0 ? `${contactRate}%` : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        {row.leadsAssigned > 0 ? (
+                          <span className="an-phase-badge an-report-status"
+                            data-an-tone={(row.outreachScore ?? 0) >= 20 ? 'success' : (row.outreachScore ?? 0) >= 12 ? 'warning' : 'danger'}>
+                            {row.outreachScore ?? 0} / 30 pts
+                          </span>
+                        ) : (
+                          <span className="text-[var(--text-secondary)] text-xs">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
                 }}
               />
-            </div>
-
-            <div className="card an-card-hover p-5 flex flex-col gap-3.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-              <h3 className="m-0 text-sm font-bold text-[var(--text-primary)]">Outreach & Messaging Metrics</h3>
-              <div className="flex flex-col gap-2.5">
-                <div className="p-3.5 rounded-lg bg-[var(--th-bg)] border border-[var(--border-light)]">
-                  <div className="text-xs text-[var(--text-secondary)] font-semibold">WhatsApp Messages Sent ({dateFilterLabel})</div>
-                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-success)] my-1">
-                    {loading ? '…' : metrics.whatsappStats.period.toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">
-                    Total All Time: {metrics.whatsappStats.total.toLocaleString('en-IN')}
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-lg bg-[var(--th-bg)] border border-[var(--border-light)]">
-                  <div className="text-xs text-[var(--text-secondary)] font-semibold">Pipeline Conversion Health</div>
-                  <div className="text-2xl font-extrabold tabular-nums text-[var(--an-report-info)] my-1">
-                    {kpis.total > 0 ? `${((kpis.won / kpis.total) * 100).toFixed(2)}%` : '0%'}
-                  </div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">
-                    {kpis.won} Won out of {kpis.total.toLocaleString('en-IN')} total leads
-                  </div>
-                </div>
-              </div>
-            </div>
+            </section>
           </div>
-
-          {/* Lead Source Breakdown Cards */}
-          {sourceBreakdown.length > 0 && (
-            <div className="card an-card-hover p-5 flex flex-col gap-3.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="m-0 flex items-center gap-1.5 text-base font-bold text-[var(--text-primary)]">
-                    <Filter size={16} className="text-[var(--accent-color)]" />
-                    Lead Acquisition Sources Breakdown
-                  </h3>
-                  <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                    Origin channel distribution across active leads
-                  </div>
-                </div>
-                <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-                  {sourceBreakdown.length} Sources Tracked
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
-                {sourceBreakdown.map((src) => {
-                  const share = kpis.total > 0 ? Math.round((src.count / kpis.total) * 100) : 0;
-                  return (
-                    <div
-                      key={src.name}
-                      className="p-3 rounded-lg bg-[var(--th-bg)] border border-[var(--border-light)] flex flex-col gap-1"
-                    >
-                      <div className="text-xs font-semibold text-[var(--text-primary)] truncate" title={src.name}>
-                        {src.name}
-                      </div>
-                      <div className="flex justify-between items-baseline mt-1">
-                        <span className="text-lg font-extrabold text-[var(--accent-color)]">
-                          {src.count.toLocaleString('en-IN')}
-                        </span>
-                        <span className="text-[11px] font-bold text-[var(--text-secondary)] bg-[var(--bg-surface)] px-1.5 py-0.5 rounded border border-[var(--border-light)]">
-                          {share}%
-                        </span>
-                      </div>
-                      <div className="an-exec-leader-bar mt-1">
-                        <span style={{ width: `${Math.max(3, share)}%`, backgroundColor: 'var(--an-report-accent)' }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Team Member Lead & Stage-Wise Breakdown Matrix (Stages 1 – 7) */}
-          <div className="card an-card-hover p-5 flex flex-col gap-3.5 rounded-xl border border-[var(--border-light)] bg-[var(--bg-surface)] shadow-sm">
-            <div className="flex justify-between items-center flex-wrap gap-2.5">
-              <div>
-                <h3 className="m-0 text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <Users size={17} className="text-[var(--accent-color)]" />
-                  Team Member Lead & Stage-Wise Breakdown Matrix
-                </h3>
-                <div className="hidden md:block text-xs text-[var(--text-secondary)] mt-0.5">
-                  Live distribution of leads across Stages 1 to 8 and operational performance per representative ({isAllTime ? 'All Time Portfolio' : `Active in ${dateFilterLabel}`})
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                <div className="relative w-full sm:w-48">
-                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none" />
-                  <input
-                    type="text"
-                    aria-label="Filter lead representatives"
-                    placeholder="Filter representative..."
-                    value={leadBreakdownSearch}
-                    onChange={(e) => setLeadBreakdownSearch(e.target.value)}
-                    className="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-[var(--border-light)] bg-[var(--th-bg)] text-[var(--text-primary)] text-xs outline-none focus:ring-1 focus:ring-[var(--accent-color)]"
-                  />
-                </div>
-
-                <div className="an-phase-filters inline-flex max-md:flex-nowrap! max-md:overflow-x-auto no-scrollbar max-md:w-full rounded-lg border border-[var(--border-light)] overflow-hidden" role="group" aria-label="Filter lead representatives by activity">
-                  {[
-                    { id: 'ALL', label: 'All Reps' },
-                    { id: 'WITH_LEADS', label: 'With Leads' },
-                    { id: 'TOP_PERFORMERS', label: 'Touch Rate >50%' }
-                  ].map(f => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      aria-pressed={leadBreakdownFilter === f.id}
-                      onClick={() => setLeadBreakdownFilter(f.id)}
-                      className={`px-2.5 py-1 text-xs font-bold border-0 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                        leadBreakdownFilter === f.id
-                          ? 'bg-blue-500/15 text-[var(--accent-color,#2563eb)] shadow-xs'
-                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  onClick={() => onNavigateTab?.('leads')}
-                  className="text-xs font-semibold text-[var(--accent-color)] bg-transparent border-0 cursor-pointer flex items-center gap-1 hover:underline"
-                >
-                  Go to Leads Table <ArrowRight size={12} />
-                </button>
-              </div>
-            </div>
-
-            <AnalyticsPhaseTable table={PHASE31_TABLES.leads} rows={filteredLeadMatrixData}
-              resetKey={JSON.stringify([phaseScopeKey, leadBreakdownFilter, leadBreakdownSearch])}
-              empty={phaseLoading ? 'Loading lead activity…' : 'No representatives found matching the selected filter.'}
-              renderRow={(row, idx) => {
-                const contactRate = row.contactRate !== undefined ? row.contactRate : (row.leadsAssigned > 0 ? Math.round((row.leadsTouched / row.leadsAssigned) * 100) : 0);
-                return (
-                  <tr key={row.empEmail || idx} className="border-b border-[var(--border-light)] hover:bg-[var(--th-bg)] transition-colors">
-                    <td className="px-3 py-2 font-semibold text-[var(--text-primary)] border-r border-[var(--border-light)]">
-                      {row.empName}
-                    </td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)] border-r border-[var(--border-light)]">
-                      {row.department || 'Sales & Telecalling'}
-                    </td>
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map(stNum => {
-                      const count = isAllTime
-                        ? (row.assignedStageBreakdown?.[stNum] ?? 0)
-                        : (row.stageBreakdown?.[stNum] ?? 0);
-                      const colors = ['#3b82f6', '#06b6d4', '#8b5cf6', '#f59e0b', '#ec4899', '#10b981', '#6366f1', '#0d9488'];
-                      const colColor = colors[stNum - 1];
-                      return (
-                        <td
-                          key={stNum}
-                          className="px-2 py-2 text-center text-xs border-r border-[var(--border-light)]"
-                          style={{
-                            fontWeight: count > 0 ? 700 : 400,
-                            color: count > 0 ? phaseInk(colColor) : 'var(--an-report-muted)',
-                            backgroundColor: count > 0 ? `${colColor}0D` : 'transparent'
-                          }}
-                        >
-                          {count > 0 ? count : '—'}
-                        </td>
-                      );
-                    })}
-                    <td className="px-3 py-2 text-right font-bold tabular-nums text-[var(--an-report-info)] border-r border-[var(--border-light)]">
-                      {row.leadsAssigned.toLocaleString('en-IN')}
-                    </td>
-                    <td className="px-3 py-2 text-right font-bold tabular-nums text-[var(--an-report-success)] border-r border-[var(--border-light)]">
-                      {row.leadsAssigned > 0 ? row.leadsTouched.toLocaleString('en-IN') : '—'}
-                    </td>
-                    <td className={`px-3 py-2 text-right font-bold border-r border-[var(--border-light)] ${contactRate >= 70 ? 'text-[var(--an-report-success)]' : contactRate >= 40 ? 'text-[var(--an-report-warning)]' : 'text-[var(--an-report-danger)]'}`}>
-                      {row.leadsAssigned > 0 ? `${contactRate}%` : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      {row.leadsAssigned > 0 ? (
-                        <span className="an-phase-badge an-report-status"
-                          data-an-tone={(row.outreachScore ?? 0) >= 20 ? 'success' : (row.outreachScore ?? 0) >= 12 ? 'warning' : 'danger'}>
-                          {row.outreachScore ?? 0} / 30 pts
-                        </span>
-                      ) : (
-                        <span className="text-[var(--text-secondary)] text-xs">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              }}
-            />
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* 🧑‍💼 TAB 7: RECRUITER & TALENT ACQUISITION HUB                             */}
       {/* ========================================================================= */}
       {activeTab === 'recruiter' && (
-        <div className="flex flex-col gap-5">
-          {/* Header Action Banner */}
-          <div className="flex justify-between items-center flex-wrap gap-3 md:gap-3.5 p-3 md:p-4.5 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-light)] shadow-sm">
+        <div className="an-bento">
+          {/* Calm Header Action Bar */}
+          <div className="bn-banner">
             <div>
-              <h3 className="m-0 text-[15px] md:text-base font-bold flex items-center gap-2 text-[var(--text-primary)]">
-                <Briefcase size={18} className="text-[var(--an-report-accent)]" />
-                Recruitment & Talent Acquisition Hub
-              </h3>
-              <div className="hidden md:block text-xs text-[var(--an-report-muted)] mt-1">
-                Live job requisitions, candidate pipeline tracking & multi-stage interview progress
-              </div>
+              <h3><Briefcase size={17} /> Recruitment &amp; Talent Acquisition Hub</h3>
+              <p>Live job requisitions, candidate pipeline tracking &amp; multi-stage interview progress</p>
             </div>
-
-            <button
-              onClick={() => onNavigateTab?.('recruiter')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--an-report-info-bg)] text-[var(--an-report-accent)] border border-[var(--accent-color,#2563eb)]/30 text-xs font-bold cursor-pointer hover:bg-[var(--an-report-info-bg)] transition-colors shadow-xs"
-            >
-              <span>Open Full Recruiter Module</span>
-              <ArrowRight size={15} />
+            <button type="button" onClick={() => onNavigateTab?.('recruiter')} className="bn-link">
+              <span>Open Recruiter</span>
+              <ArrowRight size={14} />
             </button>
           </div>
 
-          {/* Top KPI Metric Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 md:gap-3.5 lux-stagger">
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#4f46e5' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Open Positions</span>
-                <span className="an-pastel-kpi-icon"><Briefcase size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : scopedRecruitment.openPositions}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : `${scopedRecruitment.totalVacancies} Total vacancies`}
-              </div>
+          {/* 5-Card Calm Pastel KPI Strip */}
+          <div className="bn-strip">
+            <div className="bn-kpi" style={{ '--tone': '#4655e5' }}>
+              <span className="bn-label"><Briefcase size={15} /> Open positions</span>
+              <strong className="bn-value">{loadingSummaries ? '—' : scopedRecruitment.openPositions}</strong>
+              <span className="bn-detail">{loadingSummaries ? 'Loading…' : `${scopedRecruitment.totalVacancies} total vacancies`}</span>
             </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#7c3aed' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Total Candidates</span>
-                <span className="an-pastel-kpi-icon"><Users size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : scopedRecruitment.totalCandidates}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : `${scopedRecruitment.newInPeriod} In period (${dateFilterLabel})`}
-              </div>
+            <div className="bn-kpi" style={{ '--tone': '#7850e8' }}>
+              <span className="bn-label"><Users size={15} /> Total candidates</span>
+              <strong className="bn-value">{loadingSummaries ? '—' : scopedRecruitment.totalCandidates}</strong>
+              <span className="bn-detail">{loadingSummaries ? 'Loading…' : `${scopedRecruitment.newInPeriod} in ${dateFilterLabel}`}</span>
             </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0284c7' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">In Interview</span>
-                <span className="an-pastel-kpi-icon"><CalendarClock size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : scopedRecruitment.inInterview}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : 'Stages S03 & Scheduling'}
-              </div>
+            <div className="bn-kpi" style={{ '--tone': '#0284c7' }}>
+              <span className="bn-label"><CalendarClock size={15} /> In interview</span>
+              <strong className="bn-value">{loadingSummaries ? '—' : scopedRecruitment.inInterview}</strong>
+              <span className="bn-detail">{loadingSummaries ? 'Loading…' : 'Stages S03 & scheduling'}</span>
             </div>
-
-            <div className="an-pastel-kpi" style={{ '--kpi-accent': '#0d9488' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Shortlisted</span>
-                <span className="an-pastel-kpi-icon"><UserCheck size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : scopedRecruitment.shortlisted}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : 'Stage S07 Qualified'}
-              </div>
+            <div className="bn-kpi" style={{ '--tone': '#0d9488' }}>
+              <span className="bn-label"><UserCheck size={15} /> Shortlisted</span>
+              <strong className="bn-value">{loadingSummaries ? '—' : scopedRecruitment.shortlisted}</strong>
+              <span className="bn-detail">{loadingSummaries ? 'Loading…' : 'Stage S07 qualified'}</span>
             </div>
-
-            <div className="an-pastel-kpi max-md:col-span-2" style={{ '--kpi-accent': '#059669' }}>
-              <div className="an-pastel-kpi-top">
-                <span className="an-pastel-kpi-label">Offers &amp; Joined</span>
-                <span className="an-pastel-kpi-icon"><CheckCircle2 size={14} /></span>
-              </div>
-              <div className="an-pastel-kpi-val md:text-3xl!">
-                {loadingSummaries ? '—' : scopedRecruitment.hired}
-              </div>
-              <div className="an-pastel-kpi-sub">
-                {loadingSummaries ? 'Loading…' : 'LOI Accepted & Joined'}
-              </div>
+            <div className="bn-kpi" style={{ '--tone': '#059669' }}>
+              <span className="bn-label"><CheckCircle2 size={15} /> Offers &amp; joined</span>
+              <strong className="bn-value">{loadingSummaries ? '—' : scopedRecruitment.hired}</strong>
+              <span className="bn-detail">{loadingSummaries ? 'Loading…' : 'LOI accepted & joined'}</span>
             </div>
           </div>
 
-          {/* Visual Hiring Funnel Progress Strip */}
+          {/* Bento Hiring Pipeline Row */}
           {(() => {
-            const base = Math.max(1, scopedRecruitment.activePipeline || scopedRecruitment.totalCandidates || 1);
             const steps = [
-              { label: 'Active Pipeline', count: scopedRecruitment.activePipeline, color: '#7c3aed' },
-              { label: 'In Interview', count: scopedRecruitment.activeInInterview, color: '#2563eb' },
-              { label: 'Shortlisted', count: scopedRecruitment.activeShortlisted, color: '#0891b2' },
-              { label: 'Offers & Joined', count: scopedRecruitment.activeHired, color: '#059669' },
+              { label: 'Active Pipeline', count: scopedRecruitment.activePipeline || 0, color: '#7850e8' },
+              { label: 'In Interview', count: scopedRecruitment.activeInInterview || 0, color: '#0284c7' },
+              { label: 'Shortlisted', count: scopedRecruitment.activeShortlisted || 0, color: '#0d9488' },
+              { label: 'Offers & Joined', count: scopedRecruitment.activeHired || 0, color: '#059669' },
             ];
+            const base = Math.max(1, scopedRecruitment.activePipeline || scopedRecruitment.totalCandidates || 1);
+            const nonZero = steps.filter(s => s.count > 0);
+            const dSum = nonZero.reduce((a, b) => a + b.count, 0) || 1;
+            let rOff = 0;
+            const rArcs = nonZero.map(s => {
+              const share = (s.count / dSum) * 100;
+              const arc = { ...s, share, start: rOff };
+              rOff += share;
+              return arc;
+            });
             return (
-              <div className="card p-3.5 rounded-xl border border-[var(--spc-view-border)] bg-[var(--spc-view-surface)] grid grid-cols-2 lg:grid-cols-4 gap-3">
-                {steps.map(step => {
-                  const pct = Math.min(100, Math.round(((step.count || 0) / base) * 100));
-                  return (
-                    <div key={step.label} className="flex flex-col gap-1.5">
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="font-semibold text-[var(--an-report-muted)]">{step.label}</span>
-                        <strong className="tabular-nums" style={{ color: phaseInk(step.color) }}>{step.count || 0} ({pct}%)</strong>
+              <div className="bn-insights">
+                <section className="bn-card" aria-label="Hiring pipeline distribution">
+                  <div className="bn-card-head">
+                    <h4><TrendingUp size={16} /> Pipeline mix</h4>
+                    <span className="bn-meta">{scopedRecruitment.totalCandidates} total</span>
+                  </div>
+                  {rArcs.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-[var(--bn-muted)]">No active candidates in pipeline.</div>
+                  ) : (
+                    <div className="bn-donut-body">
+                      <div className="bn-donut">
+                        <svg viewBox="0 0 120 120" aria-hidden="true">
+                          {rArcs.map(a => (
+                            <circle key={a.label} cx="60" cy="60" r="49" fill="none" stroke={a.color} strokeWidth="15"
+                              pathLength="100" strokeDasharray={`${rArcs.length === 1 ? 100 : Math.max(0.6, a.share - Math.min(0.6, a.share * 0.1))} 100`}
+                              strokeDashoffset={-a.start} transform="rotate(-90 60 60)">
+                              <title>{`${a.label}: ${a.count}`}</title>
+                            </circle>
+                          ))}
+                        </svg>
+                        <span><strong>{scopedRecruitment.activePipeline || 0}</strong>Active</span>
                       </div>
-                      <div className="an-exec-seg-bar">
-                        <span style={{ width: `${pct}%`, backgroundColor: step.color }} />
+                      <div className="bn-legend">
+                        {rArcs.map(a => (
+                          <div key={a.label} className="bn-legend-row">
+                            <i style={{ backgroundColor: a.color }} />
+                            <span className="truncate">{a.label}</span>
+                            <b>{a.count}</b>
+                            <span className="bn-legend-pct">{Math.round(a.share)}%</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                  );
-                })}
+                  )}
+                </section>
+
+                <section className="bn-card" aria-label="Hiring funnel progress">
+                  <div className="bn-card-head">
+                    <h4><Layers size={16} /> Funnel progression</h4>
+                    <span className="bn-meta">vs active base</span>
+                  </div>
+                  <div className="bn-queue-list">
+                    {steps.map(step => {
+                      const pct = Math.min(100, Math.round((step.count / base) * 100));
+                      return (
+                        <div key={step.label} className="bn-queue-row">
+                          <div className="bn-queue-top">
+                            <span className="bn-queue-label"><i style={{ backgroundColor: step.color }} />{step.label}</span>
+                            <span className="bn-pill">{step.count} · {pct}%</span>
+                          </div>
+                          <div className="bn-track">
+                            <span style={{ width: `${step.count > 0 ? Math.max(4, pct) : 0}%`, backgroundColor: step.color }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
               </div>
             );
           })()}
@@ -4395,7 +3980,7 @@ export default function AnalyticsDashboard({
               </div>
 
               {/* Filters & Search Toolbar */}
-              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+              <div className="an-table-actions flex items-center gap-2 flex-wrap">
                 <div className="relative w-full sm:w-64 md:w-72">
                   <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--an-report-muted)] pointer-events-none" />
                   <input

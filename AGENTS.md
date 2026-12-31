@@ -383,6 +383,32 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   4. **Multi-Tab & Cross-Device Sync Events**:
      - The module MUST listen to background sync events (e.g. `crm_trigger_delta_sync` or periodic timers) so multiple browser tabs stay synchronized automatically without page refresh.
 
+# Mandatory New Module / Page Completion Checklist (Manage Access + LocalDB + Delta Sync + Offline Sync Registry)
+- **Zero Silent Omissions on Every New Module, Page, Sub-Page, or Tab**: Whenever ANY AI assistant or developer proposes, scaffolds, or adds a new module, page, sub-page, or data-backed tab in the CRM, the **pre-implementation approval plan** AND the **pre-completion verification report** MUST explicitly cover all 3 mandatory pillars together (none may be silently skipped):
+  1. **Manage Access Registration (Strict Default-Deny — 4 Core Pillars + Access Impact Matrix)**:
+     - Register exact `id`, `label`, and complete `subItems` in `src/config/modulesConfig.jsx`.
+     - Add strict explicit opt-in (`=== true`) scoped checks in `src/utils/permissionUtils.js` (NEVER use `!== false` default-allow or silent inheritance).
+     - Update predefined role templates in `src/components/UserManagement/utils/rolePresets.js` keeping regular employee roles at `view: false` by default (Admin / Master Admin only unless explicitly approved).
+     - Wire `isTabPermitted` and sidebar navigation in `src/components/CRMContainer.jsx`.
+     - Include an explicit **Access Impact Matrix** in every approval plan.
+  2. **LocalDB + Delta Sync + Offline Write Queue + Cross-Tab Sync**:
+     - Implement instant **0ms IndexedDB hydration** (dedicated `*LocalDb.js` or `IndexedDB` object store + fast web-storage snapshot) so the page never opens to a blank/blocking spinner.
+     - Implement **incremental Delta Sync** using `.gt('updated_at', lastSyncTimestamp)` or `.gt('created_at', lastSyncTimestamp)` with selective merge (no repeated full-table downloads).
+     - Wire write actions (create, edit, delete, status toggle, submit) through the **offline queue** (`enqueueOfflineAction` / `flushOfflineSyncQueue` in `src/utils/offlineSync.js` using `sync_queue`).
+     - Attach a **`crm_trigger_delta_sync` listener** (and optional periodic timer) so multiple open browser tabs stay synchronized automatically.
+  3. **Offline Sync Center Registry (`src/utils/localDbRegistry.js`)**:
+     - Register every new module's `IndexedDB` database and object stores inside `LOCAL_DB_REGISTRY` in `src/utils/localDbRegistry.js` (with exact `accessKeys`, `dbName`, `recordStores`, `metaStores`, and `pendingStores`) so it appears with role-scoped visibility and sync health in **Offline Sync Center** (`src/components/OfflineSyncCenter.jsx`).
+- **Explicit N/A Rule for Purely Static / UI-Only Pages**: If a new page or tab is purely static/UI-only with no backend dataset, the AI MUST explicitly write `LocalDB / Delta Sync / Offline Sync Registry: N/A (<exact reason>)` in both the plan and the completion report — never omit it silently.
+- **Additive Shared-File Wiring Only (Universal Module Lock Compliance)**: Whenever wiring a new module/page into shared files (`src/config/modulesConfig.jsx`, `src/utils/permissionUtils.js`, `src/components/UserManagement/utils/rolePresets.js`, `src/components/CRMContainer.jsx`, `src/utils/localDbRegistry.js`), list those exact files in the approved file whitelist and apply **additive, isolated entries only** without altering any existing locked module's behavior, defaults, signatures, or permissions.
+- **Mandatory Pre-Completion Verification Report**: Before reporting any new module/page/sub-page/tab task complete, the AI MUST verify and explicitly report the status (`Done` / `N/A + reason`) of each item:
+  - Manage Access: `modulesConfig.jsx`, `permissionUtils.js`, `rolePresets.js`, `CRMContainer.jsx`, Role & Permission Matrix visibility, and default-deny (`=== true`).
+  - LocalDB: 0ms hydration + `IndexedDB` store verified.
+  - Delta Sync: cursor-based incremental fetch + merge verified.
+  - Offline Write Queue: `enqueueOfflineAction` / `flushOfflineSyncQueue` verified (or `N/A` for read-only views).
+  - Cross-Tab Sync: `crm_trigger_delta_sync` listener verified.
+  - Offline Sync Center: `LOCAL_DB_REGISTRY` entry in `src/utils/localDbRegistry.js` verified.
+- **Documentation-Only Rule Note**: Adding or updating this checklist rule alone does not change runtime code and must not increment `package.json` or `SOFTPHONE_VERSION`.
+
 # Strict Default-Deny (Zero Default Regular User Access) Rule for New Pages, Sub-Tabs & Modules
 - **Default Deny for Regular Employees**: Under NO circumstances should any newly created Module, Page, Sub-Page, Sub-Tab, or Feature be granted default `view: true` access to regular employee roles (`telecaller`, `sales_executive`, `hr_recruiter`, `read_only_viewer`, etc.).
 - **Admin-Only Initial Access**: All newly introduced modules and supervisory/tracking pages MUST be configured as **Admin-Only** (`master_admin` and `admin`) by default.

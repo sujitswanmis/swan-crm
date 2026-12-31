@@ -6,6 +6,7 @@ import { createClient } from '@/utils/supabase/client';
 import { getSessionSecuritySettings, recordUserActivityHeartbeat, startEmployeeBreak, endEmployeeBreak, getCurrentEmployeeStatus } from '@/app/actions/sessionSettings';
 import { getClientDeviceSignature, getOrCreateClientDeviceId } from '@/utils/deviceSessionId';
 import { lockLocalDbCrypto } from '@/utils/localDbCrypto';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const SESSION_SETTINGS_CACHE_KEY = 'crm_session_security_settings';
 
@@ -719,9 +720,9 @@ export default function SessionExpiryTracker({ userEmail = '', userName = '', us
                   <button
                     key={b.id}
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (isQuotaReached) {
-                        if (!confirm(`⚠️ You have already taken this break ${timesTaken}/${maxLimit} times today. Taking extra breaks will be flagged. Do you still want to proceed?`)) {
+                        if (!(await crmConfirm(`⚠️ You have already taken this break ${timesTaken}/${maxLimit} times today. Taking extra breaks will be flagged. Do you still want to proceed?`))) {
                           return;
                         }
                       }

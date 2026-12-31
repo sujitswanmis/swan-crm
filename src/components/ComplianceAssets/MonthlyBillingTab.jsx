@@ -44,6 +44,7 @@ import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import { ColumnResizer, useTableColumnResize } from '@/utils/tableColumnResize';
 import { STICKY_TH_BASE_STYLE, useComplianceTablePagination } from './useComplianceTableState';
 import EmployeeSearchPicker from './EmployeeSearchPicker';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const PROVIDER_PRESETS = ['Airtel', 'Vi Business', 'Jio', 'BSNL', 'Tata Tele', 'Electricity Board', 'Internet Leased Line', 'Cloud / SaaS'];
 const ACCOUNT_TYPE_OPTIONS = [
@@ -646,7 +647,7 @@ export default function MonthlyBillingTab({
                         type="button"
                         title="Archive Billing Account"
                         onClick={async () => {
-                          if (typeof window !== 'undefined' && !window.confirm(`Archive account "${acc.account_name}" (${acc.billable_id}) and its bills?`)) return;
+                          if (typeof window !== 'undefined' && !(await crmConfirm(`Archive account "${acc.account_name}" (${acc.billable_id}) and its bills?`))) return;
                           const res = await archiveComplianceRecord({ entityType: 'compliance_billing_accounts', recordId: acc.id, requestedTenantId: tenantId });
                           if (res.success) {
                             onToast(`Archived account "${acc.account_name}".`, 'success');
@@ -998,7 +999,7 @@ export default function MonthlyBillingTab({
                                 type="button"
                                 title="Archive Invoice"
                                 onClick={async () => {
-                                  if (typeof window !== 'undefined' && !window.confirm(`Archive invoice ${iv.invoice_id}?`)) return;
+                                  if (typeof window !== 'undefined' && !(await crmConfirm(`Archive invoice ${iv.invoice_id}?`))) return;
                                   const res = await archiveComplianceRecord({ entityType: 'compliance_monthly_invoices', recordId: iv.id, requestedTenantId: tenantId });
                                   if (res.success) {
                                     onToast(`Archived invoice ${iv.invoice_id}.`, 'success');

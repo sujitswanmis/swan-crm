@@ -2,17 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowUpRight, Bot, Briefcase, CalendarCheck, Database, Headphones,
-  IndianRupee, MessageSquare, Navigation, RefreshCw, Search, ShieldCheck,
-  Target, X
+  Activity, AlertTriangle, ArrowUpRight, Bot, Briefcase, CalendarCheck,
+  CheckCircle2, Clock, Database, Headphones, IndianRupee, Layers,
+  MessageSquare, Navigation, RefreshCw, Search, ShieldCheck, Target,
+  TrendingUp, Users, X
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { getMemoryChannelAnalytics, readChannelAnalyticsCache, touchChannelAnalyticsCache, writeChannelAnalyticsCache } from '@/utils/channelAnalyticsCache';
+import {
+  getMemoryChannelAnalytics,
+  readChannelAnalyticsCache,
+  touchChannelAnalyticsCache,
+  writeChannelAnalyticsCache
+} from '@/utils/channelAnalyticsCache';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton';
 import DateRangePicker from '@/components/common/DateRangePicker';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { COMPLAINT_DATE_PRESETS, getComplaintDateRange } from '@/utils/complaintFilters';
-import styles from './ChannelAnalyticsDashboard.module.css';
+import styles from './ModuleAnalyticsDashboard.module.css';
 
 async function fetchModuleAnalyticsReport(payload, signal) {
   const res = await fetch('/api/analytics/report', {
@@ -38,76 +44,87 @@ const PICKER_PRESETS = COMPLAINT_DATE_PRESETS
 const PAGE_META = {
   'call-center-analytics': {
     title: 'Call Center & Telecalling',
-    description: 'Monitor agent call volume, answered vs missed calls, and total talk duration.',
+    description: 'Agent call volume, answered vs missed calls, and talk duration.',
     defaultPreset: 'this_month',
     Icon: Headphones,
     accent: '#0284c7',
   },
   'ai-voice-analytics': {
     title: 'AI Voice Call Center',
-    description: 'Track automated AI voice calls, campaign execution, and average conversation duration.',
+    description: 'Automated AI voice calls, campaign execution, and call duration.',
     defaultPreset: 'this_month',
     Icon: Bot,
-    accent: '#7c3aed',
+    accent: '#7850e8',
   },
   'field-force-analytics': {
     title: 'Field Force & Visits',
-    description: 'Monitor field visits, active assignments, completed tasks, and overdue visits.',
+    description: 'Field visits, active assignments, completions, and overdue tasks.',
     defaultPreset: 'this_month',
     Icon: Navigation,
     accent: '#0d9488',
   },
   'task-planner-analytics': {
     title: 'Task Planner',
-    description: 'Track daily planned tasks, completion rate, and carried-forward backlog.',
+    description: 'Daily planned tasks, completion rate, and carried-forward backlog.',
     defaultPreset: 'this_month',
     Icon: CalendarCheck,
-    accent: '#6366f1',
+    accent: '#4f46e5',
   },
   'sales-targets-analytics': {
     title: 'Sales Targets & Locations',
-    description: 'Review mapped target locations, assignments, and revenue target achievement.',
+    description: 'Mapped target territories, assignments, and period sales goals.',
     defaultPreset: 'all',
     Icon: Target,
     accent: '#d97706',
   },
   'finance-gst-analytics': {
     title: 'Billing & GST Book',
-    description: 'Analyze sales invoices, purchases/expenses, receipts collected, and unpaid docs.',
+    description: 'Sales invoices, purchases, receipts collected, and unpaid docs.',
     defaultPreset: 'this_month',
     Icon: IndianRupee,
     accent: '#059669',
   },
   'payroll-analytics': {
     title: 'Payroll & Salary',
-    description: 'Track salary profiles, payroll runs, gross/net payouts, and active advances.',
+    description: 'Salary profiles, payroll runs, gross/net payouts, and advances.',
     defaultPreset: 'all',
     Icon: Briefcase,
-    accent: '#2563eb',
+    accent: '#4655e5',
   },
   'compliance-assets-analytics': {
     title: 'Compliance & Assets',
-    description: 'Monitor licenses, upcoming expiries, expired items, and company asset custody.',
+    description: 'Licenses, upcoming renewals, expired items, and asset custody.',
     defaultPreset: 'all',
     Icon: ShieldCheck,
     accent: '#0891b2',
   },
   'messaging-analytics': {
-    title: 'WhatsApp & Email Campaigns',
-    description: 'Track WhatsApp delivery performance, failures, and logged email outreach.',
+    title: 'WhatsApp & Email',
+    description: 'WhatsApp delivery rate, failures, and email campaign outreach.',
     defaultPreset: 'this_month',
     Icon: MessageSquare,
-    accent: '#16a34a',
+    accent: '#059669',
   },
 };
 
-const TONE_COLORS = {
-  info: '#4f46e5',
+const TONE_PALETTE = {
+  info: '#4655e5',
   success: '#059669',
   warning: '#d97706',
   danger: '#e11d48',
-  violet: '#7c3aed',
+  violet: '#7850e8',
 };
+
+const DONUT_COLORS = [
+  '#06b6d4',
+  '#7c3aed',
+  '#059669',
+  '#f59e0b',
+  '#4f46e5',
+  '#e11d48',
+  '#0d9488',
+  '#64748b',
+];
 
 const LOADING_KPI_LABELS = {
   'call-center-analytics': ['Total Calls', 'Answered', 'Missed / Failed', 'Answer Rate', 'Talk Time'],
@@ -121,19 +138,20 @@ const LOADING_KPI_LABELS = {
   'messaging-analytics': ['WhatsApp Sent', 'WhatsApp Failed', 'WA Delivery Rate', 'Emails Sent', 'Total Messages'],
 };
 
-const KPI_FALLBACK_COLORS = ['#4f46e5', '#059669', '#e11d48', '#7c3aed', '#d97706'];
+const LOADING_TONES = ['#4655e5', '#059669', '#d97706', '#7850e8', '#e11d48'];
 
 const countFmt = new Intl.NumberFormat('en-IN');
 const currencyFmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const compactCurrencyFmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 });
 const shortDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const fullDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const dateTimeFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
-function fmtVal(value, format = 'count') {
+function fmtVal(value, format = 'count', { compact = false } = {}) {
   if (value == null || Number.isNaN(Number(value))) return '—';
   const num = Number(value);
-  if (format === 'currency') return currencyFmt.format(num);
-  if (format === 'percent') return `${num}%`;
+  if (format === 'currency') return (compact && Math.abs(num) >= 100000 ? compactCurrencyFmt : currencyFmt).format(num);
+  if (format === 'percent') return `${Math.round(num)}%`;
   if (format === 'minutes') return `${countFmt.format(num)}m`;
   return countFmt.format(num);
 }
@@ -150,10 +168,144 @@ function fmtTimestamp(val) {
 
 function badgeTone(val) {
   const s = String(val || '').toLowerCase();
-  if (['completed', 'done', 'answered', 'paid', 'active', 'sent', 'approved', 'delivered', 'success', 'issued'].some(k => s.includes(k))) return 'success';
-  if (['fail', 'miss', 'expired', 'overdue', 'cancel', 'reject', 'busy'].some(k => s.includes(k))) return 'danger';
-  if (['pending', 'draft', 'partial', 'warning', 'carried', 'in progress', 'scheduled', 'high', 'urgent'].some(k => s.includes(k))) return 'warning';
+  if (['completed', 'done', 'answered', 'paid', 'active', 'sent', 'approved', 'delivered', 'success', 'issued', 'assigned', 'available'].some(k => s.includes(k))) return 'success';
+  if (['fail', 'miss', 'expired', 'overdue', 'cancel', 'reject', 'busy', 'lost'].some(k => s.includes(k))) return 'danger';
+  if (['pending', 'draft', 'partial', 'warning', 'carried', 'in progress', 'scheduled', 'high', 'urgent', 'snoozed', 'renewal', 'repair'].some(k => s.includes(k))) return 'warning';
   return 'neutral';
+}
+
+function pickKpiIcon(kpi, fallbackIcon) {
+  const key = String(kpi?.key || '').toLowerCase();
+  const label = String(kpi?.label || '').toLowerCase();
+  if (key.includes('fail') || key.includes('expired') || key.includes('overdue') || key.includes('miss')) return AlertTriangle;
+  if (label.includes('expir') || label.includes('pending') || label.includes('carried') || label.includes('avg') || label.includes('talk')) return Clock;
+  if (key.includes('done') || key.includes('completed') || key.includes('answered') || label.includes('sent') || label.includes('issued')) return CheckCircle2;
+  if (label.includes('sales') || label.includes('gross') || label.includes('net') || label.includes('receipt') || label.includes('advance') || label.includes('purchase')) return IndianRupee;
+  if (label.includes('profile') || label.includes('assign') || label.includes('staff')) return Users;
+  if (label.includes('rate') || label.includes('pct')) return TrendingUp;
+  if (label.includes('location')) return Target;
+  if (label.includes('asset') || label.includes('doc') || label.includes('run')) return Layers;
+  return fallbackIcon;
+}
+
+function DonutBreakdownCard({ group, activeFilter, onSelectLabel }) {
+  const rows = (group?.rows || []).filter(r => Number(r.count) > 0);
+  const total = rows.reduce((sum, r) => sum + (Number(r.count) || 0), 0);
+
+  let offset = 0;
+  const segments = rows.map((row, idx) => {
+    const share = total > 0 ? (Number(row.count) / total) * 100 : 0;
+    const seg = {
+      ...row,
+      color: DONUT_COLORS[idx % DONUT_COLORS.length],
+      share,
+      start: offset,
+    };
+    offset += share;
+    return seg;
+  });
+
+  return (
+    <section className={`${styles.card} ${styles.donutPanel}`} aria-label={group.title}>
+      <div className={styles.cardHead}>
+        <h2><TrendingUp size={17} aria-hidden="true" /> {group.title}</h2>
+        <span className={styles.cardMeta}>{rows.length} {rows.length === 1 ? 'group' : 'groups'}</span>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className={styles.emptyState}>No breakdown data for the selected period.</div>
+      ) : (
+        <div className={styles.donutBody}>
+          <div className={styles.donutRing}>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              {segments.map(seg => (
+                <circle
+                  key={seg.label}
+                  cx="60"
+                  cy="60"
+                  r="49"
+                  fill="none"
+                  stroke={seg.color}
+                  strokeWidth={activeFilter && activeFilter === seg.label ? 18 : 15}
+                  opacity={activeFilter && activeFilter !== seg.label ? 0.45 : 1}
+                  pathLength="100"
+                  strokeDasharray={`${segments.length === 1 ? 100 : Math.max(0.5, seg.share - Math.min(0.65, seg.share * 0.12))} 100`}
+                  strokeDashoffset={-seg.start}
+                  transform="rotate(-90 60 60)"
+                  style={{ cursor: onSelectLabel ? 'pointer' : 'default' }}
+                  onClick={onSelectLabel ? () => onSelectLabel(seg.label) : undefined}
+                >
+                  <title>{`${seg.label}: ${fmtVal(seg.count, group.format || 'count')}`}</title>
+                </circle>
+              ))}
+            </svg>
+            <span className={styles.donutCenter}>
+              <strong>{fmtVal(total, group.format || 'count', { compact: true })}</strong>
+              {group.format === 'currency' ? 'Total' : 'Records'}
+            </span>
+          </div>
+
+          <div className={styles.legendList}>
+            {segments.map(seg => {
+              const pressed = activeFilter === seg.label;
+              return (
+                <button
+                  key={seg.label}
+                  type="button"
+                  className={styles.legendRow}
+                  aria-pressed={pressed}
+                  onClick={onSelectLabel ? () => onSelectLabel(seg.label) : undefined}
+                  title={seg.label}
+                >
+                  <i style={{ backgroundColor: seg.color }} aria-hidden="true" />
+                  <span className={styles.legendName}>{seg.label}</span>
+                  <strong>{fmtVal(seg.count, group.format || 'count', { compact: true })}</strong>
+                  <span className={styles.legendPct}>{seg.share < 1 ? '<1' : Math.round(seg.share)}%</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function BreakdownQueueCard({ group, accent }) {
+  const rows = (group?.rows || []).filter(r => Number(r.count) > 0);
+  const maxVal = rows[0]?.count || 1;
+  return (
+    <section className={`${styles.card} ${styles.queueCard}`} aria-label={group.title}>
+      <div className={styles.cardHead}>
+        <h2><Layers size={16} aria-hidden="true" /> {group.title}</h2>
+        <span className={styles.cardMeta}>{rows.length} {rows.length === 1 ? 'item' : 'items'}</span>
+      </div>
+      {rows.length === 0 ? (
+        <div className={styles.emptyState}>No breakdown records.</div>
+      ) : (
+        <div className={styles.queueList}>
+          {rows.map((row, idx) => {
+            const dotColor = DONUT_COLORS[idx % DONUT_COLORS.length] || accent;
+            const pct = Math.max(3, Math.round((Number(row.count) / maxVal) * 100));
+            return (
+              <div key={row.label} className={styles.queueRow}>
+                <div className={styles.queueRowTop}>
+                  <span className={styles.queueRowLabel} title={row.label}>
+                    <i className={styles.queueDot} style={{ backgroundColor: dotColor }} aria-hidden="true" />
+                    <span>{row.label}</span>
+                  </span>
+                  <span className={styles.queuePill}>{fmtVal(row.count, group.format || 'count')}</span>
+                </div>
+                <div className={styles.queueTrack} aria-hidden="true">
+                  <span style={{ width: `${pct}%`, backgroundColor: dotColor }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
 }
 
 export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCompany, branch, onOpenOperations }) {
@@ -162,9 +314,9 @@ export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCo
     description: 'Live operational analytics report.',
     defaultPreset: 'this_month',
     Icon: Activity,
-    accent: '#2563eb',
+    accent: '#4655e5',
   };
-  const Icon = meta.Icon;
+  const PageIcon = meta.Icon;
 
   const [{ preset, startDate, endDate }, setDateFilter] = useState(() => ({
     preset: meta.defaultPreset,
@@ -180,6 +332,7 @@ export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCo
   const lastFetchedAtRef = useRef(0);
   const forceFullRef = useRef(false);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [tablePage, setTablePage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
 
@@ -205,6 +358,12 @@ export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCo
   useEffect(() => {
     activeEntryRef.current = activeEntry;
   }, [activeEntry]);
+
+  useEffect(() => {
+    setStatusFilter('ALL');
+    setSearch('');
+    setTablePage(1);
+  }, [page]);
 
   function handleRefresh() {
     forceFullRef.current = true;
@@ -315,232 +474,380 @@ export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCo
     ? `${fmtDay(range.startDate, fullDate)}${range.startDate === range.endDate ? '' : ` – ${fmtDay(range.endDate, fullDate)}`}`
     : 'All Time';
 
+  // Pick a primary badge column (status/kind/channel/type) for quick filter chips
+  const filterColKey = useMemo(() => {
+    const cols = data?.columns || [];
+    return (
+      cols.find(c => c.key === 'status')?.key ||
+      cols.find(c => c.type === 'badge')?.key ||
+      null
+    );
+  }, [data?.columns]);
+
+  const filterChips = useMemo(() => {
+    if (!filterColKey) return [];
+    const counts = new Map();
+    for (const row of data?.records || []) {
+      const val = String(row?.[filterColKey] || '').trim();
+      if (!val || val === '—') continue;
+      counts.set(val, (counts.get(val) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 7);
+  }, [data?.records, filterColKey]);
+
   const filteredRecords = useMemo(() => {
     const list = data?.records || [];
     const term = search.trim().toLowerCase();
-    if (!term) return list;
-    return list.filter(row => Object.values(row).some(v => v != null && String(v).toLowerCase().includes(term)));
-  }, [data?.records, search]);
+    return list.filter(row => {
+      if (statusFilter !== 'ALL' && filterColKey) {
+        const val = String(row?.[filterColKey] || '').trim();
+        if (val.toLowerCase() !== statusFilter.toLowerCase()) return false;
+      }
+      if (!term) return true;
+      return Object.values(row).some(v => v != null && String(v).toLowerCase().includes(term));
+    });
+  }, [data?.records, search, statusFilter, filterColKey]);
 
   const safePage = Math.min(tablePage, Math.max(1, Math.ceil(filteredRecords.length / (pageSize === 100000 ? (filteredRecords.length || 1) : pageSize))));
   const pageSlice = pageSize === 100000 ? filteredRecords : filteredRecords.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  return (
-    <div data-spc-module-theme className={styles.dashboard} aria-busy={isLoading}>
-      <header className={styles.header}>
-        <div className={styles.toolbar} role="group" aria-label="Module analytics toolbar">
-          <div className={styles.toolbarLeft}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.2rem' }}>
-              <span style={{ display: 'grid', placeItems: 'center', width: '1.85rem', height: '1.85rem', borderRadius: '0.5rem', background: `color-mix(in srgb, ${meta.accent} 14%, var(--report-surface))`, color: `color-mix(in srgb, ${meta.accent} 70%, var(--report-text))` }}>
-                <Icon size={15} aria-hidden="true" />
-              </span>
-              <span style={{ fontWeight: 750, fontSize: '0.9rem', color: 'var(--report-text)' }}>{meta.title}</span>
-            </div>
-            <div className={styles.datePicker}>
-              <DateRangePicker
-                preset={preset}
-                startDate={range?.startDate || ''}
-                endDate={range?.endDate || ''}
-                allowAllTime
-                presetOptions={PICKER_PRESETS}
-                rangeResolver={getComplaintDateRange}
-                title="Select Performance Period (IST)"
-                onChange={next => {
-                  setTablePage(1);
-                  setDateFilter(next.preset === 'custom'
-                    ? { preset: next.preset, startDate: next.startDate, endDate: next.endDate }
-                    : { preset: next.preset, startDate: '', endDate: '' });
-                }}
-              />
-            </div>
-          </div>
+  // Order KPIs so a percent KPI (when present) sits cleanly on the left as a radial gauge hero card
+  const orderedKpis = useMemo(() => {
+    const list = data?.kpis || [];
+    const pctIdx = list.findIndex(k => k.format === 'percent');
+    if (pctIdx > 0) {
+      return [list[pctIdx], ...list.slice(0, pctIdx), ...list.slice(pctIdx + 1)];
+    }
+    return list;
+  }, [data?.kpis]);
 
-          <div className={styles.toolbarRight}>
-            <span
-              className={styles.dbStatus}
-              data-status={effectiveDbStatus === 'live' ? 'active' : effectiveDbStatus}
-              role="status"
-              title={effectiveDbStatus === 'active'
-                ? 'Module Analytics Local DB (IndexedDB) + Delta Sync active'
-                : effectiveDbStatus === 'syncing'
-                  ? 'Syncing latest module analytics with server…'
-                  : 'Loaded live from server'}
-            >
-              {effectiveDbStatus === 'syncing' ? <RefreshCw size={12} className={styles.spin} aria-hidden="true" /> : <Database size={12} aria-hidden="true" />}
-              {DB_STATUS_LABELS[effectiveDbStatus]}
-            </span>
-            <button type="button" className={styles.refresh} aria-label="Refresh report" onClick={handleRefresh}>
-              <RefreshCw size={14} className={isLoading ? styles.spin : undefined} aria-hidden="true" />
-            </button>
-            <button type="button" className={styles.openOperations} onClick={onOpenOperations}>
-              Open Module <ArrowUpRight size={14} aria-hidden="true" />
-            </button>
+  const nonEmptyBreakdowns = useMemo(
+    () => (data?.breakdowns || []).filter(g => (g?.rows || []).some(r => Number(r.count) > 0)),
+    [data?.breakdowns]
+  );
+  const donutGroup = nonEmptyBreakdowns[0] || null;
+  const sideQueueGroup = nonEmptyBreakdowns[1] || null;
+  const extraQueueGroups = nonEmptyBreakdowns.slice(2);
+
+  function handleDonutSelect(label) {
+    if (!filterColKey) return;
+    const match = filterChips.find(([chip]) => chip.toLowerCase() === String(label || '').toLowerCase());
+    if (!match) return;
+    setStatusFilter(prev => (prev === match[0] ? 'ALL' : match[0]));
+    setTablePage(1);
+  }
+
+  const branchBadge = branch && String(branch).toLowerCase() !== 'all' ? String(branch) : 'All Branches';
+  const trendList = data?.trend || [];
+
+  return (
+    <div data-spc-module-theme className={styles.root} aria-busy={isLoading}>
+      {/* Compact Toolbar */}
+      <header className={styles.toolbar} role="group" aria-label="Module analytics toolbar">
+        <div className={styles.toolbarLeft}>
+          <div className={styles.brand} style={{ '--ma-accent': meta.accent }}>
+            <span className={styles.brandIcon}><PageIcon size={15} aria-hidden="true" /></span>
+            <span className={styles.brandTitle}>{meta.title}</span>
           </div>
+          <span className={styles.brandSep} aria-hidden="true" />
+          <div className={styles.datePicker}>
+            <DateRangePicker
+              preset={preset}
+              startDate={range?.startDate || ''}
+              endDate={range?.endDate || ''}
+              allowAllTime
+              presetOptions={PICKER_PRESETS}
+              rangeResolver={getComplaintDateRange}
+              title="Select Performance Period (IST)"
+              onChange={next => {
+                setTablePage(1);
+                setDateFilter(next.preset === 'custom'
+                  ? { preset: next.preset, startDate: next.startDate, endDate: next.endDate }
+                  : { preset: next.preset, startDate: '', endDate: '' });
+              }}
+            />
+          </div>
+        </div>
+
+        <div className={styles.toolbarRight}>
+          <span
+            className={styles.dbPill}
+            data-status={effectiveDbStatus === 'live' ? 'active' : effectiveDbStatus}
+            role="status"
+            title={effectiveDbStatus === 'active'
+              ? 'Module Analytics Local DB (IndexedDB) + Delta Sync active'
+              : effectiveDbStatus === 'syncing'
+                ? 'Syncing latest module analytics with server…'
+                : 'Loaded live from server'}
+          >
+            {effectiveDbStatus === 'syncing' ? <RefreshCw size={12} className={styles.spin} aria-hidden="true" /> : <Database size={12} aria-hidden="true" />}
+            {DB_STATUS_LABELS[effectiveDbStatus]}
+          </span>
+          <button type="button" className={styles.iconBtn} aria-label="Refresh report" title="Refresh report" onClick={handleRefresh}>
+            <RefreshCw size={14} className={isLoading ? styles.spin : undefined} aria-hidden="true" />
+          </button>
+          <button type="button" className={styles.openBtn} onClick={onOpenOperations}>
+            Open module <ArrowUpRight size={14} aria-hidden="true" />
+          </button>
         </div>
       </header>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginBottom: '0.65rem', padding: '0.55rem 0.8rem', borderRadius: '0.65rem', border: '1px solid var(--report-line)', background: 'var(--report-surface)' }}>
-        <span style={{ fontSize: '0.78rem', color: 'var(--report-muted)' }}>{meta.description}</span>
-        <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.18rem 0.55rem', borderRadius: '999px', background: 'var(--report-raised)', border: '1px solid var(--report-line)', color: 'var(--report-text)' }}>
-          {displayRange}
-        </span>
+      {/* Subtle Description & Scope Strip */}
+      <div className={styles.metaBar}>
+        <span>{meta.description}</span>
+        <div className={styles.metaPills}>
+          <span className={styles.metaPill}>{branchBadge}</span>
+          <span className={styles.metaPill}>{displayRange}</span>
+        </div>
       </div>
 
       {!data ? (
         isTimedOut ? (
-          <div className={`${styles.status} ${styles.statusRow}`} role="alert">
+          <div className={styles.notice} role="alert">
             <span>Taking longer than expected to load this dashboard.</span>
             <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
           </div>
         ) : (
           <>
-            <dl className={styles.kpis} aria-busy="true">
+            <div className={styles.kpiGrid} aria-busy="true">
               {(LOADING_KPI_LABELS[page] || ['Total', 'Active', 'Completed', 'Pending', 'Rate']).map((label, idx) => (
                 <div
                   key={label}
-                  className={styles.metric}
-                  style={{ '--kpi-accent': KPI_FALLBACK_COLORS[idx % KPI_FALLBACK_COLORS.length] }}
+                  className={styles.kpiCard}
+                  style={{ '--tone': LOADING_TONES[idx % LOADING_TONES.length] }}
                 >
-                  <div className={styles.metricTop}>
-                    <dt>{label}</dt>
-                    <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
-                  </div>
-                  <dd>—</dd>
-                  <span className={styles.metricSub}>Loading…</span>
+                  <span className={styles.kpiLabel}><PageIcon size={15} aria-hidden="true" /> {label}</span>
+                  <strong className={styles.kpiValue}>—</strong>
+                  <span className={styles.kpiDetail}>Loading…</span>
                 </div>
               ))}
-            </dl>
+            </div>
             <WorkspaceSkeleton variant="analytics" />
           </>
         )
       ) : !data.success ? (
-        <div className={`${styles.status} ${styles.statusRow}`} role="alert">
+        <div className={styles.notice} role="alert">
           <span>{data.error || 'Report could not be loaded.'}</span>
           <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
         </div>
       ) : (
-        <div className={isLoading ? styles.contentRefreshing : undefined}>
+        <div className={isLoading ? styles.contentRefreshing : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--ma-gap)' }}>
           {isTimedOut && (
             <div className={styles.staleNotice} role="status">
               <span>Refresh is taking longer than expected. Showing last loaded data.</span>
               <button type="button" className={styles.retryBtn} onClick={handleRefresh}>Retry</button>
             </div>
           )}
-          {/* KPI Hero Strip */}
-          <dl className={`${styles.kpis} lux-stagger`}>
-            {(data.kpis || []).map((kpi, idx) => {
-              const color = TONE_COLORS[kpi.tone] || KPI_FALLBACK_COLORS[idx % KPI_FALLBACK_COLORS.length] || meta.accent;
-              return (
-                <div
-                  key={kpi.key}
-                  className={styles.metric}
-                  style={{ '--kpi-accent': color }}
-                >
-                  <div className={styles.metricTop}>
-                    <dt>{kpi.label}</dt>
-                    <span className={styles.metricIcon}><Icon size={14} aria-hidden="true" /></span>
+
+          {/* 1. Pastel Executive KPI Hero Strip */}
+          <div className={styles.kpiGrid}>
+            {orderedKpis.map((kpi, idx) => {
+              const tone = TONE_PALETTE[kpi.tone] || LOADING_TONES[idx % LOADING_TONES.length] || meta.accent;
+              const KpiIcon = pickKpiIcon(kpi, PageIcon);
+              if (kpi.format === 'percent') {
+                const pctVal = Math.max(0, Math.min(100, Math.round(Number(kpi.value) || 0)));
+                const gaugeTone = pctVal >= 75 ? '#059669' : pctVal >= 45 ? '#d97706' : '#e11d48';
+                return (
+                  <div key={kpi.key} className={`${styles.kpiCard} ${styles.kpiGaugeCard}`} style={{ '--tone': gaugeTone }}>
+                    <div className={styles.gaugeWrap}>
+                      <svg viewBox="0 0 80 80" aria-hidden="true">
+                        <circle cx="40" cy="40" r="34" fill="none" stroke="currentColor" strokeOpacity="0.14" strokeWidth="7" />
+                        <circle
+                          cx="40"
+                          cy="40"
+                          r="34"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          pathLength="100"
+                          strokeDasharray={`${pctVal} 100`}
+                          transform="rotate(-90 40 40)"
+                        />
+                      </svg>
+                      <strong>{pctVal}%</strong>
+                    </div>
+                    <div className={styles.kpiTextStack}>
+                      <span className={styles.kpiLabel}>{kpi.label}</span>
+                      <span className={styles.kpiDetail}>
+                        {pctVal >= 75 ? 'Healthy performance' : pctVal >= 45 ? 'Needs tracking' : 'Needs attention'}
+                      </span>
+                      {kpi.subtext && <span className={styles.kpiDetail}>{kpi.subtext}</span>}
+                    </div>
                   </div>
-                  <dd>{fmtVal(kpi.value, kpi.format)}</dd>
-                  <span className={styles.metricSub}>{kpi.subtext || displayRange}</span>
+                );
+              }
+              return (
+                <div key={kpi.key} className={styles.kpiCard} style={{ '--tone': tone }}>
+                  <span className={styles.kpiLabel}><KpiIcon size={15} aria-hidden="true" /> {kpi.label}</span>
+                  <strong className={styles.kpiValue}>{fmtVal(kpi.value, kpi.format, { compact: true })}</strong>
+                  <span className={styles.kpiDetail} title={kpi.subtext || displayRange}>
+                    {kpi.subtext || displayRange}
+                  </span>
                 </div>
               );
             })}
-          </dl>
+          </div>
 
-          {/* Visual Charts & Breakdowns */}
-          <div className={styles.reports}>
-            <section className={styles.panel} aria-label={data.chart?.title || 'Activity trend'}>
-              <h2>{data.chart?.title || 'Daily trend'}</h2>
-              <div className={styles.legend}>
-                <span><i />{data.chart?.primary || 'Count'}</span>
-                {data.chart?.secondary && <span><i />{data.chart.secondary}</span>}
-              </div>
-              {(data.trend || []).length === 0 ? (
-                <div className={styles.status} role="status" style={{ marginTop: '0.5rem' }}>No activity in selected period.</div>
-              ) : (
-                <div className={styles.chart}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.trend} margin={{ top: 10, right: 10, bottom: 0, left: 0 }} accessibilityLayer>
-                      <CartesianGrid vertical={false} stroke="var(--report-line)" strokeDasharray="4 5" />
-                      <XAxis dataKey="day" tickFormatter={d => fmtDay(d, shortDate)} tick={{ fill: 'var(--report-muted)', fontSize: 12 }} minTickGap={24} tickLine={false} axisLine={false} />
-                      <YAxis allowDecimals={false} width={36} tick={{ fill: 'var(--report-muted)', fontSize: 12 }} tickLine={false} axisLine={false} />
-                      <Tooltip
-                        labelFormatter={d => fmtDay(d, fullDate)}
-                        cursor={{ fill: 'var(--report-raised)' }}
-                        contentStyle={{ background: 'color-mix(in srgb, var(--report-surface) 92%, transparent)', borderColor: 'var(--report-line)', borderRadius: 10, color: 'var(--report-text)' }}
-                      />
-                      <Bar dataKey="value" name={data.chart?.primary || 'Count'} radius={[5, 5, 0, 0]} maxBarSize={36} fill={meta.accent} isAnimationActive={false} />
-                      {data.chart?.secondary && (
-                        <Bar dataKey="secondary" name={data.chart.secondary} radius={[5, 5, 0, 0]} maxBarSize={36} fill="var(--report-series-secondary)" isAnimationActive={false} />
-                      )}
-                    </BarChart>
-                  </ResponsiveContainer>
+          {/* 2. Executive Bento Insight Row (Donut + Trend Bar + Breakdown Queue) */}
+          <div className={`${styles.insights} ${!sideQueueGroup ? styles.insightsTwo : ''}`}>
+            {donutGroup ? (
+              <DonutBreakdownCard
+                group={donutGroup}
+                activeFilter={statusFilter !== 'ALL' ? statusFilter : null}
+                onSelectLabel={filterColKey ? handleDonutSelect : undefined}
+              />
+            ) : (
+              <section className={`${styles.card} ${styles.donutPanel}`}>
+                <div className={styles.cardHead}>
+                  <h2><TrendingUp size={17} aria-hidden="true" /> Distribution</h2>
                 </div>
+                <div className={styles.emptyState}>No distribution records in selected period.</div>
+              </section>
+            )}
+
+            <section className={`${styles.card} ${styles.chartPanel}`} aria-label={data.chart?.title || 'Activity trend'}>
+              <div className={styles.cardHead}>
+                <h2><Activity size={17} aria-hidden="true" /> {data.chart?.title || 'Daily trend'}</h2>
+                <span className={styles.cardMeta}>{trendList.length} {trendList.length === 1 ? 'day' : 'days'}</span>
+              </div>
+              {trendList.length === 0 ? (
+                <div className={styles.emptyState}>No daily activity recorded for this period.</div>
+              ) : (
+                <>
+                  <div className={styles.chartLegend}>
+                    <span><i style={{ background: meta.accent }} aria-hidden="true" /> {data.chart?.primary || 'Count'}</span>
+                    {data.chart?.secondary && (
+                      <span><i style={{ background: '#059669' }} aria-hidden="true" /> {data.chart.secondary}</span>
+                    )}
+                  </div>
+                  <div className={styles.chartBox}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={trendList} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer>
+                        <CartesianGrid vertical={false} stroke="var(--ma-line)" strokeDasharray="3 4" />
+                        <XAxis
+                          dataKey="day"
+                          tickFormatter={d => fmtDay(d, shortDate)}
+                          tick={{ fill: 'var(--ma-muted)', fontSize: 11.5 }}
+                          minTickGap={26}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <YAxis
+                          allowDecimals={false}
+                          width={34}
+                          tick={{ fill: 'var(--ma-muted)', fontSize: 11.5 }}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <Tooltip
+                          labelFormatter={d => fmtDay(d, fullDate)}
+                          cursor={{ fill: 'var(--ma-tint)' }}
+                          contentStyle={{
+                            background: 'var(--ma-surface)',
+                            borderColor: 'var(--ma-line)',
+                            borderRadius: 10,
+                            fontSize: 12.5,
+                            color: 'var(--ma-ink)',
+                            boxShadow: '0 8px 20px -6px rgba(15, 23, 42, 0.14)',
+                          }}
+                        />
+                        <Bar
+                          dataKey="value"
+                          name={data.chart?.primary || 'Count'}
+                          radius={[5, 5, 0, 0]}
+                          maxBarSize={30}
+                          fill={meta.accent}
+                          isAnimationActive={false}
+                        />
+                        {data.chart?.secondary && (
+                          <Bar
+                            dataKey="secondary"
+                            name={data.chart.secondary}
+                            radius={[5, 5, 0, 0]}
+                            maxBarSize={30}
+                            fill="#059669"
+                            isAnimationActive={false}
+                          />
+                        )}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
               )}
             </section>
 
-            <div className={styles.breakdowns}>
-              {(data.breakdowns || []).filter(g => (g.rows || []).length > 0).length === 0 ? (
-                <section className={styles.panel}>
-                  <h2>Breakdowns</h2>
-                  <p className={styles.panelCaption}>No breakdown data for the selected period.</p>
-                </section>
-              ) : (
-                (data.breakdowns || []).filter(g => (g.rows || []).length > 0).map(group => {
-                  const maxVal = group.rows[0]?.count || 1;
-                  return (
-                    <section key={group.title} className={styles.panel} aria-label={group.title}>
-                      <h2>{group.title}</h2>
-                      <ul className={styles.breakdown}>
-                        {group.rows.map(row => (
-                          <li key={row.label}>
-                            <div>
-                              <span>{row.label}</span>
-                              <strong>{fmtVal(row.count, group.format || 'count')}</strong>
-                            </div>
-                            <span className={styles.barTrack} aria-hidden="true">
-                              <span style={{ width: `${Math.max(2, (row.count / maxVal) * 100)}%`, background: meta.accent }} />
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  );
-                })
-              )}
-            </div>
+            {sideQueueGroup && (
+              <BreakdownQueueCard group={sideQueueGroup} accent={meta.accent} />
+            )}
           </div>
 
-          {/* Searchable Paginated Live Records Table */}
-          <section className={styles.liveTableCard} aria-label={`${meta.title} records`}>
-            <div className={styles.liveTableHeader}>
-              <div className={styles.liveTableTitle}>
-                <h2>Records <span className={styles.liveTableCount}>({filteredRecords.length})</span></h2>
+          {/* 3. Additional Breakdown Queues (when module has 3+ breakdowns) */}
+          {extraQueueGroups.length > 0 && (
+            <div className={styles.extraBreakdowns}>
+              {extraQueueGroups.map(group => (
+                <BreakdownQueueCard key={group.title} group={group} accent={meta.accent} />
+              ))}
+            </div>
+          )}
+
+          {/* 4. Refined Executive Data Table */}
+          <section className={`${styles.card} ${styles.tableCard}`} aria-label={`${meta.title} records`}>
+            <div className={styles.tableHeader}>
+              <div className={styles.tableTitleGroup}>
+                <h2>Records</h2>
+                <span className={styles.countChip}>{countFmt.format(filteredRecords.length)}</span>
               </div>
-              <div className={styles.liveTableControls}>
-                <div className={styles.liveSearchWrap}>
+              <div className={styles.tableControls}>
+                <div className={styles.searchWrap}>
                   <Search size={13} aria-hidden="true" />
                   <input
                     type="search"
                     value={search}
                     onChange={e => { setSearch(e.target.value); setTablePage(1); }}
-                    placeholder="Search records..."
+                    placeholder="Search records…"
                     aria-label="Search records"
                   />
                   {search && (
-                    <button type="button" className={styles.liveSearchClear} onClick={() => { setSearch(''); setTablePage(1); }} aria-label="Clear search">
+                    <button type="button" className={styles.clearSearch} onClick={() => { setSearch(''); setTablePage(1); }} aria-label="Clear search">
                       <X size={12} aria-hidden="true" />
                     </button>
                   )}
                 </div>
-                <button type="button" className={styles.liveManageBtn} onClick={onOpenOperations}>
-                  Manage <ArrowUpRight size={13} aria-hidden="true" />
+                <button type="button" className={styles.cardLink} onClick={onOpenOperations}>
+                  Manage <ArrowUpRight size={14} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            <div className={styles.recordsScroll} role="region" aria-label={`${meta.title} table`} tabIndex={0}>
-              <table className={styles.liveTable}>
+            {filterChips.length > 1 && (
+              <div className={styles.chipBar} role="group" aria-label="Quick status filters">
+                <button
+                  type="button"
+                  className={styles.filterChip}
+                  aria-pressed={statusFilter === 'ALL'}
+                  onClick={() => { setStatusFilter('ALL'); setTablePage(1); }}
+                >
+                  All ({countFmt.format((data.records || []).length)})
+                </button>
+                {filterChips.map(([label, cnt]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className={styles.filterChip}
+                    aria-pressed={statusFilter === label}
+                    onClick={() => { setStatusFilter(prev => (prev === label ? 'ALL' : label)); setTablePage(1); }}
+                  >
+                    {label} ({countFmt.format(cnt)})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className={styles.tableScroll} role="region" aria-label={`${meta.title} table`} tabIndex={0}>
+              <table className={styles.table}>
                 <thead>
                   <tr>
                     {(data.columns || []).map(col => (
@@ -551,7 +858,7 @@ export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCo
                 <tbody>
                   {pageSlice.length === 0 ? (
                     <tr>
-                      <td colSpan={Math.max(1, (data.columns || []).length)} className={styles.liveEmpty}>
+                      <td colSpan={Math.max(1, (data.columns || []).length)} className={styles.emptyCell}>
                         No matching records found.
                       </td>
                     </tr>
@@ -564,9 +871,13 @@ export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCo
                         else if (col.type === 'number') content = countFmt.format(Number(raw) || 0);
                         else if (col.type === 'date') content = fmtTimestamp(raw);
                         return (
-                          <td key={col.key} style={{ textAlign: col.align || 'left' }} className={col.type === 'currency' || col.type === 'number' || col.type === 'date' ? styles.liveNum : undefined}>
+                          <td
+                            key={col.key}
+                            style={{ textAlign: col.align || 'left' }}
+                            className={col.type === 'currency' || col.type === 'number' || col.type === 'date' ? styles.numCell : undefined}
+                          >
                             {col.type === 'badge' ? (
-                              <span className={styles.liveBadge} data-tone={badgeTone(raw)}>{content}</span>
+                              <span className={styles.badge} data-tone={badgeTone(raw)}>{content}</span>
                             ) : (
                               content
                             )}
@@ -579,13 +890,15 @@ export default function ModuleAnalyticsDashboard({ page, title, tenantId, userCo
               </table>
             </div>
 
-            <StandardTablePagination
-              currentPage={safePage}
-              totalRecords={filteredRecords.length}
-              pageSize={pageSize}
-              onPageChange={setTablePage}
-              onPageSizeChange={size => { setPageSize(size); setTablePage(1); }}
-            />
+            <div className={styles.tableFooter}>
+              <StandardTablePagination
+                currentPage={safePage}
+                totalRecords={filteredRecords.length}
+                pageSize={pageSize}
+                onPageChange={setTablePage}
+                onPageSizeChange={size => { setPageSize(size); setTablePage(1); }}
+              />
+            </div>
           </section>
         </div>
       )}

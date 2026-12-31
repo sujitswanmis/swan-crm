@@ -21,6 +21,7 @@ import { logAuditAction } from '@/app/actions/audit';
 import { enqueueOfflineAction, canPerformOfflineAction, upsertLeadsLocally, matchesLeadPreviewStage, markLeadStartupTiming, showSyncToast } from '@/utils/offlineSync';
 import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, normalizeCityName, cleanContactFieldForSave } from '@/utils/dataSanitizer';
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 import MobileCopyId from '@/components/common/MobileCopyId';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
@@ -1567,7 +1568,7 @@ const columns = [
               type="button"
               onClick={async (e) => {
                 e.stopPropagation();
-                const ok = window.confirm(`Kya aap "${lead.company || lead.name}" ko Party Master (S00) me confirm & transfer karna chahte hain?\n\nConfirm hone ke baad Party Master S00 me draft ban jayega aur lead freeze (locked) ho jayegi.`);
+                const ok = await crmConfirm(`Kya aap "${lead.company || lead.name}" ko Party Master (S00) me confirm & transfer karna chahte hain?\n\nConfirm hone ke baad Party Master S00 me draft ban jayega aur lead freeze (locked) ho jayegi.`);
                 if (!ok) return;
                 try {
                   const currentUserId = info.table.options.meta?.userId || null;
@@ -4955,7 +4956,7 @@ export default function LeadTable({
                         const confirmMsg = isS08Pending 
                           ? `Kya aap "${lead.company || lead.name}" ko Party Master (S00) me confirm & transfer karna chahte hain?\n\nConfirm hone ke baad Party Master S00 me draft ban jayega aur lead freeze ho jayegi.`
                           : `Kya aap "${lead.company || lead.name}" ko Party Master (S00) me transfer karna chahte hain?`;
-                        const ok = window.confirm(confirmMsg);
+                        const ok = await crmConfirm(confirmMsg);
                         if (!ok) return;
 
                         try {

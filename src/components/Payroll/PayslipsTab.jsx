@@ -6,6 +6,7 @@ import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/Univer
 import { FileText, Printer, CheckCircle2, UserCheck } from 'lucide-react';
 import { formatINR, formatISTDate, getMonthLabel } from '@/lib/payrollCalculations';
 import { getPayrollRunDetails, markPayslipItemPaid } from '@/app/actions/payroll';
+import { crmPrompt } from '@/components/common/GlobalAlertDialog';
 
 const inputBaseCls =
   'box-border px-2.5 py-[7px] rounded-lg border border-solid border-line-strong text-[13px] bg-surface text-ink placeholder:text-muted focus:outline-none focus:border-accent';
@@ -61,7 +62,7 @@ export default function PayslipsTab({
   }, [selectedRunId, lockedRuns, runs, tenantId, isSelfOnly]);
 
   const handleMarkPaid = async (item) => {
-    const utr = window.prompt(`Enter UTR / Payment Reference for ${item.emp_name}:`, item.payment_utr || '');
+    const utr = await crmPrompt(`Enter UTR / Payment Reference for ${item.emp_name}:`, item.payment_utr || '');
     if (utr === null) return;
     const res = await markPayslipItemPaid({
       runItemId: item.id,

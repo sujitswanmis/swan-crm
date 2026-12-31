@@ -61,18 +61,29 @@ function formatISTDateOnly(dateString) {
   }
 }
 
+function getApprovalState(user) {
+  const status = String(user.approval_status || user.module_access?.approval_status || '').trim().toLowerCase();
+  if (status === 'rejected') return 'Rejected';
+  if (status === 'approved' || user.is_approved === true || user.module_access?.is_approved === true) return 'Approved';
+  return 'Pending';
+}
+
+function getEmploymentStatus(user) {
+  const status = String(user.emp_status || user.module_access?.emp_status || 'Active').trim().toLowerCase();
+  return EMP_STATUS_OPTIONS.find(option => option.toLowerCase() === status) || 'Other';
+}
+
 const DEFAULT_USER_MANAGE_COL_WIDTHS = {
-  user_employee: 210,
-  dept_role: 140,
-  location: 110,
-  reporting: 130,
-  status: 115,
-  approval_status: 115,
+  user_employee: 272,
+  dept_role: 160,
+  location: 120,
+  reporting: 150,
+  status: 132,
+  approval_status: 128,
   role: 165,
-  last_updated: 130,
-  last_updated_by: 145,
+  last_updated_by: 175,
   update_details: 220,
-  actions: 140
+  actions: 148
 };
 
 const USER_MANAGE_COL_MIN_WIDTHS = {
@@ -81,12 +92,17 @@ const USER_MANAGE_COL_MIN_WIDTHS = {
   location: 80,
   reporting: 100,
   status: 80,
-  approval_status: 85,
+  approval_status: 116,
   role: 130,
-  last_updated: 90,
-  last_updated_by: 90,
+  last_updated_by: 110,
   update_details: 120,
-  actions: 90
+  actions: 112
+};
+
+// Extra space goes to text columns. Keep the shares stable while a divider is dragged.
+const COLUMN_GROWTH = {
+  user_employee: 4, dept_role: 2, location: 1, reporting: 2,
+  status: 0.5, approval_status: 0.5, role: 1.5, last_updated_by: 2, update_details: 2
 };
 
 const ALL_USER_MANAGE_COLUMNS = [
@@ -97,14 +113,13 @@ const ALL_USER_MANAGE_COLUMNS = [
   { key: 'status', label: 'Status' },
   { key: 'approval_status', label: 'Approval Status' },
   { key: 'role', label: 'Role' },
-  { key: 'last_updated', label: 'Last Updated' },
   { key: 'last_updated_by', label: 'Updated By' },
   { key: 'update_details', label: 'Update Details' },
   { key: 'actions', label: 'Actions' }
 ];
 
 const DEFAULT_VISIBLE_COLUMNS = [
-  'user_employee', 'dept_role', 'location', 'reporting', 'status', 'approval_status', 'role', 'last_updated', 'last_updated_by', 'update_details', 'actions'
+  'user_employee', 'dept_role', 'location', 'reporting', 'status', 'approval_status', 'role', 'last_updated_by', 'update_details', 'actions'
 ];
 
 const USER_FILTER_COLUMNS = [
@@ -191,7 +206,10 @@ export default function UserManageTab({
         const saved = localStorage.getItem('user_mgmt_tab_column_visibility_v1');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const sanitized = parsed.filter(k => k !== 'last_updated');
+            if (sanitized.length > 0) return sanitized;
+          }
         }
       } catch (_) {}
     }
@@ -205,7 +223,10 @@ export default function UserManageTab({
         const saved = localStorage.getItem('user_mgmt_tab_column_order_v1');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const sanitized = parsed.filter(c => c && c.key !== 'last_updated');
+            if (sanitized.length > 0) return sanitized;
+          }
         }
       } catch (_) {}
     }
@@ -220,25 +241,54 @@ export default function UserManageTab({
   const {
     columnWidths: userColWidths,
     isResizing: isUserResizing,
-    handleMouseDown: handleUserResizeStart,
-    handleTouchStart: handleUserTouchStart,
-    handleDoubleClickReset: handleUserReset,
-    getTableTotalWidth: getUserTotalWidth
+    handleResizeStart: handleUserResizeStart,
+    handleDoubleClickReset: handleUserReset
   } = useTableColumnResize(DEFAULT_USER_MANAGE_COL_WIDTHS, 'user_mgmt_tab_col_widths_v2', USER_MANAGE_COL_MIN_WIDTHS);
 
   // Ordered visible columns
   const orderedVisibleColumns = useMemo(() => {
-    const list = columnOrder.length ? columnOrder : ALL_USER_MANAGE_COLUMNS;
+    const list = (columnOrder.length ? columnOrder : ALL_USER_MANAGE_COLUMNS).filter(c => c && c.key !== 'last_updated');
     const filtered = list.filter(c => visibleColumns.includes(c.key));
     return filtered.length > 0 ? filtered : ALL_USER_MANAGE_COLUMNS;
   }, [columnOrder, visibleColumns]);
 
-  // Total width of visible columns
-  const getVisibleTableTotalWidth = () => {
-    return orderedVisibleColumns.reduce((sum, col) => {
-      return sum + (userColWidths[col.key] || DEFAULT_USER_MANAGE_COL_WIDTHS[col.key] || 120);
-    }, 0);
-  };
+  const columnWidths = orderedVisibleColumns.map(({ key }) =>
+    Math.max(USER_MANAGE_COL_MIN_WIDTHS[key], Number(userColWidths[key]) || DEFAULT_USER_MANAGE_COL_WIDTHS[key])
+  );
+  const tableMinWidth = columnWidths.reduce((sum, width) => sum + width, 0);
+  const defaultTableWidth = orderedVisibleColumns.reduce((sum, { key }) => sum + DEFAULT_USER_MANAGE_COL_WIDTHS[key], 0);
+  const lastKey = orderedVisibleColumns.at(-1).key;
+  const lastReserve = columnWidths.at(-1) - USER_MANAGE_COL_MIN_WIDTHS[lastKey];
+  // The last column absorbs spare room and has no drag handle. Keep it reachable after resizing.
+  const totalGrowth = orderedVisibleColumns.reduce((sum, { key }) => sum + (COLUMN_GROWTH[key] || 0), 0);
+
+  // Measure the available CRM panel, including changes to banners, zoom and wrapped filters.
+  const tableCardRef = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const card = tableCardRef.current;
+    const panel = card?.closest('.page-content')?.firstElementChild;
+    if (!panel || typeof ResizeObserver === 'undefined') return;
+
+    const fitCard = () => {
+      if (!card.offsetWidth || !panel.offsetHeight || !panel.contains(card)) return;
+      const bounds = panel.getBoundingClientRect();
+      const scale = bounds.height / panel.offsetHeight;
+      const top = (card.getBoundingClientRect().top - bounds.top) / scale + panel.scrollTop;
+      const available = Math.floor(panel.clientHeight - top - 16);
+      // Very short screens need natural page scrolling to keep controls reachable.
+      card.style.maxHeight = available >= 200 ? `${available}px` : 'none';
+    };
+    const observer = new ResizeObserver(fitCard);
+    observer.observe(panel);
+    for (let node = card; node && node !== panel; node = node.parentElement) {
+      if (node.parentElement === panel) break;
+      for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+        observer.observe(sibling);
+      }
+    }
+    fitCard();
+    return () => observer.disconnect();
+  }, []);
 
   const handleApplyColumnSettings = (newVisKeys, newOrderedCols) => {
     const safeVisKeys = newVisKeys.includes('actions') ? newVisKeys : [...newVisKeys, 'actions'];
@@ -321,33 +371,19 @@ export default function UserManageTab({
 
   // Status Counts & Top KPI Summary (Branch-scoped)
   const statusCounts = useMemo(() => {
-    const counts = { All: 0, Active: 0, InActive: 0, Hold: 0, Resigned: 0, Terminated: 0, Draft: 0, Trash: 0 };
-    branchScopedUsers.forEach(u => {
-      counts.All++;
-      const st = u.emp_status || (u.module_access?.emp_status) || 'Active';
-      if (counts[st] !== undefined) {
-        counts[st]++;
-      }
+    const counts = { All: branchScopedUsers.length, Other: 0, ...Object.fromEntries(EMP_STATUS_OPTIONS.map(key => [key, 0])) };
+    branchScopedUsers.forEach(user => {
+      counts[getEmploymentStatus(user)]++;
     });
     return counts;
   }, [branchScopedUsers]);
 
-  const kpiSummary = useMemo(() => {
-    let pendingApproval = 0;
-    branchScopedUsers.forEach(u => {
-      const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
-      const isApproved = rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true;
-      if (!isApproved && rawApproval !== 'rejected') {
-        pendingApproval++;
-      }
-    });
-    return {
-      total: statusCounts.All,
-      active: statusCounts.Active,
-      pendingApproval,
-      nonActive: statusCounts.InActive + statusCounts.Hold + statusCounts.Resigned + statusCounts.Terminated + statusCounts.Draft + statusCounts.Trash
-    };
-  }, [branchScopedUsers, statusCounts]);
+  const kpiSummary = useMemo(() => ({
+    total: statusCounts.All,
+    active: statusCounts.Active,
+    pendingApproval: branchScopedUsers.filter(user => getApprovalState(user) === 'Pending').length,
+    nonActive: statusCounts.All - statusCounts.Active
+  }), [branchScopedUsers, statusCounts]);
 
   // Dynamically resolve available sub-departments based on selected department
   const availableSubDepartments = useMemo(() => {
@@ -410,8 +446,7 @@ export default function UserManageTab({
         const isManualCustom = !matched && u.module_access?.is_custom_access === true && !isMasterAdmin(u);
         v = matched?.name || (isManualCustom ? 'Custom Access (Manual)' : (presetMatched?.name || (isMasterAdmin(u) ? 'Master Admin' : (u.role || 'Staff'))));
       } else if (colKey === 'approval_status') {
-        const isApproved = u.is_approved === true || u.is_approved === 'true' || u.module_access?.is_approved === true;
-        v = isApproved ? 'Approved' : 'Pending';
+        v = getApprovalState(u);
       } else if (colKey === 'emp_status') {
         v = u.emp_status || u.module_access?.emp_status || 'Active';
       } else {
@@ -429,18 +464,14 @@ export default function UserManageTab({
     // 1. Status filter
     if (selectedStatusTab !== 'All') {
       result = result.filter(u => {
-        const st = u.emp_status || (u.module_access?.emp_status) || 'Active';
-        return st.toLowerCase() === selectedStatusTab.toLowerCase();
+        const status = getEmploymentStatus(u);
+        return selectedStatusTab === 'nonActive' ? status !== 'Active' : status === selectedStatusTab;
       });
     }
 
     // 1b. Quick KPI Approval Filter
     if (approvalQuickFilter === 'pending') {
-      result = result.filter(u => {
-        const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
-        const isApproved = rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true;
-        return !isApproved && rawApproval !== 'rejected';
-      });
+      result = result.filter(user => getApprovalState(user) === 'Pending');
     }
 
     // 2. Department filter
@@ -495,7 +526,6 @@ export default function UserManageTab({
       const isOR = filterConditionType === 'OR';
 
       result = result.filter(u => {
-        const isApproved = u.is_approved === true || u.is_approved === 'true' || u.module_access?.is_approved === true;
         const matchedRole = roleTemplates.find(rt => rt.id === (u.role_template_id || u.module_access?.role_template_id));
         const presetMatched = ROLE_PRESETS.find(p => p.key === u.module_access?.role_preset_key);
         const isManualCustom = !matchedRole && u.module_access?.is_custom_access === true && !isMasterAdmin(u);
@@ -507,7 +537,7 @@ export default function UserManageTab({
           if (key === 'role') {
             cellVal = String(roleLabel).toLowerCase().trim();
           } else if (key === 'approval_status') {
-            cellVal = isApproved ? 'approved' : 'pending';
+            cellVal = getApprovalState(u).toLowerCase();
           } else if (key === 'emp_status') {
             cellVal = String(u.emp_status || u.module_access?.emp_status || 'Active').toLowerCase().trim();
           } else {
@@ -562,93 +592,32 @@ export default function UserManageTab({
     }
   };
 
-  // Helper to render table header cell
-  const renderUserHeaderCell = (colKey) => {
-    const width = `${userColWidths[colKey] || DEFAULT_USER_MANAGE_COL_WIDTHS[colKey] || 120}px`;
-    const thBaseClass = 'sticky top-0 z-[2] bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))]';
-    const thInnerClass = 'flex items-center w-full whitespace-normal break-words leading-tight';
-
-    switch (colKey) {
-      case 'user_employee':
-        return (
-          <th key="user_employee" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>User / Employee</div>
-            <ColumnResizer columnKey="user_employee" isResizing={isUserResizing('user_employee')} onMouseDown={(e) => handleUserResizeStart('user_employee', e)} onTouchStart={(e) => handleUserTouchStart('user_employee', e)} onDoubleClick={() => handleUserReset('user_employee')} />
-          </th>
-        );
-      case 'dept_role':
-        return (
-          <th key="dept_role" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Department &amp; Designation</div>
-            <ColumnResizer columnKey="dept_role" isResizing={isUserResizing('dept_role')} onMouseDown={(e) => handleUserResizeStart('dept_role', e)} onTouchStart={(e) => handleUserTouchStart('dept_role', e)} onDoubleClick={() => handleUserReset('dept_role')} />
-          </th>
-        );
-      case 'location':
-        return (
-          <th key="location" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Location</div>
-            <ColumnResizer columnKey="location" isResizing={isUserResizing('location')} onMouseDown={(e) => handleUserResizeStart('location', e)} onTouchStart={(e) => handleUserTouchStart('location', e)} onDoubleClick={() => handleUserReset('location')} />
-          </th>
-        );
-      case 'reporting':
-        return (
-          <th key="reporting" className={`${thBaseClass} px-3.5 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Reporting Structure</div>
-            <ColumnResizer columnKey="reporting" isResizing={isUserResizing('reporting')} onMouseDown={(e) => handleUserResizeStart('reporting', e)} onTouchStart={(e) => handleUserTouchStart('reporting', e)} onDoubleClick={() => handleUserReset('reporting')} />
-          </th>
-        );
-      case 'status':
-        return (
-          <th key="status" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Status</div>
-            <ColumnResizer columnKey="status" isResizing={isUserResizing('status')} onMouseDown={(e) => handleUserResizeStart('status', e)} onTouchStart={(e) => handleUserTouchStart('status', e)} onDoubleClick={() => handleUserReset('status')} />
-          </th>
-        );
-      case 'approval_status':
-        return (
-          <th key="approval_status" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Approval Status</div>
-            <ColumnResizer columnKey="approval_status" isResizing={isUserResizing('approval_status')} onMouseDown={(e) => handleUserResizeStart('approval_status', e)} onTouchStart={(e) => handleUserTouchStart('approval_status', e)} onDoubleClick={() => handleUserReset('approval_status')} />
-          </th>
-        );
-      case 'role':
-        return (
-          <th key="role" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Role</div>
-            <ColumnResizer columnKey="role" isResizing={isUserResizing('role')} onMouseDown={(e) => handleUserResizeStart('role', e)} onTouchStart={(e) => handleUserTouchStart('role', e)} onDoubleClick={() => handleUserReset('role')} />
-          </th>
-        );
-      case 'last_updated':
-        return (
-          <th key="last_updated" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Last Updated</div>
-            <ColumnResizer columnKey="last_updated" isResizing={isUserResizing('last_updated')} onMouseDown={(e) => handleUserResizeStart('last_updated', e)} onTouchStart={(e) => handleUserTouchStart('last_updated', e)} onDoubleClick={() => handleUserReset('last_updated')} />
-          </th>
-        );
-      case 'last_updated_by':
-        return (
-          <th key="last_updated_by" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Updated By</div>
-            <ColumnResizer columnKey="last_updated_by" isResizing={isUserResizing('last_updated_by')} onMouseDown={(e) => handleUserResizeStart('last_updated_by', e)} onTouchStart={(e) => handleUserTouchStart('last_updated_by', e)} onDoubleClick={() => handleUserReset('last_updated_by')} />
-          </th>
-        );
-      case 'update_details':
-        return (
-          <th key="update_details" className={`${thBaseClass} px-3 py-2.5`} style={{ width }}>
-            <div className={thInnerClass}>Update Details</div>
-            <ColumnResizer columnKey="update_details" isResizing={isUserResizing('update_details')} onMouseDown={(e) => handleUserResizeStart('update_details', e)} onTouchStart={(e) => handleUserTouchStart('update_details', e)} onDoubleClick={() => handleUserReset('update_details')} />
-          </th>
-        );
-      case 'actions':
-        return (
-          <th key="actions" className={`${thBaseClass} px-3 py-2.5 text-center`} style={{ width }}>
-            <div className={`${thInnerClass} justify-center`}>Actions</div>
-            <ColumnResizer columnKey="actions" isResizing={isUserResizing('actions')} onMouseDown={(e) => handleUserResizeStart('actions', e)} onTouchStart={(e) => handleUserTouchStart('actions', e)} onDoubleClick={() => handleUserReset('actions')} />
-          </th>
-        );
-      default:
-        return null;
-    }
+  const renderUserHeaderCell = ({ key, label }, index) => {
+    const last = index === orderedVisibleColumns.length - 1;
+    const growth = COLUMN_GROWTH[key] || 0;
+    const width = growth
+      ? `calc(${columnWidths[index]}px + var(--user-extra-width) * ${growth} / ${totalGrowth})`
+      : columnWidths[index];
+    return (
+      <th
+        key={key}
+        scope="col"
+        className="sticky top-0 z-[2] bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] px-2.5 py-2"
+        style={{ minWidth: USER_MANAGE_COL_MIN_WIDTHS[key], width: last ? undefined : width }}
+      >
+        <div className={`flex items-center w-full whitespace-normal break-words leading-tight ${key === 'actions' ? 'justify-center' : ''}`}>
+          {label}
+        </div>
+        {!last && (
+          <ColumnResizer
+            columnKey={key}
+            isResizing={isUserResizing(key)}
+            onResizeStart={handleUserResizeStart}
+            onReset={handleUserReset}
+          />
+        )}
+      </th>
+    );
   };
 
   // Helper to render table body cell
@@ -666,7 +635,7 @@ export default function UserManageTab({
     switch (colKey) {
       case 'user_employee':
         return (
-          <td key="user_employee" className="px-3.5 py-2.5 align-top">
+          <td key="user_employee" className="px-2.5 py-1.5 align-top">
             <div className="flex items-start gap-2.5">
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[11.5px] font-bold ring-1 ${
                 isMaster
@@ -685,12 +654,12 @@ export default function UserManageTab({
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 flex items-center gap-1.5 flex-wrap text-[12px] md:text-[11.5px] text-muted whitespace-normal break-all leading-snug">
+                <div className="mt-0.5 flex items-center gap-1.5 text-[12px] md:text-[11.5px] text-muted leading-snug">
                   {u.emp_id && <span className="font-mono font-semibold text-ink tabular-nums">#{u.emp_id}</span>}
                   {u.email && (
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex min-w-0 items-center gap-1" title={u.email}>
                       <Mail size={10} className="shrink-0 opacity-70" />
-                      <span>{u.email}</span>
+                      <span className="truncate">{u.email}</span>
                     </span>
                   )}
                 </div>
@@ -707,7 +676,7 @@ export default function UserManageTab({
 
       case 'dept_role':
         return (
-          <td key="dept_role" className="px-3.5 py-2.5 align-top">
+          <td key="dept_role" className="px-2.5 py-1.5 align-top">
             <div className="font-semibold text-[12.5px] text-ink whitespace-normal break-words leading-snug">
               {u.emp_department || 'General'}
             </div>
@@ -747,7 +716,7 @@ export default function UserManageTab({
         const isAllBranches = scope === 'ALL' || assignedTokens.some(b => String(b).toUpperCase() === 'ALL');
         const branchLabels = assignedNames.length > 0 ? assignedNames : assignedTokens;
         return (
-          <td key="location" className="px-3.5 py-2.5 align-top">
+          <td key="location" className="px-2.5 py-1.5 align-top">
             <div className="inline-flex items-center gap-1 text-[12px] font-medium text-ink whitespace-normal break-words leading-snug">
               <MapPin size={11} className="text-muted shrink-0" />
               <span>{u.work_location_name || u.work_location_type || 'Headquarters'}</span>
@@ -812,7 +781,7 @@ export default function UserManageTab({
 
       case 'reporting':
         return (
-          <td key="reporting" className="px-3.5 py-2.5 align-top">
+          <td key="reporting" className="px-2.5 py-1.5 align-top">
             <div className="text-[11.5px] text-ink whitespace-normal break-words leading-snug">
               <span className="text-muted">Mgr: </span>
               <strong className="font-semibold">{u.primary_reporting_person || 'None'}</strong>
@@ -826,7 +795,7 @@ export default function UserManageTab({
 
       case 'status':
         return (
-          <td key="status" className="px-2.5 py-2.5 align-top">
+          <td key="status" className="px-2.5 py-1.5 align-top">
             {(() => {
               const currentStatus = u.emp_status || (u.module_access?.emp_status) || 'Active';
               const style = getStatusBadgeStyle(currentStatus);
@@ -864,19 +833,16 @@ export default function UserManageTab({
 
       case 'approval_status':
         return (
-          <td key="approval_status" className="px-2.5 py-2.5 align-top">
+          <td key="approval_status" className="px-2.5 py-1.5 align-top">
             {(() => {
-              const rawApproval = String(u.approval_status || u.module_access?.approval_status || '').toLowerCase().trim();
-              let approvalState = 'Pending';
+              const approvalState = getApprovalState(u);
               let pillClass = 'border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-300';
               let ApprovalIcon = Clock;
 
-              if (rawApproval === 'rejected') {
-                approvalState = 'Rejected';
+              if (approvalState === 'Rejected') {
                 pillClass = 'border-red-500/30 bg-red-500/12 text-red-700 dark:text-red-300';
                 ApprovalIcon = XCircle;
-              } else if (rawApproval === 'approved' || u.is_approved === true || u.module_access?.is_approved === true) {
-                approvalState = 'Approved';
+              } else if (approvalState === 'Approved') {
                 pillClass = 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
                 ApprovalIcon = CheckCircle2;
               }
@@ -900,7 +866,7 @@ export default function UserManageTab({
                   </button>
                   {approvalRemarks && (
                     <div
-                      className="mt-1 max-w-[120px] truncate text-[10.5px] text-muted"
+                      className="mt-1 max-w-full truncate text-[10.5px] text-muted"
                       title={approvalRemarks}
                     >
                       {approvalRemarks}
@@ -932,7 +898,7 @@ export default function UserManageTab({
         const activeValue = resolveUserRoleValue(u);
 
         return (
-          <td key="role" className="px-2.5 py-2.5 align-middle">
+          <td key="role" className="px-2.5 py-1.5 align-middle">
             {isMaster ? (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-solid border-amber-500/35 bg-amber-500/12 px-2.5 py-1 text-[11.5px] font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
                 <Crown size={12} />
@@ -1005,69 +971,62 @@ export default function UserManageTab({
         );
       }
 
-      case 'last_updated':
-        return (
-          <td key="last_updated" className="px-2.5 py-3 text-[12px] text-ink whitespace-normal break-words leading-snug tabular-nums align-top">
-            {(() => {
-              const iso = u.last_updated_at || u.module_access?.last_updated_at || u.updated_at;
-              if (!iso) return <span className="text-muted">—</span>;
-              const formatted = formatISTDateTime(iso);
-              const parts = formatted.split(', ');
-              if (parts.length === 2) {
-                return (
-                  <div className="flex flex-col gap-0.5 whitespace-normal break-words leading-tight">
-                    <span className="font-semibold text-ink">{parts[0]}</span>
-                    <span className="text-[11.5px] text-muted">{parts[1]}</span>
-                  </div>
-                );
-              }
-              return <span className="whitespace-normal break-words">{formatted}</span>;
-            })()}
-          </td>
-        );
-
       case 'last_updated_by':
         return (
-          <td key="last_updated_by" className="px-2.5 py-3 text-[12px] text-ink whitespace-normal break-words leading-snug align-top">
+          <td key="last_updated_by" className="px-2.5 py-1.5 text-[12px] text-ink whitespace-normal break-words leading-snug align-top">
             {(() => {
+              const iso = u.last_updated_at || u.module_access?.last_updated_at || u.updated_at;
+              const formattedDate = iso ? formatISTDateTime(iso) : '';
               const by = u.last_updated_by || u.module_access?.last_updated_by || u.module_access?.updated_by;
-              if (!by) return <span className="text-muted">—</span>;
 
-              let displayName = String(by).trim();
+              if (!by && !formattedDate) return <span className="text-muted">—</span>;
+
+              let displayName = by ? String(by).trim() : '';
 
               // If not already in format "Name - EmpID"
-              const hasNameAndId = displayName.includes(' - ') || /\(\d+\)/.test(displayName);
-              if (!hasNameAndId) {
-                const byLower = displayName.toLowerCase();
-                const matched = (users || []).find(m => {
-                  if (!m) return false;
-                  if (m.user_id && String(m.user_id) === displayName) return true;
-                  if (m.emp_id && String(m.emp_id).toLowerCase() === byLower) return true;
-                  if (m.email && m.email.toLowerCase() === byLower) return true;
-                  if (m.email && m.email.toLowerCase().split('@')[0] === byLower) return true;
-                  if (m.emp_name && m.emp_name.toLowerCase() === byLower) return true;
-                  if (byLower === 'admin' && (m.role === 'master_admin' || m.role === 'admin' || m.module_access?.is_master_admin || m.emp_name?.toLowerCase().includes('admin'))) return true;
-                  return false;
-                });
+              if (displayName) {
+                const hasNameAndId = displayName.includes(' - ') || /\(\d+\)/.test(displayName);
+                if (!hasNameAndId) {
+                  const byLower = displayName.toLowerCase();
+                  const matched = (users || []).find(m => {
+                    if (!m) return false;
+                    if (m.user_id && String(m.user_id) === displayName) return true;
+                    if (m.emp_id && String(m.emp_id).toLowerCase() === byLower) return true;
+                    if (m.email && m.email.toLowerCase() === byLower) return true;
+                    if (m.email && m.email.toLowerCase().split('@')[0] === byLower) return true;
+                    if (m.emp_name && m.emp_name.toLowerCase() === byLower) return true;
+                    if (byLower === 'admin' && (m.role === 'master_admin' || m.role === 'admin' || m.module_access?.is_master_admin || m.emp_name?.toLowerCase().includes('admin'))) return true;
+                    return false;
+                  });
 
-                if (matched) {
-                  if (matched.emp_name && matched.emp_id) {
-                    displayName = `${matched.emp_name} - ${matched.emp_id}`;
-                  } else if (matched.emp_name) {
-                    displayName = matched.emp_name;
-                  } else if (matched.emp_id) {
-                    displayName = `${displayName} - ${matched.emp_id}`;
+                  if (matched) {
+                    if (matched.emp_name && matched.emp_id) {
+                      displayName = `${matched.emp_name} - ${matched.emp_id}`;
+                    } else if (matched.emp_name) {
+                      displayName = matched.emp_name;
+                    } else if (matched.emp_id) {
+                      displayName = `${displayName} - ${matched.emp_id}`;
+                    }
                   }
                 }
               }
 
               return (
-                <span
-                  className="inline-block px-2 py-1 rounded-md bg-raised border border-solid border-line font-semibold text-[11.5px] text-ink whitespace-normal break-words leading-tight"
-                  title={displayName}
-                >
-                  {displayName}
-                </span>
+                <div className="flex flex-col items-start gap-1">
+                  {displayName && (
+                    <span
+                      className="max-w-full font-semibold text-[11.5px] text-ink whitespace-normal [overflow-wrap:anywhere] leading-tight"
+                      title={displayName}
+                    >
+                      {displayName}
+                    </span>
+                  )}
+                  {formattedDate && (
+                    <span className="text-[11px] text-muted tabular-nums leading-tight">
+                      {formattedDate}
+                    </span>
+                  )}
+                </div>
               );
             })()}
           </td>
@@ -1075,7 +1034,7 @@ export default function UserManageTab({
 
       case 'update_details':
         return (
-          <td key="update_details" className="px-2.5 py-3 text-[12px] whitespace-normal break-words leading-snug align-top">
+          <td key="update_details" className="px-2.5 py-1.5 text-[12px] whitespace-normal break-words leading-snug align-top">
             {(() => {
               const details = u.last_update_details || u.module_access?.last_update_details || (u.status_remarks ? `${u.emp_status}: ${u.status_remarks}` : '') || '';
               if (!details) return <span className="text-muted">—</span>;
@@ -1093,7 +1052,7 @@ export default function UserManageTab({
 
       case 'actions':
         return (
-          <td key="actions" className="px-2 py-2 text-center align-middle">
+          <td key="actions" className="px-2 py-1.5 text-center align-middle">
             <div className="flex flex-wrap items-center justify-center gap-1 max-w-full">
               {/* Permissions */}
               <HoverIconButton
@@ -1208,7 +1167,7 @@ export default function UserManageTab({
   const activeRate = kpiSummary.total > 0 ? Math.round((kpiSummary.active / kpiSummary.total) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-2.5 w-full">
+    <div className="flex flex-col gap-2.5 w-full min-w-0">
       {/* Compact 4 Clickable Workforce KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <ExecutiveKpiCard
@@ -1245,11 +1204,12 @@ export default function UserManageTab({
           data-flat="true"
           label="Pending Approval"
           value={kpiSummary.pendingApproval}
-          sub={kpiSummary.pendingApproval > 0 ? 'Needs Review' : 'All Cleared'}
+          sub="Across all employment statuses"
           icon={Clock}
           tone="amber"
           active={approvalQuickFilter === 'pending'}
           onClick={() => {
+            setSelectedStatusTab('All');
             setApprovalQuickFilter(prev => prev === 'pending' ? 'all' : 'pending');
             setCurrentPage(1);
           }}
@@ -1259,12 +1219,12 @@ export default function UserManageTab({
           data-flat="true"
           label="Inactive / Hold / Other"
           value={kpiSummary.nonActive}
-          sub="Archived & Hold"
+          sub="All non-active staff"
           icon={UserMinus}
           tone="rose"
-          active={selectedStatusTab === 'InActive'}
+          active={selectedStatusTab === 'nonActive'}
           onClick={() => {
-            setSelectedStatusTab(selectedStatusTab === 'InActive' ? 'All' : 'InActive');
+            setSelectedStatusTab(selectedStatusTab === 'nonActive' ? 'All' : 'nonActive');
             setApprovalQuickFilter('all');
             setCurrentPage(1);
           }}
@@ -1491,7 +1451,7 @@ export default function UserManageTab({
             {[
               { id: 'All', label: 'All', dotClass: 'bg-accent' },
               { id: 'Active', label: 'Active', dotClass: 'bg-emerald-500' },
-              { id: 'InActive', label: 'InActive', dotClass: 'bg-red-500' },
+              { id: 'InActive', label: 'Inactive', dotClass: 'bg-red-500' },
               { id: 'Hold', label: 'On Hold', dotClass: 'bg-amber-500' },
               { id: 'Resigned', label: 'Resigned', dotClass: 'bg-violet-500' },
               { id: 'Terminated', label: 'Terminated', dotClass: 'bg-red-600' },
@@ -1566,16 +1526,25 @@ export default function UserManageTab({
       </div>
 
       {/* Users Data Table / Tiles */}
-      <div className="crm-saas-card overflow-hidden">
-        <div className="overflow-x-auto max-h-[68vh]">
+      <div ref={tableCardRef} className="crm-saas-card flex min-w-0 flex-col overflow-hidden">
+        <div className="min-h-0 min-w-0 overflow-auto [container-type:inline-size]">
           <MobileTableView id="UserManagement/tabs/UserManageTab-1" view={tableView} hideToggle={true}>
             <table
-              className="w-full table-fixed border-collapse text-left text-[12.8px]"
-              style={{ minWidth: paginatedUsers.length > 0 ? `${getVisibleTableTotalWidth()}px` : '100%' }}
+              data-column-resize-managed="true"
+              className="text-left text-[12.8px]"
+              style={{
+                tableLayout: 'fixed',
+                width: '100%',
+                borderCollapse: 'collapse',
+                '--user-extra-width': `max(0px, 100cqw - ${defaultTableWidth}px)`,
+                minWidth: totalGrowth
+                  ? `max(${tableMinWidth}px, calc(${tableMinWidth - lastReserve}px + var(--user-extra-width)))`
+                  : tableMinWidth
+              }}
             >
               <thead>
                 <tr className="sticky top-0 z-[2] bg-[var(--table-header-bg,var(--th-bg,#f1f5f9))] border-b border-solid border-line text-muted text-[11.5px] uppercase tracking-wider">
-                  {orderedVisibleColumns.map(col => renderUserHeaderCell(col.key))}
+                  {orderedVisibleColumns.map(renderUserHeaderCell)}
                 </tr>
               </thead>
               <tbody>
@@ -1611,13 +1580,15 @@ export default function UserManageTab({
         </div>
 
         {/* Unified Standard Bottom Page Navigation */}
-        <StandardTablePagination
-          currentPage={currentPage}
-          totalRecords={totalRows}
-          pageSize={rowsPerPage}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={setRowsPerPage}
-        />
+        <div className="shrink-0">
+          <StandardTablePagination
+            currentPage={currentPage}
+            totalRecords={totalRows}
+            pageSize={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setRowsPerPage}
+          />
+        </div>
       </div>
     </div>
   );

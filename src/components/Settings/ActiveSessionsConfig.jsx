@@ -11,6 +11,7 @@ import DateRangePicker, { computeDateRange } from '@/components/common/DateRange
 import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
 import { ExportSplitButton, useDataPowers } from '@/components/common/TableDataActions';
 import UniversalFilterBar from '@/components/common/UniversalFilterBar';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 function parseDeviceInfo(deviceStr = '') {
   if (!deviceStr) return { os: 'Unknown OS', browser: 'Web Browser', icon: '🌐', label: 'Web Browser' };
@@ -420,7 +421,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
   }, [searchQuery, allSessions]);
 
   const handleForceLogout = async (sessionId) => {
-    if (!confirm('Are you sure you want to terminate this user session? The user will be instantly logged out.')) return;
+    if (!(await crmConfirm('Are you sure you want to terminate this user session? The user will be instantly logged out.'))) return;
     try {
       const res = await forceLogoutSession(sessionId);
       if (res?.success) {
@@ -434,7 +435,7 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
   };
 
   const handleForceLogoutAllOthers = async () => {
-    if (!confirm('Are you sure you want to terminate all other active user sessions?')) return;
+    if (!(await crmConfirm('Are you sure you want to terminate all other active user sessions?'))) return;
     try {
       const res = await forceLogoutAllOtherSessions();
       if (res?.success) {
@@ -456,8 +457,8 @@ export default function ActiveSessionsConfig({ userCompany = '' }) {
     setSettings(prev => ({ ...prev, breakRules: updated }));
   };
 
-  const handleDeleteBreakRule = (idx) => {
-    if (!confirm('Are you sure you want to delete this break type?')) return;
+  const handleDeleteBreakRule = async (idx) => {
+    if (!(await crmConfirm('Are you sure you want to delete this break type?'))) return;
     const updated = (settings.breakRules || []).filter((_, i) => i !== idx);
     setSettings(prev => ({ ...prev, breakRules: updated }));
   };

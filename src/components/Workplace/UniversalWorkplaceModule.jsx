@@ -360,9 +360,22 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
     } finally { workflowBusy.current = false; }
   };
 
+  const findPersistedMatch = (list, wf) => {
+    if (!wf) return null;
+    if (wf.persisted && isUUID(wf.id)) {
+      return list.find(w => w.persisted && String(w.id) === String(wf.id)) || wf;
+    }
+    return list.find(w =>
+      w.persisted &&
+      w.status !== 'DELETED' &&
+      w.workflow_code === wf.workflow_code &&
+      (!wf.tenant_id || !w.tenant_id || w.tenant_id === wf.tenant_id)
+    ) || null;
+  };
+
   const acceptWorkflow = (wf) => {
-    setWorkflows(prev => prev.map(w => (w.id === wf.id || w.workflow_code === wf.workflow_code) ? wf : w));
-    setSelectedWfForStages(prev => (prev?.id === wf.id || prev?.workflow_code === wf.workflow_code) ? wf : prev);
+    setWorkflows(prev => prev.map(w => String(w.id) === String(wf.id) ? wf : w));
+    setSelectedWfForStages(prev => prev && String(prev.id) === String(wf.id) ? wf : prev);
   };
 
   const loadWorkflowData = async () => {
@@ -373,7 +386,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
       ]);
       setWorkflows(prev => {
         const swList = serverWorkflows || [];
-        const nonPersisted = prev.filter(w => !w.persisted && !swList.some(sw => sw.workflow_code === w.workflow_code));
+        const nonPersisted = prev.filter(w => !w.persisted && !swList.some(sw => sw.status !== 'DELETED' && sw.workflow_code === w.workflow_code));
         return [...swList, ...nonPersisted];
       });
       setLiveInstances(instances || []);
@@ -415,7 +428,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
   }, []);
 
   const handleOpenConfigureStages = async (wf) => {
-    const existingPersisted = workflows.find(w => w.persisted && (w.workflow_code === wf.workflow_code || (isUUID(wf.id) && w.id === wf.id)));
+    const existingPersisted = findPersistedMatch(workflows, wf);
     const targetWf = existingPersisted || wf;
     setSelectedWfForStages(targetWf);
 
@@ -424,7 +437,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
         const res = await workflowRequest(() => importWorkflowDefinition(targetWf));
         if (res?.workflow) {
           setSelectedWfForStages(res.workflow);
-          setWorkflows(prev => [res.workflow, ...prev.filter(w => w.id !== res.workflow.id && w.workflow_code !== res.workflow.workflow_code)]);
+          setWorkflows(prev => [res.workflow, ...prev.filter(w => String(w.id) !== String(res.workflow.id) && String(w.id) !== String(targetWf.id))]);
         }
       } catch (err) {
         console.warn('Auto-save workflow on open configure stages:', err?.message);
@@ -438,7 +451,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
     try {
       let currentWf = selectedWfForStages;
       if (!currentWf.persisted || !currentWf.workflow_versions?.[0]?.id || !isUUID(currentWf.workflow_versions?.[0]?.id)) {
-        const existingPersisted = workflows.find(w => w.persisted && (w.workflow_code === currentWf.workflow_code || (isUUID(currentWf.id) && w.id === currentWf.id)));
+        const existingPersisted = findPersistedMatch(workflows, currentWf);
         if (existingPersisted && existingPersisted.workflow_versions?.[0]?.id) {
           currentWf = existingPersisted;
           setSelectedWfForStages(currentWf);
@@ -446,9 +459,10 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
           try {
             const importRes = await workflowRequest(() => importWorkflowDefinition(currentWf));
             if (importRes?.workflow) {
+              const previousId = currentWf.id;
               currentWf = importRes.workflow;
               setSelectedWfForStages(currentWf);
-              setWorkflows(prev => [currentWf, ...prev.filter(w => w.id !== currentWf.id && w.workflow_code !== currentWf.workflow_code)]);
+              setWorkflows(prev => [currentWf, ...prev.filter(w => String(w.id) !== String(currentWf.id) && String(w.id) !== String(previousId))]);
             }
           } catch (e) {
             console.warn('Auto-save before stage creation:', e?.message);
@@ -545,7 +559,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
 
       setSelectedWfForStages(updatedWf);
       setWorkflows(prev => {
-        const filtered = prev.filter(w => String(w.id) !== String(updatedWf.id) && w.workflow_code !== updatedWf.workflow_code);
+        const filtered = prev.filter(w => String(w.id) !== String(updatedWf.id));
         return [updatedWf, ...filtered];
       });
 
@@ -1045,7 +1059,7 @@ export default function UniversalWorkplaceModule({ moduleAccess = {}, userRole =
                               const res = await workflowRequest(() => importWorkflowDefinition(targetWf));
                               if (res?.workflow) {
                                 targetWf = res.workflow;
-                                setWorkflows(prev => [res.workflow, ...prev.filter(w => w.id !== wf.id && w.workflow_code !== wf.workflow_code)]);
+                                setWorkflows(prev => [res.workflow, ...prev.filter(w => String(w.id) !== String(wf.id) && String(w.id) !== String(res.workflow.id))]);
                               }
                             } catch (e) {
                               console.warn('Auto-save on launch:', e?.message);

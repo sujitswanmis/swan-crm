@@ -34,6 +34,7 @@ import {
   togglePlatformKeyInMap,
   cleanPlatformsForSave
 } from '../components/PlatformAccessPills';
+import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 
 const OPERATIONAL_POWERS = [
   { key: 'can_manage_integrations', label: '🔌 Manage Integrations & API Credentials', desc: 'Allows managing API keys, external connections and Meta lead sync within authorized tenant and branch scope' },
@@ -810,14 +811,14 @@ export default function PermissionMatrixModal({
   };
 
   // Quick Presets Application
-  const handleApplyPreset = (presetKey) => {
+  const handleApplyPreset = async (presetKey) => {
     if (isTargetAdmin) return;
     const preset = availablePresets.find(p => p.key === presetKey);
     const customRole = customRoles.find(r => `custom:${r.id}` === presetKey);
     const selectedRole = preset || customRole;
     if (!selectedRole) return;
 
-    if (window.confirm(`Apply "${selectedRole.name}" preset permissions to this user? This will update current selections.`)) {
+    if (await crmConfirm(`Apply "${selectedRole.name}" preset permissions to this user? This will update current selections.`)) {
       setAccessForm(prev => {
         const next = { ...prev };
         // Clean out module keys and global powers, keep profile metadata
@@ -952,9 +953,9 @@ export default function PermissionMatrixModal({
     });
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     if (isTargetAdmin) return;
-    if (window.confirm('Clear all assigned permissions for this user?')) {
+    if (await crmConfirm('Clear all assigned permissions for this user?')) {
       setAccessForm(prev => {
         const next = detachRoleLink(prev);
         MODULES_CONFIG.forEach(m => { delete next[m.id]; });
