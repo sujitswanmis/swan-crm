@@ -1,11 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Camera, Loader2, Save, UserCheck, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, Loader2, Save, Sparkles, Upload, UserCheck, Video, VideoOff, X } from 'lucide-react';
 import styles from '../VisitorGatePass.module.css';
-import { createOrUpdateVisitorPass } from '@/app/actions/visitorGatePass';
+import { createOrUpdateVisitorPass, getVisitorPhotoSignedUrl } from '@/app/actions/visitorGatePass';
 import { VISITOR_TYPES, sanitizeIdLast4 } from '@/lib/visitorGatePass';
+import EmployeeSearchPicker from '@/components/ComplianceAssets/EmployeeSearchPicker';
 
 function compressImage(file, maxWidth = 800) {
   return new Promise((resolve, reject) => {
@@ -43,6 +44,7 @@ export default function VisitorPassModal({
   settings = {},
   branches = [],
   employees = [],
+  existingVisitors = [],
   defaultCheckIn = false,
   onClose,
   onSaved,
@@ -85,16 +87,93 @@ export default function VisitorPassModal({
     notes: initial?.notes || '',
     photo_data_url: '',
   }));
+
+  const [existingPhotoUrl, setExistingPhotoUrl] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  // Live Desktop Webcam capture
+  const [camOpen, setCamOpen] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+
+  const stopCam = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCamOpen(false);
+  }, []);
+
+  useEffect(() => () => stopCam(), [stopCam]);
+
+  useEffect(() => {
+    if (!isEdit || !initial?.photo_path) return undefined;
+    let active = true;
+    getVisitorPhotoSignedUrl({ requestedTenantId: tenantId, photoPath: initial.photo_path })
+      .then((res) => { if (active && res?.success && res.url) setExistingPhotoUrl(res.url); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isEdit, initial?.photo_path, tenantId]);
+
+  const startCam = async () => {
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } } });
+      streamRef.current = stream;
+      setCamOpen(true);
+      await new Promise((r) => setTimeout(r, 80));
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+    } catch (err) {
+      stopCam();
+      setError(err?.message || 'Camera unavailable. Please upload a photo instead.');
+    }
+  };
+
+  const snapCam = () => {
+    const v = videoRef.current;
+    if (!v || !v.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    const maxW = 720;
+    const scale = v.videoWidth > maxW ? maxW / v.videoWidth : 1;
+    canvas.width = Math.max(1, Math.round(v.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(v.videoHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx?.drawImage(v, 0, 0, canvas.width, canvas.height);
+    setForm((p) => ({ ...p, photo_data_url: canvas.toDataURL('image/jpeg', 0.82) }));
+    stopCam();
+  };
+
   const set = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
-  const handleHostPick = (userId) => {
-    const emp = (employees || []).find((e) => e.user_id === userId);
+  // Repeat Visitor Auto-Fill by phone (last 10 digits)
+  const repeatMatch = useMemo(() => {
+    if (isEdit) return null;
+    const digits = String(form.phone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length < 10) return null;
+    return (existingVisitors || []).find((v) => String(v.phone || '').replace(/\D/g, '').slice(-10) === digits) || null;
+  }, [isEdit, form.phone, existingVisitors]);
+
+  const applyRepeatMatch = () => {
+    if (!repeatMatch) return;
+    setForm((p) => ({
+      ...p,
+      visitor_name: p.visitor_name || repeatMatch.visitor_name || '',
+      company_name: p.company_name || repeatMatch.company_name || '',
+      visitor_type: repeatMatch.visitor_type || p.visitor_type,
+      id_proof_type: repeatMatch.id_proof_type || p.id_proof_type,
+      id_proof_last4: repeatMatch.id_proof_last4 || p.id_proof_last4,
+      vehicle_no: p.vehicle_no || repeatMatch.vehicle_no || '',
+    }));
+  };
+
+  const handleHostPick = (emp) => {
     setForm((prev) => ({
       ...prev,
-      host_user_id: userId,
+      host_user_id: emp?.user_id || '',
       host_name: emp?.emp_name || '',
       host_email: emp?.email || '',
       host_department: emp?.department || '',
@@ -130,6 +209,7 @@ export default function VisitorPassModal({
         setError(res?.error || 'Could not save visitor pass.');
         return;
       }
+      stopCam();
       onSaved?.(res.pass);
     } catch (err) {
       setError(err?.message || 'Unexpected error.');
@@ -138,9 +218,11 @@ export default function VisitorPassModal({
     }
   };
 
+  const previewImg = form.photo_data_url || existingPhotoUrl;
+
   return (
     <div className={styles.modalOverlay} role="dialog" aria-modal="true">
-      <form className={styles.modalPanel} style={{ maxWidth: 780 }} onSubmit={handleSubmit}>
+      <form className={styles.modalPanel} style={{ maxWidth: 800 }} onSubmit={handleSubmit}>
         <div className={styles.modalHeader}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <UserCheck size={18} color="var(--accent-color, #4f46e5)" />
@@ -153,19 +235,34 @@ export default function VisitorPassModal({
               </div>
             </div>
           </div>
-          <button type="button" onClick={onClose} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit' }}>
+          <button type="button" onClick={() => { stopCam(); onClose?.(); }} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'inherit' }}>
             <X size={20} />
           </button>
         </div>
 
         <div className={styles.modalBody}>
           {error && (
-            <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 8, background: '#fff1f2', border: '1px solid #fecdd3', color: '#be123c', fontSize: 12.5, fontWeight: 600 }}>
+            <div className={`${styles.badge} ${styles.tone_rose}`} style={{ width: '100%', borderRadius: 9, padding: '8px 12px', marginBottom: 12, whiteSpace: 'normal' }}>
               {error}
             </div>
           )}
 
+          {repeatMatch && (
+            <div className={styles.rowBox} style={{ marginBottom: 12, borderColor: 'rgba(16,185,129,0.45)', background: 'rgba(16,185,129,0.09)' }}>
+              <div style={{ fontSize: 12.5 }}>
+                <strong>Returning Visitor Found:</strong> {repeatMatch.visitor_name} ({repeatMatch.company_name || repeatMatch.visitor_type})
+              </div>
+              <button type="button" onClick={applyRepeatMatch} className={styles.actionBtnSm} style={{ color: '#059669', borderColor: 'rgba(16,185,129,0.45)' }}>
+                <Sparkles size={13} /> Auto-Fill
+              </button>
+            </div>
+          )}
+
           <div data-vgp-grid="two" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+            <div>
+              <label className={styles.fieldLabel}>Mobile Number (auto-fills returning visitor)</label>
+              <input className={styles.input} value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="10-digit mobile" />
+            </div>
             <div>
               <label className={styles.fieldLabel}>Visitor Full Name *</label>
               <input className={styles.input} value={form.visitor_name} onChange={(e) => set('visitor_name', e.target.value)} placeholder="e.g. Rajesh Kumar" required />
@@ -173,10 +270,6 @@ export default function VisitorPassModal({
             <div>
               <label className={styles.fieldLabel}>Company / Organization</label>
               <input className={styles.input} value={form.company_name} onChange={(e) => set('company_name', e.target.value)} placeholder="e.g. ABC Logistics" />
-            </div>
-            <div>
-              <label className={styles.fieldLabel}>Mobile Number</label>
-              <input className={styles.input} value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="10-digit mobile" />
             </div>
             <div>
               <label className={styles.fieldLabel}>Visitor Type</label>
@@ -198,14 +291,15 @@ export default function VisitorPassModal({
             </div>
             <div>
               <label className={styles.fieldLabel}>Host Employee (Whom to Meet)</label>
-              <select className={styles.select} value={form.host_user_id} onChange={(e) => handleHostPick(e.target.value)}>
-                <option value="">-- Select host employee --</option>
-                {(employees || []).map((emp) => (
-                  <option key={emp.user_id} value={emp.user_id}>
-                    {emp.emp_name}{emp.emp_code ? ` (${emp.emp_code})` : ''}{emp.department ? ` — ${emp.department}` : ''}
-                  </option>
-                ))}
-              </select>
+              <EmployeeSearchPicker
+                employees={employees}
+                userId={form.host_user_id}
+                value={form.host_email}
+                fallbackName={form.host_name}
+                onChange={handleHostPick}
+                placeholder="Search host by name, ID, dept..."
+                emptyLabel="-- Select host employee --"
+              />
             </div>
             <div>
               <label className={styles.fieldLabel}>Purpose of Visit *</label>
@@ -224,7 +318,7 @@ export default function VisitorPassModal({
             </div>
             <div>
               <label className={styles.fieldLabel}>ID Proof Last 4 Digits ONLY</label>
-              <input className={styles.input} maxLength={6} value={form.id_proof_last4} onChange={(e) => set('id_proof_last4', e.target.value)} placeholder="e.g. 4821" />
+              <input className={styles.input} maxLength={4} value={form.id_proof_last4} onChange={(e) => set('id_proof_last4', sanitizeIdLast4(e.target.value))} placeholder="e.g. 4821" />
             </div>
             <div>
               <label className={styles.fieldLabel}>Vehicle Type</label>
@@ -259,18 +353,31 @@ export default function VisitorPassModal({
               <input className={styles.input} value={form.belongings_note} onChange={(e) => set('belongings_note', e.target.value)} placeholder="Laptop, tools, sample bag..." />
             </div>
             <div>
-              <label className={styles.fieldLabel}>Visitor Photo (Optional)</label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--spc-view-border, #94a3b8)', cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>
-                  <Camera size={14} /> Capture / Upload
+              <label className={styles.fieldLabel}>Visitor Photo (Webcam or Upload)</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" onClick={camOpen ? stopCam : startCam} className={styles.actionBtnSm}>
+                  {camOpen ? <VideoOff size={14} /> : <Video size={14} />}
+                  {camOpen ? 'Close Cam' : 'Live Webcam'}
+                </button>
+                <label className={styles.actionBtnSm} style={{ cursor: 'pointer' }}>
+                  <Upload size={14} /> Upload
                   <input type="file" accept="image/*" capture="user" onChange={handlePhoto} style={{ display: 'none' }} />
                 </label>
-                {form.photo_data_url && (
-                  <img src={form.photo_data_url} alt="Preview" style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover', border: '1px solid #cbd5e1' }} />
+                {previewImg && (
+                  <img src={previewImg} alt="Visitor" style={{ width: 42, height: 42, borderRadius: 9, objectFit: 'cover', border: '1px solid var(--spc-view-border, #cbd5e1)' }} />
                 )}
               </div>
             </div>
           </div>
+
+          {camOpen && (
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'var(--spc-view-raised, #f8fafc)' }}>
+              <video ref={videoRef} playsInline muted style={{ width: '100%', maxWidth: 340, borderRadius: 10, background: '#000' }} />
+              <button type="button" onClick={snapCam} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 18px', borderRadius: 8, border: 'none', background: '#059669', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+                <Camera size={15} /> Capture Photo
+              </button>
+            </div>
+          )}
 
           <div style={{ marginTop: 12 }}>
             <label className={styles.fieldLabel}>Remarks / Internal Notes</label>
@@ -278,7 +385,7 @@ export default function VisitorPassModal({
           </div>
 
           {!isEdit && (
-            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 12, fontSize: 12.5 }}>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 12, fontSize: 12.5 }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontWeight: 600 }}>
                 <input type="checkbox" checked={form.is_pre_registered} onChange={(e) => set('is_pre_registered', e.target.checked)} />
                 Pre-Registered / Invite
@@ -292,10 +399,8 @@ export default function VisitorPassModal({
         </div>
 
         <div className={styles.modalFooter}>
-          <button type="button" onClick={onClose} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', color: 'inherit', fontWeight: 600, cursor: 'pointer' }}>
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 16px', borderRadius: 8, border: 'none', background: 'var(--accent-color, #4f46e5)', color: '#fff', fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
+          <button type="button" onClick={() => { stopCam(); onClose?.(); }} className={styles.actionBtnSm}>Cancel</button>
+          <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 18px', borderRadius: 8, border: 'none', background: 'var(--accent-color, #4f46e5)', color: '#fff', fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
             {isEdit ? 'Save Changes' : 'Create Visitor Pass'}
           </button>

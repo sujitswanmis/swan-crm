@@ -248,6 +248,49 @@ function attachTokenSafe(tenantId, kind, row, ttlHours = 72) {
   }
 }
 
+async function fetchTenantEmployees(db, tenantId) {
+  const PAGE_SIZE = 1000;
+  const rows = [];
+  for (let from = 0; from < 10000; from += PAGE_SIZE) {
+    const { data, error } = await db
+      .from('user_roles')
+      .select('user_id, emp_id, emp_code, emp_name, email, emp_official_mail_id, department, branch_name, company, role, emp_status, is_approved, tenant_id, module_access')
+      .order('user_id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) {
+      console.error('[VGP] Failed to fetch user_roles directory:', error.message);
+      return { employees: [], error };
+    }
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
+
+  const employees = rows
+    .filter((u) => {
+      if (String(u.role || '').trim().toLowerCase() === 'customer') return false;
+      const email = normEmail(u.email || u.emp_official_mail_id);
+      if (resolveUserTenantId(u, email) !== tenantId) return false;
+      const st = String(u.emp_status || u.module_access?.emp_status || 'active').trim().toLowerCase();
+      return !INACTIVE_STATUSES.has(st) && u.is_approved !== false;
+    })
+    .map((u) => {
+      const branchLabel = cleanText(u.branch_name || u.company || 'Head Office', 120);
+      return {
+        user_id: u.user_id,
+        emp_code: cleanText(u.emp_id || u.emp_code, 40),
+        emp_name: cleanText(u.emp_name || u.email || u.emp_official_mail_id, 120),
+        email: normEmail(u.email || u.emp_official_mail_id),
+        department: cleanText(u.department, 80),
+        branch_name: branchLabel,
+        branch: branchLabel,
+      };
+    })
+    .sort((a, b) => a.emp_name.localeCompare(b.emp_name));
+
+  return { employees, error: null };
+}
+
 export async function getVisitorGatePassWorkspace({ requestedTenantId = null, branch = 'All' } = {}) {
   try {
     const actor = await resolveVgpActor({ requestedTenantId, action: 'view' });
@@ -305,10 +348,7 @@ export async function getVisitorGatePassWorkspace({ requestedTenantId = null, br
       canSeeAudit
         ? db.from('vgp_audit_logs').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false }).limit(500)
         : Promise.resolve({ data: [], error: null }),
-      db.from('user_roles')
-        .select('user_id, emp_id, emp_code, emp_name, email, emp_official_mail_id, department, branch, company, emp_status, is_approved')
-        .eq('tenant_id', tenantId)
-        .limit(500),
+      fetchTenantEmployees(db, tenantId),
     ]);
 
     const firstErr = [visRes.error, empRes.error, matRes.error, itemRes.error, retRes.error, movRes.error, audRes.error].find(Boolean);
@@ -317,6 +357,10 @@ export async function getVisitorGatePassWorkspace({ requestedTenantId = null, br
         return { success: false, schemaPending: true, error: 'Database schema migration pending: run migrations/92_visitor_gate_pass.sql.' };
       }
       throw firstErr;
+    }
+
+    if (userRes?.error) {
+      throw userRes.error;
     }
 
     const itemsByPass = new Map();
@@ -349,20 +393,7 @@ export async function getVisitorGatePassWorkspace({ requestedTenantId = null, br
       qr_token: attachTokenSafe(tenantId, row.pass_type, row, 24 * 60),
     }));
 
-    const employees = (userRes.data || [])
-      .filter((u) => {
-        const st = String(u.emp_status || 'active').trim().toLowerCase();
-        return !INACTIVE_STATUSES.has(st) && u.is_approved !== false;
-      })
-      .map((u) => ({
-        user_id: u.user_id,
-        emp_code: cleanText(u.emp_id || u.emp_code, 40),
-        emp_name: cleanText(u.emp_name || u.email, 120),
-        email: normEmail(u.email || u.emp_official_mail_id),
-        department: cleanText(u.department, 80),
-        branch: cleanText(u.branch || u.company || 'Head Office', 100),
-      }))
-      .sort((a, b) => a.emp_name.localeCompare(b.emp_name));
+    const employees = userRes?.employees || [];
 
     return {
       success: true,
@@ -1705,10 +1736,10 @@ export async function getPublicGatePassByToken(token = '') {
     const db = getGuardAdminClient();
 
     const [{ data: tenantRow }, { settings }] = await Promise.all([
-      db.from('tenants').select('company_name, name').eq('id', tenantId).maybeSingle(),
+      db.from('tenants').select('name, tenant_code').eq('id', tenantId).maybeSingle(),
       loadSettings(db, tenantId),
     ]);
-    const tenantName = cleanText(tenantRow?.company_name || tenantRow?.name || 'SPC Workspace', 120);
+    const tenantName = cleanText(tenantRow?.name || tenantRow?.tenant_code || 'SPC Workspace', 120);
 
     if (kind === 'VISITOR') {
       const { data: row, error } = await db
@@ -1804,4 +1835,193 @@ export async function getPublicGatePassByToken(token = '') {
 
 export async function getVgpTodaySummaryDate() {
   return getISTTodayISO();
+}
+
+// ============================================================================
+// INCREMENTAL DELTA SYNC (for LocalDB + 60s silent background refresh)
+// ============================================================================
+export async function getVisitorGatePassDelta({ requestedTenantId = null, since = null, viewerId = null, branch = 'All' } = {}) {
+  try {
+    const actor = await resolveVgpActor({ requestedTenantId, action: 'view' });
+    if (actor.error) return { success: false, error: actor.error };
+
+    if (!since || Number.isNaN(Date.parse(since))) {
+      return { success: false, requiresFullSync: true, error: 'Missing sync cursor.' };
+    }
+    if (viewerId && String(actor.user.id) !== String(viewerId)) {
+      return { success: false, requiresFullSync: true, error: 'Viewer changed.' };
+    }
+
+    const { db, tenantId, isMaster, isAdmin, userRole, moduleAccess } = actor;
+    const safeSince = new Date(Date.parse(since) - 2000).toISOString();
+    const serverSyncedAt = new Date().toISOString();
+
+    const tabIds = ['dashboard', 'security_desk', 'visitor_passes', 'employee_passes', 'material_passes', 'rgp_tracker', 'movement_logs', 'audit_export', 'setup'];
+    const subTabs = {};
+    for (const id of tabIds) {
+      subTabs[id] = isMaster || isAdmin
+        ? { view: true, add: true, edit: true, delete: true }
+        : getSubItemPermissions(moduleAccess, userRole, 'visitor_gate_pass', id);
+    }
+
+    const canSeeVisitor = subTabs.dashboard.view || subTabs.security_desk.view || subTabs.visitor_passes.view;
+    const canSeeEmployee = subTabs.dashboard.view || subTabs.security_desk.view || subTabs.employee_passes.view;
+    const canSeeMaterial = subTabs.dashboard.view || subTabs.security_desk.view || subTabs.material_passes.view || subTabs.rgp_tracker.view;
+    const canSeeMovement = subTabs.dashboard.view || subTabs.movement_logs.view;
+    const canSeeAudit = subTabs.audit_export.view;
+
+    const filterBranch = (rows) => (rows || []).filter((r) => {
+      if (!isBranchAllowed(actor, r.branch_name)) return false;
+      if (branch && branch !== 'All' && !matchesCompanyToken(r.branch_name, branch)) return false;
+      return true;
+    });
+
+    const [settingsRes, visRes, empRes, matRes, movRes, audRes] = await Promise.all([
+      db.from('vgp_settings').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince).maybeSingle(),
+      canSeeVisitor
+        ? db.from('vgp_visitor_passes').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince).order('updated_at', { ascending: false }).limit(250)
+        : Promise.resolve({ data: [], error: null }),
+      canSeeEmployee
+        ? db.from('vgp_employee_passes').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince).order('updated_at', { ascending: false }).limit(250)
+        : Promise.resolve({ data: [], error: null }),
+      canSeeMaterial
+        ? db.from('vgp_material_passes').select('*').eq('tenant_id', tenantId).gte('updated_at', safeSince).order('updated_at', { ascending: false }).limit(250)
+        : Promise.resolve({ data: [], error: null }),
+      canSeeMovement
+        ? db.from('vgp_movement_logs').select('*').eq('tenant_id', tenantId).gte('occurred_at', safeSince).order('occurred_at', { ascending: false }).limit(300)
+        : Promise.resolve({ data: [], error: null }),
+      canSeeAudit
+        ? db.from('vgp_audit_logs').select('*').eq('tenant_id', tenantId).gte('created_at', safeSince).order('created_at', { ascending: false }).limit(250)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    const firstErr = [settingsRes.error, visRes.error, empRes.error, matRes.error, movRes.error, audRes.error].find(Boolean);
+    if (firstErr) {
+      if (isMissingVgpTable(firstErr)) {
+        return { success: false, schemaPending: true, error: 'Database schema migration pending: run migrations/92_visitor_gate_pass.sql.' };
+      }
+      throw firstErr;
+    }
+
+    const updatedMatRows = filterBranch(matRes.data);
+    let materialPasses = [];
+    if (updatedMatRows.length > 0) {
+      const matIds = updatedMatRows.map((m) => m.id);
+      const [itRes, rtRes] = await Promise.all([
+        db.from('vgp_material_items').select('*').eq('tenant_id', tenantId).in('material_pass_id', matIds).order('line_no', { ascending: true }),
+        db.from('vgp_material_returns').select('*').eq('tenant_id', tenantId).in('material_pass_id', matIds).order('received_at', { ascending: false }),
+      ]);
+      const itemsByPass = new Map();
+      for (const it of itRes.data || []) {
+        const arr = itemsByPass.get(it.material_pass_id) || [];
+        arr.push(it);
+        itemsByPass.set(it.material_pass_id, arr);
+      }
+      const returnsByPass = new Map();
+      for (const rt of rtRes.data || []) {
+        const arr = returnsByPass.get(rt.material_pass_id) || [];
+        arr.push(rt);
+        returnsByPass.set(rt.material_pass_id, arr);
+      }
+      materialPasses = updatedMatRows.map((row) => ({
+        ...row,
+        items: itemsByPass.get(row.id) || [],
+        returns: returnsByPass.get(row.id) || [],
+        days_overdue: getDaysOverdueRgp(row),
+        qr_token: attachTokenSafe(tenantId, row.pass_type, row, 24 * 60),
+      }));
+    }
+
+    const validHours = settingsRes.data?.pass_validity_hours || 24;
+    return {
+      success: true,
+      tenantId,
+      serverSyncedAt,
+      settings: settingsRes.data ? mergeVgpSettings(settingsRes.data) : null,
+      visitorPasses: filterBranch(visRes.data).map((row) => ({
+        ...row,
+        qr_token: attachTokenSafe(tenantId, 'VISITOR', row, Math.max(24, Number(validHours) || 12)),
+      })),
+      employeePasses: filterBranch(empRes.data).map((row) => ({
+        ...row,
+        is_overdue: isEmployeePassOverdue(row),
+        qr_token: attachTokenSafe(tenantId, 'EMPLOYEE', row, 48),
+      })),
+      materialPasses,
+      movementLogs: filterBranch(movRes.data),
+      auditLogs: audRes.data || [],
+    };
+  } catch (err) {
+    if (isMissingVgpTable(err)) {
+      return { success: false, schemaPending: true, error: 'Database schema migration pending: run migrations/92_visitor_gate_pass.sql.' };
+    }
+    return { success: false, error: err?.message || 'Delta sync failed.' };
+  }
+}
+
+// ============================================================================
+// SOFT-DELETE / ARCHIVE GATE PASS (Strictly delete === true, Zero Hard Delete)
+// ============================================================================
+export async function archiveGatePass({ requestedTenantId = null, kind = '', id = '', remarks = '' } = {}) {
+  try {
+    const cleanKind = cleanUpper(kind, 16);
+    const subTabMap = {
+      VISITOR: 'visitor_passes',
+      EMPLOYEE: 'employee_passes',
+      RGP: 'material_passes',
+      NRGP: 'material_passes',
+    };
+    const tableMap = {
+      VISITOR: 'vgp_visitor_passes',
+      EMPLOYEE: 'vgp_employee_passes',
+      RGP: 'vgp_material_passes',
+      NRGP: 'vgp_material_passes',
+    };
+    const subTabId = subTabMap[cleanKind];
+    const table = tableMap[cleanKind];
+    if (!subTabId || !table || !id) {
+      return { success: false, error: 'Invalid pass type or ID.' };
+    }
+
+    const actor = await resolveVgpActor({ requestedTenantId, subTabId, action: 'delete' });
+    if (actor.error) return { success: false, error: actor.error };
+
+    const { data: row, error: fetchErr } = await actor.db
+      .from(table)
+      .select('id, pass_code, branch_name, status, is_archived')
+      .eq('tenant_id', actor.tenantId)
+      .eq('id', id)
+      .maybeSingle();
+    if (fetchErr) throw fetchErr;
+    if (!row || row.is_archived) return { success: false, error: 'Pass not found or already archived.' };
+    if (!isBranchAllowed(actor, row.branch_name)) return { success: false, error: 'Branch access denied.' };
+
+    const blockedActive = new Set(['CHECKED_IN', 'OUT', 'PARTIALLY_RETURNED']);
+    if (blockedActive.has(row.status)) {
+      return { success: false, error: `Active pass (${row.status}) cannot be archived. Complete check-out/return first.` };
+    }
+
+    const { error: upErr } = await actor.db
+      .from(table)
+      .update({
+        is_archived: true,
+        updated_by: actor.user.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('tenant_id', actor.tenantId)
+      .eq('id', row.id);
+    if (upErr) throw upErr;
+
+    await writeAudit(actor.db, actor, {
+      action: 'ARCHIVE_PASS',
+      entityType: cleanKind,
+      entityId: row.id,
+      passCode: row.pass_code,
+      summary: `Archived ${cleanKind} pass ${row.pass_code}${remarks ? ` — ${cleanText(remarks, 140)}` : ''}.`,
+    });
+
+    return { success: true, id: row.id, pass_code: row.pass_code };
+  } catch (err) {
+    return { success: false, error: err?.message || 'Could not archive gate pass.' };
+  }
 }

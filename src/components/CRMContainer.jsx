@@ -13780,6 +13780,7 @@ export default function CRMContainer({
                     key={JSON.stringify([effectiveTenantId, userEmail, userRole, moduleAccess?.visitor_gate_pass, adminCompanyFilter])}
                     adminCompanyFilter={adminCompanyFilter}
                     tenantId={effectiveTenantId}
+                    userEmail={userEmail}
                     userRole={userRole}
                     moduleAccess={moduleAccess}
                     branches={liveTenantBranches}

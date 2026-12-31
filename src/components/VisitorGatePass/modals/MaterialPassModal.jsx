@@ -19,6 +19,7 @@ const EMPTY_ITEM = () => ({
   item_name: '',
   item_code: '',
   hsn_code: '',
+  description: '',
   unit: 'Nos',
   qty_out: 1,
   unit_rate: 0,
@@ -70,7 +71,6 @@ export default function MaterialPassModal({
       ? String(initial.expected_return_date).slice(0, 10)
       : addDaysISO(getISTTodayISO(), settings?.default_rgp_due_days || 7),
     notes: initial?.notes || '',
-    save_as_draft: false,
   }));
 
   const [items, setItems] = useState(() => {
@@ -79,6 +79,7 @@ export default function MaterialPassModal({
         item_name: it.item_name || '',
         item_code: it.item_code || '',
         hsn_code: it.hsn_code || '',
+        description: it.description || '',
         unit: it.unit || 'Nos',
         qty_out: it.qty_out ?? 1,
         unit_rate: it.unit_rate ?? 0,
@@ -94,11 +95,7 @@ export default function MaterialPassModal({
 
   const totals = useMemo(() => computeMaterialTotals(items), [items]);
   const set = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
-
-  const updateItem = (idx, key, val) => {
-    setItems((prev) => prev.map((row, i) => (i === idx ? { ...row, [key]: val } : row)));
-  };
-
+  const updateItem = (idx, key, val) => setItems((prev) => prev.map((row, i) => (i === idx ? { ...row, [key]: val } : row)));
   const addRow = () => setItems((prev) => [...prev, EMPTY_ITEM()]);
   const removeRow = (idx) => setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
 
@@ -143,10 +140,10 @@ export default function MaterialPassModal({
             <Package size={18} color="var(--accent-color, #4f46e5)" />
             <div>
               <div style={{ fontSize: 15, fontWeight: 800 }}>
-                {isEdit ? `Edit ${form.pass_type} Pass (${initial.pass_code})` : `New Material Gate Pass (${form.pass_type})`}
+                {isEdit ? `Edit ${form.pass_type} (${initial.pass_code})` : `New Material Pass (${form.pass_type})`}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' }}>
-                RGP = Returnable (must return by due date) · NRGP = Non-Returnable (permanent outward).
+                RGP = Returnable · NRGP = Non-Returnable
               </div>
             </div>
           </div>
@@ -157,13 +154,12 @@ export default function MaterialPassModal({
 
         <div className={styles.modalBody}>
           {error && (
-            <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 8, background: '#fff1f2', border: '1px solid #fecdd3', color: '#be123c', fontSize: 12.5, fontWeight: 600 }}>
+            <div className={`${styles.badge} ${styles.tone_rose}`} style={{ width: '100%', borderRadius: 9, padding: '8px 12px', marginBottom: 12, whiteSpace: 'normal' }}>
               {error}
             </div>
           )}
 
-          {/* Type Toggle */}
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
             {['RGP', 'NRGP'].map((pt) => (
               <button
                 key={pt}
@@ -171,8 +167,10 @@ export default function MaterialPassModal({
                 disabled={isEdit}
                 onClick={() => set('pass_type', pt)}
                 style={{
-                  padding: '6px 16px',
-                  borderRadius: 8,
+                  flex: '1 1 140px',
+                  minHeight: 38,
+                  padding: '6px 14px',
+                  borderRadius: 9,
                   border: `1.5px solid ${form.pass_type === pt ? 'var(--accent-color, #4f46e5)' : 'var(--spc-view-border, #cbd5e1)'}`,
                   background: form.pass_type === pt ? 'var(--accent-color, #4f46e5)' : 'transparent',
                   color: form.pass_type === pt ? '#fff' : 'inherit',
@@ -211,21 +209,21 @@ export default function MaterialPassModal({
             </div>
             <div>
               <label className={styles.fieldLabel}>Company Name</label>
-              <input className={styles.input} value={form.party_company} onChange={(e) => set('party_company', e.target.value)} placeholder="Optional" />
+              <input className={styles.input} value={form.party_company} onChange={(e) => set('party_company', e.target.value)} />
             </div>
             <div>
               <label className={styles.fieldLabel}>Party Phone</label>
               <input className={styles.input} value={form.party_phone} onChange={(e) => set('party_phone', e.target.value)} />
             </div>
             <div>
-              <label className={styles.fieldLabel}>Reference Doc Type</label>
+              <label className={styles.fieldLabel}>Ref Doc Type</label>
               <select className={styles.select} value={form.reference_doc_type} onChange={(e) => set('reference_doc_type', e.target.value)}>
                 {REF_DOC_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
               <label className={styles.fieldLabel}>PO / Challan / Invoice No.</label>
-              <input className={styles.input} value={form.reference_doc_no} onChange={(e) => set('reference_doc_no', e.target.value)} placeholder="e.g. CH-2026-014" />
+              <input className={styles.input} value={form.reference_doc_no} onChange={(e) => set('reference_doc_no', e.target.value)} />
             </div>
             {form.pass_type === 'RGP' ? (
               <div>
@@ -234,7 +232,7 @@ export default function MaterialPassModal({
               </div>
             ) : (
               <div>
-                <label className={styles.fieldLabel}>Party GSTIN (Optional)</label>
+                <label className={styles.fieldLabel}>Party GSTIN</label>
                 <input className={styles.input} value={form.party_gstin} onChange={(e) => set('party_gstin', e.target.value.toUpperCase())} />
               </div>
             )}
@@ -255,62 +253,49 @@ export default function MaterialPassModal({
             </div>
             <div style={{ gridColumn: '1 / -1' }}>
               <label className={styles.fieldLabel}>Purpose *</label>
-              <input className={styles.input} value={form.purpose} onChange={(e) => set('purpose', e.target.value)} placeholder="e.g. Motor rewinding / Job work / Sample dispatch / Warranty repair" />
+              <input className={styles.input} value={form.purpose} onChange={(e) => set('purpose', e.target.value)} placeholder="e.g. Motor rewinding / Job work / Sample dispatch" />
             </div>
           </div>
 
-          {/* Line Items */}
           <div style={{ marginTop: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <div style={{ fontSize: 13, fontWeight: 800 }}>Material Line Items ({totals.total_items_count})</div>
-              <button type="button" onClick={addRow} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, border: '1px solid var(--accent-color, #4f46e5)', background: 'transparent', color: 'var(--accent-color, #4f46e5)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
+              <div style={{ fontSize: 13, fontWeight: 800 }}>Line Items ({totals.total_items_count})</div>
+              <button type="button" onClick={addRow} className={styles.actionBtnSm} style={{ borderColor: 'var(--accent-color, #4f46e5)', color: 'var(--accent-color, #4f46e5)' }}>
                 <Plus size={13} /> Add Item
               </button>
             </div>
-            <div style={{ overflowX: 'auto', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10 }}>
-              <table style={{ width: '100%', minWidth: 740, borderCollapse: 'collapse', fontSize: 12 }}>
+
+            {/* Desktop Table */}
+            <div className={styles.itemDesktopTable} style={{ overflowX: 'auto', border: '1px solid var(--spc-view-border, #e2e8f0)', borderRadius: 10 }}>
+              <table style={{ width: '100%', minWidth: 820, borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr>
-                    <th style={{ padding: '7px 8px', textAlign: 'left', width: '28%' }}>Item Name *</th>
-                    <th style={{ padding: '7px 8px', textAlign: 'left', width: '13%' }}>Code / HSN</th>
-                    <th style={{ padding: '7px 8px', textAlign: 'left', width: '10%' }}>Unit</th>
-                    <th style={{ padding: '7px 8px', textAlign: 'right', width: '10%' }}>Qty *</th>
-                    <th style={{ padding: '7px 8px', textAlign: 'right', width: '12%' }}>Rate (₹)</th>
-                    <th style={{ padding: '7px 8px', textAlign: 'left', width: '13%' }}>Condition</th>
-                    <th style={{ padding: '7px 8px', textAlign: 'right', width: '10%' }}>Value</th>
-                    <th style={{ padding: '7px 6px', width: '4%' }} />
+                    <th style={{ padding: '7px 6px', textAlign: 'left', width: '20%' }}>Item Name *</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'left', width: '10%' }}>Code</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'left', width: '10%' }}>HSN</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'left', width: '8%' }}>Unit</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'right', width: '8%' }}>Qty *</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'right', width: '9%' }}>Rate (₹)</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'left', width: '11%' }}>Condition</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'left', width: '13%' }}>Desc / Remark</th>
+                    <th style={{ padding: '7px 6px', textAlign: 'right', width: '8%' }}>Value</th>
+                    <th style={{ padding: '7px 4px', width: '3%' }} />
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((it, idx) => (
                     <tr key={idx} style={{ borderTop: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                      <td style={{ padding: 6 }}>
-                        <input className={styles.input} value={it.item_name} onChange={(e) => updateItem(idx, 'item_name', e.target.value)} placeholder="Item / part / serial" />
-                      </td>
-                      <td style={{ padding: 6 }}>
-                        <input className={styles.input} value={it.hsn_code} onChange={(e) => updateItem(idx, 'hsn_code', e.target.value)} placeholder="HSN/Code" />
-                      </td>
-                      <td style={{ padding: 6 }}>
-                        <select className={styles.select} value={it.unit} onChange={(e) => updateItem(idx, 'unit', e.target.value)}>
-                          {MATERIAL_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-                        </select>
-                      </td>
-                      <td style={{ padding: 6 }}>
-                        <input className={styles.input} type="number" min="0.001" step="any" style={{ textAlign: 'right' }} value={it.qty_out} onChange={(e) => updateItem(idx, 'qty_out', e.target.value)} />
-                      </td>
-                      <td style={{ padding: 6 }}>
-                        <input className={styles.input} type="number" min="0" step="any" style={{ textAlign: 'right' }} value={it.unit_rate} onChange={(e) => updateItem(idx, 'unit_rate', e.target.value)} />
-                      </td>
-                      <td style={{ padding: 6 }}>
-                        <select className={styles.select} value={it.condition_out} onChange={(e) => updateItem(idx, 'condition_out', e.target.value)}>
-                          {ITEM_CONDITIONS.map((c) => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                      </td>
-                      <td style={{ padding: 6, textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                        {formatINR((Number(it.qty_out) || 0) * (Number(it.unit_rate) || 0))}
-                      </td>
+                      <td style={{ padding: 4 }}><input className={styles.input} value={it.item_name} onChange={(e) => updateItem(idx, 'item_name', e.target.value)} placeholder="Item / serial" /></td>
+                      <td style={{ padding: 4 }}><input className={styles.input} value={it.item_code} onChange={(e) => updateItem(idx, 'item_code', e.target.value)} placeholder="Code" /></td>
+                      <td style={{ padding: 4 }}><input className={styles.input} value={it.hsn_code} onChange={(e) => updateItem(idx, 'hsn_code', e.target.value)} placeholder="HSN" /></td>
+                      <td style={{ padding: 4 }}><select className={styles.select} value={it.unit} onChange={(e) => updateItem(idx, 'unit', e.target.value)}>{MATERIAL_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select></td>
+                      <td style={{ padding: 4 }}><input className={styles.input} type="number" min="0.001" step="any" style={{ textAlign: 'right' }} value={it.qty_out} onChange={(e) => updateItem(idx, 'qty_out', e.target.value)} /></td>
+                      <td style={{ padding: 4 }}><input className={styles.input} type="number" min="0" step="any" style={{ textAlign: 'right' }} value={it.unit_rate} onChange={(e) => updateItem(idx, 'unit_rate', e.target.value)} /></td>
+                      <td style={{ padding: 4 }}><select className={styles.select} value={it.condition_out} onChange={(e) => updateItem(idx, 'condition_out', e.target.value)}>{ITEM_CONDITIONS.map((c) => <option key={c} value={c}>{c}</option>)}</select></td>
+                      <td style={{ padding: 4 }}><input className={styles.input} value={it.description} onChange={(e) => updateItem(idx, 'description', e.target.value)} placeholder="Desc / note" /></td>
+                      <td style={{ padding: 5, textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>{formatINR((Number(it.qty_out) || 0) * (Number(it.unit_rate) || 0))}</td>
                       <td style={{ padding: 4, textAlign: 'center' }}>
-                        <button type="button" onClick={() => removeRow(idx)} disabled={items.length <= 1} style={{ border: 'none', background: 'transparent', cursor: items.length <= 1 ? 'not-allowed' : 'pointer', color: '#dc2626', opacity: items.length <= 1 ? 0.35 : 1 }}>
+                        <button type="button" onClick={() => removeRow(idx)} disabled={items.length <= 1} style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#dc2626', opacity: items.length <= 1 ? 0.35 : 1 }}>
                           <Trash2 size={14} />
                         </button>
                       </td>
@@ -319,7 +304,49 @@ export default function MaterialPassModal({
                 </tbody>
               </table>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 18, marginTop: 8, fontSize: 13, fontWeight: 800 }}>
+
+            {/* Mobile Stacked Item Cards */}
+            <div className={styles.itemMobileCards}>
+              {items.map((it, idx) => (
+                <div key={idx} className={styles.mobileCard}>
+                  <div className={styles.mobileCardHead}>
+                    <strong style={{ fontSize: 12.5 }}>Item #{idx + 1} · {formatINR((Number(it.qty_out) || 0) * (Number(it.unit_rate) || 0))}</strong>
+                    {items.length > 1 && (
+                      <button type="button" onClick={() => removeRow(idx)} className={styles.actionBtnSm} style={{ color: '#dc2626', flex: '0 0 auto' }}>
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                  <input className={styles.input} value={it.item_name} onChange={(e) => updateItem(idx, 'item_name', e.target.value)} placeholder="Item name / serial *" />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                    <div>
+                      <label className={styles.fieldLabel}>Qty *</label>
+                      <input className={styles.input} type="number" min="0.001" step="any" value={it.qty_out} onChange={(e) => updateItem(idx, 'qty_out', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={styles.fieldLabel}>Unit</label>
+                      <select className={styles.select} value={it.unit} onChange={(e) => updateItem(idx, 'unit', e.target.value)}>{MATERIAL_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+                    </div>
+                    <div>
+                      <label className={styles.fieldLabel}>Rate (₹)</label>
+                      <input className={styles.input} type="number" min="0" step="any" value={it.unit_rate} onChange={(e) => updateItem(idx, 'unit_rate', e.target.value)} />
+                    </div>
+                    <div>
+                      <label className={styles.fieldLabel}>Condition</label>
+                      <select className={styles.select} value={it.condition_out} onChange={(e) => updateItem(idx, 'condition_out', e.target.value)}>{ITEM_CONDITIONS.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                    <input className={styles.input} value={it.item_code} onChange={(e) => updateItem(idx, 'item_code', e.target.value)} placeholder="Item code" />
+                    <input className={styles.input} value={it.hsn_code} onChange={(e) => updateItem(idx, 'hsn_code', e.target.value)} placeholder="HSN code" />
+                  </div>
+                  <input className={styles.input} value={it.description} onChange={(e) => updateItem(idx, 'description', e.target.value)} placeholder="Description / spec (optional)" />
+                  <input className={styles.input} value={it.remarks} onChange={(e) => updateItem(idx, 'remarks', e.target.value)} placeholder="Remark (optional)" />
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 16, marginTop: 8, fontSize: 13, fontWeight: 800, flexWrap: 'wrap' }}>
               <span>Total Qty: {totals.total_qty_out}</span>
               <span>Est. Value: {formatINR(totals.total_value)}</span>
             </div>
@@ -332,17 +359,15 @@ export default function MaterialPassModal({
         </div>
 
         <div className={styles.modalFooter}>
-          <button type="button" onClick={onClose} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', color: 'inherit', fontWeight: 600, cursor: 'pointer' }}>
-            Cancel
-          </button>
+          <button type="button" onClick={onClose} className={styles.actionBtnSm}>Cancel</button>
           {!isEdit && (
-            <button type="button" disabled={saving} onClick={() => submitForm(true)} style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid var(--spc-view-border, #94a3b8)', background: 'transparent', color: 'inherit', fontWeight: 700, cursor: 'pointer' }}>
+            <button type="button" disabled={saving} onClick={() => submitForm(true)} className={styles.actionBtnSm}>
               Save Draft
             </button>
           )}
-          <button type="button" disabled={saving} onClick={() => submitForm(false)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 16px', borderRadius: 8, border: 'none', background: 'var(--accent-color, #4f46e5)', color: '#fff', fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
+          <button type="button" disabled={saving} onClick={() => submitForm(false)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 8, border: 'none', background: 'var(--accent-color, #4f46e5)', color: '#fff', fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-            {isEdit ? 'Save Changes' : `Submit ${form.pass_type} Pass`}
+            {isEdit ? 'Save Changes' : `Submit ${form.pass_type}`}
           </button>
         </div>
       </div>

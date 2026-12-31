@@ -5,6 +5,7 @@ import { Briefcase, Loader2, Save, X } from 'lucide-react';
 import styles from '../VisitorGatePass.module.css';
 import { createOrUpdateEmployeePass } from '@/app/actions/visitorGatePass';
 import { EMP_PASS_TYPES } from '@/lib/visitorGatePass';
+import EmployeeSearchPicker from '@/components/ComplianceAssets/EmployeeSearchPicker';
 
 function toLocalInput(iso) {
   if (!iso) return '';
@@ -65,16 +66,23 @@ export default function EmployeePassModal({
 
   const set = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
-  const handleEmpPick = (userId) => {
-    const emp = (employees || []).find((e) => e.user_id === userId);
+  const handleEmpPick = (emp) => {
+    if (!emp) {
+      setForm((prev) => ({ ...prev, emp_user_id: '', emp_code: '', emp_email: '' }));
+      return;
+    }
+    const empBranch = String(emp.branch_name || emp.branch || '').trim();
+    const matchedBranch = empBranch
+      ? branchOptions.find((b) => b.toLowerCase() === empBranch.toLowerCase())
+      : null;
     setForm((prev) => ({
       ...prev,
-      emp_user_id: userId,
-      emp_code: emp?.emp_code || '',
-      emp_name: emp?.emp_name || prev.emp_name,
-      emp_email: emp?.email || '',
-      department: emp?.department || prev.department,
-      branch_name: emp?.branch || prev.branch_name,
+      emp_user_id: emp.user_id || '',
+      emp_code: emp.emp_code || '',
+      emp_name: emp.emp_name || prev.emp_name,
+      emp_email: emp.email || '',
+      department: emp.department || prev.department,
+      branch_name: matchedBranch || prev.branch_name,
     }));
   };
 
@@ -87,11 +95,10 @@ export default function EmployeePassModal({
     }));
   };
 
-  const handleApproverPick = (userId) => {
-    const emp = (employees || []).find((e) => e.user_id === userId);
+  const handleApproverPick = (emp) => {
     setForm((prev) => ({
       ...prev,
-      approver_user_id: userId,
+      approver_user_id: emp?.user_id || '',
       approver_name: emp?.emp_name || '',
     }));
   };
@@ -153,15 +160,19 @@ export default function EmployeePassModal({
 
           <div data-vgp-grid="two" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
             <div style={{ gridColumn: '1 / -1' }}>
-              <label className={styles.fieldLabel}>Select Employee from Directory</label>
-              <select className={styles.select} value={form.emp_user_id} onChange={(e) => handleEmpPick(e.target.value)}>
-                <option value="">-- Select employee (or type manually below) --</option>
-                {(employees || []).map((emp) => (
-                  <option key={emp.user_id} value={emp.user_id}>
-                    {emp.emp_name}{emp.emp_code ? ` (${emp.emp_code})` : ''}{emp.department ? ` — ${emp.department}` : ''}
-                  </option>
-                ))}
-              </select>
+              <label className={styles.fieldLabel}>
+                Select Employee from Directory ({employees.length})
+              </label>
+              <EmployeeSearchPicker
+                employees={employees}
+                userId={form.emp_user_id}
+                empCode={form.emp_code}
+                value={form.emp_email}
+                fallbackName={form.emp_name}
+                onChange={handleEmpPick}
+                placeholder="Search by Emp ID, name, dept, branch, email..."
+                emptyLabel="-- Search & select employee (or type manually below) --"
+              />
             </div>
             <div>
               <label className={styles.fieldLabel}>Employee Name *</label>
@@ -207,14 +218,14 @@ export default function EmployeePassModal({
             </div>
             <div>
               <label className={styles.fieldLabel}>Approving Manager / HOD</label>
-              <select className={styles.select} value={form.approver_user_id} onChange={(e) => handleApproverPick(e.target.value)}>
-                <option value="">-- Select approver (optional) --</option>
-                {(employees || []).map((emp) => (
-                  <option key={emp.user_id} value={emp.user_id}>
-                    {emp.emp_name}{emp.department ? ` — ${emp.department}` : ''}
-                  </option>
-                ))}
-              </select>
+              <EmployeeSearchPicker
+                employees={employees}
+                userId={form.approver_user_id}
+                fallbackName={form.approver_name}
+                onChange={handleApproverPick}
+                placeholder="Search approver by name, ID, dept..."
+                emptyLabel="-- Select approver (optional) --"
+              />
             </div>
             <div>
               <label className={styles.fieldLabel}>Vehicle Number</label>

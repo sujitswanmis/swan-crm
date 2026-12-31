@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { CornerDownLeft, Loader2, Save, X } from 'lucide-react';
 import styles from '../VisitorGatePass.module.css';
 import { recordRgpReturn } from '@/app/actions/visitorGatePass';
-import { ITEM_CONDITIONS } from '@/lib/visitorGatePass';
+import { formatISTDateTime, ITEM_CONDITIONS } from '@/lib/visitorGatePass';
 
 export default function RgpReturnModal({ pass, tenantId = null, settings = {}, onClose, onSaved }) {
   const gateOptions = useMemo(() => {
@@ -164,6 +164,25 @@ export default function RgpReturnModal({ pass, tenantId = null, settings = {}, o
             <label className={styles.fieldLabel}>Receiving Remarks</label>
             <textarea className={styles.textarea} rows={2} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Condition / shortage / security remarks..." />
           </div>
+
+          {Array.isArray(pass?.returns) && pass.returns.length > 0 && (
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px dashed var(--spc-view-border, #cbd5e1)' }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 6 }}>Previous Return Receipts ({pass.returns.length})</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {pass.returns.map((rt) => (
+                  <div key={rt.id} className={styles.rowBox} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700 }}>
+                      {rt.return_receipt_no} · Qty {rt.total_qty_returned}
+                      <span style={{ fontWeight: 500, color: 'var(--spc-view-muted, #64748b)' }}> ({formatISTDateTime(rt.received_at)})</span>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' }}>
+                      {rt.gate_name}{rt.return_challan_no ? ` · Challan: ${rt.return_challan_no}` : ''}{rt.received_by_name ? ` · by ${rt.received_by_name}` : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className={styles.modalFooter}>

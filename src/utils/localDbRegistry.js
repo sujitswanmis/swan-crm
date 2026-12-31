@@ -243,6 +243,22 @@ export const LOCAL_DB_REGISTRY = [
     unitLabel: 'saved copies',
     note: 'Separate localStorage drafts'
   },
+  {
+    id: 'visitor_gate_pass',
+    label: 'Visitor & Gate Pass',
+    shortLabel: 'Gate Pass',
+    category: 'Finance & Legal',
+    tier: 'cache',
+    accessKeys: ['visitor_gate_pass'],
+    dbName: 'supuja_visitor_gate_pass_localdb_v1',
+    recordStores: ['workspace_snapshots'],
+    metaStores: ['workspace_snapshots'],
+    pendingStores: [],
+    unitSingular: 'saved copy',
+    unitPlural: 'saved copies',
+    unitLabel: 'saved copies',
+    note: 'Encrypted snapshot + delta sync'
+  },
   // Communication & Telephony
   {
     id: 'call_contacts',

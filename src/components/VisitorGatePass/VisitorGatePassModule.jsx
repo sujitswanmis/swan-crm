@@ -8,16 +8,25 @@ import {
   BadgeCheck,
   Briefcase,
   Clock,
+  CloudOff,
+  Database,
   History,
   LayoutDashboard,
   Package,
   RefreshCw,
   Settings2,
   ShieldCheck,
+  Zap,
 } from 'lucide-react';
 import styles from './VisitorGatePass.module.css';
-import { getVisitorGatePassWorkspace } from '@/app/actions/visitorGatePass';
+import { getVisitorGatePassDelta, getVisitorGatePassWorkspace } from '@/app/actions/visitorGatePass';
 import { getSubItemPermissions } from '@/utils/permissionUtils';
+import {
+  applyVgpDelta,
+  buildVgpScopeKey,
+  readVgpLocalSnapshot,
+  saveVgpLocalSnapshot,
+} from '@/utils/visitorGatePassLocalDb';
 import WorkspaceSkeleton from '@/components/WorkspaceSkeleton';
 import VisitorDashboardTab from './VisitorDashboardTab';
 import SecurityDeskTab from './SecurityDeskTab';
@@ -33,22 +42,27 @@ const EmployeePassModal = dynamic(() => import('./modals/EmployeePassModal'), { 
 const MaterialPassModal = dynamic(() => import('./modals/MaterialPassModal'), { ssr: false });
 const RgpReturnModal = dynamic(() => import('./modals/RgpReturnModal'), { ssr: false });
 const QrPassPrintModal = dynamic(() => import('./modals/QrPassPrintModal'), { ssr: false });
+const PassDetailModal = dynamic(() => import('./modals/PassDetailModal'), { ssr: false });
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'security_desk', label: 'Security Check-In / Out', icon: ShieldCheck },
-  { id: 'visitor_passes', label: 'Visitor Passes', icon: BadgeCheck },
-  { id: 'employee_passes', label: 'Employee Gate Pass', icon: Briefcase },
-  { id: 'material_passes', label: 'Material Pass (RGP/NRGP)', icon: Package },
-  { id: 'rgp_tracker', label: 'RGP Return Tracker', icon: Clock },
-  { id: 'movement_logs', label: 'Gate Movement Logs', icon: ArrowLeftRight },
-  { id: 'audit_export', label: 'Audit & Exports', icon: History },
-  { id: 'setup', label: 'Gate Setup & Rules', icon: Settings2 },
+  { id: 'security_desk', label: 'Security Desk', icon: ShieldCheck },
+  { id: 'visitor_passes', label: 'Visitors', icon: BadgeCheck },
+  { id: 'employee_passes', label: 'Employee Pass', icon: Briefcase },
+  { id: 'material_passes', label: 'RGP / NRGP', icon: Package },
+  { id: 'rgp_tracker', label: 'RGP Returns', icon: Clock },
+  { id: 'movement_logs', label: 'In/Out Logs', icon: ArrowLeftRight },
+  { id: 'audit_export', label: 'Audit & Export', icon: History },
+  { id: 'setup', label: 'Gate Setup', icon: Settings2 },
 ];
+
+const MEMORY_CACHE = new Map();
+const AUTO_SYNC_INTERVAL_MS = 60_000;
 
 export default function VisitorGatePassModule({
   tenantId = null,
   adminCompanyFilter = 'All',
+  userEmail = '',
   userRole = '',
   moduleAccess = {},
   branches = [],
@@ -56,21 +70,35 @@ export default function VisitorGatePassModule({
   activeSubTab = null,
   onSubTabChange = null,
 }) {
+  const emailHint = String(userEmail || moduleAccess?._userEmail || '').trim().toLowerCase();
+  const memScopeKey = adminCompanyFilter === 'All' && tenantId && tenantId !== 'default'
+    ? buildVgpScopeKey(tenantId, emailHint)
+    : null;
+  const memCached = useMemo(() => (memScopeKey ? MEMORY_CACHE.get(memScopeKey) || null : null), [memScopeKey]);
+
   const [subTab, setSubTab] = useState(activeSubTab || initialSubTab || 'dashboard');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!memCached);
   const [syncing, setSyncing] = useState(false);
+  const [syncState, setSyncState] = useState(memCached ? 'local' : 'idle');
+  const [lastDeltaCount, setLastDeltaCount] = useState(0);
   const [schemaPending, setSchemaPending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [toast, setToast] = useState(null);
-  const [workspace, setWorkspace] = useState(null);
+  const [workspace, setWorkspace] = useState(() => memCached);
 
-  // Modal state
-  const [visitorModal, setVisitorModal] = useState(null); // { initial, defaultCheckIn }
-  const [employeeModal, setEmployeeModal] = useState(null); // { initial }
-  const [materialModal, setMaterialModal] = useState(null); // { initial, defaultPassType }
+  const [visitorModal, setVisitorModal] = useState(null);
+  const [employeeModal, setEmployeeModal] = useState(null);
+  const [materialModal, setMaterialModal] = useState(null);
   const [returnModalPass, setReturnModalPass] = useState(null);
-  const [printTarget, setPrintTarget] = useState(null); // { kind, pass }
+  const [printTarget, setPrintTarget] = useState(null);
+  const [detailTarget, setDetailTarget] = useState(null);
 
+  const workspaceRef = useRef(workspace);
+  useEffect(() => {
+    workspaceRef.current = workspace;
+  }, [workspace]);
+
+  const syncSeqRef = useRef(0);
   const onSubTabChangeRef = useRef(onSubTabChange);
   useEffect(() => {
     onSubTabChangeRef.current = onSubTabChange;
@@ -81,12 +109,30 @@ export default function VisitorGatePassModule({
     setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const loadWorkspace = useCallback(async ({ silent = false } = {}) => {
+  const persistWorkspace = useCallback((data) => {
+    if (!data || adminCompanyFilter !== 'All') return;
+    const effTenant = data.tenantId || tenantId;
+    const effEmail = String(data.actor?.email || emailHint || '').trim().toLowerCase();
+    if (effTenant && effTenant !== 'default') {
+      MEMORY_CACHE.set(buildVgpScopeKey(effTenant, emailHint), data);
+      if (effEmail) MEMORY_CACHE.set(buildVgpScopeKey(effTenant, effEmail), data);
+      saveVgpLocalSnapshot(effTenant, effEmail || emailHint, data, data.serverSyncedAt).catch(() => {});
+    }
+  }, [adminCompanyFilter, tenantId, emailHint]);
+
+  const runFullSync = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++syncSeqRef.current;
     if (!silent) setLoading(true);
     setSyncing(true);
+    setSyncState('syncing');
     try {
       const res = await getVisitorGatePassWorkspace({ requestedTenantId: tenantId, branch: adminCompanyFilter });
+      if (seq !== syncSeqRef.current) return;
       if (!res?.success) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine && workspaceRef.current) {
+          setSyncState('offline');
+          return;
+        }
         setSchemaPending(Boolean(res?.schemaPending));
         setErrorMsg(res?.error || 'Could not load Visitor & Gate Pass.');
         setWorkspace(null);
@@ -95,42 +141,121 @@ export default function VisitorGatePassModule({
       setSchemaPending(false);
       setErrorMsg('');
       setWorkspace(res);
+      setLastDeltaCount(0);
+      setSyncState('live');
+      persistWorkspace(res);
     } catch (err) {
-      setErrorMsg(err?.message || 'Unexpected error.');
+      if (seq !== syncSeqRef.current) return;
+      if (workspaceRef.current) {
+        setSyncState('offline');
+      } else {
+        setErrorMsg(err?.message || 'Unexpected error.');
+      }
     } finally {
-      setLoading(false);
-      setSyncing(false);
+      if (seq === syncSeqRef.current) {
+        setLoading(false);
+        setSyncing(false);
+      }
     }
-  }, [tenantId, adminCompanyFilter]);
+  }, [tenantId, adminCompanyFilter, persistWorkspace]);
 
+  const runDeltaSync = useCallback(async (baseState = null, { forceFullIfMissing = true } = {}) => {
+    const current = baseState || workspaceRef.current;
+    const cursor = current?.serverSyncedAt;
+    if (!cursor || !current?.actor?.userId || adminCompanyFilter !== 'All') {
+      if (forceFullIfMissing) await runFullSync({ silent: Boolean(current) });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSyncState('offline');
+      return;
+    }
+    const seq = ++syncSeqRef.current;
+    setSyncing(true);
+    try {
+      const delta = await getVisitorGatePassDelta({
+        requestedTenantId: tenantId,
+        since: cursor,
+        viewerId: current.actor.userId,
+        branch: adminCompanyFilter,
+      });
+      if (seq !== syncSeqRef.current) return;
+      if (!delta?.success) {
+        if (delta?.requiresFullSync) {
+          await runFullSync({ silent: true });
+          return;
+        }
+        if (delta?.schemaPending) {
+          setSchemaPending(true);
+          setErrorMsg(delta.error || 'Database migration pending.');
+        } else {
+          setSyncState('offline');
+        }
+        return;
+      }
+      const { nextState, changedCount } = applyVgpDelta(current, delta);
+      setSchemaPending(false);
+      setErrorMsg('');
+      setWorkspace(nextState);
+      setLastDeltaCount(changedCount);
+      setSyncState('live');
+      persistWorkspace(nextState);
+    } catch {
+      if (seq === syncSeqRef.current) setSyncState('offline');
+    } finally {
+      if (seq === syncSeqRef.current) {
+        setLoading(false);
+        setSyncing(false);
+      }
+    }
+  }, [tenantId, adminCompanyFilter, persistWorkspace, runFullSync]);
+
+  // 0ms LocalDB hydration + background incremental delta sync
   useEffect(() => {
     let active = true;
     (async () => {
-      try {
-        const res = await getVisitorGatePassWorkspace({ requestedTenantId: tenantId, branch: adminCompanyFilter });
-        if (!active) return;
-        if (!res?.success) {
-          setSchemaPending(Boolean(res?.schemaPending));
-          setErrorMsg(res?.error || 'Could not load Visitor & Gate Pass.');
-          setWorkspace(null);
-          return;
-        }
-        setSchemaPending(false);
-        setErrorMsg('');
-        setWorkspace(res);
-      } catch (err) {
-        if (active) setErrorMsg(err?.message || 'Unexpected error.');
-      } finally {
-        if (active) {
+      let hydrated = workspaceRef.current;
+      if (!hydrated && adminCompanyFilter === 'All' && tenantId && tenantId !== 'default') {
+        const snap = await readVgpLocalSnapshot(tenantId, emailHint);
+        if (active && snap?.data?.tenantId === tenantId) {
+          hydrated = snap.data;
+          setWorkspace(snap.data);
           setLoading(false);
-          setSyncing(false);
+          setSyncState('local');
         }
+      }
+      if (!active) return;
+      if (hydrated?.serverSyncedAt && adminCompanyFilter === 'All') {
+        await runDeltaSync(hydrated, { forceFullIfMissing: true });
+      } else {
+        await runFullSync({ silent: Boolean(hydrated) });
       }
     })();
     return () => {
       active = false;
     };
-  }, [tenantId, adminCompanyFilter]);
+  }, [tenantId, adminCompanyFilter, emailHint, runDeltaSync, runFullSync]);
+
+  // 60s silent background delta sync + focus/online sync
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === 'visible') {
+        runDeltaSync(null, { forceFullIfMissing: false });
+      }
+    };
+    const timer = setInterval(tick, AUTO_SYNC_INTERVAL_MS);
+    const onOnline = () => runDeltaSync(null, { forceFullIfMissing: false });
+    const onOffline = () => setSyncState('offline');
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('focus', tick);
+    };
+  }, [runDeltaSync]);
 
   const effectiveSubTab = activeSubTab || subTab;
 
@@ -160,30 +285,51 @@ export default function VisitorGatePassModule({
   const isManager = Boolean(workspace?.perms?.isManager);
   const settings = workspace?.settings || {};
 
+  const renderSyncPill = () => {
+    if (syncState === 'offline') {
+      return <span className={`${styles.syncPill} ${styles.syncPillWarn}`}><CloudOff size={12} /> Offline Cache</span>;
+    }
+    if (syncState === 'local') {
+      return <span className={styles.syncPill}><Database size={12} /> Instant Cache</span>;
+    }
+    if (syncing) {
+      return <span className={styles.syncPill}><RefreshCw size={12} className="animate-spin" /> Syncing…</span>;
+    }
+    return (
+      <span className={`${styles.syncPill} ${styles.syncPillLive}`} title="Encrypted LocalDB + incremental delta sync active">
+        <Zap size={12} /> Live{lastDeltaCount > 0 ? ` (+${lastDeltaCount})` : ''}
+      </span>
+    );
+  };
+
   return (
-    <div className={styles.workspace} style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px' }}>
-      {/* Header & Sub-tab Bar */}
-      <div className={styles.card} style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+    <div className={styles.workspace}>
+      <div className={styles.headerCard}>
+        <div className={styles.headerTop}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(79,70,229,0.12)', color: 'var(--accent-color, #4f46e5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(15,118,110,0.14)', color: 'var(--accent-color, #0f766e)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <ShieldCheck size={20} />
             </div>
             <div>
-              <h1 style={{ margin: 0, fontSize: 17, fontWeight: 900 }}>Visitor &amp; Gate Pass (In / Out)</h1>
+              <h1 style={{ margin: 0, fontSize: 16.5, fontWeight: 900, lineHeight: 1.2 }}>Visitor &amp; Gate Pass (In / Out)</h1>
               <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' }}>
-                QR Visitor Pass · Employee Gate Pass · Material Pass (RGP / NRGP) · Security Check-In
+                QR Visitor · Employee Pass · RGP / NRGP · Security Desk
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={syncing}
-            onClick={() => loadWorkspace({ silent: Boolean(workspace) })}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', color: 'inherit', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
-          >
-            <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} /> Refresh
-          </button>
+          <div className={styles.headerActions}>
+            {renderSyncPill()}
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={() => runFullSync({ silent: Boolean(workspace) })}
+              className={styles.actionBtnSm}
+              title="Full refresh from cloud"
+            >
+              <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+              <span>Sync</span>
+            </button>
+          </div>
         </div>
 
         <div className={styles.tabBar} role="tablist">
@@ -206,40 +352,22 @@ export default function VisitorGatePassModule({
         </div>
       </div>
 
-      {/* Toast */}
       {toast && (
-        <div
-          style={{
-            padding: '9px 14px',
-            borderRadius: 10,
-            fontSize: 12.5,
-            fontWeight: 700,
-            background: toast.type === 'error' ? '#fff1f2' : '#ecfdf5',
-            border: `1px solid ${toast.type === 'error' ? '#fecdd3' : '#a7f3d0'}`,
-            color: toast.type === 'error' ? '#be123c' : '#047857',
-          }}
-        >
+        <div className={`${styles.badge} ${toast.type === 'error' ? styles.tone_rose : styles.tone_emerald}`} style={{ borderRadius: 10, padding: '9px 14px', fontSize: 12.5, whiteSpace: 'normal' }}>
           {toast.message}
         </div>
       )}
 
-      {/* Schema Pending / Error Banner */}
       {errorMsg && (
-        <div className={styles.card} style={{ padding: 18, borderColor: schemaPending ? '#fde68a' : '#fecdd3', background: schemaPending ? '#fffbeb' : '#fff1f2', color: schemaPending ? '#92400e' : '#be123c' }}>
+        <div className={styles.card} style={{ padding: 16, borderColor: schemaPending ? 'rgba(245,158,11,0.45)' : 'rgba(244,63,94,0.45)', background: schemaPending ? 'rgba(245,158,11,0.1)' : 'rgba(244,63,94,0.1)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14 }}>
             <AlertTriangle size={18} />
             {schemaPending ? 'Database Migration Pending' : 'Unable to Load Module'}
           </div>
           <div style={{ fontSize: 13, marginTop: 6 }}>{errorMsg}</div>
-          {schemaPending && (
-            <div style={{ fontSize: 12, marginTop: 8 }}>
-              Run <code>migrations/92_visitor_gate_pass.sql</code> once in your Supabase SQL Editor, then click <strong>Refresh</strong>.
-            </div>
-          )}
         </div>
       )}
 
-      {/* Tab Content */}
       {workspace && !errorMsg && (
         <>
           {activeTab === 'dashboard' && (
@@ -263,11 +391,14 @@ export default function VisitorGatePassModule({
             <SecurityDeskTab
               tenantId={tenantId}
               settings={settings}
+              visitorPasses={workspace.visitorPasses}
+              employeePasses={workspace.employeePasses}
+              materialPasses={workspace.materialPasses}
               canAddVisitor={Boolean(subTabsPerms.security_desk?.add || subTabsPerms.visitor_passes?.add)}
               canEditDesk={Boolean(subTabsPerms.security_desk?.edit)}
               onQuickWalkIn={() => setVisitorModal({ initial: null, defaultCheckIn: true })}
               onOpenRgpReturn={(pass) => setReturnModalPass(pass)}
-              onDataChanged={() => loadWorkspace({ silent: true })}
+              onDataChanged={() => runDeltaSync(null, { forceFullIfMissing: true })}
               onToast={showToast}
             />
           )}
@@ -280,8 +411,9 @@ export default function VisitorGatePassModule({
               isManager={isManager}
               onAdd={() => setVisitorModal({ initial: null, defaultCheckIn: false })}
               onEdit={(v) => setVisitorModal({ initial: v, defaultCheckIn: false })}
+              onView={(v) => setDetailTarget({ kind: 'VISITOR', pass: v })}
               onPrint={(kind, pass) => setPrintTarget({ kind, pass })}
-              onDataChanged={() => loadWorkspace({ silent: true })}
+              onDataChanged={() => runDeltaSync(null, { forceFullIfMissing: true })}
               onToast={showToast}
             />
           )}
@@ -294,8 +426,9 @@ export default function VisitorGatePassModule({
               isManager={isManager}
               onAdd={() => setEmployeeModal({ initial: null })}
               onEdit={(e) => setEmployeeModal({ initial: e })}
+              onView={(e) => setDetailTarget({ kind: 'EMPLOYEE', pass: e })}
               onPrint={(kind, pass) => setPrintTarget({ kind, pass })}
-              onDataChanged={() => loadWorkspace({ silent: true })}
+              onDataChanged={() => runDeltaSync(null, { forceFullIfMissing: true })}
               onToast={showToast}
             />
           )}
@@ -308,9 +441,10 @@ export default function VisitorGatePassModule({
               isManager={isManager}
               onAdd={(pt) => setMaterialModal({ initial: null, defaultPassType: pt })}
               onEdit={(m) => setMaterialModal({ initial: m, defaultPassType: m.pass_type })}
+              onView={(m) => setDetailTarget({ kind: m.pass_type, pass: m })}
               onPrint={(kind, pass) => setPrintTarget({ kind, pass })}
               onOpenReturn={(m) => setReturnModalPass(m)}
-              onDataChanged={() => loadWorkspace({ silent: true })}
+              onDataChanged={() => runDeltaSync(null, { forceFullIfMissing: true })}
               onToast={showToast}
             />
           )}
@@ -320,9 +454,10 @@ export default function VisitorGatePassModule({
               tenantId={tenantId}
               passes={workspace.materialPasses}
               perms={subTabsPerms.rgp_tracker || {}}
+              onView={(m) => setDetailTarget({ kind: 'RGP', pass: m })}
               onOpenReturn={(m) => setReturnModalPass(m)}
               onPrint={(kind, pass) => setPrintTarget({ kind, pass })}
-              onDataChanged={() => loadWorkspace({ silent: true })}
+              onDataChanged={() => runDeltaSync(null, { forceFullIfMissing: true })}
               onToast={showToast}
             />
           )}
@@ -332,18 +467,18 @@ export default function VisitorGatePassModule({
 
           {activeTab === 'setup' && (
             <GateSetupTab
+              key={settings?.updated_at || 'vgp-setup-default'}
               tenantId={tenantId}
               settings={settings}
               branches={branches}
               canEdit={Boolean(subTabsPerms.setup?.edit)}
-              onSaved={() => loadWorkspace({ silent: true })}
+              onSaved={() => runDeltaSync(null, { forceFullIfMissing: true })}
               onToast={showToast}
             />
           )}
         </>
       )}
 
-      {/* Modals */}
       {visitorModal && (
         <VisitorPassModal
           initial={visitorModal.initial}
@@ -352,11 +487,12 @@ export default function VisitorGatePassModule({
           settings={settings}
           branches={branches}
           employees={workspace?.employees || []}
+          existingVisitors={workspace?.visitorPasses || []}
           onClose={() => setVisitorModal(null)}
           onSaved={(pass) => {
             setVisitorModal(null);
             showToast(`Visitor pass ${pass.pass_code} saved.`);
-            loadWorkspace({ silent: true });
+            runDeltaSync(null, { forceFullIfMissing: true });
             setPrintTarget({ kind: 'VISITOR', pass });
           }}
         />
@@ -373,7 +509,7 @@ export default function VisitorGatePassModule({
           onSaved={(pass) => {
             setEmployeeModal(null);
             showToast(`Employee gate pass ${pass.pass_code} saved.`);
-            loadWorkspace({ silent: true });
+            runDeltaSync(null, { forceFullIfMissing: true });
             setPrintTarget({ kind: 'EMPLOYEE', pass });
           }}
         />
@@ -390,7 +526,7 @@ export default function VisitorGatePassModule({
           onSaved={(pass) => {
             setMaterialModal(null);
             showToast(`${pass.pass_type} pass ${pass.pass_code} saved.`);
-            loadWorkspace({ silent: true });
+            runDeltaSync(null, { forceFullIfMissing: true });
             setPrintTarget({ kind: pass.pass_type, pass });
           }}
         />
@@ -405,7 +541,7 @@ export default function VisitorGatePassModule({
           onSaved={(pass, receipt) => {
             setReturnModalPass(null);
             showToast(`Return ${receipt?.return_receipt_no || ''} recorded for ${pass.pass_code}.`);
-            loadWorkspace({ silent: true });
+            runDeltaSync(null, { forceFullIfMissing: true });
           }}
         />
       )}
@@ -416,6 +552,36 @@ export default function VisitorGatePassModule({
           pass={printTarget.pass}
           settings={settings}
           onClose={() => setPrintTarget(null)}
+        />
+      )}
+
+      {detailTarget && (
+        <PassDetailModal
+          kind={detailTarget.kind}
+          pass={detailTarget.pass}
+          tenantId={tenantId}
+          movementLogs={workspace?.movementLogs || []}
+          auditLogs={workspace?.auditLogs || []}
+          canDelete={Boolean(
+            workspace?.perms?.delete ||
+            subTabsPerms[
+              detailTarget.kind === 'VISITOR'
+                ? 'visitor_passes'
+                : detailTarget.kind === 'EMPLOYEE'
+                  ? 'employee_passes'
+                  : 'material_passes'
+            ]?.delete
+          )}
+          onClose={() => setDetailTarget(null)}
+          onPrint={(k, p) => {
+            setDetailTarget(null);
+            setPrintTarget({ kind: k, pass: p });
+          }}
+          onArchived={(p) => {
+            setDetailTarget(null);
+            showToast(`Pass ${p.pass_code} archived.`);
+            runDeltaSync(null, { forceFullIfMissing: true });
+          }}
         />
       )}
     </div>

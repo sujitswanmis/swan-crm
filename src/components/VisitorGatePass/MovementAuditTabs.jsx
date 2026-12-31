@@ -2,16 +2,20 @@
 
 import React, { useMemo, useState } from 'react';
 import styles from './VisitorGatePass.module.css';
+import { DateRangeFilters, StatusBadge, useVgpView, VgpCard, VgpCardField } from './VgpMobileCard';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ExportSplitButton } from '@/components/common/TableDataActions';
 import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
-import { formatISTDateTime } from '@/lib/visitorGatePass';
+import { formatISTDateTime, getISTDateISOFromValue } from '@/lib/visitorGatePass';
 
 export function MovementLogsTab({ logs = [] }) {
+  const { view, toggle } = useVgpView('movements');
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState('ALL');
   const [dirFilter, setDirFilter] = useState('ALL');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -20,6 +24,11 @@ export function MovementLogsTab({ logs = [] }) {
     return logs.filter((mv) => {
       if (kindFilter !== 'ALL' && mv.entity_kind !== kindFilter) return false;
       if (dirFilter !== 'ALL' && mv.direction !== dirFilter) return false;
+      if (fromDate || toDate) {
+        const d = getISTDateISOFromValue(mv.occurred_at);
+        if (fromDate && d < fromDate) return false;
+        if (toDate && d > toDate) return false;
+      }
       if (!q) return true;
       return (
         String(mv.pass_code || '').toLowerCase().includes(q) ||
@@ -30,7 +39,7 @@ export function MovementLogsTab({ logs = [] }) {
         String(mv.vehicle_no || '').toLowerCase().includes(q)
       );
     });
-  }, [logs, search, kindFilter, dirFilter]);
+  }, [logs, search, kindFilter, dirFilter, fromDate, toDate]);
 
   const paged = useMemo(() => filtered.slice((page - 1) * pageSize, page * pageSize), [filtered, page, pageSize]);
 
@@ -50,8 +59,8 @@ export function MovementLogsTab({ logs = [] }) {
         searchValue={search}
         onSearchChange={(val) => { setSearch(val); setPage(1); }}
         searchPlaceholder="Search pass code, person, party, vehicle, gate, guard…"
-        activeFilterCount={(kindFilter !== 'ALL' ? 1 : 0) + (dirFilter !== 'ALL' ? 1 : 0)}
-        onReset={() => { setSearch(''); setKindFilter('ALL'); setDirFilter('ALL'); setPage(1); }}
+        activeFilterCount={(kindFilter !== 'ALL' ? 1 : 0) + (dirFilter !== 'ALL' ? 1 : 0) + (fromDate ? 1 : 0) + (toDate ? 1 : 0)}
+        onReset={() => { setSearch(''); setKindFilter('ALL'); setDirFilter('ALL'); setFromDate(''); setToDate(''); setPage(1); }}
         filters={
           <>
             <select className={UFB_SELECT_CLASS} value={kindFilter} onChange={(e) => { setKindFilter(e.target.value); setPage(1); }}>
@@ -66,62 +75,83 @@ export function MovementLogsTab({ logs = [] }) {
               <option value="IN">IN Only</option>
               <option value="OUT">OUT Only</option>
             </select>
+            <DateRangeFilters fromDate={fromDate} toDate={toDate} onFromChange={(v) => { setFromDate(v); setPage(1); }} onToChange={(v) => { setToDate(v); setPage(1); }} />
           </>
         }
         actions={<ExportSplitButton onExportCsv={handleExport} filteredCount={filtered.length} totalCount={logs.length} />}
+        viewToggle={toggle}
       />
 
-      <div className={styles.card} style={{ overflow: 'hidden' }}>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 12.5 }}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Time (IST)</th>
-                <th style={thStyle}>Direction</th>
-                <th style={thStyle}>Type / Code</th>
-                <th style={thStyle}>Subject &amp; Details</th>
-                <th style={thStyle}>Vehicle / Qty</th>
-                <th style={thStyle}>Gate / Guard</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.length === 0 ? (
-                <tr><td colSpan={6} style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>No gate movement logs recorded yet.</td></tr>
-              ) : paged.map((mv) => (
-                <tr key={mv.id} style={{ borderTop: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                  <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{formatISTDateTime(mv.occurred_at)}</td>
-                  <td style={tdStyle}>
-                    <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: mv.direction === 'IN' ? '#ecfdf5' : '#fff7ed', color: mv.direction === 'IN' ? '#047857' : '#c2410c', border: `1px solid ${mv.direction === 'IN' ? '#a7f3d0' : '#fed7aa'}` }}>
-                      {mv.direction === 'IN' ? '↓ IN' : '↑ OUT'}
-                    </span>
-                  </td>
-                  <td style={tdStyle}>
-                    <div style={{ fontWeight: 800 }}>{mv.pass_code}</div>
-                    <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{mv.entity_kind} · {mv.event_type}</div>
-                  </td>
-                  <td style={tdStyle}>
-                    <div style={{ fontWeight: 700 }}>{mv.subject_name}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' }}>{mv.party_or_company || mv.remarks || '—'}</div>
-                  </td>
-                  <td style={{ ...tdStyle, fontSize: 12 }}>{mv.vehicle_no || '—'} · {mv.person_or_qty_label || '—'}</td>
-                  <td style={tdStyle}>
-                    <div>{mv.gate_name} ({mv.branch_name})</div>
-                    <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>by {mv.actor_name || '—'}</div>
-                  </td>
+      {view === 'table' ? (
+        <div className={styles.card} style={{ overflow: 'hidden' }}>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: 900, borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Time (IST)</th>
+                  <th style={thStyle}>Direction</th>
+                  <th style={thStyle}>Type / Code</th>
+                  <th style={thStyle}>Subject &amp; Details</th>
+                  <th style={thStyle}>Vehicle / Qty</th>
+                  <th style={thStyle}>Gate / Guard</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {paged.length === 0 ? (
+                  <tr><td colSpan={6} style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>No gate movement logs recorded yet.</td></tr>
+                ) : paged.map((mv) => (
+                  <tr key={mv.id} style={{ borderTop: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+                    <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{formatISTDateTime(mv.occurred_at)}</td>
+                    <td style={tdStyle}><StatusBadge status={mv.direction} labelOverride={mv.direction === 'IN' ? '↓ IN' : '↑ OUT'} toneOverride={mv.direction === 'IN' ? 'emerald' : 'orange'} /></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 800 }}>{mv.pass_code}</div><div style={subText}>{mv.entity_kind} · {mv.event_type}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 700 }}>{mv.subject_name}</div><div style={subText}>{mv.party_or_company || mv.remarks || '—'}</div></td>
+                    <td style={{ ...tdStyle, fontSize: 12 }}>{mv.vehicle_no || '—'} · {mv.person_or_qty_label || '—'}</td>
+                    <td style={tdStyle}><div>{mv.gate_name} ({mv.branch_name})</div><div style={subText}>by {mv.actor_name || '—'}</div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
         </div>
-        <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
-      </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {paged.length === 0 ? <div className={styles.emptyBox}>No gate movement logs recorded yet.</div> : (
+            <div className={styles.tileGrid}>
+              {paged.map((mv) => (
+                <VgpCard key={mv.id}>
+                  <div className={styles.mobileCardHead}>
+                    <div>
+                      <div style={{ fontWeight: 900, fontSize: 13 }}>{mv.pass_code} · {mv.entity_kind}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{mv.subject_name}</div>
+                    </div>
+                    <StatusBadge status={mv.direction} labelOverride={mv.direction === 'IN' ? '↓ IN' : '↑ OUT'} toneOverride={mv.direction === 'IN' ? 'emerald' : 'orange'} />
+                  </div>
+                  <div className={styles.mobileCardGrid}>
+                    <VgpCardField label="Time" value={formatISTDateTime(mv.occurred_at)} />
+                    <VgpCardField label="Gate" value={mv.gate_name} />
+                    <VgpCardField label="Vehicle / Qty" value={`${mv.vehicle_no || '—'} · ${mv.person_or_qty_label || '—'}`} />
+                    <VgpCardField label="Guard" value={mv.actor_name} />
+                  </div>
+                </VgpCard>
+              ))}
+            </div>
+          )}
+          <div className={styles.card} style={{ padding: '4px 10px' }}>
+            <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export function AuditExportTab({ auditLogs = [] }) {
+  const { view, toggle } = useVgpView('audit');
   const [search, setSearch] = useState('');
   const [entityFilter, setEntityFilter] = useState('ALL');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
@@ -129,6 +159,11 @@ export function AuditExportTab({ auditLogs = [] }) {
     const q = search.trim().toLowerCase();
     return auditLogs.filter((a) => {
       if (entityFilter !== 'ALL' && a.entity_type !== entityFilter) return false;
+      if (fromDate || toDate) {
+        const d = getISTDateISOFromValue(a.created_at);
+        if (fromDate && d < fromDate) return false;
+        if (toDate && d > toDate) return false;
+      }
       if (!q) return true;
       return (
         String(a.action || '').toLowerCase().includes(q) ||
@@ -137,7 +172,7 @@ export function AuditExportTab({ auditLogs = [] }) {
         String(a.summary || '').toLowerCase().includes(q)
       );
     });
-  }, [auditLogs, search, entityFilter]);
+  }, [auditLogs, search, entityFilter, fromDate, toDate]);
 
   const paged = useMemo(() => filtered.slice((page - 1) * pageSize, page * pageSize), [filtered, page, pageSize]);
 
@@ -155,56 +190,83 @@ export function AuditExportTab({ auditLogs = [] }) {
         searchValue={search}
         onSearchChange={(val) => { setSearch(val); setPage(1); }}
         searchPlaceholder="Search action, actor, pass code, summary…"
-        activeFilterCount={entityFilter !== 'ALL' ? 1 : 0}
-        onReset={() => { setSearch(''); setEntityFilter('ALL'); setPage(1); }}
+        activeFilterCount={(entityFilter !== 'ALL' ? 1 : 0) + (fromDate ? 1 : 0) + (toDate ? 1 : 0)}
+        onReset={() => { setSearch(''); setEntityFilter('ALL'); setFromDate(''); setToDate(''); setPage(1); }}
         filters={
-          <select className={UFB_SELECT_CLASS} value={entityFilter} onChange={(e) => { setEntityFilter(e.target.value); setPage(1); }}>
-            <option value="ALL">All Entities</option>
-            <option value="VISITOR">Visitor</option>
-            <option value="EMPLOYEE">Employee</option>
-            <option value="RGP">RGP</option>
-            <option value="NRGP">NRGP</option>
-            <option value="SETTINGS">Settings</option>
-          </select>
+          <>
+            <select className={UFB_SELECT_CLASS} value={entityFilter} onChange={(e) => { setEntityFilter(e.target.value); setPage(1); }}>
+              <option value="ALL">All Entities</option>
+              <option value="VISITOR">Visitor</option>
+              <option value="EMPLOYEE">Employee</option>
+              <option value="RGP">RGP</option>
+              <option value="NRGP">NRGP</option>
+              <option value="SETTINGS">Settings</option>
+            </select>
+            <DateRangeFilters fromDate={fromDate} toDate={toDate} onFromChange={(v) => { setFromDate(v); setPage(1); }} onToChange={(v) => { setToDate(v); setPage(1); }} />
+          </>
         }
         actions={<ExportSplitButton onExportCsv={handleExport} filteredCount={filtered.length} totalCount={auditLogs.length} />}
+        viewToggle={toggle}
       />
 
-      <div className={styles.card} style={{ overflow: 'hidden' }}>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', fontSize: 12.5 }}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Time (IST)</th>
-                <th style={thStyle}>Action</th>
-                <th style={thStyle}>Entity / Pass</th>
-                <th style={thStyle}>Actor</th>
-                <th style={thStyle}>Summary</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.length === 0 ? (
-                <tr><td colSpan={5} style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>No audit entries yet.</td></tr>
-              ) : paged.map((a) => (
-                <tr key={a.id} style={{ borderTop: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                  <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{formatISTDateTime(a.created_at)}</td>
-                  <td style={{ ...tdStyle, fontWeight: 700 }}>{a.action}</td>
-                  <td style={tdStyle}>{a.entity_type}{a.pass_code ? ` · ${a.pass_code}` : ''}</td>
-                  <td style={tdStyle}>
-                    <div>{a.actor_name || '—'}</div>
-                    <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{a.actor_role || ''}</div>
-                  </td>
-                  <td style={tdStyle}>{a.summary || '—'}</td>
+      {view === 'table' ? (
+        <div className={styles.card} style={{ overflow: 'hidden' }}>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: 840, borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Time (IST)</th>
+                  <th style={thStyle}>Action</th>
+                  <th style={thStyle}>Entity / Pass</th>
+                  <th style={thStyle}>Actor</th>
+                  <th style={thStyle}>Summary</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {paged.length === 0 ? (
+                  <tr><td colSpan={5} style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>No audit entries yet.</td></tr>
+                ) : paged.map((a) => (
+                  <tr key={a.id} style={{ borderTop: '1px solid var(--spc-view-border, #e2e8f0)' }}>
+                    <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{formatISTDateTime(a.created_at)}</td>
+                    <td style={{ ...tdStyle, fontWeight: 700 }}>{a.action}</td>
+                    <td style={tdStyle}>{a.entity_type}{a.pass_code ? ` · ${a.pass_code}` : ''}</td>
+                    <td style={tdStyle}><div>{a.actor_name || '—'}</div><div style={subText}>{a.actor_role || ''}</div></td>
+                    <td style={tdStyle}>{a.summary || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
         </div>
-        <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
-      </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {paged.length === 0 ? <div className={styles.emptyBox}>No audit entries yet.</div> : (
+            <div className={styles.tileGrid}>
+              {paged.map((a) => (
+                <VgpCard key={a.id}>
+                  <div className={styles.mobileCardHead}>
+                    <div style={{ fontWeight: 800, fontSize: 13 }}>{a.action}</div>
+                    <StatusBadge status={a.entity_type} labelOverride={a.entity_type} toneOverride="indigo" />
+                  </div>
+                  <div style={{ fontSize: 12.5 }}>{a.summary || '—'}</div>
+                  <div className={styles.mobileCardGrid}>
+                    <VgpCardField label="Time" value={formatISTDateTime(a.created_at)} />
+                    <VgpCardField label="Actor" value={`${a.actor_name || '—'} (${a.actor_role || ''})`} />
+                  </div>
+                </VgpCard>
+              ))}
+            </div>
+          )}
+          <div className={styles.card} style={{ padding: '4px 10px' }}>
+            <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 const thStyle = { padding: '9px 10px', textAlign: 'left', fontSize: 11.5, fontWeight: 800, color: 'var(--spc-view-muted, #475569)', whiteSpace: 'nowrap' };
 const tdStyle = { padding: '9px 10px', verticalAlign: 'middle' };
+const subText = { fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' };

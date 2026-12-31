@@ -1,16 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import styles from './VisitorGatePass.module.css';
 import { saveVgpSettings } from '@/app/actions/visitorGatePass';
 
 export default function GateSetupTab({ tenantId = null, settings = {}, branches = [], canEdit = false, onSaved, onToast }) {
-  const branchNames = Array.from(new Set((branches || []).map((b) => (typeof b === 'string' ? b : b?.branch_name || b?.name || '')).filter(Boolean)));
-  const defaultBranch = branchNames[0] || 'Head Office';
+  const branchOptions = useMemo(() => {
+    const names = (branches || [])
+      .map((b) => (typeof b === 'string' ? b : b?.branch_name || b?.name || ''))
+      .filter(Boolean);
+    return names.length > 0 ? Array.from(new Set(names)) : ['Head Office'];
+  }, [branches]);
+  const defaultBranch = branchOptions[0] || 'Head Office';
 
   const [form, setForm] = useState(() => ({
-    gates_json: Array.isArray(settings.gates_json) && settings.gates_json.length ? settings.gates_json : [{ name: 'Main Gate', branch_name: defaultBranch, type: 'ALL' }],
+    gates_json: Array.isArray(settings.gates_json) && settings.gates_json.length
+      ? settings.gates_json
+      : [{ name: 'Main Gate', branch_name: defaultBranch, type: 'ALL' }],
     visitor_prefix: settings.visitor_prefix || 'VP',
     employee_prefix: settings.employee_prefix || 'EP',
     rgp_prefix: settings.rgp_prefix || 'RGP',
@@ -59,34 +66,44 @@ export default function GateSetupTab({ tenantId = null, settings = {}, branches 
   };
 
   return (
-    <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className={styles.card} style={{ padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <div style={{ fontSize: 14, fontWeight: 800 }}>Gates &amp; Checkpoints</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800 }}>Gates &amp; Checkpoints</div>
+            <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' }}>Assign each gate to a branch and pass category.</div>
+          </div>
           {canEdit && (
-            <button type="button" onClick={addGate} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 7, border: '1px solid var(--accent-color, #4f46e5)', background: 'transparent', color: 'var(--accent-color, #4f46e5)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+            <button type="button" onClick={addGate} className={styles.actionBtnSm} style={{ borderColor: 'var(--accent-color, #4f46e5)', color: 'var(--accent-color, #4f46e5)' }}>
               <Plus size={13} /> Add Gate
             </button>
           )}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {form.gates_json.map((g, idx) => (
-            <div key={idx} data-vgp-grid="two" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 0.8fr auto', gap: 8, alignItems: 'center' }}>
-              <input className={styles.input} disabled={!canEdit} value={g.name} placeholder="Gate name (e.g. Main Gate)" onChange={(e) => updateGate(idx, 'name', e.target.value)} />
-              <input className={styles.input} disabled={!canEdit} value={g.branch_name} placeholder="Branch" onChange={(e) => updateGate(idx, 'branch_name', e.target.value)} />
-              <select className={styles.select} disabled={!canEdit} value={g.type || 'ALL'} onChange={(e) => updateGate(idx, 'type', e.target.value)}>
-                <option value="ALL">All Passes</option>
-                <option value="VISITOR">Visitors Only</option>
-                <option value="EMPLOYEE">Employees Only</option>
-                <option value="MATERIAL">Material Only</option>
-              </select>
-              {canEdit && (
-                <button type="button" onClick={() => removeGate(idx)} disabled={form.gates_json.length <= 1} style={{ border: 'none', background: 'transparent', color: '#dc2626', cursor: 'pointer', opacity: form.gates_json.length <= 1 ? 0.35 : 1 }}>
-                  <Trash2 size={15} />
-                </button>
-              )}
-            </div>
-          ))}
+          {form.gates_json.map((g, idx) => {
+            const opts = g.branch_name && !branchOptions.includes(g.branch_name)
+              ? [g.branch_name, ...branchOptions]
+              : branchOptions;
+            return (
+              <div key={idx} data-vgp-grid="two" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.1fr 0.8fr auto', gap: 8, alignItems: 'center' }}>
+                <input className={styles.input} disabled={!canEdit} value={g.name} placeholder="Gate name (e.g. Main Gate)" onChange={(e) => updateGate(idx, 'name', e.target.value)} />
+                <select className={styles.select} disabled={!canEdit} value={g.branch_name} onChange={(e) => updateGate(idx, 'branch_name', e.target.value)}>
+                  {opts.map((b) => <option key={b} value={b}>{b}</option>)}
+                </select>
+                <select className={styles.select} disabled={!canEdit} value={g.type || 'ALL'} onChange={(e) => updateGate(idx, 'type', e.target.value)}>
+                  <option value="ALL">All Passes</option>
+                  <option value="VISITOR">Visitors Only</option>
+                  <option value="EMPLOYEE">Employees Only</option>
+                  <option value="MATERIAL">Material Only</option>
+                </select>
+                {canEdit && (
+                  <button type="button" onClick={() => removeGate(idx)} disabled={form.gates_json.length <= 1} className={styles.actionBtnSm} style={{ color: '#dc2626', opacity: form.gates_json.length <= 1 ? 0.35 : 1 }}>
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -119,11 +136,11 @@ export default function GateSetupTab({ tenantId = null, settings = {}, branches 
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 14, fontSize: 12.5, fontWeight: 600 }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><input type="checkbox" disabled={!canEdit} checked={form.require_visitor_approval} onChange={(e) => set('require_visitor_approval', e.target.checked)} /> Require Visitor Approval</label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><input type="checkbox" disabled={!canEdit} checked={form.require_employee_approval} onChange={(e) => set('require_employee_approval', e.target.checked)} /> Require Employee Pass Approval</label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><input type="checkbox" disabled={!canEdit} checked={form.require_rgp_approval} onChange={(e) => set('require_rgp_approval', e.target.checked)} /> Require RGP Approval</label>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><input type="checkbox" disabled={!canEdit} checked={form.require_nrgp_approval} onChange={(e) => set('require_nrgp_approval', e.target.checked)} /> Require NRGP Approval</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, marginTop: 14, fontSize: 12.5, fontWeight: 600 }}>
+          <label className={styles.rowBox} style={{ cursor: canEdit ? 'pointer' : 'default' }}><span>Require Visitor Approval</span><input type="checkbox" disabled={!canEdit} checked={form.require_visitor_approval} onChange={(e) => set('require_visitor_approval', e.target.checked)} /></label>
+          <label className={styles.rowBox} style={{ cursor: canEdit ? 'pointer' : 'default' }}><span>Require Employee Pass Approval</span><input type="checkbox" disabled={!canEdit} checked={form.require_employee_approval} onChange={(e) => set('require_employee_approval', e.target.checked)} /></label>
+          <label className={styles.rowBox} style={{ cursor: canEdit ? 'pointer' : 'default' }}><span>Require RGP Approval</span><input type="checkbox" disabled={!canEdit} checked={form.require_rgp_approval} onChange={(e) => set('require_rgp_approval', e.target.checked)} /></label>
+          <label className={styles.rowBox} style={{ cursor: canEdit ? 'pointer' : 'default' }}><span>Require NRGP Approval</span><input type="checkbox" disabled={!canEdit} checked={form.require_nrgp_approval} onChange={(e) => set('require_nrgp_approval', e.target.checked)} /></label>
         </div>
       </div>
 
@@ -148,7 +165,7 @@ export default function GateSetupTab({ tenantId = null, settings = {}, branches 
 
         {canEdit && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
-            <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 18px', borderRadius: 8, border: 'none', background: 'var(--accent-color, #4f46e5)', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+            <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '8px 20px', borderRadius: 9, border: 'none', background: 'var(--accent-color, #4f46e5)', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
               {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
               Save Gate Setup
             </button>

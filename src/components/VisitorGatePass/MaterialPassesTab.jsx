@@ -1,30 +1,23 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, CornerDownLeft, Edit3, Package, Plus, QrCode, Truck, XCircle } from 'lucide-react';
+import { Archive, Ban, Check, CheckCircle2, CornerDownLeft, Edit3, Eye, Package, Plus, QrCode, Send, Truck, XCircle } from 'lucide-react';
 import styles from './VisitorGatePass.module.css';
+import { DateRangeFilters, StatusBadge, useVgpView, VgpCard, VgpCardField } from './VgpMobileCard';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ExportSplitButton } from '@/components/common/TableDataActions';
 import { crmConfirm, crmPrompt } from '@/components/common/GlobalAlertDialog';
-import { transitionMaterialPass } from '@/app/actions/visitorGatePass';
+import { archiveGatePass, transitionMaterialPass } from '@/app/actions/visitorGatePass';
 import { downloadCsvRows } from '@/utils/excelTemplateBuilder';
 import {
   canMaterialDispatchOut,
   canMaterialRecordReturn,
   formatINR,
   formatISTDate,
+  getISTDateISOFromValue,
   getStatusMeta,
 } from '@/lib/visitorGatePass';
-
-const TONE = {
-  emerald: { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0' },
-  amber: { bg: '#fffbeb', text: '#b45309', border: '#fde68a' },
-  orange: { bg: '#fff7ed', text: '#c2410c', border: '#fed7aa' },
-  rose: { bg: '#fff1f2', text: '#be123c', border: '#fecdd3' },
-  indigo: { bg: '#eef2ff', text: '#4338ca', border: '#c7d2fe' },
-  slate: { bg: '#f1f5f9', text: '#334155', border: '#cbd5e1' },
-};
 
 export default function MaterialPassesTab({
   tenantId = null,
@@ -33,23 +26,36 @@ export default function MaterialPassesTab({
   isManager = false,
   onAdd,
   onEdit,
+  onView,
   onPrint,
   onOpenReturn,
   onDataChanged,
   onToast,
 }) {
+  const { view, toggle } = useVgpView('materials');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [branchFilter, setBranchFilter] = useState('ALL');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [busyId, setBusyId] = useState('');
+
+  const branchList = useMemo(() => Array.from(new Set(passes.map((p) => p.branch_name).filter(Boolean))), [passes]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return passes.filter((m) => {
       if (typeFilter !== 'ALL' && m.pass_type !== typeFilter) return false;
       if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
+      if (branchFilter !== 'ALL' && m.branch_name !== branchFilter) return false;
+      if (fromDate || toDate) {
+        const d = getISTDateISOFromValue(m.dispatched_at || m.created_at);
+        if (fromDate && d < fromDate) return false;
+        if (toDate && d > toDate) return false;
+      }
       if (!q) return true;
       return (
         String(m.pass_code || '').toLowerCase().includes(q) ||
@@ -60,9 +66,10 @@ export default function MaterialPassesTab({
         String(m.purpose || '').toLowerCase().includes(q)
       );
     });
-  }, [passes, search, typeFilter, statusFilter]);
+  }, [passes, search, typeFilter, statusFilter, branchFilter, fromDate, toDate]);
 
   const paged = useMemo(() => filtered.slice((page - 1) * pageSize, page * pageSize), [filtered, page, pageSize]);
+  const activeFilters = (typeFilter !== 'ALL' ? 1 : 0) + (statusFilter !== 'ALL' ? 1 : 0) + (branchFilter !== 'ALL' ? 1 : 0) + (fromDate ? 1 : 0) + (toDate ? 1 : 0);
 
   const act = async (pass, action, label) => {
     let remarks = '';
@@ -99,14 +106,53 @@ export default function MaterialPassesTab({
     downloadCsvRows('material_gate_passes.csv', headers, rows);
   };
 
+  const doArchive = async (pass) => {
+    const ok = await crmConfirm(`Archive ${pass.pass_type} pass ${pass.pass_code}? Audit history stays safe.`, { title: 'Archive Pass' });
+    if (!ok) return;
+    setBusyId(pass.id);
+    try {
+      const res = await archiveGatePass({ requestedTenantId: tenantId, kind: pass.pass_type, id: pass.id });
+      if (!res?.success) return onToast?.(res?.error || 'Could not archive.', 'error');
+      onToast?.(`${pass.pass_code} archived.`, 'success');
+      onDataChanged?.();
+    } finally {
+      setBusyId('');
+    }
+  };
+
+  const renderActions = (m, compact = false) => {
+    const canSubmit = perms.edit && ['DRAFT', 'REJECTED'].includes(m.status);
+    const canApprove = (isManager || perms.edit) && ['DRAFT', 'PENDING_APPROVAL'].includes(m.status);
+    const canClose = perms.edit && m.pass_type === 'RGP' && m.status === 'RETURNED';
+    const canCancel = perms.edit && !['OUT', 'PARTIALLY_RETURNED', 'RETURNED', 'CLOSED', 'CANCELLED'].includes(m.status);
+    const canArchive = perms.delete && !['OUT', 'PARTIALLY_RETURNED'].includes(m.status);
+    return (
+      <>
+        <button type="button" title="View Details" onClick={() => onView?.(m)} className={styles.actionBtnSm}><Eye size={13} />{!compact && ' View'}</button>
+        <button type="button" title="QR / Print Challan" onClick={() => onPrint?.(m.pass_type, m)} className={styles.actionBtnSm}><QrCode size={13} />{!compact && ' QR'}</button>
+        {perms.edit && ['DRAFT', 'PENDING_APPROVAL', 'REJECTED'].includes(m.status) && (
+          <button type="button" title="Edit" onClick={() => onEdit?.(m)} className={styles.actionBtnSm}><Edit3 size={13} />{!compact && ' Edit'}</button>
+        )}
+        {canSubmit && <button type="button" disabled={busyId === m.id} title="Submit for Approval" onClick={() => act(m, 'SUBMIT', 'Submit')} className={styles.actionBtnSm} style={{ color: '#2563eb' }}><Send size={13} />{!compact && ' Submit'}</button>}
+        {canApprove && <button type="button" disabled={busyId === m.id} title="Approve" onClick={() => act(m, 'APPROVE', 'Approve')} className={styles.actionBtnSm} style={{ color: '#059669' }}><Check size={13} />{!compact && ' Appr'}</button>}
+        {canApprove && <button type="button" disabled={busyId === m.id} title="Reject" onClick={() => act(m, 'REJECT', 'Reject')} className={styles.actionBtnSm} style={{ color: '#dc2626' }}><XCircle size={13} /></button>}
+        {perms.edit && canMaterialDispatchOut(m) && <button type="button" disabled={busyId === m.id} title="Dispatch Out" onClick={() => act(m, 'DISPATCH_OUT', 'Dispatch OUT')} className={styles.actionBtnSm} style={{ color: '#d97706' }}><Truck size={13} />{!compact && ' Dispatch'}</button>}
+        {perms.edit && canMaterialRecordReturn(m) && <button type="button" title="Record Return" onClick={() => onOpenReturn?.(m)} className={styles.actionBtnSm} style={{ color: '#059669' }}><CornerDownLeft size={13} />{!compact && ' Return'}</button>}
+        {canClose && <button type="button" disabled={busyId === m.id} title="Close Pass" onClick={() => act(m, 'CLOSE', 'Close')} className={styles.actionBtnSm} style={{ color: '#059669' }}><CheckCircle2 size={13} />{!compact && ' Close'}</button>}
+        {canCancel && <button type="button" disabled={busyId === m.id} title="Cancel" onClick={() => act(m, 'CANCEL', 'Cancel')} className={styles.actionBtnSm}><Ban size={13} /></button>}
+        {canArchive && <button type="button" disabled={busyId === m.id} title="Archive" onClick={() => doArchive(m)} className={styles.actionBtnSm} style={{ color: '#be123c' }}><Archive size={13} /></button>}
+      </>
+    );
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <UniversalFilterBar
         searchValue={search}
         onSearchChange={(val) => { setSearch(val); setPage(1); }}
         searchPlaceholder="Search pass code, party, vehicle, challan/PO, purpose…"
-        activeFilterCount={(typeFilter !== 'ALL' ? 1 : 0) + (statusFilter !== 'ALL' ? 1 : 0)}
-        onReset={() => { setSearch(''); setTypeFilter('ALL'); setStatusFilter('ALL'); setPage(1); }}
+        activeFilterCount={activeFilters}
+        onReset={() => { setSearch(''); setTypeFilter('ALL'); setStatusFilter('ALL'); setBranchFilter('ALL'); setFromDate(''); setToDate(''); setPage(1); }}
         filters={
           <>
             <select className={UFB_SELECT_CLASS} value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>
@@ -126,107 +172,126 @@ export default function MaterialPassesTab({
               <option value="REJECTED">Rejected</option>
               <option value="CANCELLED">Cancelled</option>
             </select>
+            {branchList.length > 1 && (
+              <select className={UFB_SELECT_CLASS} value={branchFilter} onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }}>
+                <option value="ALL">All Branches</option>
+                {branchList.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            )}
+            <DateRangeFilters fromDate={fromDate} toDate={toDate} onFromChange={(v) => { setFromDate(v); setPage(1); }} onToChange={(v) => { setToDate(v); setPage(1); }} />
           </>
         }
         actions={<ExportSplitButton onExportCsv={handleExportCsv} filteredCount={filtered.length} totalCount={passes.length} />}
+        viewToggle={toggle}
         primaryAction={
           perms.add ? (
             <div style={{ display: 'flex', gap: 6 }}>
-              <button type="button" onClick={() => onAdd?.('RGP')} style={primaryBtn('#d97706')}><Plus size={14} /> New RGP</button>
-              <button type="button" onClick={() => onAdd?.('NRGP')} style={primaryBtn('#4f46e5')}><Package size={14} /> New NRGP</button>
+              <button type="button" onClick={() => onAdd?.('RGP')} style={primaryBtn('#d97706')}><Plus size={14} /> RGP</button>
+              <button type="button" onClick={() => onAdd?.('NRGP')} style={primaryBtn('#4f46e5')}><Package size={14} /> NRGP</button>
             </div>
           ) : null
         }
       />
 
-      <div className={styles.card} style={{ overflow: 'hidden' }}>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', minWidth: 980, borderCollapse: 'collapse', fontSize: 12.5 }}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Pass Code</th>
-                <th style={thStyle}>Party / Vendor</th>
-                <th style={thStyle}>Purpose &amp; Ref</th>
-                <th style={thStyle}>Items / Qty</th>
-                <th style={thStyle}>Est. Value</th>
-                <th style={thStyle}>Return Due</th>
-                <th style={thStyle}>Status</th>
-                <th style={{ ...thStyle, textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paged.length === 0 ? (
-                <tr><td colSpan={8} style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>No material gate passes found.</td></tr>
-              ) : paged.map((m) => {
-                const meta = getStatusMeta(m.status);
-                const c = TONE[meta.tone] || TONE.slate;
+      {view === 'table' ? (
+        <div className={styles.card} style={{ overflow: 'hidden' }}>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: 980, borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Pass Code</th>
+                  <th style={thStyle}>Party / Vendor</th>
+                  <th style={thStyle}>Purpose &amp; Ref</th>
+                  <th style={thStyle}>Items / Qty</th>
+                  <th style={thStyle}>Est. Value</th>
+                  <th style={thStyle}>Return Due</th>
+                  <th style={thStyle}>Status</th>
+                  <th style={{ ...thStyle, textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paged.length === 0 ? (
+                  <tr><td colSpan={8} style={{ padding: 28, textAlign: 'center', color: 'var(--spc-view-muted, #64748b)' }}>No material gate passes found.</td></tr>
+                ) : paged.map((m) => {
+                  const overdue = (m.days_overdue || 0) > 0;
+                  return (
+                    <tr key={m.id} style={{ borderTop: '1px solid var(--spc-view-border, #e2e8f0)', background: overdue ? 'rgba(244,63,94,0.06)' : undefined }}>
+                      <td style={tdStyle}>
+                        <div style={{ fontWeight: 800 }}>{m.pass_code}</div>
+                        <span className={`${styles.badge} ${m.pass_type === 'RGP' ? styles.tone_orange : styles.tone_indigo}`} style={{ fontSize: 10, padding: '1px 6px' }}>{m.pass_type}</span>
+                      </td>
+                      <td style={tdStyle}>
+                        <div style={{ fontWeight: 700 }}>{m.party_name}</div>
+                        <div style={subText}>{m.party_company || m.party_type}{m.vehicle_no ? ` · ${m.vehicle_no}` : ''}</div>
+                      </td>
+                      <td style={tdStyle}>
+                        <div>{m.purpose}</div>
+                        <div style={subText}>{m.reference_doc_no ? `${m.reference_doc_type}: ${m.reference_doc_no}` : '—'}</div>
+                      </td>
+                      <td style={tdStyle}>
+                        <div style={{ fontWeight: 700 }}>{m.total_items_count} items</div>
+                        <div style={subText}>Out: {m.total_qty_out}{m.pass_type === 'RGP' ? ` · Ret: ${m.total_qty_returned}` : ''}</div>
+                      </td>
+                      <td style={{ ...tdStyle, fontWeight: 700, whiteSpace: 'nowrap' }}>{formatINR(m.total_value)}</td>
+                      <td style={{ ...tdStyle, fontSize: 12, color: overdue ? '#be123c' : undefined, fontWeight: overdue ? 800 : 500 }}>
+                        {m.pass_type === 'RGP' ? formatISTDate(m.expected_return_date) : '—'}
+                        {overdue && <div style={{ fontSize: 10.5 }}>{m.days_overdue}d overdue</div>}
+                      </td>
+                      <td style={tdStyle}><StatusBadge status={m.status} /></td>
+                      <td style={{ ...tdStyle, textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>{renderActions(m, true)}</div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {paged.length === 0 ? (
+            <div className={styles.emptyBox}>No material gate passes found.</div>
+          ) : (
+            <div className={styles.tileGrid}>
+              {paged.map((m) => {
                 const overdue = (m.days_overdue || 0) > 0;
-                const canApprove = (isManager || perms.edit) && ['DRAFT', 'PENDING_APPROVAL'].includes(m.status);
                 return (
-                  <tr key={m.id} style={{ borderTop: '1px solid var(--spc-view-border, #e2e8f0)' }}>
-                    <td style={tdStyle}>
-                      <div style={{ fontWeight: 800 }}>{m.pass_code}</div>
-                      <span style={{ fontSize: 10.5, fontWeight: 800, padding: '1px 6px', borderRadius: 4, background: m.pass_type === 'RGP' ? '#ffedd5' : '#e0e7ff', color: m.pass_type === 'RGP' ? '#9a3412' : '#3730a3' }}>
-                        {m.pass_type}
-                      </span>
-                    </td>
-                    <td style={tdStyle}>
-                      <div style={{ fontWeight: 700 }}>{m.party_name}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' }}>{m.party_company || m.party_type}{m.vehicle_no ? ` · ${m.vehicle_no}` : ''}</div>
-                    </td>
-                    <td style={tdStyle}>
-                      <div>{m.purpose}</div>
-                      <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>{m.reference_doc_no ? `${m.reference_doc_type}: ${m.reference_doc_no}` : '—'}</div>
-                    </td>
-                    <td style={tdStyle}>
-                      <div style={{ fontWeight: 700 }}>{m.total_items_count} items</div>
-                      <div style={{ fontSize: 11, color: 'var(--spc-view-muted, #64748b)' }}>
-                        Out: {m.total_qty_out}{m.pass_type === 'RGP' ? ` · Ret: ${m.total_qty_returned}` : ''}
+                  <VgpCard key={m.id} overdue={overdue}>
+                    <div className={styles.mobileCardHead}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontWeight: 900, fontSize: 13 }}>{m.pass_code}</span>
+                          <span className={`${styles.badge} ${m.pass_type === 'RGP' ? styles.tone_orange : styles.tone_indigo}`} style={{ fontSize: 10, padding: '1px 6px' }}>{m.pass_type}</span>
+                        </div>
+                        <div style={{ fontWeight: 800, fontSize: 14.5 }}>{m.party_name}</div>
+                        <div style={subText}>{m.purpose}</div>
                       </div>
-                    </td>
-                    <td style={{ ...tdStyle, fontWeight: 700, whiteSpace: 'nowrap' }}>{formatINR(m.total_value)}</td>
-                    <td style={{ ...tdStyle, fontSize: 12, color: overdue ? '#be123c' : undefined, fontWeight: overdue ? 800 : 500 }}>
-                      {m.pass_type === 'RGP' ? formatISTDate(m.expected_return_date) : '—'}
-                      {overdue && <div style={{ fontSize: 10.5 }}>{m.days_overdue}d overdue</div>}
-                    </td>
-                    <td style={tdStyle}>
-                      <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: c.bg, color: c.text, border: `1px solid ${c.border}`, whiteSpace: 'nowrap' }}>{meta.label}</span>
-                    </td>
-                    <td style={{ ...tdStyle, textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: 5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                        <button type="button" title="QR / Print Challan" onClick={() => onPrint?.(m.pass_type, m)} style={iconBtn}><QrCode size={13} /></button>
-                        {perms.edit && ['DRAFT', 'PENDING_APPROVAL', 'REJECTED'].includes(m.status) && (
-                          <button type="button" title="Edit" onClick={() => onEdit?.(m)} style={iconBtn}><Edit3 size={13} /></button>
-                        )}
-                        {canApprove && <button type="button" disabled={busyId === m.id} title="Approve" onClick={() => act(m, 'APPROVE', 'Approve')} style={{ ...iconBtn, color: '#059669' }}><Check size={13} /></button>}
-                        {canApprove && <button type="button" disabled={busyId === m.id} title="Reject" onClick={() => act(m, 'REJECT', 'Reject')} style={{ ...iconBtn, color: '#dc2626' }}><XCircle size={13} /></button>}
-                        {perms.edit && canMaterialDispatchOut(m) && (
-                          <button type="button" disabled={busyId === m.id} title="Dispatch Out" onClick={() => act(m, 'DISPATCH_OUT', 'Dispatch OUT')} style={{ ...iconBtn, color: '#d97706' }}><Truck size={13} /></button>
-                        )}
-                        {perms.edit && canMaterialRecordReturn(m) && (
-                          <button type="button" title="Record Return" onClick={() => onOpenReturn?.(m)} style={{ ...iconBtn, color: '#059669' }}><CornerDownLeft size={13} /></button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                      <StatusBadge status={m.status} />
+                    </div>
+                    <div className={styles.mobileCardGrid}>
+                      <VgpCardField label="Items / Qty" value={`${m.total_items_count} / Out ${m.total_qty_out}`} />
+                      <VgpCardField label="Est. Value" value={formatINR(m.total_value)} />
+                      <VgpCardField label="Vehicle" value={m.vehicle_no} />
+                      <VgpCardField label="Due Date" value={m.pass_type === 'RGP' ? `${formatISTDate(m.expected_return_date)}${overdue ? ` (${m.days_overdue}d late)` : ''}` : 'N/A'} />
+                    </div>
+                    <div className={styles.mobileCardActions}>{renderActions(m, false)}</div>
+                  </VgpCard>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          )}
+          <div className={styles.card} style={{ padding: '4px 10px' }}>
+            <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
+          </div>
         </div>
-        <StandardTablePagination
-          currentPage={page}
-          totalRecords={filtered.length}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }}
-        />
-      </div>
+      )}
     </div>
   );
 }
 
 const thStyle = { padding: '9px 10px', textAlign: 'left', fontSize: 11.5, fontWeight: 800, color: 'var(--spc-view-muted, #475569)', whiteSpace: 'nowrap' };
 const tdStyle = { padding: '9px 10px', verticalAlign: 'middle' };
-const iconBtn = { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 7px', borderRadius: 7, border: '1px solid var(--spc-view-border, #cbd5e1)', background: 'transparent', color: 'inherit', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' };
+const subText = { fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' };
 const primaryBtn = (bg) => ({ display: 'inline-flex', alignItems: 'center', gap: 5, height: 36, padding: '0 12px', borderRadius: 8, border: 'none', background: bg, color: '#fff', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' });
