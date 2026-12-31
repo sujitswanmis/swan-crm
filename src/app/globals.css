@@ -818,19 +818,26 @@ select option {
 }
 
 /* Premium Button Hover Micro-animations */
-:where(button:not(.nav-item):not(.mobile-menu-toggle):not([data-flat="true"]):not(.btn-ghost):not(.btn-icon)) {
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+:where(button:not(.nav-item):not(.mobile-menu-toggle):not([data-flat="true"]):not(.btn-ghost):not(.btn-icon):not(.col-resizer):not([data-col-resizer])) {
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 150ms ease;
   border-radius: 9px;
   color: var(--text-primary);
 }
 
-:where(button:not(.nav-item):not(.mobile-menu-toggle):not([data-flat="true"]):not(.btn-ghost):not(.btn-icon):hover) {
-  filter: brightness(1.05);
-  box-shadow: var(--shadow-sm);
+:where(button:not(:disabled):not(.nav-item):not(.mobile-menu-toggle):not([data-flat="true"]):not(.btn-ghost):not(.btn-icon):not(.col-resizer):not([data-col-resizer]):hover) {
+  box-shadow: 0 3px 10px -4px color-mix(in srgb, var(--accent-color, #4f46e5) 26%, rgba(15, 23, 42, 0.16));
+  transform: translateY(-1px);
 }
 
-:where(button:not(.nav-item):not(.mobile-menu-toggle):not([data-flat="true"]):not(.btn-ghost):not(.btn-icon):active) {
-  transform: scale(0.98) !important;
+:where(button:not(:disabled):not(.nav-item):not(.mobile-menu-toggle):not([data-flat="true"]):not(.btn-ghost):not(.btn-icon):not(.col-resizer):not([data-col-resizer]):active) {
+  transform: scale(0.955) translateY(0) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
 }
 }
 
@@ -4116,7 +4123,273 @@ kbd {
 }
 
 @media print {
-  .mobile-bottom-dock {
+  .mobile-bottom-dock,
+  .lux-ripple-host {
     display: none !important;
+  }
+}
+
+/* =========================================================================
+   Workplace-Wide Tactile Buttons, Filter Pills, Ripple & Modern Dropdowns
+   Pure GPU-accelerated CSS (zero JS hijacking of <select> or React state).
+   ========================================================================= */
+
+@keyframes lux-ripple-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.38;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.lux-ripple-host {
+  position: fixed;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2147483640;
+}
+
+.lux-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: lux-ripple-expand 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Primary CTA lift & accent glow */
+  .crm-saas-btn-primary:not(:disabled) {
+    transition:
+      background-color 160ms var(--lux-ease),
+      transform 170ms var(--lux-ease-spring),
+      box-shadow 180ms var(--lux-ease),
+      filter 160ms var(--lux-ease);
+  }
+
+  .crm-saas-btn-primary:hover:not(:disabled) {
+    transform: translateY(-1.5px);
+    box-shadow:
+      0 6px 16px -4px color-mix(in srgb, var(--accent-color, #4f46e5) 45%, transparent),
+      0 2px 4px -1px rgba(15, 23, 42, 0.14);
+  }
+
+  .crm-saas-btn-primary:active:not(:disabled) {
+    transform: scale(0.955) translateY(0);
+  }
+
+  /* Secondary buttons: crisp tint + accent border highlight */
+  .crm-saas-btn-secondary:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent-color, #4f46e5) 45%, var(--border-strong, #cbd5e1));
+    background-color: color-mix(in srgb, var(--accent-color, #4f46e5) 7%, var(--bg-surface, #ffffff));
+    transform: translateY(-1px);
+  }
+
+  /* UniversalFilterBar buttons, pills & selects */
+  [data-universal-filter-bar] button:not(:disabled):not(.col-resizer):not([data-col-resizer]) {
+    transition:
+      background-color 160ms var(--lux-ease),
+      border-color 160ms var(--lux-ease),
+      color 160ms var(--lux-ease),
+      box-shadow 180ms var(--lux-ease),
+      transform 160ms var(--lux-ease-spring);
+  }
+
+  [data-universal-filter-bar] button:not(:disabled):not(.col-resizer):not([data-col-resizer]):hover {
+    border-color: color-mix(in srgb, var(--accent-color, #4f46e5) 42%, var(--border-light, #cbd5e1));
+    box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--accent-color, #4f46e5) 32%, rgba(15, 23, 42, 0.18));
+  }
+
+  [data-universal-filter-bar] button:not(:disabled):not(.col-resizer):not([data-col-resizer]):active {
+    transform: scale(0.955);
+  }
+
+  /* Filter pills, toggle buttons & tabs across Workplace */
+  :where(button[aria-pressed], button[aria-selected], button[role="tab"], .saas-tab-pill):not(:disabled) {
+    transition:
+      background-color 180ms var(--lux-ease),
+      border-color 180ms var(--lux-ease),
+      color 160ms var(--lux-ease),
+      box-shadow 180ms var(--lux-ease),
+      transform 180ms var(--lux-ease-spring);
+  }
+
+  :where(button[aria-pressed="false"], button[aria-selected="false"], button[role="tab"][aria-selected="false"]):not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--accent-color, #4f46e5) 9%, var(--bg-surface, #ffffff));
+    border-color: color-mix(in srgb, var(--accent-color, #4f46e5) 32%, var(--border-light, #cbd5e1));
+    transform: translateY(-0.5px);
+  }
+
+  :where(button[aria-pressed], button[aria-selected], button[role="tab"], .saas-tab-pill):not(:disabled):active {
+    transform: scale(0.95);
+  }
+
+  /* Smooth entrance animation for dropdown menus & custom listboxes */
+  [role="menu"],
+  [role="listbox"] {
+    animation: lux-pop-in 160ms var(--lux-ease) both;
+    transform-origin: top center;
+  }
+
+  /* Smooth subtle fade-up on every mounted CRM tab / sub-page (zero remount, zero containing-block trap for fixed modals) */
+  @keyframes lux-page-enter {
+    from {
+      opacity: 0.01;
+      translate: 0 6px;
+    }
+    to {
+      opacity: 1;
+      translate: none;
+    }
+  }
+
+  .page-content > div > *:not(.crm-saas-modal-backdrop):not([role="dialog"]) {
+    animation: lux-page-enter 200ms var(--lux-ease) backwards;
+  }
+
+  /* Keep Leaflet map controls flat & crisp */
+  .leaflet-control button:hover,
+  .leaflet-control button:active {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Cross-browser polished <select> hover/focus fallback (Safari / Firefox) */
+select:not([multiple]):not([size]):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent-color, #4f46e5) 42%, var(--border-strong, #cbd5e1));
+  box-shadow: 0 2px 8px -4px color-mix(in srgb, var(--accent-color, #4f46e5) 22%, rgba(15, 23, 42, 0.14));
+}
+
+/* =========================================================================
+   Modern Customizable <select> Dropdown Lists (Chrome 135+ / Edge / Electron)
+   Progressive enhancement: older browsers gracefully keep styled native select.
+   ========================================================================= */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select[size="1"] {
+    appearance: base-select;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    cursor: pointer;
+    padding-right: 0.65rem;
+  }
+
+  select:not([multiple]):not([size]):hover:not(:disabled),
+  select[size="1"]:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent-color, #4f46e5) 45%, var(--border-strong, #cbd5e1));
+    background-color: color-mix(in srgb, var(--accent-color, #4f46e5) 4%, var(--bg-surface, #ffffff));
+    box-shadow: 0 3px 10px -5px color-mix(in srgb, var(--accent-color, #4f46e5) 26%, rgba(15, 23, 42, 0.16));
+  }
+
+  select:not([multiple]):not([size])::picker-icon,
+  select[size="1"]::picker-icon {
+    color: var(--text-secondary, #64748b);
+    font-size: 0.72em;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease;
+    margin-left: auto;
+  }
+
+  select:not([multiple]):not([size]):open::picker-icon,
+  select[size="1"]:open::picker-icon {
+    transform: rotate(180deg);
+    color: var(--accent-color, #4f46e5);
+  }
+
+  select:not([multiple]):not([size])::picker(select),
+  select[size="1"]::picker(select) {
+    appearance: base-select;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: anchor-size(width);
+    max-width: min(520px, calc(100vw - 24px));
+    max-height: none;
+    max-block-size: stretch;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin-top: 5px;
+    margin-bottom: 10px;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent-color, #4f46e5) 18%, var(--border-light, #e2e8f0));
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-primary, #0f172a);
+    box-shadow:
+      0 20px 44px -12px rgba(15, 23, 42, 0.24),
+      0 6px 14px -4px rgba(15, 23, 42, 0.10);
+    scrollbar-width: thin;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.975);
+    transform-origin: top center;
+    transition:
+      opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
+  }
+
+  select:not([multiple]):not([size]):open::picker(select),
+  select[size="1"]:open::picker(select) {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    select:not([multiple]):not([size]):open::picker(select),
+    select[size="1"]:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.975);
+    }
+  }
+
+  select:not([multiple]):not([size]) option,
+  select[size="1"] option {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 7px 10px;
+    margin-bottom: 1px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    color: var(--text-primary, #0f172a) !important;
+    background-color: transparent !important;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible,
+  select[size="1"] option:hover,
+  select[size="1"] option:focus-visible {
+    background-color: color-mix(in srgb, var(--accent-color, #4f46e5) 11%, var(--bg-surface, #ffffff)) !important;
+    color: var(--accent-color, #4f46e5) !important;
+    outline: none;
+  }
+
+  select:not([multiple]):not([size]) option:checked,
+  select[size="1"] option:checked {
+    background-color: color-mix(in srgb, var(--accent-color, #4f46e5) 15%, var(--bg-surface, #ffffff)) !important;
+    color: var(--accent-color, #4f46e5) !important;
+    font-weight: 600;
+  }
+
+  select:not([multiple]):not([size]) option::checkmark,
+  select[size="1"] option::checkmark {
+    color: var(--accent-color, #4f46e5);
+    font-weight: 700;
+    order: 2;
   }
 }

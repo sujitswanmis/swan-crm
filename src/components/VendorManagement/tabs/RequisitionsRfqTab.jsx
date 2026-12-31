@@ -12,6 +12,7 @@ import {
 } from '@/app/actions/vendorPhase234';
 import { formatCurrencyINR } from '@/lib/vendorManagement';
 import { rankRfqQuotes } from '@/lib/vendorPhase234';
+import { crmConfirm, crmPrompt } from '@/components/common/GlobalAlertDialog';
 import styles from '../VendorManagement.module.css';
 
 const BLANK_LINE = { material_id: '', item_code: '', name: '', uom: 'Pcs', qty: 1, estimated_rate: 0, gst_rate: 18 };
@@ -52,7 +53,16 @@ export default function RequisitionsRfqTab({ ws, p234, tenantId, reload, notify,
   };
 
   const handlePrDecision = async (pr, decision) => {
-    const remarks = decision === 'REJECTED' ? (window.prompt('Rejection reason:') || '') : '';
+    let remarks = '';
+    if (decision === 'REJECTED') {
+      const reason = await crmPrompt('Rejection reason:', '', {
+        title: `Reject ${pr.pr_number}`,
+        placeholder: 'Enter reason for rejection…',
+        tone: 'warning',
+      });
+      if (reason === null) return;
+      remarks = reason;
+    }
     const res = await actOnPurchaseRequisition({ prId: pr.id, decision, remarks }, tenantId);
     if (!res?.success) return notify(res?.error || 'Action failed', 'error');
     notify(`${pr.pr_number} marked ${decision}.`);
@@ -83,7 +93,11 @@ export default function RequisitionsRfqTab({ ws, p234, tenantId, reload, notify,
   };
 
   const handleAward = async (rfq, quote) => {
-    if (!window.confirm(`Award ${rfq.rfq_number} to ${quote.vendor_name} for ${formatCurrencyINR(quote.grand_total)} and auto-create PO?`)) return;
+    const confirmed = await crmConfirm(
+      `Award ${rfq.rfq_number} to ${quote.vendor_name} for ${formatCurrencyINR(quote.grand_total)} and auto-create PO?`,
+      { title: 'Award RFQ & Create PO', confirmText: 'Award & Create PO', cancelText: 'Cancel', tone: 'info' }
+    );
+    if (!confirmed) return;
     setSaving(true);
     const res = await awardRfqToPo({ rfqId: rfq.id, quoteId: quote.id }, tenantId);
     setSaving(false);

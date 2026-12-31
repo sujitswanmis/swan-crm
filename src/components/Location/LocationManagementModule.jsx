@@ -13,6 +13,7 @@ import {
   Layers, Map, Landmark, Building2, Mail
 } from 'lucide-react';
 import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import SearchableSelect from '@/components/common/SearchableSelect';
 import Papa from 'papaparse';
 import {
   getLocationExplorer,
@@ -2256,8 +2257,26 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               <div className="mb-3"><label className="text-[0.85rem] text-muted block mb-1 font-semibold">Type</label><select value={settlementForm.settlement_type} onChange={e => setSettlementForm({ ...settlementForm, settlement_type: e.target.value })} className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border">{SETTLEMENT_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
               <div className="mb-3"><label className="text-[0.85rem] text-muted block mb-1 font-semibold">Code (Optional)</label><input type="text" value={settlementForm.settlement_code} onChange={e => setSettlementForm({ ...settlementForm, settlement_code: e.target.value.toUpperCase() })} placeholder="Auto-generated if empty" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border" /></div>
               <div className="mb-3"><label className="text-[0.85rem] text-muted block mb-1 font-semibold">PIN Code (Optional)</label><input type="text" inputMode="numeric" maxLength={6} value={settlementForm.pin_code} onChange={e => setSettlementForm({ ...settlementForm, pin_code: e.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="6-digit PIN" className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink tabular-nums box-border" /></div>
-              <div className="mb-3"><label className="text-[0.85rem] text-muted block mb-1 font-semibold">Tehsil (Optional)</label><select value={settlementForm.subdistrict_id} onChange={e => setSettlementForm({ ...settlementForm, subdistrict_id: e.target.value })} className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border"><option value="">None</option>{subdistrictsList.map(sub => <option key={sub.id} value={sub.id}>{sub.subdistrict_name}</option>)}</select></div>
-              <div className="mb-4"><label className="text-[0.85rem] text-muted block mb-1 font-semibold">Block (Optional)</label><select value={settlementForm.block_id} onChange={e => setSettlementForm({ ...settlementForm, block_id: e.target.value })} className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border"><option value="">None</option>{blocksList.map(b => <option key={b.id} value={b.id}>{b.block_name}</option>)}</select></div>
+              <div className="mb-3">
+                <label className="text-[0.85rem] text-muted block mb-1 font-semibold">Tehsil (Optional)</label>
+                <SearchableSelect
+                  value={settlementForm.subdistrict_id}
+                  onChange={(val) => setSettlementForm({ ...settlementForm, subdistrict_id: val })}
+                  options={[{ value: '', label: 'None' }, ...subdistrictsList.map(sub => ({ value: sub.id, label: sub.subdistrict_name }))]}
+                  placeholder="Select Tehsil…"
+                  searchPlaceholder="Search tehsil…"
+                />
+              </div>
+              <div className="mb-4">
+                <label className="text-[0.85rem] text-muted block mb-1 font-semibold">Block (Optional)</label>
+                <SearchableSelect
+                  value={settlementForm.block_id}
+                  onChange={(val) => setSettlementForm({ ...settlementForm, block_id: val })}
+                  options={[{ value: '', label: 'None' }, ...blocksList.map(b => ({ value: b.id, label: b.block_name }))]}
+                  placeholder="Select Block…"
+                  searchPlaceholder="Search block…"
+                />
+              </div>
               <div className="flex justify-end gap-3"><button type="button" onClick={() => setShowSettlementModal(false)} className="px-4 py-2 bg-transparent border border-solid border-line rounded-lg text-muted cursor-pointer">Cancel</button><button type="submit" className="px-4 py-2 bg-cyan-600 border-0 rounded-lg text-white font-bold cursor-pointer">Save</button></div>
             </form>
           </div>
@@ -2549,14 +2568,23 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
                   2. Specific Districts, Tehsils (Sub-Districts) & Blocks
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
-                  <select value={zonePickerStateId} onChange={e => handleZonePickerStateChange(e.target.value)} className="w-full p-2 bg-surface border border-solid border-line rounded-lg text-ink text-[0.83rem]">
-                    <option value="">Pick State to browse Districts…</option>
-                    {statesList.map(st => <option key={st.id} value={st.id}>{st.state_name}</option>)}
-                  </select>
-                  <select value={zonePickerDistrictId} disabled={!zonePickerStateId} onChange={e => handleZonePickerDistrictChange(e.target.value)} className="w-full p-2 bg-surface border border-solid border-line rounded-lg text-ink text-[0.83rem] disabled:opacity-60">
-                    <option value="">{zonePickerStateId ? 'Pick District to browse Tehsils & Blocks…' : 'Select State First'}</option>
-                    {zonePickerDistricts.map(d => <option key={d.id} value={d.id}>{d.district_name}</option>)}
-                  </select>
+                  <SearchableSelect
+                    size="sm"
+                    value={zonePickerStateId}
+                    onChange={(val) => handleZonePickerStateChange(val)}
+                    options={[{ value: '', label: 'Pick State to browse Districts…' }, ...statesList.map(st => ({ value: st.id, label: st.state_name }))]}
+                    placeholder="Pick State to browse Districts…"
+                    searchPlaceholder="Search state…"
+                  />
+                  <SearchableSelect
+                    size="sm"
+                    disabled={!zonePickerStateId}
+                    value={zonePickerDistrictId}
+                    onChange={(val) => handleZonePickerDistrictChange(val)}
+                    options={[{ value: '', label: zonePickerStateId ? 'Pick District to browse Tehsils & Blocks…' : 'Select State First' }, ...zonePickerDistricts.map(d => ({ value: d.id, label: d.district_name }))]}
+                    placeholder={zonePickerStateId ? 'Pick District to browse Tehsils & Blocks…' : 'Select State First'}
+                    searchPlaceholder="Search district…"
+                  />
                 </div>
 
                 {zonePickerDistricts.length > 0 && (
@@ -2669,10 +2697,13 @@ export default function LocationManagementModule({ moduleAccess = {}, userRole =
               {requestLocForm.requested_location_type !== 'STATE' && (
                 <div className="mb-3">
                   <label className="text-[0.82rem] text-muted block mb-1 font-semibold">Parent State (Optional)</label>
-                  <select value={requestLocForm.state_id} onChange={e => setRequestLocForm({ ...requestLocForm, state_id: e.target.value, district_id: '' })} className="w-full p-2.5 bg-canvas border border-solid border-line rounded-lg text-ink box-border">
-                    <option value="">Select State…</option>
-                    {statesList.map(st => <option key={st.id} value={st.id}>{st.state_name}</option>)}
-                  </select>
+                  <SearchableSelect
+                    value={requestLocForm.state_id}
+                    onChange={(val) => setRequestLocForm({ ...requestLocForm, state_id: val, district_id: '' })}
+                    options={[{ value: '', label: 'Select State…' }, ...statesList.map(st => ({ value: st.id, label: st.state_name }))]}
+                    placeholder="Select State…"
+                    searchPlaceholder="Search state…"
+                  />
                 </div>
               )}
               <div className="mb-3">

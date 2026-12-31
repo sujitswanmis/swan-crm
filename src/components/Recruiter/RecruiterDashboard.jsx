@@ -25,6 +25,7 @@ import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
 import { crmPrompt } from '@/components/common/GlobalAlertDialog';
 import SearchableEmployeeSelect from '@/components/common/SearchableEmployeeSelect';
+import SearchableSelect from '@/components/common/SearchableSelect';
 import { formatBranchStandard, formatBranchTooltip } from '@/utils/branchAccess';
 import { showSyncToast } from '@/utils/offlineSync';
 import { subscribeModuleDeepLink } from '@/utils/notificationDeepLink';
@@ -6716,12 +6717,14 @@ export default function RecruiterDashboard({
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Department *</label>
-                    <select required value={newPosition.department} onChange={e => setNewPosition(prev => ({ ...prev, department: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
-                      <option value="">Select Department</option>
-                      {departments.map(d => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
+                    <SearchableSelect
+                      required
+                      value={newPosition.department}
+                      onChange={(val) => setNewPosition(prev => ({ ...prev, department: val }))}
+                      options={[{ value: '', label: 'Select Department' }, ...departments.map(d => ({ value: d, label: d }))]}
+                      placeholder="Select Department"
+                      searchPlaceholder="Search department…"
+                    />
                   </div>
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Branch / Plant *</label>
@@ -6937,12 +6940,13 @@ export default function RecruiterDashboard({
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4 w-full">
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Department *</label>
-                    <select value={editPositionForm.department} onChange={e => setEditPositionForm(prev => ({ ...prev, department: e.target.value }))} className="crm-saas-input w-full box-border py-2 px-3 text-[13px] text-ink">
-                      <option value="">Select Department</option>
-                      {departments.map(d => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
+                    <SearchableSelect
+                      value={editPositionForm.department}
+                      onChange={(val) => setEditPositionForm(prev => ({ ...prev, department: val }))}
+                      options={[{ value: '', label: 'Select Department' }, ...departments.map(d => ({ value: d, label: d }))]}
+                      placeholder="Select Department"
+                      searchPlaceholder="Search department…"
+                    />
                   </div>
                   <div className="flex flex-col gap-1 min-w-0">
                     <label className="text-xs font-semibold text-muted">Branch / Plant *</label>

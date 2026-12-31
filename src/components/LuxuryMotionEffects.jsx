@@ -144,7 +144,60 @@ export default function LuxuryMotionEffects() {
       setShortcutsOpen(prev => !prev);
     };
 
+    const isLightTextColor = (colorStr) => {
+      const m = String(colorStr || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (!m) return false;
+      const r = Number(m[1]);
+      const g = Number(m[2]);
+      const b = Number(m[3]);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 190;
+    };
+
+    const handlePointerDown = (event) => {
+      if (reducedMotion.matches) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const target = event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      if (target.closest('.col-resizer, [data-col-resizer], .leaflet-control')) return;
+      const btn = target.closest('button, [role="button"], [role="tab"]');
+      if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
+
+      const rect = btn.getBoundingClientRect();
+      if (rect.width < 12 || rect.height < 12 || rect.width > 900 || rect.height > 260) return;
+
+      const computed = window.getComputedStyle(btn);
+      const host = document.createElement('span');
+      host.className = 'lux-ripple-host';
+      host.setAttribute('aria-hidden', 'true');
+      host.style.left = `${rect.left}px`;
+      host.style.top = `${rect.top}px`;
+      host.style.width = `${rect.width}px`;
+      host.style.height = `${rect.height}px`;
+      host.style.borderRadius = computed.borderRadius || '8px';
+
+      const size = Math.max(rect.width, rect.height) * 2.15;
+      const ripple = document.createElement('span');
+      ripple.className = 'lux-ripple';
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${event.clientX - rect.left}px`;
+      ripple.style.top = `${event.clientY - rect.top}px`;
+      ripple.style.background = isLightTextColor(computed.color)
+        ? 'rgba(255, 255, 255, 0.36)'
+        : 'color-mix(in srgb, var(--accent-color, #4f46e5) 28%, transparent)';
+
+      host.appendChild(ripple);
+      document.body.appendChild(host);
+
+      const cleanup = () => {
+        if (host.parentNode) host.parentNode.removeChild(host);
+      };
+      ripple.addEventListener('animationend', cleanup, { once: true });
+      window.setTimeout(cleanup, 650);
+    };
+
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    document.addEventListener('pointerdown', handlePointerDown, { passive: true, capture: true });
     document.addEventListener('scroll', handleScroll, { passive: true, capture: true });
     window.addEventListener('keydown', handleKeyDown);
 
@@ -152,6 +205,7 @@ export default function LuxuryMotionEffects() {
       window.clearInterval(todInterval);
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', handlePointerMove);
+      document.removeEventListener('pointerdown', handlePointerDown, { capture: true });
       document.removeEventListener('scroll', handleScroll, { capture: true });
       window.removeEventListener('keydown', handleKeyDown);
       if (window.luxStartViewTransition) delete window.luxStartViewTransition;
