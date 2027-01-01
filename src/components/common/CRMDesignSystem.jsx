@@ -2,6 +2,12 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import styles from './CRMDesignSystem.module.css';
+import {
+  buildPageSizeOptions,
+  getViewportDevice,
+  readStoredPageNavSettings,
+  resolvePageNavForDevice,
+} from '@/utils/pageNavigationConfig';
 
 // Opt-in presentation primitives. Data, permissions and actions belong to callers.
 export { styles as crmStyles };
@@ -93,19 +99,19 @@ export function CRMTabPanel({ tabsId, value, children }) {
   return <div id={`${tabsId}-panel-${value}`} role="tabpanel" aria-labelledby={`${tabsId}-tab-${value}`} tabIndex={0} className={styles.panel}>{children}</div>;
 }
 
-function configuredPageSize() {
+function configuredPageSize(device) {
   try {
     if (typeof window !== 'undefined') {
-      const value = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize;
-      const size = value === 'All' ? 100000 : Number(value);
-      if (Number.isFinite(size) && size > 0) return Math.floor(size);
+      const { settings } = readStoredPageNavSettings();
+      return resolvePageNavForDevice(settings, device || getViewportDevice()).defaultPageSizeNumber;
     }
   } catch { /* Storage can be unavailable; render with the standard default. */ }
   return 15;
 }
 
 export function useCRMPageSize(onReset) {
-  const [size, setSize] = useState(configuredPageSize);
+  const [size, setSize] = useState(() => configuredPageSize());
+  const lastConfigDefaultRef = useRef(size);
   const changeSize = useCallback(value => {
     const next = value === 'All' ? 100000 : Number(value);
     if (!Number.isFinite(next) || next <= 0) return;
@@ -113,37 +119,63 @@ export function useCRMPageSize(onReset) {
     onReset?.(1);
   }, [onReset]);
   useEffect(() => {
-    const update = () => changeSize(configuredPageSize());
-    window.addEventListener('crm_page_nav_updated', update);
-    window.addEventListener('crm_config_updated', update);
+    const syncFromSettings = (applyChange) => {
+      const nextDefault = configuredPageSize();
+      if (nextDefault !== lastConfigDefaultRef.current) {
+        lastConfigDefaultRef.current = nextDefault;
+        if (applyChange) changeSize(nextDefault);
+      }
+    };
+    const onNavEvent = () => syncFromSettings(true);
+    const onConfigEvent = () => syncFromSettings(false);
+    const onStorage = (event) => {
+      if (event.key === 'crmPageNavSettings' || event.key === 'crm_config') {
+        syncFromSettings(true);
+      }
+    };
+    window.addEventListener('crm_page_nav_updated', onNavEvent);
+    window.addEventListener('crm_config_updated', onConfigEvent);
+    window.addEventListener('storage', onStorage);
     return () => {
-      window.removeEventListener('crm_page_nav_updated', update);
-      window.removeEventListener('crm_config_updated', update);
+      window.removeEventListener('crm_page_nav_updated', onNavEvent);
+      window.removeEventListener('crm_config_updated', onConfigEvent);
+      window.removeEventListener('storage', onStorage);
     };
   }, [changeSize]);
   return [size, changeSize];
 }
 
-function configuredPageSizes() {
-  const defaults = [5, 10, 15, 20, 25, 50, 100, 100000];
+function configuredPageSizes(device) {
+  const defaults = [3, 5, 10, 15, 20, 50, 100, 500, 1000, 100000];
   try {
     if (typeof window === 'undefined') return defaults;
-    const value = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').availablePageSizes;
-    const values = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
-    const sizes = values.map(item => String(item).trim() === 'All' ? 100000 : Number(item)).filter(size => Number.isInteger(size) && size > 0);
-    return sizes.length ? [...new Set([...sizes, 100000])].sort((a, b) => a - b) : defaults;
+    const { settings } = readStoredPageNavSettings();
+    const resolved = resolvePageNavForDevice(settings, device || getViewportDevice());
+    return buildPageSizeOptions(resolved.availablePageSizesArray, { allowAllOption: resolved.allowAllOption });
   } catch { return defaults; }
 }
 
 export function useCRMPageSizeOptions(currentSize) {
-  const [sizes, setSizes] = useState(configuredPageSizes);
+  const [sizes, setSizes] = useState(() => configuredPageSizes());
   useEffect(() => {
     const update = () => setSizes(configuredPageSizes());
+    const onStorage = (event) => {
+      if (event.key === 'crmPageNavSettings' || event.key === 'crm_config') update();
+    };
     window.addEventListener('crm_page_nav_updated', update);
     window.addEventListener('crm_config_updated', update);
+    window.addEventListener('storage', onStorage);
+    const mqs = typeof window.matchMedia === 'function'
+      ? [window.matchMedia('(max-width: 767px)'), window.matchMedia('(max-width: 1023px)')]
+      : [];
+    const add = (mq, fn) => (mq.addEventListener ? mq.addEventListener('change', fn) : mq.addListener(fn));
+    const rem = (mq, fn) => (mq.removeEventListener ? mq.removeEventListener('change', fn) : mq.removeListener(fn));
+    mqs.forEach(mq => add(mq, update));
     return () => {
       window.removeEventListener('crm_page_nav_updated', update);
       window.removeEventListener('crm_config_updated', update);
+      window.removeEventListener('storage', onStorage);
+      mqs.forEach(mq => rem(mq, update));
     };
   }, []);
   return [...new Set([...sizes, currentSize])].sort((a, b) => a - b);

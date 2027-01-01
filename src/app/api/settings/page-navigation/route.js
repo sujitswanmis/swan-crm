@@ -5,6 +5,7 @@ import {
   requireAdminUser,
   authErrorResponse,
 } from '@/lib/serverAuthGuard';
+import { normalizePageNavSettings } from '@/utils/pageNavigationConfig';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -22,32 +23,15 @@ export async function GET() {
 
     if (error) {
       console.error('Error reading page navigation settings:', error.message);
-      return NextResponse.json({
-        settings: {
-          pageNumberingJump: 7,
-          defaultPageSize: '15',
-          availablePageSizes: '3, 5, 10, 15, 20, 50, 100'
-        }
-      });
+      return NextResponse.json({ settings: normalizePageNavSettings(null) });
     }
 
-    const settings = data?.permissions || {
-      pageNumberingJump: 7,
-      defaultPageSize: '15',
-      availablePageSizes: '3, 5, 10, 15, 20, 50, 100'
-    };
-
+    const settings = normalizePageNavSettings(data?.permissions);
     return NextResponse.json({ settings });
   } catch (error) {
     if (error?.status) return authErrorResponse(error);
     console.error('Error in GET /api/settings/page-navigation:', error);
-    return NextResponse.json({
-      settings: {
-        pageNumberingJump: 7,
-        defaultPageSize: '15',
-        availablePageSizes: '3, 5, 10, 15, 20, 50, 100'
-      }
-    });
+    return NextResponse.json({ settings: normalizePageNavSettings(null) });
   }
 }
 
@@ -58,13 +42,7 @@ export async function POST(request) {
       requireWrite: true,
     });
     const body = await request.json();
-    const { pageNumberingJump, defaultPageSize, availablePageSizes } = body;
-
-    const finalSettings = {
-      pageNumberingJump: parseInt(pageNumberingJump, 10) || 7,
-      defaultPageSize: defaultPageSize === 'All' ? 'All' : (parseInt(defaultPageSize, 10) || 15),
-      availablePageSizes: availablePageSizes || '3, 5, 10, 15, 20, 50, 100'
-    };
+    const finalSettings = normalizePageNavSettings(body);
 
     const { error } = await supabase
       .from('global_role_permissions')
