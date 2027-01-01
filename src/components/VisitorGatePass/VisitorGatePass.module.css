@@ -98,7 +98,7 @@
   overflow-x: auto;
   padding-bottom: 4px;
   scrollbar-width: none;
-  scroll-snap-type: x proximity;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -120,7 +120,6 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  scroll-snap-align: start;
   transition: all 140ms ease;
 }
 
@@ -886,7 +885,8 @@
     gap: 2px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
   }
 
@@ -905,7 +905,6 @@
     font-weight: 700;
     line-height: 1.15;
     border-radius: 10px;
-    scroll-snap-align: start;
     white-space: nowrap;
   }
 
@@ -941,12 +940,6 @@
   .syncDot[data-sync="offline"],
   .syncDot[data-sync="local"] {
     background: #d97706;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tabStrip {
-    scroll-behavior: smooth;
   }
 }
 

@@ -33,7 +33,7 @@ function CompactPager({ currentPage, totalPages, startRecord, endRecord, totalRe
   };
   return (
     <nav aria-label="Pagination" style={style}
-      className={`@container sticky bottom-0 z-20 flex flex-wrap min-w-0 items-center gap-1 md:gap-3 px-1.5 md:px-3.5 py-1.5 md:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] mt-2 rounded-2xl bg-surface/95 backdrop-blur-md border border-solid border-line text-ink text-xs md:text-[13px] tabular-nums shadow-[0_-4px_16px_rgba(15,23,42,0.08)] ${className}`}>
+      className={`@container sticky bottom-0 z-20 flex flex-wrap min-w-0 items-center gap-1 md:gap-3 px-1.5 md:px-3.5 py-1.5 md:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] mt-2 rounded-2xl bg-surface md:bg-surface/95 md:backdrop-blur-md border border-solid border-line text-ink text-xs md:text-[13px] tabular-nums shadow-[0_-4px_16px_rgba(15,23,42,0.08)] ${className}`}>
       <span aria-live="polite" aria-atomic="true" className="max-w-[24%] @max-[430px]:w-14 md:max-w-none md:min-w-[112px] shrink-0 px-0.5 leading-tight [overflow-wrap:anywhere]">
         <strong className="text-accent font-extrabold">{startRecord.toLocaleString('en-IN')}–{endRecord.toLocaleString('en-IN')}</strong>{' '}<span className="text-muted">of {totalRecords.toLocaleString('en-IN')}</span>
         {totalPages > 1 && (

@@ -68,7 +68,8 @@
     display: flex;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
   }
   .tabStrip::-webkit-scrollbar { display: none; }
@@ -82,7 +83,6 @@
     font-weight: 600;
     line-height: 1.2;
     border-radius: 9px;
-    scroll-snap-align: start;
   }
   @container (min-width: 400px) {
     .tabStrip button { flex-basis: 25%; font-size: 12px; }
@@ -116,10 +116,6 @@
   .syncDot[data-sync="local"] { background: #6366f1; }
   .syncDot[data-sync="busy"] { background: #d97706; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .tabStrip { scroll-behavior: smooth; }
-}
-
 .listPanel { padding: 0; gap: 0; }
 .listPanel .listFrame { border: 0; border-radius: 0 0 14px 14px; }
 .listFrame > div:last-child { padding: 0; }
@@ -268,10 +264,9 @@
   .billMetrics > div > div:last-child { white-space: normal; }
   .spendChart {
     grid-auto-columns: calc((100% - 24px) / 4);
-    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
     padding-inline: 0;
   }
-  .spendChart > div { scroll-snap-align: end; }
   .calendarPanel .toolbar { gap: 6px; padding: 7px 9px; justify-content: space-between; }
   .calendarPanel .toolbar input { max-width: 100%; flex: 1 1 145px; }
   .calendarPanel .toolbar > span { display: none; }

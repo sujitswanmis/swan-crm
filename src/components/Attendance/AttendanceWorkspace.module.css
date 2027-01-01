@@ -425,7 +425,8 @@
     max-width: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scrollbar-width: thin;
     padding: 1px 0 3px;
   }
@@ -433,7 +434,6 @@
     flex: 1 0 auto;
     width: max-content;
     min-width: 96px;
-    scroll-snap-align: start;
     padding: 8px 10px;
     border-radius: 12px;
   }

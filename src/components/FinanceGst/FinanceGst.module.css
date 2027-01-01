@@ -385,7 +385,8 @@
     gap: 2px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
     scrollbar-width: none;
   }
 
@@ -411,7 +412,6 @@
     font-weight: 700;
     line-height: 1.15;
     border-radius: 10px;
-    scroll-snap-align: start;
     white-space: nowrap;
     cursor: pointer;
   }
@@ -443,12 +443,6 @@
 
   .syncDot[data-sync="busy"] {
     background: #2563eb;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tabStrip {
-    scroll-behavior: smooth;
   }
 }
 
