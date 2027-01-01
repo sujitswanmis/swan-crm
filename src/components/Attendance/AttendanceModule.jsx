@@ -8674,8 +8674,8 @@ export default function AttendanceModule({
                   <MobileTableView id="Attendance/AttendanceModule-5" view={teamViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
-                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={{ ...grid.column('employee'), zIndex: 5 }}>Emp ID{grid.handle('employee')}</th>
-                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name'), zIndex: 5 }}>Employee Name{grid.handle('name')}</th>
+                        <th className={`${attendanceStyles.stickyHeadCol} py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas whitespace-nowrap`} style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
+                        <th className={`${attendanceStyles.stickyHeadCol} py-2.5 px-3 font-bold text-left sticky bg-canvas`} style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
                         <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
                         {/* Date Columns 1 to Last Day */}
@@ -8923,8 +8923,8 @@ export default function AttendanceModule({
                   <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
-                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={{ ...grid.column('employee'), zIndex: 5 }}>Emp ID{grid.handle('employee')}</th>
-                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name'), zIndex: 5 }}>Employee Name{grid.handle('name')}</th>
+                        <th className={`${attendanceStyles.stickyHeadCol} py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas whitespace-nowrap`} style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
+                        <th className={`${attendanceStyles.stickyHeadCol} py-2.5 px-3 font-bold text-left sticky bg-canvas`} style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
                         <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
                         {/* Date Columns (1 to 30 or selected period) */}

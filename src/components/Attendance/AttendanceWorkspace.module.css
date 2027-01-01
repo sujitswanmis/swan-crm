@@ -121,6 +121,11 @@
   white-space: normal;
   line-height: 1.35;
 }
+/* Beat globals.css (table:not([data-plain-table="true"]) th { z-index: 30 !important }) for pinned left headers */
+.workspace table[data-column-resize-managed] thead th.stickyHeadCol {
+  z-index: 40 !important;
+  background-color: var(--table-header-bg, var(--spc-view-raised)) !important;
+}
 .workspace table[data-column-resize-managed] tbody td { font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .workspace [data-form-grid] { grid-template-columns: minmax(0, 1fr) !important; }
