@@ -201,3 +201,108 @@
     white-space: nowrap;
   }
 }
+
+.mobileHeader { display: none; }
+@media (width < 48rem) {
+  .mobileHeader {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 4px;
+    padding: 3px;
+    container-type: inline-size;
+  }
+  .tabs.mobileStrip {
+    position: relative;
+    min-width: 0;
+    flex: 1;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+  }
+  .mobileStrip::-webkit-scrollbar { display: none; }
+  .tabs.mobileStrip button {
+    flex: none;
+    min-height: 40px;
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+  .mobileAction { flex: none; }
+  .mobileAction:empty { display: none; }
+  .mobileAction button { min-height: 40px; }
+  .mobileRefresh {
+    display: flex;
+    align-items: center;
+    flex: none;
+    border-left: 1px solid var(--spc-view-border, var(--border-light));
+  }
+  .mobileRefresh button, .mobileSyncDialog button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    width: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    color: var(--spc-view-text, var(--text-primary));
+    background: transparent;
+    cursor: pointer;
+  }
+  .mobileRefresh button:last-child { width: 32px; }
+  .mobileRefresh button:hover, .mobileSyncDialog button:hover { background: var(--spc-view-raised, var(--th-bg)); }
+  .mobileRefresh button:disabled svg, .mobileSyncDialog button:disabled { opacity: 0.55; }
+  .mobileHeader button:focus-visible { outline-offset: -2px; }
+  .mobileRefresh [data-sync] {
+    position: absolute;
+    top: 6px;
+    right: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #059669;
+    box-shadow: 0 0 0 2px var(--spc-view-surface, var(--bg-surface));
+  }
+  .mobileRefresh [data-sync="syncing"] { background: #2563eb; }
+  .mobileRefresh [data-sync="offline"] { background: #d97706; }
+  @container (max-width: 380px) {
+    .mobileAction button { padding-inline: 7px; font-size: 12px; }
+    .mobileAction svg { display: none; }
+    .tabs.mobileStrip button { padding-inline: 6px; }
+  }
+}
+.mobileSyncDialog {
+  width: min(340px, 92vw);
+  max-height: 85dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--spc-view-border, var(--border-light));
+  border-radius: 16px;
+  color: var(--spc-view-text, var(--text-primary));
+  background: var(--spc-view-surface, var(--bg-surface));
+}
+.mobileSyncDialog::backdrop { background: rgb(0 0 0 / 35%); }
+.mobileSyncDialog > div { padding: 8px; }
+.mobileSyncDialog header { display: flex; align-items: center; justify-content: space-between; padding-left: 10px; }
+.mobileSyncDialog p {
+  margin: 0 10px 5px;
+  padding-bottom: 12px;
+  color: var(--spc-view-muted, var(--text-secondary));
+  font-size: 13px;
+  border-bottom: 1px solid var(--spc-view-border, var(--border-light));
+}
+.mobileSyncDialog > div > button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}

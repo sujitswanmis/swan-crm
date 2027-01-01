@@ -9,7 +9,7 @@ import attendanceStyles from './AttendanceWorkspace.module.css';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Clock, Calendar, CheckCircle2, XCircle, AlertCircle, RefreshCw, Send,
-  UserCheck, ShieldCheck, FileSpreadsheet, Filter, Search, ChevronLeft,
+  UserCheck, ShieldCheck, FileSpreadsheet, Filter, Search, ChevronLeft, ChevronDown,
   ChevronRight, ChevronsLeft, ChevronsRight, ArrowRight, Check, X, Building, MapPin, Laptop, Smartphone,
   Info, AlertTriangle, FileText, User, Users, Download, Volume2, VolumeX, Play, Sparkles, BookOpen,
   Award, Sliders, Settings, Plus, Edit2, Trash2, Navigation, ShieldAlert, Database, Satellite, Target, Copy, ExternalLink
@@ -1050,6 +1050,84 @@ function GpsBoundaryTester({ settings, branch, ready }) {
       </div>
       {showMap && mappedSite && fix && <div className="mt-3"><CampusRadiusMap campus={mappedSite} device={fix} /></div>}
     </section>
+  );
+}
+
+function MobileAttendanceHeader({ activeTab, status, lastSync, refreshing, onRefresh, onSync, action, children }) {
+  const strip = useRef(null);
+  const syncDialog = useRef(null);
+  const statusLabel = status === 'offline' ? 'Offline' : status === 'syncing' ? 'Syncing' : 'Synced';
+  const syncInfo = lastSync ? `${statusLabel} · Last sync ${formatTimeIST(lastSync)} IST` : statusLabel;
+
+  // Only move the tab strip, never scroll the report or the page.
+  useEffect(() => {
+    const tabs = strip.current;
+    const revealCurrent = () => {
+      // A hidden mobile dialog must not leave the desktop view inert after rotation.
+      if (!tabs.clientWidth) {
+        if (syncDialog.current?.open) syncDialog.current.close();
+        return;
+      }
+      const selected = tabs.querySelector('[aria-pressed="true"]');
+      if (!selected) return;
+      const left = selected.offsetLeft;
+      const right = left + selected.offsetWidth;
+      if (left < tabs.scrollLeft || right > tabs.scrollLeft + tabs.clientWidth) {
+        tabs.scrollLeft = left - (tabs.clientWidth - selected.offsetWidth) / 2;
+      }
+    };
+    revealCurrent();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealCurrent);
+    observer?.observe(tabs);
+    return () => observer?.disconnect();
+  }, [activeTab]);
+
+  const sync = forceFull => {
+    syncDialog.current.close();
+    void onSync({ forceFull, silent: false });
+  };
+
+  return (
+    <div className={`crm-saas-card ${attendanceStyles.mobileHeader}`}>
+      <div ref={strip} role="group" aria-label="Attendance sections"
+        className={`${attendanceStyles.tabs} ${attendanceStyles.mobileStrip}`}>
+        {children}
+      </div>
+      <div className={attendanceStyles.mobileAction}>{action}</div>
+      <div className={attendanceStyles.mobileRefresh}>
+        <button type="button" data-flat="true" onClick={onRefresh} disabled={refreshing}
+          title="Refresh this tab" aria-label={refreshing ? 'Refreshing attendance' : 'Refresh this tab'}>
+          <RefreshCw size={17} aria-hidden className={refreshing ? 'animate-spin' : ''} />
+          <span aria-hidden data-sync={status} />
+        </button>
+        <button type="button" data-flat="true" aria-haspopup="dialog"
+          title={`Local DB · ${syncInfo}`} aria-label={`Local DB sync options · ${syncInfo}`}
+          onClick={event => {
+            if (event.shiftKey) void onSync({ forceFull: true, silent: false });
+            else syncDialog.current.showModal();
+          }}>
+          <ChevronDown size={15} aria-hidden />
+        </button>
+      </div>
+      <dialog ref={syncDialog} aria-label="Attendance sync" className={attendanceStyles.mobileSyncDialog}
+        onClick={event => { if (event.target === event.currentTarget) syncDialog.current.close(); }}>
+        <div>
+          <header>
+            <strong>Local DB</strong>
+            <button type="button" data-flat="true" aria-label="Close sync options" onClick={() => syncDialog.current.close()}>
+              <X size={17} aria-hidden />
+            </button>
+          </header>
+          <p role="status">{syncInfo}</p>
+          <button type="button" data-flat="true" disabled={status === 'syncing'} onClick={event => sync(event.shiftKey)}>
+            <RefreshCw size={16} aria-hidden /> Sync changes
+          </button>
+          <button type="button" data-flat="true" disabled={status === 'syncing'} onClick={() => sync(true)}>
+            <Database size={16} aria-hidden /> Full resync
+          </button>
+        </div>
+      </dialog>
+    </div>
   );
 }
 
@@ -6277,9 +6355,9 @@ export default function AttendanceModule({
           </>
         );
 
-        const renderRightControls = (compact = false) => (
+        const renderRightControls = () => (
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-            {!compact && syncStatusButton}
+            {syncStatusButton}
             <button
               type="button"
               onClick={handleTopRefresh}
@@ -6289,7 +6367,7 @@ export default function AttendanceModule({
             >
               <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} /> Refresh
             </button>
-            {layoutConfig && !compact && (
+            {layoutConfig && (
               <TableViewToggle view={layoutConfig.view} onChange={layoutConfig.onChange} style={{ marginLeft: 0 }} />
             )}
             {primaryCta}
@@ -6306,17 +6384,8 @@ export default function AttendanceModule({
 
         return (
           <>
-            {/* Mobile-only compact status + refresh + primary CTA */}
-            <div className="md:hidden crm-saas-card px-2 py-1 flex items-center justify-between gap-1.5">
-              <div className="flex items-center gap-1 min-w-0">
-                {syncStatusButton}
-              </div>
-              {renderRightControls(true)}
-            </div>
-
-            {/* Mobile-only horizontal scrollable 9-tab strip (hidden on desktop where sidebar/dock provides tabs) */}
-            <div className="md:hidden crm-saas-card px-1.5 py-1">
-              <div className={`${attendanceStyles.tabs} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-md:[&>button]:flex-none!`}>
+            <MobileAttendanceHeader activeTab={activeTab} status={attSyncStatus} lastSync={attLastSyncedAt}
+              refreshing={isRefreshing} onRefresh={handleTopRefresh} onSync={runAttendanceDeltaSync} action={primaryCta}>
                 {visibleTabs.some(t => t.id === 'my_attendance') && (
                   <button
                     type="button"
@@ -6452,8 +6521,7 @@ export default function AttendanceModule({
                     <MapPin size={13} /> Geofencing
                   </button>
                 )}
-              </div>
-            </div>
+            </MobileAttendanceHeader>
 
             {/* Unified Slim Bar 1 (Complaint Management 2-bar blueprint) */}
             <div className={`${hasInlineControlsBar ? 'flex' : 'hidden md:flex'} crm-saas-card px-2.5 py-1.5 flex-wrap items-center justify-between gap-2`}>
@@ -6761,7 +6829,7 @@ export default function AttendanceModule({
               </div>
 
               <div className="hidden md:flex items-center gap-1.5 ml-auto shrink-0">
-                {renderRightControls(false)}
+                {renderRightControls()}
               </div>
             </div>
           </>
