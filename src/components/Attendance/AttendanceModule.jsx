@@ -2865,6 +2865,8 @@ export default function AttendanceModule({
 
   // In-flight & cache refs for fast instant loading (< 1s)
   const matrixInFlightRef = useRef(false);
+  const matrixInFlightKeyRef = useRef('');
+  const matrixRequestIdRef = useRef(0);
   const lastFetchedParamsRef = useRef('');
   const teamMasterInFlightRef = useRef(false);
   const lastTeamMasterParamsRef = useRef('');
@@ -3309,19 +3311,23 @@ export default function AttendanceModule({
       return;
     }
     if (!force && !isDirty) {
+      const cacheReqId = ++matrixRequestIdRef.current;
       const cached = await readScopedCacheEntry(cacheKey);
+      if (cacheReqId !== matrixRequestIdRef.current) return;
       if (isMatrixFresh(cached)) {
         setMonthlyMatrixData(cached.data);
         lastFetchedParamsRef.current = currentParamsKey;
         const ageMs = Date.now() - (cached.updatedAt || cached.savedAt || 0);
-        if (isCurrentOrFutureMonth && ageMs > 45000 && !matrixInFlightRef.current) {
+        if (isCurrentOrFutureMonth && ageMs > 45000 && matrixInFlightKeyRef.current !== currentParamsKey) {
           void fetchTeamMonthlyMatrix(true, true);
         }
         return;
       }
     }
-    if (matrixInFlightRef.current) return;
+    if (matrixInFlightRef.current && matrixInFlightKeyRef.current === currentParamsKey && (!force || background)) return;
+    const reqId = ++matrixRequestIdRef.current;
     matrixInFlightRef.current = true;
+    matrixInFlightKeyRef.current = currentParamsKey;
     if (!background && !monthlyMatrixData?.rows?.length) setLoadingMonthlyMatrix(true);
     try {
       const res = await getTeamMonthlyMatrix({
@@ -3338,16 +3344,21 @@ export default function AttendanceModule({
       });
       if (res.success) {
         const stamped = res.computedDate ? res : { ...res, computedDate: attendanceDate };
-        setMonthlyMatrixData(stamped);
-        lastFetchedParamsRef.current = currentParamsKey;
-        attDirtyKeysRef.current.delete('team_matrix');
         persistScopedCache(cacheKey, stamped);
+        if (reqId === matrixRequestIdRef.current) {
+          setMonthlyMatrixData(stamped);
+          lastFetchedParamsRef.current = currentParamsKey;
+          attDirtyKeysRef.current.delete('team_matrix');
+        }
       }
     } catch (err) {
-      console.error("Fetch Monthly Matrix Error:", err);
+      if (reqId === matrixRequestIdRef.current) console.error("Fetch Monthly Matrix Error:", err);
     } finally {
-      matrixInFlightRef.current = false;
-      if (!background) setLoadingMonthlyMatrix(false);
+      if (reqId === matrixRequestIdRef.current) {
+        matrixInFlightRef.current = false;
+        matrixInFlightKeyRef.current = '';
+        if (!background) setLoadingMonthlyMatrix(false);
+      }
     }
   };
 
@@ -4943,9 +4954,9 @@ export default function AttendanceModule({
 
     list.forEach(r => {
       const rem = (r.remarks || '').toLowerCase();
-      if (r.status === 'LWP' || rem.includes('[lwp]') || rem.includes('leave without pay') || rem.includes('lwp')) {
+      if (r.status === 'LWP' || rem.includes('[lwp]') || rem.includes('leave without pay') || /\blwp\b/.test(rem)) {
         lwp += 1;
-      } else if (r.status === 'CPL' || rem.includes('[cpl]') || rem.includes('compensatory') || rem.includes('comp off') || rem.includes('cpl')) {
+      } else if (r.status === 'CPL' || rem.includes('[cpl]') || rem.includes('compensatory') || rem.includes('comp off') || /\bcpl\b/.test(rem)) {
         cpl += 1;
       } else if (r.status === 'WEEK_OFF' || r.status === 'WO' || rem.includes('[week_off]') || rem.includes('paid week off') || rem.includes('week off')) {
         weekOff += 1;
@@ -5685,14 +5696,14 @@ export default function AttendanceModule({
   const renderStatusBadge = (status, isRegularized = false, remarks = '') => {
     const rem = (remarks || '').toLowerCase();
     const base = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-solid whitespace-nowrap';
-    if (status === 'LWP' || rem.includes('[lwp]') || rem.includes('leave without pay') || rem.includes('lwp')) {
+    if (status === 'LWP' || rem.includes('[lwp]') || rem.includes('leave without pay') || /\blwp\b/.test(rem)) {
       return (
         <span className={`${base} bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30`}>
           <AlertCircle size={12} /> LWP (Leave Without Pay)
         </span>
       );
     }
-    if (status === 'CPL' || rem.includes('[cpl]') || rem.includes('compensatory') || rem.includes('comp off') || rem.includes('cpl')) {
+    if (status === 'CPL' || rem.includes('[cpl]') || rem.includes('compensatory') || rem.includes('comp off') || /\bcpl\b/.test(rem)) {
       return (
         <span className={`${base} bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30`}>
           <Award size={12} /> CPL (Comp Off)
@@ -8664,8 +8675,8 @@ export default function AttendanceModule({
                   <MobileTableView id="Attendance/AttendanceModule-5" view={teamViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
-                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
-                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={{ ...grid.column('employee'), zIndex: 5 }}>Emp ID{grid.handle('employee')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name'), zIndex: 5 }}>Employee Name{grid.handle('name')}</th>
                         <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
                         {/* Date Columns 1 to Last Day */}
@@ -8913,8 +8924,8 @@ export default function AttendanceModule({
                   <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
-                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={grid.column('employee')}>Emp ID{grid.handle('employee')}</th>
-                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name') }}>Employee Name{grid.handle('name')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky left-0 bg-canvas z-[4] whitespace-nowrap" style={{ ...grid.column('employee'), zIndex: 5 }}>Emp ID{grid.handle('employee')}</th>
+                        <th className="py-2.5 px-3 font-bold text-left sticky bg-canvas z-[4]" style={{ left: grid.width('employee'), ...grid.column('name'), zIndex: 5 }}>Employee Name{grid.handle('name')}</th>
                         <th className="py-2.5 px-3 font-bold text-left" style={grid.column('dept')}>Dept{grid.handle('dept')}</th>
 
                         {/* Date Columns (1 to 30 or selected period) */}

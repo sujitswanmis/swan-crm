@@ -3405,9 +3405,9 @@ export async function getTeamAttendanceMaster({
     if (effectiveStatus === 'ON_LEAVE' || effectiveStatus === 'WEEK_OFF') {
       if (rem.includes('[week_off]') || rem.includes('week off') || rem.includes('paid week off')) {
         effectiveStatus = 'WEEK_OFF';
-      } else if (rem.includes('[lwp]') || rem.includes('leave without pay') || rem.includes('lwp')) {
+      } else if (rem.includes('[lwp]') || rem.includes('leave without pay') || /\blwp\b/.test(rem)) {
         effectiveStatus = 'LWP';
-      } else if (rem.includes('[cpl]') || rem.includes('comp off') || rem.includes('compensatory') || rem.includes('cpl')) {
+      } else if (rem.includes('[cpl]') || rem.includes('comp off') || rem.includes('compensatory') || /\bcpl\b/.test(rem)) {
         effectiveStatus = 'CPL';
       }
     } else if (rem.includes('[week_off]')) {
@@ -4277,14 +4277,14 @@ export async function getTeamMonthlyMatrix({
             isPaid: true,
             record: rec
           };
-        } else if (rec.status === 'LWP' || recRem.includes('leave without pay') || recRem.includes('lwp')) {
+        } else if (rec.status === 'LWP' || recRem.includes('leave without pay') || /\blwp\b/.test(recRem)) {
           return {
             code: 'LWP',
             status: 'LWP',
             label: rec.remarks || 'Leave Without Pay (LWP)',
             record: rec
           };
-        } else if (rec.status === 'CPL' || recRem.includes('compensatory') || recRem.includes('comp off') || recRem.includes('cpl')) {
+        } else if (rec.status === 'CPL' || recRem.includes('compensatory') || recRem.includes('comp off') || /\bcpl\b/.test(recRem)) {
           return {
             code: 'CPL',
             status: 'CPL',
