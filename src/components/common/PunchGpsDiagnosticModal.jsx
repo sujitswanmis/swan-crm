@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import {
   formatGpsLocationLabel,
-  getCurrentGPSLocation,
+  getBestHighAccuracyGPS,
   openNativeAttendanceSettings,
   readLastRealGpsFix,
   readNativeFieldTrackerDiagnostics,
@@ -118,6 +118,7 @@ function PunchGpsDiagnosticModalBody({
   const mapInstanceRef = useRef(null);
   const markerRef = useRef(null);
   const circleRef = useRef(null);
+  const liveFixRef = useRef(null);
 
   const [leafletReady, setLeafletReady] = useState(() => Boolean(typeof window !== 'undefined' && window.L));
   const [mapLoadFailed, setMapLoadFailed] = useState(false);
@@ -147,6 +148,63 @@ function PunchGpsDiagnosticModalBody({
     return () => {
       active = false;
     };
+  }, [isOpen]);
+
+  // Keep liveFixRef synced so watchPosition/Retry never overwrite a sharp fix with a coarse ±2000m hit
+  const applyLiveFix = useCallback((candidate) => {
+    const prev = liveFixRef.current;
+    const prevFresh = prev && Number.isFinite(Number(prev.timestamp)) && (Date.now() - Number(prev.timestamp)) <= 30000;
+    const prevAcc = prev && Number.isFinite(Number(prev.accuracy)) ? Number(prev.accuracy) : Infinity;
+    const nextAcc = candidate && Number.isFinite(Number(candidate.accuracy)) ? Number(candidate.accuracy) : Infinity;
+    if (prevFresh && nextAcc > prevAcc && prevAcc <= 100) {
+      return prev;
+    }
+    const normalized = {
+      ...candidate,
+      accuracy: candidate.accuracy != null && Number.isFinite(Number(candidate.accuracy)) ? Math.round(Number(candidate.accuracy)) : null
+    };
+    liveFixRef.current = normalized;
+    saveLastRealGpsFix(normalized);
+    setLiveFix(normalized);
+    setLastKnown(normalized);
+    setErrorReason(null);
+    setDiag((p) => ({
+      ...(p || {}),
+      webPermState: 'granted',
+      gpsProviderEnabled: p?.gpsProviderEnabled ?? true
+    }));
+    const isCoarse = normalized.accuracy != null && normalized.accuracy > 100;
+    setStatusMessage(
+      isCoarse
+        ? `Location coarse hai (±${normalized.accuracy}m, cell-tower). Phone App Settings me "Use precise location" ON karein aur khuli jagah par Retry GPS dabayein.`
+        : normalized.accuracy != null && normalized.accuracy > 50
+          ? `Weak indoor GPS mila (±${normalized.accuracy}m) — khuli jagah par Retry GPS se accuracy behtar hogi.`
+          : `Accurate GPS ready (±${normalized.accuracy ?? 15}m) — ab punch karein!`
+    );
+    return normalized;
+  }, []);
+
+  // Load native & browser permission state immediately on modal open so Permission never stays stuck at "Pending"
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const nativeDiag = await readNativeFieldTrackerDiagnostics(3500);
+        if (active && nativeDiag.isNative && nativeDiag.available) {
+          setDiag((prev) => ({ ...(prev || {}), ...nativeDiag }));
+        }
+      } catch {}
+      try {
+        if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+          const permRes = await navigator.permissions.query({ name: 'geolocation' });
+          if (active && permRes?.state) {
+            setDiag((prev) => ({ ...(prev || {}), webPermState: permRes.state }));
+          }
+        }
+      } catch {}
+    })();
+    return () => { active = false; };
   }, [isOpen]);
 
   const refreshDiagnosticsAndLocation = useCallback(async () => {
@@ -184,33 +242,16 @@ function PunchGpsDiagnosticModalBody({
         }
       } catch {}
 
-      // Fast network/fused first (6s), then high-accuracy satellite (8s)
-      let gps = await getCurrentGPSLocation({ timeout: 6000, enableHighAccuracy: false, maximumAge: 60000 });
-      if (!gps?.success && !(gps?.isPermissionDenied || gps?.errorCode === 1)) {
-        gps = await getCurrentGPSLocation({ timeout: 8000, enableHighAccuracy: true, maximumAge: 60000 });
-      }
+      // Force fresh high-accuracy satellite / native FusedLocation GPS (never 60s cached coarse cell-tower fix)
+      const gps = await getBestHighAccuracyGPS({ timeoutMs: 10000, targetAccuracy: 50, maxAgeMs: 30000 });
 
       if (gps?.success) {
-        const nextFix = {
+        applyLiveFix({
           lat: gps.latitude,
           lng: gps.longitude,
           accuracy: gps.accuracy ?? null,
           timestamp: gps.timestamp || Date.now()
-        };
-        saveLastRealGpsFix(nextFix);
-        setLiveFix(nextFix);
-        setLastKnown(nextFix);
-        setErrorReason(null);
-        setDiag((prev) => ({
-          ...(prev || {}),
-          webPermState: 'granted',
-          gpsProviderEnabled: prev?.gpsProviderEnabled ?? true
-        }));
-        setStatusMessage(
-          nextFix.accuracy != null && nextFix.accuracy > 50
-            ? `Weak indoor GPS mila (±${nextFix.accuracy}m) — aap ab punch kar sakte hain.`
-            : `Accurate GPS ready (±${nextFix.accuracy ?? 15}m) — ab punch karein!`
-        );
+        });
       } else if (gps?.isPermissionDenied || gps?.errorCode === 1) {
         setErrorReason('denied');
         setDiag((prev) => ({ ...(prev || {}), webPermState: 'denied', locationMode: 'denied' }));
@@ -231,9 +272,9 @@ function PunchGpsDiagnosticModalBody({
       setLastCheckedLabel(IST_CLOCK.format(new Date()).toUpperCase());
       setSearching(false);
     }
-  }, [trackingPolicy]);
+  }, [trackingPolicy, applyLiveFix]);
 
-  // Auto-watch live geolocation while popup is open (updates map pin + circle in real time)
+  // Auto-watch high-accuracy live geolocation while popup is open (updates map pin + circle in real time)
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined' || !navigator?.geolocation) return undefined;
     let watchId = null;
@@ -241,26 +282,12 @@ function PunchGpsDiagnosticModalBody({
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
           if (!pos?.coords) return;
-          const nextFix = {
+          applyLiveFix({
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
-            accuracy: pos.coords.accuracy != null ? Math.round(pos.coords.accuracy) : null,
+            accuracy: pos.coords.accuracy != null ? Number(pos.coords.accuracy) : null,
             timestamp: pos.timestamp || Date.now()
-          };
-          saveLastRealGpsFix(nextFix);
-          setLiveFix(nextFix);
-          setLastKnown(nextFix);
-          setErrorReason(null);
-          setDiag((prev) => ({
-            ...(prev || {}),
-            webPermState: 'granted',
-            gpsProviderEnabled: prev?.gpsProviderEnabled ?? true
-          }));
-          setStatusMessage(
-            nextFix.accuracy != null && nextFix.accuracy > 50
-              ? `Indoor GPS signal (±${nextFix.accuracy}m) mila — punch ready hai!`
-              : `Accurate GPS ready (±${nextFix.accuracy ?? 15}m)!`
-          );
+          });
         },
         (err) => {
           if (err?.code === 1) {
@@ -269,7 +296,7 @@ function PunchGpsDiagnosticModalBody({
             setErrorReason('gps_off');
           }
         },
-        { enableHighAccuracy: false, maximumAge: 30000, timeout: 10000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
       );
     } catch {}
     return () => {
@@ -277,7 +304,7 @@ function PunchGpsDiagnosticModalBody({
         try { navigator.geolocation.clearWatch(watchId); } catch {}
       }
     };
-  }, [isOpen]);
+  }, [isOpen, applyLiveFix]);
 
   // Mount & update Leaflet mini map
   useEffect(() => {
@@ -336,7 +363,7 @@ function PunchGpsDiagnosticModalBody({
         fillOpacity: 1
       }).addTo(map);
 
-      map.setView([displayPoint.lat, displayPoint.lng], acc > 120 ? 15 : 17, { animate: true });
+      map.setView([displayPoint.lat, displayPoint.lng], acc > 500 ? 14 : acc > 120 ? 15 : 17, { animate: true });
     }
   }, [isOpen, leafletReady, liveFix, lastKnown]);
 
@@ -360,11 +387,15 @@ function PunchGpsDiagnosticModalBody({
       ? (diag?.hasBackgroundLocation === true || diag?.locationMode === 'all_the_time' || (!isNative && diag?.webPermState === 'granted'))
       : (diag?.webPermState === 'granted' || diag?.hasForegroundLocation === true);
   const permBlocked = errorReason === 'denied' || errorReason === 'bg_permission' || diag?.locationMode === 'denied';
-  const settingsMode = gpsSwitchOff ? 'location' : (permBlocked ? 'app' : null);
+  const isCoarseFix = Boolean(liveFix && liveFix.accuracy != null && liveFix.accuracy > 100);
+  const permWhileUsing = trackingPolicy === 'LIVE_TRACKING' && !permOk && diag?.hasForegroundLocation === true;
+  const settingsMode = gpsSwitchOff ? 'location' : ((permBlocked || (isNative && (isCoarseFix || permWhileUsing))) ? 'app' : null);
 
   const canPunchNow = Boolean(liveFix && !gpsSwitchOff && !permBlocked);
   const activePoint = liveFix || lastKnown;
-  const punchLabel = punchType === 'OUT' ? 'Punch Out Now' : 'Punch In Now';
+  const punchLabel = punchType === 'OUT'
+    ? (isCoarseFix ? 'Try Punch Out' : 'Punch Out Now')
+    : (isCoarseFix ? 'Try Punch In' : 'Punch In Now');
 
   const pillStyle = (tone) => {
     if (tone === 'healthy') {
@@ -505,10 +536,10 @@ function PunchGpsDiagnosticModalBody({
             </div>
             <div
               className="rounded-xl px-2 py-2 border border-solid text-[11px]"
-              style={pillStyle(permBlocked ? 'danger' : permOk ? 'healthy' : 'neutral')}
+              style={pillStyle(permBlocked ? 'danger' : permOk ? 'healthy' : permWhileUsing ? 'warning' : 'neutral')}
             >
               <div className="font-semibold opacity-80">Permission</div>
-              <div className="font-bold mt-0.5">{permBlocked ? 'Blocked ✗' : permOk ? 'Allowed ✓' : 'Pending'}</div>
+              <div className="font-bold mt-0.5">{permBlocked ? 'Blocked ✗' : permOk ? 'Allowed ✓' : permWhileUsing ? 'While using' : 'Pending'}</div>
             </div>
             <div
               className="rounded-xl px-2 py-2 border border-solid text-[11px]"
@@ -521,9 +552,9 @@ function PunchGpsDiagnosticModalBody({
 
           <div
             className="rounded-xl px-3 py-2.5 text-xs font-medium flex items-start gap-2 border border-solid"
-            style={pillStyle(canPunchNow ? 'healthy' : (permBlocked || gpsSwitchOff ? 'danger' : 'warning'))}
+            style={pillStyle(canPunchNow && !isCoarseFix ? 'healthy' : (permBlocked || gpsSwitchOff ? 'danger' : 'warning'))}
           >
-            {canPunchNow ? <CheckCircle2 size={15} className="shrink-0 mt-0.5" /> : <AlertTriangle size={15} className="shrink-0 mt-0.5" />}
+            {canPunchNow && !isCoarseFix ? <CheckCircle2 size={15} className="shrink-0 mt-0.5" /> : <AlertTriangle size={15} className="shrink-0 mt-0.5" />}
             <div className="min-w-0 leading-snug">
               <div>{statusMessage}</div>
               {lastCheckedLabel && (
@@ -547,9 +578,11 @@ function PunchGpsDiagnosticModalBody({
                 type="button"
                 disabled={punchingNow}
                 onClick={handleConfirmPunch}
-                className="w-full py-2.5 px-4 rounded-xl border-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-70 shadow-sm"
+                className={`w-full py-2.5 px-4 rounded-xl border-0 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-70 shadow-sm ${
+                  isCoarseFix ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
               >
-                {punchingNow ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                {punchingNow ? <RefreshCw size={14} className="animate-spin" /> : (isCoarseFix ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />)}
                 <span>{punchingNow ? 'Punching...' : `${punchLabel} (${liveFix.accuracy != null ? `±${liveFix.accuracy}m` : 'GPS'})`}</span>
               </button>
             )}

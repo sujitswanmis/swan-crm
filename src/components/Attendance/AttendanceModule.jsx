@@ -7887,79 +7887,19 @@ export default function AttendanceModule({
                         </option>
                       ))}
                     </select>
-                  </>
-                }
-                moreFilters={
-                  <>
-                    {teamReportView !== 'DAILY' && (
-                      <>
-                        <select
-                          value={matrixPeriodType}
-                          onChange={(e) => setMatrixPeriodType(e.target.value)}
-                          className={`${UFB_SELECT_CLASS} w-full ${
-                            matrixPeriodType !== 'FULL_MONTH'
-                              ? 'border-accent bg-accent/10 text-accent font-bold'
-                              : ''
-                          }`}
-                          title="Attendance Calculation Period: 1 to 15th, Full Month, 16th to End, or Custom Day Range"
-                        >
-                          <option value="FULL_MONTH">📅 Full Month (1st - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
-                          <option value="FIRST_HALF">📅 1st to 15th (1-15 Cycle)</option>
-                          <option value="SECOND_HALF">📅 16th to End (16 - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
-                          <option value="TILL_TODAY">📅 1st to Today (1 - {new Date().getDate()}th)</option>
-                          <option value="CUSTOM_DAYS">⚙️ Custom Days (Range)</option>
-                        </select>
-
-                        {matrixPeriodType === 'CUSTOM_DAYS' && (
-                          <div className="inline-flex items-center gap-1.5 bg-canvas px-2 py-1.5 rounded-lg border border-solid border-line text-xs">
-                            <span className="text-muted">Day</span>
-                            <input
-                              className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
-                              type="number"
-                              min="1"
-                              max={new Date(matrixYear, matrixMonth, 0).getDate()}
-                              value={matrixCustomStartDay}
-                              onChange={(e) => setMatrixCustomStartDay(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                            />
-                            <span className="text-muted">to</span>
-                            <input
-                              className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
-                              type="number"
-                              min="1"
-                              max={new Date(matrixYear, matrixMonth, 0).getDate()}
-                              value={matrixCustomEndDay}
-                              onChange={(e) => setMatrixCustomEndDay(Math.min(new Date(matrixYear, matrixMonth, 0).getDate(), parseInt(e.target.value, 10) || 15))}
-                            />
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setAdjustLeavesInReport(!adjustLeavesInReport)}
-                          className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-solid text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                            adjustLeavesInReport
-                              ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
-                              : 'border-line bg-canvas text-muted hover:text-ink'
-                          }`}
-                          title="Toggle whether approved employee leaves count as Paid working days in Salary"
-                        >
-                          <Calendar size={13} />
-                          <span>Leaves: <strong>{adjustLeavesInReport ? '🟢 Paid Adjusted' : '⚪ Raw'}</strong></span>
-                        </button>
-                      </>
-                    )}
 
                     <select
+                      aria-label="Attendance status filter"
                       value={attendanceFilterMode}
                       onChange={(e) => setAttendanceFilterMode(e.target.value)}
-                      className={`${UFB_SELECT_CLASS} w-full ${
+                      className={`${UFB_SELECT_CLASS} ${
                         attendanceFilterMode === 'ACTIVE_PUNCH_ONLY'
                           ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 font-bold'
                           : attendanceFilterMode === 'NO_PUNCH_ONLY'
                             ? 'border-red-500/40 bg-red-500/12 text-red-800 dark:text-red-300 font-bold'
                             : ''
                       }`}
-                      title="1st Filter: Attendance Status (All Employees, Only Punched, or Zero Punch)"
+                      title="Attendance Status (All Employees, Only Punched, or Zero Punch)"
                     >
                       <option value="ALL">
                         📊 Attendance: All Status ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? (monthlyMatrixData?.rows?.length || 0) : (teamMasterData?.records?.length || 0)})
@@ -7971,6 +7911,64 @@ export default function AttendanceModule({
                         ⚪ Bina Attendance Wale ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? matrixPunchCounts.inactive : dailyPunchCounts.inactive})
                       </option>
                     </select>
+                  </>
+                }
+                moreFilters={
+                  teamReportView !== 'DAILY' ? (
+                  <>
+                    <select
+                      value={matrixPeriodType}
+                      onChange={(e) => setMatrixPeriodType(e.target.value)}
+                      className={`${UFB_SELECT_CLASS} w-full ${
+                        matrixPeriodType !== 'FULL_MONTH'
+                          ? 'border-accent bg-accent/10 text-accent font-bold'
+                          : ''
+                      }`}
+                      title="Attendance Calculation Period: 1 to 15th, Full Month, 16th to End, or Custom Day Range"
+                    >
+                      <option value="FULL_MONTH">📅 Full Month (1st - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
+                      <option value="FIRST_HALF">📅 1st to 15th (1-15 Cycle)</option>
+                      <option value="SECOND_HALF">📅 16th to End (16 - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
+                      <option value="TILL_TODAY">📅 1st to Today (1 - {new Date().getDate()}th)</option>
+                      <option value="CUSTOM_DAYS">⚙️ Custom Days (Range)</option>
+                    </select>
+
+                    {matrixPeriodType === 'CUSTOM_DAYS' && (
+                      <div className="inline-flex items-center gap-1.5 bg-canvas px-2 py-1.5 rounded-lg border border-solid border-line text-xs">
+                        <span className="text-muted">Day</span>
+                        <input
+                          className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
+                          type="number"
+                          min="1"
+                          max={new Date(matrixYear, matrixMonth, 0).getDate()}
+                          value={matrixCustomStartDay}
+                          onChange={(e) => setMatrixCustomStartDay(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        />
+                        <span className="text-muted">to</span>
+                        <input
+                          className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
+                          type="number"
+                          min="1"
+                          max={new Date(matrixYear, matrixMonth, 0).getDate()}
+                          value={matrixCustomEndDay}
+                          onChange={(e) => setMatrixCustomEndDay(Math.min(new Date(matrixYear, matrixMonth, 0).getDate(), parseInt(e.target.value, 10) || 15))}
+                        />
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setAdjustLeavesInReport(!adjustLeavesInReport)}
+                      className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-solid text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                        adjustLeavesInReport
+                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                          : 'border-line bg-canvas text-muted hover:text-ink'
+                      }`}
+                      title="Toggle whether approved employee leaves count as Paid working days in Salary"
+                    >
+                      <Calendar size={13} />
+                      <span>Leaves: <strong>{adjustLeavesInReport ? '🟢 Paid Adjusted' : '⚪ Raw'}</strong></span>
+                    </button>
 
                     {teamReportView === 'MONTHLY_TIMESHEET' && (
                       <select
@@ -7979,7 +7977,7 @@ export default function AttendanceModule({
                         className={`${UFB_SELECT_CLASS} w-full ${
                           timesheetEmployeeFilter !== 'ALL' ? 'border-accent bg-accent/10 text-accent font-bold' : ''
                         }`}
-                        title="2nd Filter: Specific Employee Selection (Choose staff to focus timesheet)"
+                        title="Employee Selection (Choose staff to focus timesheet)"
                       >
                         <option value="ALL">👤 Employee: All Staff ({filteredMatrixRows.length})</option>
                         {filteredMatrixRows.map(emp => (
@@ -7990,6 +7988,7 @@ export default function AttendanceModule({
                       </select>
                     )}
                   </>
+                  ) : null
                 }
                 actions={
                   <ExportSplitButton

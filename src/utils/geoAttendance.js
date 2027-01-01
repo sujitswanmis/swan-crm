@@ -125,7 +125,7 @@ export async function readNativeFieldTrackerDiagnostics(timeoutMs = 4000) {
   }
 }
 
-async function tryNativePluginLocation(timeoutMs = 6000) {
+export async function tryNativePluginLocation(timeoutMs = 6000, options = {}) {
   try {
     const plugin = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.FieldTracker : null;
     if (!plugin || typeof plugin.getCurrentLocation !== 'function') return null;
@@ -144,18 +144,116 @@ async function tryNativePluginLocation(timeoutMs = 6000) {
     const lat = res?.latitude ?? res?.lat;
     const lng = res?.longitude ?? res?.lng;
     if (isValidRealCoordPair(lat, lng)) {
-      const acc = res?.accuracy != null && Number.isFinite(Number(res.accuracy)) ? Math.round(Number(res.accuracy)) : null;
-      saveLastRealGpsFix({ lat, lng, accuracy: acc, timestamp: Date.now() });
+      const rawAcc = res?.accuracy != null && Number.isFinite(Number(res.accuracy)) ? Number(res.accuracy) : null;
+      const acc = rawAcc != null ? (options.precise ? rawAcc : Math.round(rawAcc)) : null;
+      const rawTs = Number(res?.timestamp);
+      const timestamp = Number.isFinite(rawTs) && rawTs > 0 ? rawTs : Date.now();
+      saveLastRealGpsFix({ lat, lng, accuracy: acc, timestamp });
       return {
         success: true,
         latitude: Number(lat),
         longitude: Number(lng),
         accuracy: acc,
-        source: 'native'
+        timestamp,
+        provider: res?.provider || 'native',
+        source: 'native',
+        mapsUrl: `https://www.google.com/maps?q=${lat},${lng}`
       };
+    }
+    if (res?.reason === 'denied') {
+      return { success: false, error: res?.error || 'Location permission denied', errorCode: 1, isPermissionDenied: true, source: 'native' };
+    }
+    if (res?.reason === 'gps_off') {
+      return { success: false, error: res?.error || 'Phone GPS switch is OFF', errorCode: 2, isPositionUnavailable: true, source: 'native' };
     }
   } catch {}
   return null;
+}
+
+/**
+ * Races high-accuracy WebView Geolocation against native Capacitor FusedLocation
+ * (when available) and selects the sharpest fresh fix instead of accepting coarse ±2000m cell-tower hits.
+ */
+export async function getBestHighAccuracyGPS({ timeoutMs = 8000, targetAccuracy = 50, maxAgeMs = 30000 } = {}) {
+  const webPromise = getCurrentGPSLocation({
+    enableHighAccuracy: true,
+    timeout: timeoutMs,
+    maximumAge: 0,
+    precise: true
+  });
+  const plugin = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.FieldTracker : null;
+  const hasNative = Boolean(plugin && typeof plugin.getCurrentLocation === 'function');
+  if (!hasNative) return webPromise;
+
+  const sources = [
+    tryNativePluginLocation(timeoutMs, { precise: true }),
+    webPromise
+  ];
+
+  return new Promise((resolve) => {
+    let remaining = sources.length;
+    let settled = false;
+    let bestFix = null;
+    let deniedResult = null;
+    let unavailableResult = null;
+    let lastError = null;
+
+    const isFresh = (cand) => {
+      const ts = Number(cand?.timestamp);
+      return Number.isFinite(ts) && (Date.now() - ts) <= maxAgeMs && ts <= Date.now() + 5000;
+    };
+    const isBetter = (cand, cur) => {
+      if (!cur) return true;
+      const cFresh = isFresh(cand);
+      const curFresh = isFresh(cur);
+      if (cFresh !== curFresh) return cFresh;
+      const cAcc = Number.isFinite(Number(cand?.accuracy)) ? Number(cand.accuracy) : Infinity;
+      const curAcc = Number.isFinite(Number(cur?.accuracy)) ? Number(cur.accuracy) : Infinity;
+      if (cAcc !== curAcc) return cAcc < curAcc;
+      return Number(cand?.timestamp || 0) > Number(cur?.timestamp || 0);
+    };
+
+    for (const p of sources) {
+      Promise.resolve(p)
+        .then((res) => {
+          if (settled) return;
+          if (res?.success && isValidRealCoordPair(res.latitude, res.longitude)) {
+            if (isBetter(res, bestFix)) bestFix = res;
+            const acc = Number(res.accuracy);
+            if (isFresh(res) && Number.isFinite(acc) && acc >= 0 && acc <= targetAccuracy) {
+              settled = true;
+              resolve(res);
+              return;
+            }
+          } else if (res?.isPermissionDenied || res?.errorCode === 1) {
+            deniedResult = deniedResult || res;
+          } else if (res?.isPositionUnavailable || res?.errorCode === 2) {
+            unavailableResult = unavailableResult || res;
+          } else if (res != null) {
+            lastError = res;
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          remaining -= 1;
+          if (!settled && remaining <= 0) {
+            settled = true;
+            resolve(
+              bestFix ||
+              deniedResult ||
+              unavailableResult ||
+              lastError || {
+                success: false,
+                error: 'Location request timed out',
+                errorCode: 3,
+                isTimeout: true,
+                isPermissionDenied: false
+              }
+            );
+          }
+        });
+    }
+  });
 }
 
 async function raceFirstGpsSuccess(promises = []) {
@@ -696,7 +794,11 @@ export async function prepareAttendancePunch({ tenant, email, tracking, type, ca
           const permission = await resolveAttendancePunchGps(policy, { cachedCoords });
           if (!permission.ok) return permission;
         }
-        const fix = await getCurrentGPSLocation({ enableHighAccuracy: true, timeout: 5000, maximumAge: 0, precise: true });
+        const fix = await getBestHighAccuracyGPS({
+          timeoutMs: 8000,
+          targetAccuracy: Number(settings?.accuracy_m) || 50,
+          maxAgeMs: (Number(settings?.freshness_s) || 30) * 1000
+        });
         if (fix.isPermissionDenied) return { ok: false, needsAppSettings: true, error: fix.error };
         gps = { ...fix, ok: fix.success };
       } else {
