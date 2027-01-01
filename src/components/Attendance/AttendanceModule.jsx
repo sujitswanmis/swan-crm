@@ -359,7 +359,11 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
     }
     return '—';
   };
-  return <div className="crm-saas-card card p-2.5 sm:p-3 border border-solid border-line rounded-2xl bg-view-surface">
+  const pagedRecords = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const plainMobileLeaves = teamView && leaveViewMode !== 'table';
+  return <div className={plainMobileLeaves
+    ? 'md:crm-saas-card md:p-3 md:border md:border-solid md:border-line md:rounded-2xl md:bg-view-surface'
+    : 'crm-saas-card card p-2.5 sm:p-3 border border-solid border-line rounded-2xl bg-view-surface'}>
     {(!hideRefresh || !hideViewToggle) && (
       <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
         <div>
@@ -406,16 +410,118 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
       />
     )}
     {error && <div role="alert" className="p-3 mb-3 text-amber-800 dark:text-amber-300 bg-amber-500/12 border border-solid border-amber-500/25 rounded-lg text-xs font-medium">{error}</div>}
-    <div className={attendanceStyles.viewport}>
+    <div className={`${attendanceStyles.viewport}${plainMobileLeaves ? ` ${attendanceStyles.viewportPlainMobile}` : ''}`}>
+      {plainMobileLeaves && (
+        <div className="md:hidden flex flex-col gap-2">
+          {pagedRecords.length === 0 ? (
+            <div className="crm-saas-card p-6 text-center text-xs text-muted bg-view-surface rounded-xl border border-solid border-line">
+              {loading ? 'Loading leave applications…' : error ? 'Leave history could not be fully loaded. Please retry.' : 'No leave applications found.'}
+            </div>
+          ) : (
+            pagedRecords.map(record => {
+              const rawName = String(record.emp_name || record.email || record.emp_email || 'Employee').trim();
+              const codeMatch = rawName.match(/\s*[-–]\s*([A-Za-z0-9]+)$/);
+              const cleanCode = String(record.emp_code || codeMatch?.[1] || '').trim();
+              const displayName = cleanCode
+                ? rawName.replace(new RegExp(`\\s*[-–]\\s*${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim() || rawName
+                : rawName;
+              const leaveDays = Number(record.total_days ?? record.days_count ?? 0);
+              const typeLabel = record.leave_type === 'HALF_DAY' ? 'Half Day' : (record.leave_type || 'Leave');
+              return (
+                <article key={record.id} className="crm-saas-card bg-view-surface rounded-xl border border-solid border-line p-2.5 flex flex-col gap-2">
+                  {/* Row 1: Name + ID + Status */}
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[13px] font-bold text-ink truncate">{displayName}</span>
+                        {cleanCode && (
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono text-[10px] font-bold tabular-nums">
+                            {cleanCode}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10.5px] text-muted truncate mt-0.5 tabular-nums">
+                        Applied {formatDateIST(record.applied_at, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                      </div>
+                    </div>
+                    <div className="shrink-0">{renderCell(record, 'status')}</div>
+                  </div>
+
+                  {/* Row 2: Type + Dates + Days strip */}
+                  <div className="flex items-center justify-between gap-2 bg-canvas rounded-lg border border-solid border-line px-2 py-1.5 text-[11px] tabular-nums">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                      <span className="px-1.5 py-0.5 rounded bg-accent/10 text-accent font-bold text-[10px] whitespace-nowrap">
+                        {typeLabel}{record.half_day_session ? ` · ${record.half_day_session === 'FIRST_HALF' ? '1st' : '2nd'}` : ''}
+                      </span>
+                      <span className="font-semibold text-ink truncate">
+                        {dateLabel(record.from_date)}{record.to_date !== record.from_date ? ` – ${dateLabel(record.to_date)}` : ''}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-extrabold text-accent whitespace-nowrap">{leaveDays}d</span>
+                  </div>
+
+                  {/* Row 3: Reason upfront */}
+                  {record.reason && (
+                    <div className="text-[11.5px] text-muted leading-snug break-words">
+                      &ldquo;{record.reason}&rdquo;
+                    </div>
+                  )}
+
+                  {/* Row 4: Actions or Decision Summary */}
+                  {record.status === 'PENDING' && onDecision ? (
+                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-dashed border-line">
+                      <button
+                        type="button"
+                        disabled={processing}
+                        onClick={() => onDecision('REJECT', record)}
+                        className="btn-action-danger inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11.5px] font-bold border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 cursor-pointer disabled:opacity-60"
+                      >
+                        <X size={13} /> Reject
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processing}
+                        onClick={() => onDecision('APPROVE', record)}
+                        className="btn-action-success inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11.5px] font-bold border-0 bg-emerald-600 text-white cursor-pointer disabled:opacity-60"
+                      >
+                        <Check size={13} /> Approve
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed border-line text-[10.5px] text-muted">
+                      <div className="min-w-0 truncate">
+                        <strong className="text-ink">{record.approver_name || (record.status === 'CANCELLED' ? 'Employee' : 'HOD')}</strong>
+                        {record.approver_remarks || record.remarks ? ` · "${record.approver_remarks || record.remarks}"` : ''}
+                      </div>
+                      {record.status === 'APPROVED' && onDecision && (
+                        <button
+                          type="button"
+                          disabled={processing}
+                          onClick={() => onDecision('APPROVE', record)}
+                          className="crm-saas-btn-secondary shrink-0 px-2 py-1 rounded-md text-[10.5px] font-semibold border border-solid border-line cursor-pointer disabled:opacity-60"
+                        >
+                          Sync Attendance
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })
+          )}
+        </div>
+      )}
+      <div className={plainMobileLeaves ? 'hidden md:block' : ''}>
       <MobileTableView tableId={tableId} view={leaveViewMode} hideToggle={true}>
         <table data-column-resize-managed="true" aria-label={teamView ? 'Team Leave Applications' : 'My Leave Applications'} className="w-full table-fixed border-collapse text-[13px]" style={{ minWidth: columns.reduce((sum, column) => sum + colWidths[column.key], 0) }}>
           <thead style={LEAVE_STICKY_HEADER}><tr>{columns.map((column, index) => <th key={column.key} className="p-3.5 text-left box-border font-semibold" style={{ ...LEAVE_STICKY_HEADER, width: index === columns.length - 1 ? undefined : colWidths[column.key], minWidth: LEAVE_TABLE_MIN_WIDTHS[column.key] }}>
             {column.label}{index < columns.length - 1 && <ColumnResizer colKey={column.key} isResizing={resizingCol === column.key} onResizeStart={handleResizeStart} onReset={resetColWidth} />}
           </th>)}</tr></thead>
           <tbody>{filtered.length === 0 ? <tr><td colSpan={columns.length} className="p-8 text-center text-muted">{loading ? 'Loading leave applications…' : error ? 'Leave history could not be fully loaded. Please retry.' : 'No leave applications found.'}</td></tr>
-            : filtered.slice((page - 1) * pageSize, page * pageSize).map(record => <tr key={record.id} className="hover:bg-view-raised/60 transition-colors">{columns.map(column => <td key={column.key} className="p-3.5 align-top break-words border-b border-solid border-line">{renderCell(record, column.key)}</td>)}</tr>)}</tbody>
+            : pagedRecords.map(record => <tr key={record.id} className="hover:bg-view-raised/60 transition-colors">{columns.map(column => <td key={column.key} className="p-3.5 align-top break-words border-b border-solid border-line">{renderCell(record, column.key)}</td>)}</tr>)}</tbody>
         </table>
       </MobileTableView>
+      </div>
     </div>
     <StandardTablePagination
       currentPage={page}
@@ -515,7 +621,7 @@ function TrackingDetails({ row, onClose }) {
 }
 
 // Preserve absolute row indexes for edit, delete and selection handlers after paging.
-function AttendancePage({ rows = [], filters = [], children }) {
+function AttendancePage({ rows = [], filters = [], plainMobile = false, children }) {
   const filterKey = JSON.stringify(filters);
   const [position, setPosition] = useState({ filterKey, page: 1 });
   const [size, setSize] = useState(() => {
@@ -531,7 +637,7 @@ function AttendancePage({ rows = [], filters = [], children }) {
   const mapRows = render => rows.slice(start, start + size).map((row, index) => render(row, start + index));
   return (
     <div className="min-w-0 w-full">
-      <div className={attendanceStyles.viewport}>{children(mapRows)}</div>
+      <div className={`${attendanceStyles.viewport}${plainMobile ? ` ${attendanceStyles.viewportPlainMobile}` : ''}`}>{children(mapRows)}</div>
       {rows.length > 0 && <StandardTablePagination
         currentPage={page} pageSize={size} totalRecords={rows.length}
         onPageChange={next => setPosition({ filterKey, page: next })}
@@ -2851,6 +2957,9 @@ export default function AttendanceModule({
   const [loadingTeamMaster, setLoadingTeamMaster] = useState(false);
   const [teamSearchQuery, setTeamSearchQuery] = useState('');
   const [attendanceFilterMode, setAttendanceFilterMode] = useState('ALL'); // 'ALL' | 'ACTIVE_PUNCH_ONLY' | 'NO_PUNCH_ONLY'
+  const [expandedDailyCardKey, setExpandedDailyCardKey] = useState(null);
+  const [expandedMatrixCardKey, setExpandedMatrixCardKey] = useState(null);
+  const [expandedTimesheetCardKey, setExpandedTimesheetCardKey] = useState(null);
 
   // Monthly Matrix State (initialized strictly from IST date)
   const [matrixMonth, setMatrixMonth] = useState(() => parseInt(getTodayDateString().split('-')[1], 10) || (new Date().getMonth() + 1));
@@ -6198,15 +6307,15 @@ export default function AttendanceModule({
         return (
           <>
             {/* Mobile-only compact status + refresh + primary CTA */}
-            <div className="md:hidden crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
+            <div className="md:hidden crm-saas-card px-2 py-1 flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1 min-w-0">
                 {syncStatusButton}
               </div>
               {renderRightControls(true)}
             </div>
 
             {/* Mobile-only horizontal scrollable 9-tab strip (hidden on desktop where sidebar/dock provides tabs) */}
-            <div className="md:hidden crm-saas-card px-2 py-1.5">
+            <div className="md:hidden crm-saas-card px-1.5 py-1">
               <div className={`${attendanceStyles.tabs} flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-md:flex-nowrap! max-md:overflow-x-auto! max-md:whitespace-nowrap! max-md:[&>button]:flex-none!`}>
                 {visibleTabs.some(t => t.id === 'my_attendance') && (
                   <button
@@ -7602,11 +7711,173 @@ export default function AttendanceModule({
             </div>
           )}
 
-          {/* Pending Requests Cards / Table */}
-          <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
-            <AttendanceGrid id="approvals" widths={{ select: 42, applied: 132, employee: 196, date: 118, type: 118, proposed: 134, reason: 205, status: 126, decision: 196 }}
+          {/* Pending Requests Cards (Mobile) / Table (Desktop) */}
+          <div className={hodViewMode !== 'table'
+            ? 'md:crm-saas-card md:p-3 md:bg-view-surface md:rounded-2xl md:border md:border-solid md:border-line'
+            : 'crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line'}>
+            <AttendanceGrid
+              id="approvals"
+              plainMobile={hodViewMode !== 'table'}
+              widths={{ select: 42, applied: 132, employee: 196, date: 118, type: 118, proposed: 134, reason: 205, status: 126, decision: 196 }}
               rows={filteredHodRequests} filters={[hodSearchQuery, hodStatusFilter]}>
-              {(grid, mapRows) => (
+              {(grid, mapRows) => {
+                const pendingList = filteredHodRequests.filter(r => r.status === 'PENDING');
+                const allPendingSelected = pendingList.length > 0 && pendingList.every(r => selectedHodRequests.has(r.id));
+                return (
+              <>
+              {hodViewMode !== 'table' && (
+                <div className="md:hidden flex flex-col gap-2">
+                  {pendingList.length > 0 && (
+                    <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-view-surface border border-solid border-line text-[11.5px] font-semibold text-ink cursor-pointer">
+                      <span className="inline-flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={allPendingSelected}
+                          onChange={toggleSelectAllPendingRequests}
+                          className="cursor-pointer w-[15px] h-[15px] accent-blue-600"
+                        />
+                        <span>Select all pending</span>
+                      </span>
+                      <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                        {selectedHodRequests.size > 0 ? `${selectedHodRequests.size} / ${pendingList.length}` : pendingList.length}
+                      </span>
+                    </label>
+                  )}
+
+                  {filteredHodRequests.length === 0 ? (
+                    <div className="crm-saas-card p-6 text-center text-xs text-muted bg-view-surface rounded-xl border border-solid border-line">
+                      No regularization requests found in <strong>{hodStatusFilter === 'ALL' ? 'All Requests' : hodStatusFilter}</strong>.
+                    </div>
+                  ) : (
+                    mapRows((r, idx) => {
+                      const reqInFormatted = r.requested_in_time ? formatTimeIST(r.requested_in_time) : '—';
+                      const reqOutFormatted = r.requested_out_time ? formatTimeIST(r.requested_out_time) : '—';
+                      const rawName = String(r.emp_name || r.email?.split('@')[0] || 'Employee').trim();
+                      const codeMatch = rawName.match(/\s*[-–]\s*([A-Za-z0-9]+)$/);
+                      const cleanCode = String(r.emp_code || codeMatch?.[1] || '').trim();
+                      const displayName = cleanCode
+                        ? rawName.replace(new RegExp(`\\s*[-–]\\s*${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim() || rawName
+                        : rawName;
+                      const isSelected = selectedHodRequests.has(r.id);
+                      const typeLabel = r.request_type === 'MISSED_IN' ? 'Missed In' : (r.request_type === 'MISSED_OUT' ? 'Missed Out' : 'Missed Both');
+
+                      return (
+                        <article
+                          key={r.id || idx}
+                          className={`crm-saas-card rounded-xl border border-solid p-2.5 flex flex-col gap-2 ${
+                            isSelected ? 'bg-blue-500/8 border-blue-500/45' : 'bg-view-surface border-line'
+                          }`}
+                        >
+                          {/* Row 1: Inline checkbox + Name + ID + Status */}
+                          <div className="flex items-start justify-between gap-2 min-w-0">
+                            <div className="flex items-start gap-2 min-w-0 flex-1">
+                              {r.status === 'PENDING' && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Select ${displayName}`}
+                                  checked={isSelected}
+                                  onChange={() => toggleSelectHodRequest(r.id)}
+                                  className="mt-0.5 cursor-pointer w-[15px] h-[15px] accent-blue-600 shrink-0"
+                                />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-[13px] font-bold text-ink truncate">{displayName}</span>
+                                  {cleanCode && (
+                                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono text-[10px] font-bold tabular-nums">
+                                      {cleanCode}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10.5px] text-muted truncate mt-0.5 tabular-nums">
+                                  {r.department || 'General'} · {formatDateIST(r.created_at, { day: '2-digit', month: 'short' })}, {formatTimeIST(r.created_at)}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="shrink-0">
+                              {r.status === 'PENDING' && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/25">
+                                  <Clock size={11} /> Pending
+                                </span>
+                              )}
+                              {r.status === 'APPROVED' && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-solid border-emerald-500/25">
+                                  <CheckCircle2 size={11} /> Approved
+                                </span>
+                              )}
+                              {r.status === 'REJECTED' && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-red-500/15 text-red-800 dark:text-red-300 border border-solid border-red-500/25">
+                                  <XCircle size={11} /> Rejected
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Row 2: 1-line Punch Strip */}
+                          <div className="flex items-center justify-between gap-2 bg-canvas rounded-lg border border-solid border-line px-2 py-1.5 text-[11px] tabular-nums flex-wrap">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-bold text-ink">{r.attendance_date}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-view-surface border border-solid border-line text-[10px] font-semibold text-muted whitespace-nowrap">
+                                {typeLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] shrink-0">
+                              {r.request_type !== 'MISSED_OUT' && (
+                                <span><strong className="text-emerald-600 dark:text-emerald-400">In:</strong> {reqInFormatted}</span>
+                              )}
+                              {r.request_type !== 'MISSED_IN' && (
+                                <span><strong className="text-red-600 dark:text-red-400">Out:</strong> {reqOutFormatted}</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Row 3: Reason visible upfront */}
+                          {(r.reason_type || r.reason_details) && (
+                            <div className="text-[11.5px] leading-snug break-words">
+                              {r.reason_type && <span className="font-semibold text-ink">{r.reason_type}: </span>}
+                              <span className="text-muted">&ldquo;{r.reason_details || '—'}&rdquo;</span>
+                            </div>
+                          )}
+
+                          {/* Row 4: Direct Approve / Reject or Decision Summary */}
+                          {r.status === 'PENDING' ? (
+                            <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-dashed border-line">
+                              <button
+                                type="button"
+                                disabled={processingAction}
+                                onClick={() => setActionModal({ type: 'REJECT', request: r })}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-solid border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 text-[11.5px] font-bold cursor-pointer disabled:opacity-60"
+                              >
+                                <X size={13} /> Reject
+                              </button>
+                              <button
+                                type="button"
+                                disabled={processingAction}
+                                onClick={() => handleSingleApprove(r)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border-0 bg-emerald-600 text-white text-[11.5px] font-bold cursor-pointer disabled:opacity-60"
+                              >
+                                <Check size={13} /> Approve
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="pt-1 border-t border-dashed border-line text-[10.5px] text-muted flex flex-col gap-0.5 tabular-nums">
+                              <span className={r.status === 'APPROVED' ? 'font-bold text-emerald-700 dark:text-emerald-400' : 'font-bold text-red-700 dark:text-red-400'}>
+                                {r.status === 'APPROVED' ? '✓ Approved' : '✕ Rejected'} by {r.action_by_name || 'HOD'} · {formatDateIST(r.action_at || r.updated_at, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                              </span>
+                              {r.action_remarks && (
+                                <span className={r.status === 'REJECTED' ? 'text-red-600 dark:text-red-400' : 'italic'}>
+                                  {r.status === 'REJECTED' ? `Reason: "${r.action_remarks}"` : `"${r.action_remarks}"`}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+              <div className={hodViewMode !== 'table' ? 'hidden md:block' : ''}>
               <MobileTableView id="Attendance/AttendanceModule-3" view={hodViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
                   <tr className="bg-canvas border-b border-solid border-line text-muted">
@@ -7765,7 +8036,10 @@ export default function AttendanceModule({
                   )}
                 </tbody>
               </table></MobileTableView>
-               )}
+              </div>
+              </>
+                );
+              }}
             </AttendanceGrid>
           </div>
         </>
@@ -7911,85 +8185,87 @@ export default function AttendanceModule({
                         ⚪ Bina Attendance Wale ({(teamReportView === 'MONTHLY_MATRIX' || teamReportView === 'MONTHLY_TIMESHEET') ? matrixPunchCounts.inactive : dailyPunchCounts.inactive})
                       </option>
                     </select>
+
+                    {teamReportView !== 'DAILY' && (
+                      <>
+                        <select
+                          aria-label="Attendance calculation period"
+                          value={matrixPeriodType}
+                          onChange={(e) => setMatrixPeriodType(e.target.value)}
+                          className={`${UFB_SELECT_CLASS} ${
+                            matrixPeriodType !== 'FULL_MONTH'
+                              ? 'border-accent bg-accent/10 text-accent font-bold'
+                              : ''
+                          }`}
+                          title="Attendance Calculation Period: 1 to 15th, Full Month, 16th to End, or Custom Day Range"
+                        >
+                          <option value="FULL_MONTH">📅 Full Month (1st - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
+                          <option value="FIRST_HALF">📅 1st to 15th (1-15 Cycle)</option>
+                          <option value="SECOND_HALF">📅 16th to End (16 - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
+                          <option value="TILL_TODAY">📅 1st to Today (1 - {new Date().getDate()}th)</option>
+                          <option value="CUSTOM_DAYS">⚙️ Custom Days (Range)</option>
+                        </select>
+
+                        {matrixPeriodType === 'CUSTOM_DAYS' && (
+                          <div className="inline-flex items-center gap-1.5 bg-canvas px-2 py-1.5 rounded-lg border border-solid border-line text-xs shrink-0">
+                            <span className="text-muted">Day</span>
+                            <input
+                              className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
+                              type="number"
+                              min="1"
+                              max={new Date(matrixYear, matrixMonth, 0).getDate()}
+                              value={matrixCustomStartDay}
+                              onChange={(e) => setMatrixCustomStartDay(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                            />
+                            <span className="text-muted">to</span>
+                            <input
+                              className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
+                              type="number"
+                              min="1"
+                              max={new Date(matrixYear, matrixMonth, 0).getDate()}
+                              value={matrixCustomEndDay}
+                              onChange={(e) => setMatrixCustomEndDay(Math.min(new Date(matrixYear, matrixMonth, 0).getDate(), parseInt(e.target.value, 10) || 15))}
+                            />
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setAdjustLeavesInReport(!adjustLeavesInReport)}
+                          className={`h-9 shrink-0 flex items-center justify-center gap-1.5 px-2.5 rounded-lg border border-solid text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                            adjustLeavesInReport
+                              ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                              : 'border-line bg-canvas text-muted hover:text-ink'
+                          }`}
+                          title="Toggle whether approved employee leaves count as Paid working days in Salary"
+                        >
+                          <Calendar size={13} />
+                          <span>Leaves: <strong>{adjustLeavesInReport ? '🟢 Paid Adjusted' : '⚪ Raw'}</strong></span>
+                        </button>
+
+                        {teamReportView === 'MONTHLY_TIMESHEET' && (
+                          <select
+                            aria-label="Employee filter"
+                            value={timesheetEmployeeFilter}
+                            onChange={(e) => setTimesheetEmployeeFilter(e.target.value)}
+                            className={`${UFB_SELECT_CLASS} ${
+                              timesheetEmployeeFilter !== 'ALL' ? 'border-accent bg-accent/10 text-accent font-bold' : ''
+                            }`}
+                            title="Employee Selection (Choose staff to focus timesheet)"
+                          >
+                            <option value="ALL">👤 Employee: All Staff ({filteredMatrixRows.length})</option>
+                            {filteredMatrixRows.map(emp => (
+                              <option key={emp.email || emp.emp_id} value={emp.email || emp.emp_id}>
+                                {emp.emp_id ? `${emp.emp_id} - ${emp.emp_name}` : emp.emp_name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </>
+                    )}
                   </>
                 }
-                moreFilters={
-                  teamReportView !== 'DAILY' ? (
-                  <>
-                    <select
-                      value={matrixPeriodType}
-                      onChange={(e) => setMatrixPeriodType(e.target.value)}
-                      className={`${UFB_SELECT_CLASS} w-full ${
-                        matrixPeriodType !== 'FULL_MONTH'
-                          ? 'border-accent bg-accent/10 text-accent font-bold'
-                          : ''
-                      }`}
-                      title="Attendance Calculation Period: 1 to 15th, Full Month, 16th to End, or Custom Day Range"
-                    >
-                      <option value="FULL_MONTH">📅 Full Month (1st - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
-                      <option value="FIRST_HALF">📅 1st to 15th (1-15 Cycle)</option>
-                      <option value="SECOND_HALF">📅 16th to End (16 - {new Date(matrixYear, matrixMonth, 0).getDate()}th)</option>
-                      <option value="TILL_TODAY">📅 1st to Today (1 - {new Date().getDate()}th)</option>
-                      <option value="CUSTOM_DAYS">⚙️ Custom Days (Range)</option>
-                    </select>
-
-                    {matrixPeriodType === 'CUSTOM_DAYS' && (
-                      <div className="inline-flex items-center gap-1.5 bg-canvas px-2 py-1.5 rounded-lg border border-solid border-line text-xs">
-                        <span className="text-muted">Day</span>
-                        <input
-                          className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
-                          type="number"
-                          min="1"
-                          max={new Date(matrixYear, matrixMonth, 0).getDate()}
-                          value={matrixCustomStartDay}
-                          onChange={(e) => setMatrixCustomStartDay(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                        />
-                        <span className="text-muted">to</span>
-                        <input
-                          className="crm-saas-input w-12 p-1 rounded-md border border-solid border-line bg-surface text-ink text-center text-xs tabular-nums"
-                          type="number"
-                          min="1"
-                          max={new Date(matrixYear, matrixMonth, 0).getDate()}
-                          value={matrixCustomEndDay}
-                          onChange={(e) => setMatrixCustomEndDay(Math.min(new Date(matrixYear, matrixMonth, 0).getDate(), parseInt(e.target.value, 10) || 15))}
-                        />
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setAdjustLeavesInReport(!adjustLeavesInReport)}
-                      className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border border-solid text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                        adjustLeavesInReport
-                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
-                          : 'border-line bg-canvas text-muted hover:text-ink'
-                      }`}
-                      title="Toggle whether approved employee leaves count as Paid working days in Salary"
-                    >
-                      <Calendar size={13} />
-                      <span>Leaves: <strong>{adjustLeavesInReport ? '🟢 Paid Adjusted' : '⚪ Raw'}</strong></span>
-                    </button>
-
-                    {teamReportView === 'MONTHLY_TIMESHEET' && (
-                      <select
-                        value={timesheetEmployeeFilter}
-                        onChange={(e) => setTimesheetEmployeeFilter(e.target.value)}
-                        className={`${UFB_SELECT_CLASS} w-full ${
-                          timesheetEmployeeFilter !== 'ALL' ? 'border-accent bg-accent/10 text-accent font-bold' : ''
-                        }`}
-                        title="Employee Selection (Choose staff to focus timesheet)"
-                      >
-                        <option value="ALL">👤 Employee: All Staff ({filteredMatrixRows.length})</option>
-                        {filteredMatrixRows.map(emp => (
-                          <option key={emp.email || emp.emp_id} value={emp.email || emp.emp_id}>
-                            {emp.emp_id ? `${emp.emp_id} - ${emp.emp_name}` : emp.emp_name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </>
-                  ) : null
-                }
+                moreFilters={null}
                 actions={
                   <ExportSplitButton
                     onExportExcel={
@@ -8055,23 +8331,163 @@ export default function AttendanceModule({
                   icon={Users}
                   tone="indigo"
                   compact
-                  className="shrink-0 w-[112px] md:w-auto"
+                  className="shrink-0 w-[90px] md:w-auto"
                 />
-                <ExecutiveKpiCard label="Present" value={teamFilteredSummary.totalPresent} icon={CheckCircle2} tone="emerald" compact className="shrink-0 w-[112px] md:w-auto" />
-                <ExecutiveKpiCard label="Late In" value={teamFilteredSummary.totalLate} icon={AlertTriangle} tone="amber" compact className="shrink-0 w-[112px] md:w-auto" />
-                <ExecutiveKpiCard label="Half Day" value={teamFilteredSummary.totalHalfDay} icon={Clock} tone="orange" compact className="shrink-0 w-[112px] md:w-auto" />
-                <ExecutiveKpiCard label="Absent" value={teamFilteredSummary.totalAbsent} icon={XCircle} tone="rose" compact className="shrink-0 w-[112px] md:w-auto" />
-                <ExecutiveKpiCard label="Week Off" value={teamFilteredSummary.totalWeekOff} icon={Calendar} tone="violet" compact className="shrink-0 w-[112px] md:w-auto" />
-                <ExecutiveKpiCard label="Reg" value={teamFilteredSummary.totalRegularized} icon={ShieldCheck} tone="indigo" compact className="shrink-0 w-[112px] md:w-auto" />
-                <ExecutiveKpiCard label="LWP" value={teamFilteredSummary.totalLwp || 0} icon={AlertCircle} tone="amber" compact className="shrink-0 w-[112px] md:w-auto" />
-                <ExecutiveKpiCard label="CPL" value={teamFilteredSummary.totalCpl || 0} icon={Award} tone="teal" compact className="shrink-0 w-[112px] md:w-auto" />
+                <ExecutiveKpiCard label="Present" value={teamFilteredSummary.totalPresent} icon={CheckCircle2} tone="emerald" compact className="shrink-0 w-[90px] md:w-auto" />
+                <ExecutiveKpiCard label="Late In" value={teamFilteredSummary.totalLate} icon={AlertTriangle} tone="amber" compact className="shrink-0 w-[90px] md:w-auto" />
+                <ExecutiveKpiCard label="Half Day" value={teamFilteredSummary.totalHalfDay} icon={Clock} tone="orange" compact className="shrink-0 w-[90px] md:w-auto" />
+                <ExecutiveKpiCard label="Absent" value={teamFilteredSummary.totalAbsent} icon={XCircle} tone="rose" compact className="shrink-0 w-[90px] md:w-auto" />
+                <ExecutiveKpiCard label="Week Off" value={teamFilteredSummary.totalWeekOff} icon={Calendar} tone="violet" compact className="shrink-0 w-[90px] md:w-auto" />
+                <ExecutiveKpiCard label="Reg" value={teamFilteredSummary.totalRegularized} icon={ShieldCheck} tone="indigo" compact className="shrink-0 w-[90px] md:w-auto" />
+                <ExecutiveKpiCard label="LWP" value={teamFilteredSummary.totalLwp || 0} icon={AlertCircle} tone="amber" compact className="shrink-0 w-[90px] md:w-auto" />
+                <ExecutiveKpiCard label="CPL" value={teamFilteredSummary.totalCpl || 0} icon={Award} tone="teal" compact className="shrink-0 w-[90px] md:w-auto" />
               </div>
 
-              {/* Master Team Attendance Table */}
-              <div className="crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
+              {/* Master Team Attendance Table (Desktop) + Compact Native-Style Cards (Mobile) */}
+              <div className="md:crm-saas-card md:p-3 md:bg-view-surface md:rounded-2xl md:border md:border-solid md:border-line">
                 <AttendancePage
+                  plainMobile={teamViewMode !== 'table'}
                   rows={filteredTeamRecords} filters={[teamSearchQuery, teamMasterDepartment, teamStartDate, teamEndDate, attendanceFilterMode]}>
                   {mapRows => (
+                  <>
+                  {teamViewMode !== 'table' && (
+                    <div className="md:hidden flex flex-col gap-2">
+                      {filteredTeamRecords.length === 0 ? (
+                        <div className="crm-saas-card p-6 text-center text-xs text-muted bg-view-surface rounded-xl border border-solid border-line">
+                          No records found for {teamStartDate === teamEndDate ? teamStartDate : `${teamStartDate} to ${teamEndDate}`}.
+                        </div>
+                      ) : (
+                        mapRows((r, idx) => {
+                          const cardKey = r.id || `${r.email}_${r.attendance_date}_${idx}`;
+                          const isExpanded = expandedDailyCardKey === cardKey;
+                          const cleanCode = String(r.emp_code || '').trim();
+                          const rawName = String(r.emp_name || r.email?.split('@')[0] || '—').trim();
+                          const displayName = cleanCode
+                            ? rawName.replace(new RegExp(`\\s*[-–]\\s*${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim() || rawName
+                            : rawName;
+                          const outFallback = r.attendance_date === getTodayDateString()
+                            ? (r.in_time ? 'Working...' : '—')
+                            : (r.in_time ? 'Missed Out' : '—');
+                          const gs = r.gps_discipline_status;
+                          const offMins = Number(r.gps_off_minutes) || 0;
+                          const info = trackingSummary[r.id];
+                          let trackChip = null;
+                          if (info && gs !== 'EXEMPT' && gs !== 'DISABLED' && gs !== 'AUTO_PUNCHED_OUT') {
+                            const warn = info.review === 'PENDING' || info.stage > 0 || offMins > 0;
+                            const label = info.review === 'PENDING'
+                              ? `Review · GPS ${trackingFlag(info.gps)}`
+                              : `${info.gap == null ? (r.out_time ? 'Closed' : 'Live') : `Gap ${info.gap}m`} · GPS ${trackingFlag(info.gps)}`;
+                            trackChip = (
+                              <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border border-solid ${
+                                warn
+                                  ? 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                              }`}>
+                                {label}
+                              </span>
+                            );
+                          } else if (gs === 'AUTO_PUNCHED_OUT') {
+                            trackChip = <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">Auto-Out {offMins}m</span>;
+                          } else if (gs === 'FINAL_TIMER' || gs === 'APPROVAL_REQUIRED') {
+                            trackChip = <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/12 text-red-700 dark:text-red-300 border border-solid border-red-500/30">GPS OFF {offMins}m</span>;
+                          } else if (gs === 'WARNING') {
+                            trackChip = <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/12 text-amber-800 dark:text-amber-300 border border-solid border-amber-500/30">GPS Warn {offMins}m</span>;
+                          } else if (gs === 'EXEMPT') {
+                            trackChip = <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-canvas text-muted border border-solid border-line">Exempt</span>;
+                          }
+                          const showHistory = Boolean(r.in_time && r.id && r.tracking_policy === 'LIVE_TRACKING');
+
+                          return (
+                            <article key={cardKey} className="crm-saas-card bg-view-surface rounded-xl border border-solid border-line p-2.5 flex flex-col gap-2">
+                              {/* Row 1: Name + ID + Status */}
+                              <div className="flex items-start justify-between gap-2 min-w-0">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-[13px] font-bold text-ink truncate">{displayName}</span>
+                                    {cleanCode && (
+                                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono text-[10px] font-bold tabular-nums">
+                                        {cleanCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10.5px] text-muted truncate mt-0.5">
+                                    {r.department || 'General'}{teamStartDate !== teamEndDate && r.attendance_date ? ` · ${r.attendance_date}` : ''}
+                                  </div>
+                                </div>
+                                <div className="shrink-0 flex flex-col items-end gap-1">
+                                  {renderStatusBadge(r.status, r.is_regularized, r.remarks)}
+                                  {renderShortLeaveBadge(r)}
+                                </div>
+                              </div>
+
+                              {/* Row 2: Compact 3-col IN / OUT / HRS strip */}
+                              <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] gap-2 items-center bg-canvas rounded-lg border border-solid border-line px-2 py-1.5 text-[11.5px] tabular-nums">
+                                <div className="min-w-0">
+                                  <div className="text-[9.5px] font-bold uppercase tracking-wide text-muted leading-none mb-0.5">In</div>
+                                  <div className={`${r.in_time ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-muted'}`}>
+                                    {renderCompactPunchCell(r.in_time, r.in_location, r.geofence_checks, 'IN', '—')}
+                                  </div>
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-[9.5px] font-bold uppercase tracking-wide text-muted leading-none mb-0.5">Out</div>
+                                  <div className={`${r.out_time ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted'}`}>
+                                    {renderCompactPunchCell(r.out_time, r.out_location, r.geofence_checks, 'OUT', outFallback)}
+                                  </div>
+                                </div>
+                                <div className="text-right shrink-0 pl-1 border-l border-solid border-line">
+                                  <div className="text-[9.5px] font-bold uppercase tracking-wide text-muted leading-none mb-0.5">Hrs</div>
+                                  <div className="font-bold text-accent whitespace-nowrap">{formatMinutesToHours(r.total_working_minutes)}</div>
+                                </div>
+                              </div>
+
+                              {/* Row 3: Compact Footer (Tracking + History + Details + Sahi Karein) */}
+                              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                  {trackChip}
+                                  {showHistory && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setTrackingRow(r)}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-full border-0 bg-accent/10 text-accent text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                                    >
+                                      History
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedDailyCardKey(isExpanded ? null : cardKey)}
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded-md border-0 bg-transparent text-muted hover:text-ink text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                                  >
+                                    {isExpanded ? 'Less ▴' : 'Info ▾'}
+                                  </button>
+                                </div>
+                                {(isAdmin || isHodOrManager) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenDirectCorrectionModal(r)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-accent/40 bg-accent/10 text-accent text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0 ml-auto"
+                                  >
+                                    <Edit2 size={11} /> Sahi Karein
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* Expandable Secondary Details */}
+                              {isExpanded && (
+                                <div className="pt-1.5 border-t border-dashed border-line grid grid-cols-1 gap-1 text-[11px] text-muted">
+                                  <div className="truncate"><strong className="text-ink">Email:</strong> {r.email || '—'}</div>
+                                  <div><strong className="text-ink">Regularized:</strong> {r.is_regularized ? 'Yes (HOD Approved)' : 'No'}</div>
+                                  {r.in_location && <div className="break-words"><strong className="text-ink">In Loc:</strong> {r.in_location}</div>}
+                                  {r.out_location && <div className="break-words"><strong className="text-ink">Out Loc:</strong> {r.out_location}</div>}
+                                </div>
+                              )}
+                            </article>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                  <div className={teamViewMode !== 'table' ? 'hidden md:block' : ''}>
                   <MobileTableView
                     id="Attendance/AttendanceModule-4"
                     view={teamViewMode}
@@ -8264,7 +8680,7 @@ export default function AttendanceModule({
                                 );
                               })()}
                               {r.in_time && r.id && r.tracking_policy === 'LIVE_TRACKING' &&
-                                <button type="button" className="block cursor-pointer text-accent text-[11px] font-semibold mt-1"
+                                <button type="button" className="inline-flex items-center px-2 py-0.5 rounded-full border-0 bg-accent/10 hover:bg-accent/15 cursor-pointer text-accent text-[11px] font-semibold mt-1"
                                   onClick={() => setTrackingRow(r)}>View history</button>}
                             </td>
                             <td key="regularization" className="py-3 px-4 text-xs text-muted box-border break-words whitespace-normal leading-snug align-top" style={{ width: `${teamColWidths.regularization}px` }} title={r.is_regularized ? 'Yes (HOD Approved)' : 'No'}>
@@ -8287,6 +8703,8 @@ export default function AttendanceModule({
                       )}
                     </tbody>
                   </table></MobileTableView>
+                  </div>
+                  </>
                    )}
                 </AttendancePage>
               </div>
@@ -8590,7 +9008,7 @@ export default function AttendanceModule({
                   icon={Users}
                   tone={attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'emerald' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'rose' : 'indigo')}
                   compact
-                  className="shrink-0 w-[135px] md:w-auto"
+                  className="shrink-0 w-[84px] md:w-auto"
                 />
                 <ExecutiveKpiCard
                   label={monthlyMatrixData?.periodDays && monthlyMatrixData.periodDays !== monthlyMatrixData.daysInMonth
@@ -8600,7 +9018,7 @@ export default function AttendanceModule({
                   icon={Calendar}
                   tone="sky"
                   compact
-                  className="shrink-0 w-[135px] md:w-auto"
+                  className="shrink-0 w-[84px] md:w-auto"
                 />
                 <ExecutiveKpiCard
                   label="Working"
@@ -8608,7 +9026,7 @@ export default function AttendanceModule({
                   icon={CheckCircle2}
                   tone="emerald"
                   compact
-                  className="shrink-0 w-[135px] md:w-auto"
+                  className="shrink-0 w-[84px] md:w-auto"
                 />
                 <ExecutiveKpiCard
                   label="Sundays"
@@ -8616,7 +9034,7 @@ export default function AttendanceModule({
                   icon={Calendar}
                   tone="slate"
                   compact
-                  className="shrink-0 w-[135px] md:w-auto"
+                  className="shrink-0 w-[84px] md:w-auto"
                 />
                 <ExecutiveKpiCard
                   label="Holidays"
@@ -8624,13 +9042,13 @@ export default function AttendanceModule({
                   icon={Sparkles}
                   tone="blue"
                   compact
-                  className="shrink-0 w-[135px] md:w-auto"
+                  className="shrink-0 w-[84px] md:w-auto"
                 />
               </div>
 
               {/* Legend Bar & Sunday Policy Explanation */}
-              <div className="crm-saas-card flex flex-col gap-1.5 px-3 py-2 bg-surface rounded-xl border border-solid border-line text-xs">
-                <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2.5 md:gap-3">
+              <div className="crm-saas-card flex flex-col gap-1.5 px-2.5 md:px-3 py-1.5 md:py-2 bg-surface rounded-xl border border-solid border-line text-[10.5px] md:text-xs">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 md:gap-3">
                   <span className="font-bold text-muted">Status Key:</span>
                   <span className="inline-flex items-center gap-1">
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">P</span> Present
@@ -8666,11 +9084,195 @@ export default function AttendanceModule({
                 </div>
               </div>
 
-              {/* Monthly Master Matrix Grid Table */}
-              <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
-                <AttendanceGrid id="matrix" widths={{ employee: 128, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 56])), p: 65, a: 65, hd: 65, sl: 65, h: 65, wo: 65, l: 65, payable: 115, hours: 100 }}
+              {/* Monthly Master Matrix Grid Table (Desktop) + Compact Calendar Cards (Mobile) */}
+              <div className={teamViewMode !== 'table'
+                ? 'md:crm-saas-card md:p-3 md:bg-view-surface md:rounded-2xl md:border md:border-solid md:border-line'
+                : 'crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line'}>
+                <AttendanceGrid
+                  id="matrix"
+                  plainMobile={teamViewMode !== 'table'}
+                  widths={{ employee: 128, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 56])), p: 65, a: 65, hd: 65, sl: 65, h: 65, wo: 65, l: 65, payable: 115, hours: 100 }}
                   rows={filteredMatrixRows} filters={[teamSearchQuery, teamMasterDepartment, attendanceFilterMode, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay]}>
                   {(grid, mapRows) => (
+                  <>
+                  {teamViewMode !== 'table' && (
+                    <div className="md:hidden flex flex-col gap-2">
+                      {filteredMatrixRows.length === 0 ? (
+                        <div className="crm-saas-card p-6 text-center text-xs text-muted bg-view-surface rounded-xl border border-solid border-line">
+                          No employee records found for {matrixMonth}/{matrixYear}.
+                        </div>
+                      ) : (
+                        mapRows((row, idx) => {
+                          const cardKey = row.email || row.emp_id || `matrix_${idx}`;
+                          const isExpanded = expandedMatrixCardKey === cardKey;
+                          const cleanCode = String(row.emp_id || row.emp_code || '').trim();
+                          const rawName = String(row.emp_name || row.email?.split('@')[0] || '—').trim();
+                          const displayName = cleanCode
+                            ? rawName.replace(new RegExp(`\\s*[-–]\\s*${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim() || rawName
+                            : rawName;
+                          const dayItems = row.days || [];
+                          const firstDateStr = dayItems[0]?.dateStr || monthlyMatrixData?.monthDates?.[0]?.dateStr || '';
+                          let leadingBlanks = 0;
+                          if (/^\d{4}-\d{2}-\d{2}$/.test(firstDateStr)) {
+                            const [yy, mm, dd] = firstDateStr.split('-').map(Number);
+                            leadingBlanks = new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay();
+                          }
+                          const summaryStats = [
+                            { key: 'P', val: row.summary?.totalPresent || 0, cls: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/20' },
+                            { key: 'A', val: row.summary?.totalAbsent || 0, cls: 'bg-red-500/12 text-red-700 dark:text-red-300 border-red-500/20' },
+                            { key: 'HD', val: row.summary?.totalHalfDays || 0, cls: 'bg-orange-500/12 text-orange-700 dark:text-orange-300 border-orange-500/20' },
+                            { key: 'SL', val: row.summary?.totalShortLeaves || 0, cls: 'bg-purple-500/12 text-purple-700 dark:text-purple-300 border-purple-500/20' },
+                            { key: 'H', val: row.summary?.totalHolidays || 0, cls: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/20' },
+                            { key: 'WO', val: row.summary?.totalSundays || 0, cls: 'bg-canvas text-muted border-line' },
+                            { key: 'L', val: row.summary?.totalApprovedLeaves || 0, cls: 'bg-teal-500/12 text-teal-700 dark:text-teal-300 border-teal-500/20' }
+                          ];
+                          const firstDayNum = monthlyMatrixData?.monthDates?.[0]?.dayNumber ?? 1;
+                          const lastDayNum = monthlyMatrixData?.monthDates?.[monthlyMatrixData.monthDates.length - 1]?.dayNumber ?? dayItems.length;
+
+                          return (
+                            <article key={cardKey} className="crm-saas-card bg-view-surface rounded-xl border border-solid border-line p-2.5 flex flex-col gap-2">
+                              {/* Row 1: Name + ID + Dept | Payable + Hours */}
+                              <div className="flex items-start justify-between gap-2 min-w-0">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-[13px] font-bold text-ink truncate">{displayName}</span>
+                                    {cleanCode && (
+                                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono text-[10px] font-bold tabular-nums">
+                                        {cleanCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10.5px] text-muted truncate mt-0.5">{row.department || 'General'}</div>
+                                </div>
+                                <div className="shrink-0 flex flex-col items-end gap-0.5 tabular-nums">
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11.5px] font-extrabold leading-tight">
+                                    {row.summary?.totalPayableDays || 0}d
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-accent">
+                                    {row.summary?.totalHoursFormatted || '0h'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Row 2: Compact 7-stat summary strip */}
+                              <div className="grid grid-cols-7 gap-1 tabular-nums">
+                                {summaryStats.map(stat => (
+                                  <div
+                                    key={stat.key}
+                                    className={`rounded-lg border border-solid py-1 px-0.5 text-center leading-tight ${stat.cls}`}
+                                  >
+                                    <div className="text-[9px] font-bold opacity-80">{stat.key}</div>
+                                    <div className="text-[11px] font-extrabold">{stat.val}</div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {/* Row 3: Expandable Calendar Toggle */}
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <span className="text-[10px] text-muted tabular-nums">
+                                  Days {firstDayNum}–{lastDayNum} ({dayItems.length})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedMatrixCardKey(isExpanded ? null : cardKey)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-accent/35 bg-accent/10 text-accent text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                                >
+                                  <Calendar size={11} />
+                                  {isExpanded ? 'Hide Calendar ▴' : `Calendar (${dayItems.length}) ▾`}
+                                </button>
+                              </div>
+
+                              {/* Expanded 7-column Interactive Mini Calendar */}
+                              {isExpanded && (
+                                <div className="pt-2 border-t border-dashed border-line flex flex-col gap-1">
+                                  <div className="grid grid-cols-7 gap-1 text-center text-[9.5px] font-bold text-muted">
+                                    <span className="text-red-600 dark:text-red-400">S</span>
+                                    <span>M</span>
+                                    <span>T</span>
+                                    <span>W</span>
+                                    <span>T</span>
+                                    <span>F</span>
+                                    <span>S</span>
+                                  </div>
+                                  <div className="grid grid-cols-7 gap-1">
+                                    {Array.from({ length: leadingBlanks }).map((_, bIdx) => (
+                                      <div key={`blank_${bIdx}`} className="h-[34px]" />
+                                    ))}
+                                    {dayItems.map((day, dIdx) => {
+                                      const dayMeta = monthlyMatrixData?.monthDates?.[dIdx];
+                                      const cellDateStr = day.dateStr || dayMeta?.dateStr || '';
+                                      const dayNum = dayMeta?.dayNumber ?? (cellDateStr ? Number(cellDateStr.slice(-2)) : dIdx + 1);
+                                      const isClickable = (isAdmin || isHodOrManager) && day.code !== '—' && Boolean(cellDateStr);
+                                      let tileCls = 'bg-canvas text-muted border-line';
+                                      if (day.code === 'P' || day.code === 'WO-P') tileCls = 'bg-emerald-500/18 text-emerald-800 dark:text-emerald-300 border-emerald-500/30';
+                                      else if (day.code === 'A') tileCls = 'bg-red-500/18 text-red-800 dark:text-red-300 border-red-500/30';
+                                      else if (day.code === 'HD' || day.code === 'HD-L') tileCls = 'bg-orange-500/18 text-orange-800 dark:text-orange-300 border-orange-500/30';
+                                      else if (day.code === 'SL20' || day.code === 'SL2H') tileCls = 'bg-purple-500/18 text-purple-800 dark:text-purple-300 border-purple-500/30';
+                                      else if (day.code === 'PR' || day.code === 'R') tileCls = 'bg-indigo-500/18 text-indigo-800 dark:text-indigo-300 border-indigo-500/30';
+                                      else if (day.code === 'WO') tileCls = 'bg-view-raised text-muted border-line';
+                                      else if (day.code === 'H') tileCls = 'bg-sky-500/18 text-sky-800 dark:text-sky-300 border-sky-500/30';
+                                      else if (day.code === 'H-P' || day.code === 'CPL') tileCls = 'bg-teal-500/18 text-teal-800 dark:text-teal-300 border-teal-500/30';
+                                      else if (day.code === 'CL') tileCls = 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/25';
+                                      else if (day.code === 'SL') tileCls = 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25';
+                                      else if (day.code === 'EL') tileCls = 'bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/25';
+                                      else if (day.code === 'LWP') tileCls = 'bg-amber-500/18 text-amber-800 dark:text-amber-300 border-amber-500/30';
+
+                                      const content = (
+                                        <>
+                                          <span className={`text-[9px] font-bold leading-none tabular-nums ${dayMeta?.isSunday ? 'text-red-600 dark:text-red-400' : 'opacity-75'}`}>
+                                            {dayNum}
+                                          </span>
+                                          <span className="text-[9.5px] font-extrabold leading-tight truncate max-w-full">
+                                            {day.code === '—' ? '·' : day.code}
+                                          </span>
+                                        </>
+                                      );
+
+                                      return isClickable ? (
+                                        <button
+                                          key={cellDateStr || dIdx}
+                                          type="button"
+                                          title={`${row.emp_name} - Day ${dayNum}: ${day.label} (Tap to edit)`}
+                                          onClick={() => handleOpenDirectCorrectionModal({
+                                            id: day.record?.id || null,
+                                            emp_id: row.emp_id,
+                                            emp_code: row.emp_code || row.emp_id || '',
+                                            emp_name: row.emp_name,
+                                            email: row.email,
+                                            department: row.department,
+                                            attendance_date: cellDateStr,
+                                            in_time: day.record?.in_time,
+                                            out_time: day.record?.out_time,
+                                            status: day.code === 'A'
+                                              ? 'PRESENT'
+                                              : (day.record?.status || (day.code === 'P' ? 'PRESENT' : (day.code === 'HD' ? 'HALF_DAY' : (day.code === 'PR' || day.code === 'R' ? 'REGULARIZED' : (day.code === 'WO' ? 'WEEK_OFF' : day.code))))),
+                                            is_regularized: day.code === 'A' ? true : day.record?.is_regularized,
+                                            remarks: day.record?.remarks || (day.code === 'A' ? 'Manual Attendance by Admin/HOD' : '')
+                                          })}
+                                          className={`h-[34px] rounded-md border border-solid px-0.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition-transform ${tileCls}`}
+                                        >
+                                          {content}
+                                        </button>
+                                      ) : (
+                                        <div
+                                          key={cellDateStr || dIdx}
+                                          title={`${row.emp_name} - Day ${dayNum}: ${day.label}`}
+                                          className={`h-[34px] rounded-md border border-solid px-0.5 flex flex-col items-center justify-center gap-0.5 ${tileCls} ${day.code === '—' ? 'opacity-50' : ''}`}
+                                        >
+                                          {content}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                            </article>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                  <div className={teamViewMode !== 'table' ? 'hidden md:block' : ''}>
                   <MobileTableView id="Attendance/AttendanceModule-5" view={teamViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
@@ -8837,6 +9439,8 @@ export default function AttendanceModule({
                       )}
                     </tbody>
                   </table></MobileTableView>
+                  </div>
+                  </>
                    )}
                 </AttendanceGrid>
               </div>
@@ -8857,7 +9461,7 @@ export default function AttendanceModule({
                   icon={Users}
                   tone="indigo"
                   compact
-                  className="shrink-0 w-[118px] md:w-auto"
+                  className="shrink-0 w-[82px] md:w-auto"
                 />
                 <ExecutiveKpiCard
                   label={monthlyMatrixData?.periodDays ? `Period (${monthlyMatrixData?.startDay || 1}-${monthlyMatrixData?.endDay || 15})` : 'Days'}
@@ -8865,18 +9469,18 @@ export default function AttendanceModule({
                   icon={Calendar}
                   tone="sky"
                   compact
-                  className="shrink-0 w-[118px] md:w-auto"
+                  className="shrink-0 w-[82px] md:w-auto"
                 />
-                <ExecutiveKpiCard label="Hours" value={timesheetSummary.totalHoursFormatted} icon={Clock} tone="blue" compact className="shrink-0 w-[118px] md:w-auto" />
-                <ExecutiveKpiCard label="Present" value={timesheetSummary.presentCount} icon={CheckCircle2} tone="emerald" compact className="shrink-0 w-[118px] md:w-auto" />
-                <ExecutiveKpiCard label="HD / SL" value={timesheetSummary.halfDayCount} icon={AlertTriangle} tone="orange" compact className="shrink-0 w-[118px] md:w-auto" />
-                <ExecutiveKpiCard label="WO / H" value={timesheetSummary.weekOffCount + timesheetSummary.holidayCount} icon={Calendar} tone="violet" compact className="shrink-0 w-[118px] md:w-auto" />
-                <ExecutiveKpiCard label="Absent" value={timesheetSummary.absentCount} icon={XCircle} tone="rose" compact className="shrink-0 w-[118px] md:w-auto" />
+                <ExecutiveKpiCard label="Hours" value={timesheetSummary.totalHoursFormatted} icon={Clock} tone="blue" compact className="shrink-0 w-[82px] md:w-auto" />
+                <ExecutiveKpiCard label="Present" value={timesheetSummary.presentCount} icon={CheckCircle2} tone="emerald" compact className="shrink-0 w-[82px] md:w-auto" />
+                <ExecutiveKpiCard label="HD / SL" value={timesheetSummary.halfDayCount} icon={AlertTriangle} tone="orange" compact className="shrink-0 w-[82px] md:w-auto" />
+                <ExecutiveKpiCard label="WO / H" value={timesheetSummary.weekOffCount + timesheetSummary.holidayCount} icon={Calendar} tone="violet" compact className="shrink-0 w-[82px] md:w-auto" />
+                <ExecutiveKpiCard label="Absent" value={timesheetSummary.absentCount} icon={XCircle} tone="rose" compact className="shrink-0 w-[82px] md:w-auto" />
               </div>
 
               {/* Status Guide & Instructions */}
-              <div className="crm-saas-card bg-surface rounded-xl px-3 py-2 border border-solid border-line flex flex-col gap-1.5 text-xs">
-                <div className="flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap items-center gap-2.5 md:gap-3.5">
+              <div className="crm-saas-card bg-surface rounded-xl px-2.5 md:px-3 py-1.5 md:py-2 border border-solid border-line flex flex-col gap-1.5 text-[10.5px] md:text-xs">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 md:gap-3.5">
                   <span className="font-bold text-ink">Timesheet Key:</span>
                   <span className="inline-flex items-center gap-1">
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">P</span> Present (Duration + In/Out)
@@ -8903,23 +9507,214 @@ export default function AttendanceModule({
                 </div>
               </div>
 
-              {/* Columnar Monthly Timesheet Grid Table Card */}
-              <div className="crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
-                <div data-panel-toolbar="" className="flex items-center justify-between mb-3.5 flex-wrap gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Clock size={18} className="text-accent" />
-                    <h3 className="text-[15px] font-bold m-0 text-ink">
-                      All-Employee Columnar Monthly Timesheet ({new Date(matrixYear, matrixMonth - 1, 1).toLocaleString('en-US', { month: 'long' })} {matrixYear})
+              {/* Columnar Monthly Timesheet Grid Table (Desktop) + Compact Cards (Mobile) */}
+              <div className={teamViewMode !== 'table'
+                ? 'md:crm-saas-card md:p-3 md:bg-view-surface md:rounded-2xl md:border md:border-solid md:border-line'
+                : 'crm-saas-card p-2.5 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line'}>
+                <div data-panel-toolbar="" className="flex items-center justify-between mb-2 md:mb-3.5 flex-wrap gap-2 px-0.5 md:px-0">
+                  <div className="flex items-center gap-1.5 md:gap-2 flex-wrap min-w-0">
+                    <Clock size={16} className="text-accent shrink-0 md:w-[18px] md:h-[18px]" />
+                    <h3 className="text-[13px] md:text-[15px] font-bold m-0 text-ink">
+                      <span className="md:hidden">
+                        Timesheet · {new Date(matrixYear, matrixMonth - 1, 1).toLocaleString('en-US', { month: 'short' })} {matrixYear}
+                      </span>
+                      <span className="hidden md:inline">
+                        All-Employee Columnar Monthly Timesheet ({new Date(matrixYear, matrixMonth - 1, 1).toLocaleString('en-US', { month: 'long' })} {matrixYear})
+                      </span>
                     </h3>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-accent/10 text-accent font-semibold tabular-nums">
-                      Days {monthlyMatrixData?.startDay || 1} to {monthlyMatrixData?.endDay || monthlyMatrixData?.daysInMonth || 15}
+                    <span className="text-[10.5px] md:text-xs px-2 md:px-2.5 py-0.5 rounded-full bg-accent/10 text-accent font-semibold tabular-nums">
+                      Days {monthlyMatrixData?.startDay || 1}–{monthlyMatrixData?.endDay || monthlyMatrixData?.daysInMonth || 15}
                     </span>
                   </div>
                 </div>
 
-                <AttendanceGrid id="timesheet" widths={{ employee: 128, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 128])), total: 122, present: 115, average: 115 }}
+                <AttendanceGrid
+                  id="timesheet"
+                  plainMobile={teamViewMode !== 'table'}
+                  widths={{ employee: 128, name: 195, dept: 140, ...Object.fromEntries((monthlyMatrixData?.monthDates || []).map(d => ['day' + d.dateStr.slice(-2), 128])), total: 122, present: 115, average: 115 }}
                   rows={timesheetRows} filters={[teamSearchQuery, teamMasterDepartment, attendanceFilterMode, matrixYear, matrixMonth, matrixPeriodType, matrixCustomStartDay, matrixCustomEndDay, timesheetEmployeeFilter]}>
                   {(grid, mapRows) => (
+                  <>
+                  {teamViewMode !== 'table' && (
+                    <div className="md:hidden flex flex-col gap-2">
+                      {loadingMonthlyMatrix ? (
+                        <div className="crm-saas-card p-6 text-center text-xs text-muted bg-view-surface rounded-xl border border-solid border-line">
+                          <div className="inline-flex items-center gap-2">
+                            <RefreshCw size={15} className="animate-spin text-accent" />
+                            <span>Loading monthly timesheet data...</span>
+                          </div>
+                        </div>
+                      ) : timesheetRows.length === 0 ? (
+                        <div className="crm-saas-card p-6 text-center text-xs text-muted bg-view-surface rounded-xl border border-solid border-line">
+                          No timesheet records found for {matrixMonth}/{matrixYear}.
+                        </div>
+                      ) : (
+                        mapRows((row, idx) => {
+                          const cardKey = row.email || row.emp_id || `ts_${idx}`;
+                          const isExpanded = expandedTimesheetCardKey === cardKey;
+                          const cleanCode = String(row.emp_id || row.emp_code || '').trim();
+                          const rawName = String(row.emp_name || row.email?.split('@')[0] || '—').trim();
+                          const displayName = cleanCode
+                            ? rawName.replace(new RegExp(`\\s*[-–]\\s*${cleanCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim() || rawName
+                            : rawName;
+                          const avgDailyHours = (row.summary?.totalMinutesWorked && row.summary?.totalPresent)
+                            ? formatMinutesToHours(Math.round(row.summary.totalMinutesWorked / row.summary.totalPresent))
+                            : '0h';
+                          const dayItems = row.days || [];
+                          const firstDayNum = monthlyMatrixData?.monthDates?.[0]?.dayNumber ?? 1;
+                          const lastDayNum = monthlyMatrixData?.monthDates?.[monthlyMatrixData.monthDates.length - 1]?.dayNumber ?? dayItems.length;
+
+                          return (
+                            <article key={cardKey} className="crm-saas-card bg-view-surface rounded-xl border border-solid border-line p-2.5 flex flex-col gap-2">
+                              {/* Row 1: Name + ID + Dept | Total Hours + P / Avg */}
+                              <div className="flex items-start justify-between gap-2 min-w-0">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-[13px] font-bold text-ink truncate">{displayName}</span>
+                                    {cleanCode && (
+                                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono text-[10px] font-bold tabular-nums">
+                                        {cleanCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[10.5px] text-muted truncate mt-0.5">{row.department || 'General'}</div>
+                                </div>
+                                <div className="shrink-0 flex flex-col items-end gap-0.5 tabular-nums">
+                                  <span className="px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-700 dark:text-blue-300 text-[11.5px] font-extrabold leading-tight">
+                                    {row.summary?.totalHoursFormatted || '0h'}
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-muted">
+                                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">P: {row.summary?.totalPresent || 0}</span> · Ø {avgDailyHours}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Row 2: Range info + Expand toggle */}
+                              <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-dashed border-line">
+                                <span className="text-[10px] text-muted tabular-nums">
+                                  Days {firstDayNum}–{lastDayNum} ({dayItems.length})
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedTimesheetCardKey(isExpanded ? null : cardKey)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-accent/35 bg-accent/10 text-accent text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                                >
+                                  <Clock size={11} />
+                                  {isExpanded ? 'Hide Days ▴' : `Timesheet (${dayItems.length}) ▾`}
+                                </button>
+                              </div>
+
+                              {/* Expanded Full-Width Vertical Day-by-Day List */}
+                              {isExpanded && (
+                                <div className="flex flex-col gap-1 pt-1">
+                                  {dayItems.map((day, dIdx) => {
+                                    const dayMeta = monthlyMatrixData?.monthDates?.[dIdx];
+                                    const cellDateStr = day.dateStr || dayMeta?.dateStr || '';
+                                    const dayNum = String(dayMeta?.dayNumber ?? (cellDateStr ? Number(cellDateStr.slice(-2)) : dIdx + 1)).padStart(2, '0');
+                                    const dayShort = dayMeta?.dayNameShort || '';
+                                    const minutes = day.record?.total_working_minutes || 0;
+                                    const inTimeFormatted = formatPunchTime(day.record?.in_time);
+                                    const outTimeFormatted = formatPunchTime(day.record?.out_time);
+                                    const isClickable = (isAdmin || isHodOrManager) && day.code !== '—' && Boolean(cellDateStr);
+
+                                    let rowCls = 'bg-canvas border-line';
+                                    let tagCls = 'bg-view-raised text-muted';
+                                    if (day.code === 'P') {
+                                      rowCls = 'bg-emerald-500/8 border-emerald-500/25';
+                                      tagCls = 'bg-emerald-500/18 text-emerald-800 dark:text-emerald-300';
+                                    } else if (day.code === 'HD') {
+                                      rowCls = 'bg-orange-500/8 border-orange-500/25';
+                                      tagCls = 'bg-orange-500/18 text-orange-800 dark:text-orange-300';
+                                    } else if (typeof day.code === 'string' && day.code.startsWith('SL')) {
+                                      rowCls = 'bg-purple-500/8 border-purple-500/25';
+                                      tagCls = 'bg-purple-500/18 text-purple-800 dark:text-purple-300';
+                                    } else if (day.code === 'PR' || day.code === 'R') {
+                                      rowCls = 'bg-indigo-500/8 border-indigo-500/25';
+                                      tagCls = 'bg-indigo-500/18 text-indigo-800 dark:text-indigo-300';
+                                    } else if (day.code === 'WO' || day.code === 'WO-P') {
+                                      rowCls = 'bg-view-raised/50 border-line';
+                                      tagCls = 'bg-view-raised text-muted';
+                                    } else if (day.code === 'H' || day.code === 'H-P') {
+                                      rowCls = 'bg-sky-500/8 border-sky-500/25';
+                                      tagCls = 'bg-sky-500/18 text-sky-800 dark:text-sky-300';
+                                    } else if (day.code === 'A') {
+                                      rowCls = 'bg-red-500/8 border-red-500/25';
+                                      tagCls = 'bg-red-500/18 text-red-800 dark:text-red-300';
+                                    }
+
+                                    const durationLabel = minutes > 0
+                                      ? formatMinutesToHours(minutes)
+                                      : (day.code === 'WO' ? 'Week Off' : (day.code === 'H' ? 'Holiday' : (day.code === 'A' ? '0h' : '—')));
+
+                                    const content = (
+                                      <>
+                                        <span className={`w-[38px] shrink-0 text-[10.5px] font-bold tabular-nums text-left ${dayMeta?.isSunday ? 'text-red-600 dark:text-red-400' : 'text-ink'}`}>
+                                          {dayNum} <span className="font-semibold opacity-75">{dayShort}</span>
+                                        </span>
+                                        <span className={`min-w-[28px] shrink-0 px-1 py-0.5 rounded text-[9.5px] font-extrabold text-center ${tagCls}`}>
+                                          {day.code}
+                                        </span>
+                                        <span className="min-w-0 flex-1 text-[10.5px] text-left truncate tabular-nums">
+                                          {inTimeFormatted ? (
+                                            <>
+                                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{inTimeFormatted}</span>
+                                              <span className="mx-1 text-muted">–</span>
+                                              <span className={`font-semibold ${outTimeFormatted ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'}`}>
+                                                {outTimeFormatted || 'Working...'}
+                                              </span>
+                                            </>
+                                          ) : (
+                                            <span className="text-muted opacity-70">
+                                              {day.code === 'WO' ? 'Sunday' : (day.code === 'H' ? (dayMeta?.holidayName || 'Holiday') : 'No Punch')}
+                                            </span>
+                                          )}
+                                        </span>
+                                        <span className={`shrink-0 text-[10.5px] font-bold tabular-nums text-right ${minutes > 0 ? (minutes >= 480 ? 'text-emerald-700 dark:text-emerald-400' : 'text-orange-700 dark:text-orange-400') : 'text-muted'}`}>
+                                          {durationLabel}
+                                        </span>
+                                      </>
+                                    );
+
+                                    return isClickable ? (
+                                      <button
+                                        key={cellDateStr || dIdx}
+                                        type="button"
+                                        onClick={() => handleOpenDirectCorrectionModal({
+                                          id: day.record?.id || null,
+                                          emp_id: row.emp_id,
+                                          emp_code: row.emp_code || row.emp_id || '',
+                                          emp_name: row.emp_name,
+                                          email: row.email,
+                                          department: row.department,
+                                          attendance_date: cellDateStr,
+                                          in_time: day.record?.in_time,
+                                          out_time: day.record?.out_time,
+                                          status: day.code === 'A' ? 'PRESENT' : (day.record?.status || (day.code === 'P' ? 'PRESENT' : day.code)),
+                                          is_regularized: day.code === 'A' ? true : day.record?.is_regularized,
+                                          remarks: day.record?.remarks || (day.code === 'A' ? 'Manual Attendance by Admin/HOD' : '')
+                                        })}
+                                        className={`w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-solid cursor-pointer active:scale-[0.99] transition-transform ${rowCls}`}
+                                      >
+                                        {content}
+                                      </button>
+                                    ) : (
+                                      <div
+                                        key={cellDateStr || dIdx}
+                                        className={`w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-solid ${rowCls}`}
+                                      >
+                                        {content}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </article>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                  <div className={teamViewMode !== 'table' ? 'hidden md:block' : ''}>
                   <table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-center text-xs" style={{ minWidth: grid.minWidth }}>
                     <thead className="sticky top-0 z-[3] bg-canvas">
                       <tr className="border-b-2 border-solid border-line text-muted">
@@ -9105,6 +9900,8 @@ export default function AttendanceModule({
                       )}
                     </tbody>
                   </table>
+                  </div>
+                  </>
                    )}
                 </AttendanceGrid>
               </div>

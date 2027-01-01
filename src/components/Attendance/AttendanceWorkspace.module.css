@@ -134,6 +134,15 @@
   .workspace [data-panel-toolbar] > * { min-width: 0 !important; max-width: 100%; }
   .workspace [data-panel-dialog] { max-width: 95vw !important; max-height: 94dvh !important; }
 }
+@media (max-width: 767px) {
+  .viewportPlainMobile {
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+}
 
 .reportTabs {
   max-width: 100%;

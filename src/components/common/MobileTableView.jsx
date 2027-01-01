@@ -392,7 +392,7 @@ export default function MobileTableView({ id: propId, tableId, children, view: c
                       ))}
                     </div>
                   )}
-                  <div className={mobileCards ? styles.fieldsGrid : ''}>
+                  <div key="mobile-fields-grid" className={mobileCards ? styles.fieldsGrid : ''}>
                     <TileFields key="mobile-summary-fields" fields={summary} prefix="sum" />
                     {expanded && <TileFields key="mobile-remaining-fields" fields={remaining} prefix="rem" />}
                   </div>

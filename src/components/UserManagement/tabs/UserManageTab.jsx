@@ -9,7 +9,7 @@ import React, { useState, useMemo } from 'react';
 import { 
   Search, Plus, Download, Upload, Filter, User, Shield, Key, Pencil, 
   Trash2, RotateCcw, LogIn, ChevronLeft, ChevronRight, CheckSquare, Square, 
-  MoreVertical, RefreshCw, AlertCircle, Users, Building, Mail, Phone, MapPin,
+  MoreVertical, MoreHorizontal, RefreshCw, AlertCircle, Users, Building, Mail, Phone, MapPin,
   MessageSquare, Send, Settings, CheckCircle2, Clock, XCircle, Crown,
   UserCheck, UserMinus, X, Columns3
 } from 'lucide-react';
@@ -197,20 +197,115 @@ function staffAttendance(user, sites) {
     gps, workingMode, boundary, search };
 }
 
-function CompactMetric({ label, value, active, onClick, tone }) {
-  const shortLabel = { 'Total Workforce': 'Total', 'Active Staff': 'Active', 'Pending Approval': 'Pending',
-    'Inactive / Hold / Other': 'Other' }[label] || label;
-  const colors = {
-    indigo: 'text-indigo-700 dark:text-indigo-300', emerald: 'text-emerald-700 dark:text-emerald-300',
-    amber: 'text-amber-700 dark:text-amber-300', rose: 'text-rose-700 dark:text-rose-300'
+// Keep the swipe area and its scroll cues local to User Manage.
+function StatusFilters({ mobile, selected, children }) {
+  const row = React.useRef(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  React.useLayoutEffect(() => {
+    const node = row.current;
+    if (!mobile || !node) return;
+    const update = () => {
+      const left = node.scrollLeft > 1;
+      const right = node.scrollWidth - node.clientWidth - node.scrollLeft > 1;
+      setEdges(prev => prev.left === left && prev.right === right ? prev : { left, right });
+    };
+    const revealSelection = () => {
+      const active = node.querySelector('[aria-pressed="true"]');
+      if (active) {
+        const start = active.offsetLeft;
+        const end = start + active.offsetWidth;
+        if (start < node.scrollLeft + 32) node.scrollLeft = start - 32;
+        else if (end > node.scrollLeft + node.clientWidth - 32) node.scrollLeft = end - node.clientWidth + 32;
+      }
+      update();
+    };
+    revealSelection();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealSelection);
+    observer?.observe(node);
+    observer?.observe(node.firstElementChild);
+    node.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer?.disconnect();
+      node.removeEventListener('scroll', update);
+    };
+  }, [mobile, selected]);
+
+  if (!mobile) return <div className="mobile-scroll-row flex overflow-x-auto whitespace-nowrap no-scrollbar items-center gap-1.5 max-w-full min-w-0 flex-wrap">{children}</div>;
+  const scrollButton = (back) => {
+    const Arrow = back ? ChevronLeft : ChevronRight;
+    return (
+      <button type="button" data-flat="true" aria-label={`Scroll employment status ${back ? 'left' : 'right'}`}
+        className={`absolute inset-y-0 flex w-8 items-center justify-center border-0 from-surface from-70% to-transparent text-accent cursor-pointer ${back ? 'left-0 bg-linear-to-r' : 'right-0 bg-linear-to-l'}`}
+        onClick={() => row.current.scrollBy({ left: (back ? -1 : 1) * Math.max(80, row.current.clientWidth - 80) })}>
+        <Arrow size={17} aria-hidden />
+      </button>
+    );
   };
   return (
-    <button type="button" data-flat="true" aria-label={label + ' ' + value} aria-pressed={active}
+    <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg" role="group" aria-label="Employment status">
+      <div ref={row} className="relative overflow-x-auto no-scrollbar overscroll-x-contain scroll-px-8 motion-safe:scroll-smooth">
+        <div className="flex w-max items-center gap-1">{children}</div>
+      </div>
+      {edges.left && scrollButton(true)}
+      {edges.right && scrollButton(false)}
+    </div>
+  );
+}
+
+function CompactMetric({ label, value, active, onClick, sub }) {
+  const shortLabel = { 'Total Workforce': 'Total', 'Active Staff': 'Active',
+    'Inactive / Hold / Other': 'Non-active' }[label] || label;
+  const approval = label === 'Pending Approval';
+  return (
+    <button type="button" data-flat="true" aria-label={[label, value, sub].filter(Boolean).join(' ')} aria-pressed={active} title={sub}
       onClick={onClick}
-      className={`min-w-0 border-0 py-1.5 leading-tight cursor-pointer ${active ? 'bg-accent/10 text-accent' : 'bg-surface text-muted'}`}>
-      <span className={`block text-[15px] font-bold tabular-nums ${colors[tone]}`}>{value}</span>
-      <span className="block text-[11px] font-medium">{shortLabel}</span>
+      className={`flex min-w-0 flex-col items-center justify-center gap-0.5 border-0 py-1.5 px-0 leading-tight cursor-pointer focus-visible:outline-offset-[-3px]
+        ${approval ? 'order-last border-l border-solid border-line' : ''}
+        ${active ? 'bg-accent/10 text-accent shadow-[inset_0_-2px_currentColor]' : 'bg-surface text-muted'}`}>
+      <span className={`inline-flex items-center gap-1 text-[16px] font-bold tabular-nums ${approval ? 'text-amber-700 dark:text-amber-300' : active ? 'text-accent' : 'text-ink'}`}>
+        {approval && <Clock size={13} aria-hidden />}{value}
+      </span>
+      <span className="text-[11.5px] font-medium">{shortLabel}</span>
     </button>
+  );
+}
+
+function EmployeeActions({ name, primary, secondary }) {
+  const dialog = React.useRef(null);
+  return (
+    <div className="flex gap-1.5">
+      {primary.map(({ label, Icon, onClick }) => (
+        <button key={label} type="button" data-flat="true" onClick={onClick}
+          className={`inline-flex flex-1 min-w-0 min-h-11 items-center justify-center gap-1 rounded-lg border border-solid text-[13px] font-semibold cursor-pointer
+            ${label === 'Edit' ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#fff)]' : 'border-line bg-surface text-ink hover:bg-raised'}`}>
+          <Icon size={15} aria-hidden />{label}
+        </button>
+      ))}
+      <button type="button" data-flat="true" aria-haspopup="dialog" aria-label={`More actions for ${name}`}
+        className="crm-saas-btn-secondary w-11 min-h-11 flex items-center justify-center cursor-pointer"
+        onClick={() => dialog.current.showModal()}>
+        <MoreHorizontal size={19} aria-hidden />
+      </button>
+      <dialog ref={dialog} aria-label={`Actions for ${name}`}
+        className="fixed inset-0 m-auto w-[min(380px,94vw)] max-h-[85dvh] overflow-y-auto overscroll-contain rounded-2xl border border-solid border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/40"
+        onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
+        <div className="p-2">
+          <div className="flex items-center gap-2 border-0 border-b border-solid border-line pl-3 mb-1">
+            <strong className="flex-1 min-w-0 text-[15px] [overflow-wrap:anywhere]">{name}</strong>
+            <button type="button" data-flat="true" aria-label="Close actions" onClick={() => dialog.current.close()}
+              className="w-11 h-11 inline-flex items-center justify-center bg-transparent border-0 text-muted cursor-pointer">
+              <X size={18} aria-hidden />
+            </button>
+          </div>
+          {secondary.map(({ label, Icon, onClick, danger }) => (
+            <button key={label} type="button" data-flat="true" onClick={() => { dialog.current.close(); onClick(); }}
+              className={`flex items-center gap-3 w-full min-h-11 px-3 rounded-lg border-0 bg-transparent hover:bg-raised text-[14px] font-medium cursor-pointer ${danger ? 'text-red-700 dark:text-red-300' : 'text-ink'}`}>
+              <Icon size={16} aria-hidden />{label}
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </div>
   );
 }
 
@@ -1293,50 +1388,168 @@ export default function UserManageTab({
   const renderMobileRow = (user, index) => {
     const key = user.user_id || user.emp_id || user.email || index;
     const expanded = expandedUser === key;
-    const info = attendanceRows.get(user);
+    const info = attendanceRows.get(user) || {};
     const status = getEmploymentStatus(user);
     const badge = getStatusBadgeStyle(status);
-    const name = user.emp_name || user.email || 'Unnamed Employee';
-    const showId = user.emp_id && !name.endsWith(' - ' + user.emp_id);
+    const isMaster = isMasterAdmin(user);
+    const rawName = String(user.emp_name || user.email || 'Unnamed Employee').trim();
+    const codeStr = String(user.emp_id || '').trim();
+    const displayName = codeStr
+      ? rawName.replace(new RegExp(`\\s*[-–—]\\s*${codeStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '').trim() || rawName
+      : rawName;
+    const cleanWords = displayName.replace(/[^a-zA-Z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean);
+    const initials = (
+      cleanWords.length >= 2
+        ? cleanWords[0][0] + cleanWords[1][0]
+        : (cleanWords[0]?.slice(0, 2) || 'U')
+    ).toUpperCase();
+    const showCol = (colKey) => visibleColumns.includes(colKey);
+    const summaryBits = [
+      showCol('dept_role') ? (user.emp_sub_department || user.emp_department) : '',
+      showCol('location') ? info.workingLabel : '',
+      showCol('attendance_policy') ? info.gps : ''
+    ].filter(Boolean);
+    const updatedIso = user.last_updated_at || user.module_access?.last_updated_at || user.updated_at;
+    const updatedBy = user.last_updated_by || user.module_access?.last_updated_by || user.module_access?.updated_by;
+    const updatedDetails = user.last_update_details || user.module_access?.last_update_details || (user.status_remarks ? `${user.emp_status}: ${user.status_remarks}` : '') || '';
+
+    const rowName = showCol('user_employee') ? displayName : 'Employee ' + ((currentPage - 1) * rowsPerPage + index + 1);
+    const isTrash = (user.emp_status || '').toLowerCase() === 'trash';
+
     return (
       <li key={key} className="min-w-0 border-0 border-b border-solid border-line last:border-0">
         <button type="button" data-flat="true" aria-expanded={expanded}
           onClick={() => setExpandedUser(expanded ? null : key)}
-          className="flex w-full min-w-0 items-center gap-2 bg-transparent border-0 px-3 py-2.5 text-left cursor-pointer">
-          <span className="flex-1 min-w-0 leading-snug">
-            <span className="flex items-center gap-2">
-              <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-ink">
-                {visibleColumns.includes('user_employee') ? name : 'Employee ' + ((currentPage - 1) * rowsPerPage + index + 1)}
-                {visibleColumns.includes('user_employee') && showId && <span className="text-muted font-normal"> · {user.emp_id}</span>}
-              </span>
-              {visibleColumns.includes('status') && (
-                <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                  style={{ backgroundColor: badge.bg, color: badge.color }}>{status}</span>
-              )}
-            </span>
-            {visibleColumns.includes('location') && (
-              <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted">
-                <MapPin size={12} className="shrink-0 text-accent" aria-hidden />
-                <span className="truncate">Working · {info.workingLabel}</span>
-              </span>
-            )}
-            {visibleColumns.includes('attendance_policy') && (
-              <span className="mt-0.5 block text-[11.5px] text-muted [overflow-wrap:anywhere]">
-                {[info.gps, info.workingMode, info.boundary].filter(Boolean).join(' · ')}
-              </span>
-            )}
+          className={`flex w-full min-w-0 items-center gap-2.5 border-0 px-3 py-2.5 text-left cursor-pointer ${expanded ? 'bg-accent/5' : 'bg-transparent hover:bg-raised'}`}>
+          <span aria-hidden className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${
+            isMaster ? 'bg-red-500/12 text-red-700 dark:text-red-300' : 'bg-accent/10 text-accent'
+          }`}>
+            {initials}
           </span>
-          <ChevronRight size={16} aria-hidden className={`shrink-0 text-muted ${expanded ? 'rotate-90' : ''}`} />
+          <span className="flex-1 min-w-0 leading-tight">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className={`text-[14px] font-semibold text-ink ${expanded ? '[overflow-wrap:anywhere]' : 'truncate'}`}>{rowName}</span>
+              {isMaster && <Crown size={13} aria-label="Master admin" className="shrink-0 text-amber-600" />}
+            </span>
+            <span className={`mt-1 block text-[12px] text-muted empty:hidden ${expanded ? '[overflow-wrap:anywhere]' : 'truncate'}`}>
+              {[showCol('user_employee') && codeStr, ...summaryBits].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+          {showCol('status') && (
+            <span className="shrink-0 rounded-full px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap"
+              style={{ backgroundColor: badge.bg, color: badge.color }}>{status}</span>
+          )}
+          <ChevronRight size={16} aria-hidden className={`shrink-0 text-muted transition-transform ${expanded ? 'rotate-90' : ''}`} />
         </button>
+
         {expanded && (
-          <dl className="m-0 grid min-w-0 gap-2.5 bg-canvas/50 p-3 text-[12px]">
-            {orderedVisibleColumns.map(({ key: column, label }) => (
-              <div key={column} className="min-w-0">
-                <dt className="mb-1 font-medium text-muted">{label}</dt>
-                <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">{renderUserCell(user, column, index)?.props.children}</dd>
+          <div className="bg-accent/5 px-3 pb-3 flex flex-col gap-3 text-[13px]">
+            {/* Contact (clickable email + phone) */}
+            {showCol('user_employee') && (user.email || user.emp_mobile) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-0 text-[13px] text-muted">
+                {user.email && (
+                  <a href={`mailto:${user.email}`} className="inline-flex min-h-9 items-center gap-1.5 min-w-0 max-w-full text-ink/90 no-underline">
+                    <Mail size={14} className="shrink-0 text-accent" />
+                    <span className="[overflow-wrap:anywhere]">{user.email}</span>
+                  </a>
+                )}
+                {user.emp_mobile && (
+                  <a href={`tel:${user.emp_mobile}`} className="inline-flex min-h-9 items-center gap-1.5 text-ink/90 tabular-nums no-underline shrink-0">
+                    <Phone size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>{user.emp_mobile}</span>
+                  </a>
+                )}
               </div>
-            ))}
-          </dl>
+            )}
+
+            {/* Compact 2-column org & policy details (no duplicate name/site header) */}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] leading-snug [overflow-wrap:anywhere] empty:hidden">
+              {showCol('dept_role') && (
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-muted mb-0.5">Department & role</div>
+                  <div className="font-semibold text-ink">{user.emp_department || 'General'}</div>
+                  <div className="text-muted">
+                    {[user.emp_sub_department, user.emp_designation || 'Staff'].filter(Boolean).join(' · ')}
+                  </div>
+                </div>
+              )}
+              {showCol('location') && (
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-muted mb-0.5">Sites</div>
+                  <div className="font-medium text-ink">Work: {info.workingLabel || '—'}</div>
+                  <div className="text-muted">Join: {info.joiningLabel || '—'}</div>
+                </div>
+              )}
+              {showCol('reporting') && (
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-muted mb-0.5">Reporting</div>
+                  <div className="text-ink">Mgr: <strong>{user.primary_reporting_person || 'None'}</strong></div>
+                  <div className="text-muted">HOD: <strong className="text-ink/90">{user.hod_person || 'None'}</strong></div>
+                </div>
+              )}
+              {showCol('attendance_policy') && (
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-muted mb-0.5">Policy</div>
+                  <div className="font-semibold text-ink">{info.gps || '—'}</div>
+                  <div className="text-muted">{[info.workingMode, info.boundary].filter(Boolean).join(' · ') || '—'}</div>
+                </div>
+              )}
+            </div>
+
+            {(showCol('status') || showCol('approval_status') || showCol('role')) && (
+              <div className="grid grid-cols-2 @min-[420px]:grid-cols-3 gap-2 items-start text-[11px] font-semibold text-muted
+                [&_select]:max-w-none! [&_select]:w-full! [&_select]:min-h-11! [&_select]:px-2! [&_select]:text-[13px]!
+                [&_button]:min-h-11! [&_button]:w-full [&_button]:justify-center [&_button]:text-[12px]! [&_button]:rounded-lg!">
+                {showCol('status') && (
+                  <div className="min-w-0">
+                    <div className="mb-1">Status</div>
+                    {renderUserCell(user, 'status', index)?.props.children}
+                  </div>
+                )}
+                {showCol('approval_status') && (
+                  <div className="min-w-0">
+                    <div className="mb-1">Approval</div>
+                    {renderUserCell(user, 'approval_status', index)?.props.children}
+                  </div>
+                )}
+                {showCol('role') && (
+                  <div className={`min-w-0 ${showCol('status') && showCol('approval_status') ? 'col-span-2 @min-[420px]:col-span-1' : ''}`}>
+                    <div className="mb-1">Role</div>
+                    {renderUserCell(user, 'role', index)?.props.children}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {showCol('actions') && (
+              <EmployeeActions name={rowName}
+                primary={[
+                  { label: 'Edit', Icon: Pencil, onClick: () => onEditUser(user) },
+                  { label: 'Access', Icon: Shield, onClick: () => onManagePermissions(user) },
+                  ...(hasChatbot ? [{ label: 'Chat', Icon: MessageSquare, onClick: () => onViewChat(user) }] : [])
+                ]}
+                secondary={[
+                  { label: 'Reset password', Icon: Key, onClick: () => onResetPassword(user) },
+                  { label: 'Send reset email', Icon: Send, onClick: () => onSendResetEmail(user) },
+                  { label: 'Log in as user', Icon: LogIn, onClick: () => onImpersonate(user) },
+                  ...(isTrash
+                    ? [
+                        { label: 'Restore', Icon: RotateCcw, onClick: () => onRestoreFromTrash(user) },
+                        { label: 'Delete permanently', Icon: Trash2, danger: true, onClick: () => onHardDelete(user) }
+                      ]
+                    : [{ label: 'Move to trash', Icon: Trash2, danger: true, onClick: () => onMoveToTrash(user) }])
+                ]}
+              />
+            )}
+
+            {(showCol('last_updated_by') || showCol('update_details')) && (updatedBy || updatedIso || updatedDetails) && (
+              <div className="text-[12px] text-muted leading-snug pt-1 border-t border-dashed border-line tabular-nums">
+                {updatedBy && <span>Updated by <strong className="text-ink/80">{updatedBy}</strong></span>}
+                {updatedIso && <span>{updatedBy ? ' · ' : 'Updated '}{formatISTDateTime(updatedIso)}</span>}
+                {updatedDetails && <div className="[overflow-wrap:anywhere] opacity-85">{updatedDetails}</div>}
+              </div>
+            )}
+          </div>
         )}
       </li>
     );
@@ -1345,9 +1558,9 @@ export default function UserManageTab({
   const activeRate = kpiSummary.total > 0 ? Math.round((kpiSummary.active / kpiSummary.total) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-2.5 w-full min-w-0">
+    <div className={`flex flex-col w-full min-w-0 ${mobile ? 'gap-1.5' : 'gap-2.5'}`}>
       <div className={mobile
-        ? 'grid grid-cols-4 overflow-hidden rounded-xl border border-solid border-line bg-surface'
+        ? 'grid grid-cols-[1fr_1fr_1.15fr_1.65fr] overflow-hidden rounded-xl border border-solid border-line bg-surface'
         : 'grid grid-cols-2 lg:grid-cols-4 gap-2'}>
         <Metric
           data-flat="true"
@@ -1411,16 +1624,17 @@ export default function UserManageTab({
       </div>
 
       {/* Unified Compact 2-Tier Command Deck (Responsive Single-Line Controls) */}
-      <div className="crm-saas-card overflow-visible">
+      <div className={mobile ? 'rounded-xl bg-surface overflow-visible' : 'crm-saas-card overflow-visible'}>
         {/* Row 1: Search + Branch / Dept / Sub-Dept + Icon Filter & Columns + Import / Export / Add User */}
         <UniversalFilterBar
           variant="embedded"
+          className="max-md:[&>div:first-child]:p-1.5! max-md:[&>div:first-child]:border-0! max-md:[&>div:first-child>button]:min-h-11 max-md:[&>div:first-child>button]:min-w-11 max-md:[&_input[type=search]]:min-h-11"
           searchValue={searchQuery}
           onSearchChange={(val) => {
             setSearchQuery(val);
             setCurrentPage(1);
           }}
-          searchPlaceholder="Search name, code, email, mobile..."
+          searchPlaceholder={mobile ? 'Search users' : 'Search name, code, email, mobile...'}
           searchAriaLabel="Search users"
           filters={
             <>
@@ -1625,8 +1839,10 @@ export default function UserManageTab({
         />
 
         {/* Row 2: Compact Status Filter Strip */}
-        <div className="px-2.5 py-1.5 md:px-3 bg-canvas/40 flex flex-wrap items-center justify-between gap-1.5 rounded-b-2xl">
-          <div className={`mobile-scroll-row flex overflow-x-auto whitespace-nowrap no-scrollbar items-center gap-1.5 max-w-full min-w-0 ${mobile ? 'w-full flex-nowrap' : 'flex-wrap'}`}>
+        <div className={mobile
+          ? 'flex min-w-0 items-center gap-1.5 px-1.5 pb-1.5'
+          : 'px-2.5 py-1.5 md:px-3 bg-canvas/40 flex flex-nowrap md:flex-wrap items-center justify-between gap-1.5 rounded-b-2xl'}>
+          <StatusFilters mobile={mobile} selected={selectedStatusTab}>
             {[
               { id: 'All', label: 'All', dotClass: 'bg-accent' },
               { id: 'Active', label: 'Active', dotClass: 'bg-emerald-500' },
@@ -1643,12 +1859,13 @@ export default function UserManageTab({
                 <button
                   key={st.id}
                   type="button"
+                  aria-pressed={isSelected}
                   data-flat="true"
                   onClick={() => {
                     setSelectedStatusTab(st.id);
                     setCurrentPage(1);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border border-solid px-2.5 py-0.5 text-[12px] md:text-[11.5px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 ${
+                  className={`${mobile ? 'min-h-10' : ''} inline-flex items-center gap-1.5 rounded-full border border-solid px-2.5 py-0.5 text-[12px] md:text-[11.5px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 ${
                     isSelected
                       ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] shadow-xs'
                       : 'border-line bg-surface text-ink hover:border-line-strong'
@@ -1682,22 +1899,24 @@ export default function UserManageTab({
                 </button>
               </span>
             )}
-          </div>
+          </StatusFilters>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="md:hidden">
-              <SubscriptionEntry role={billingRole} access={billingAccess} section="users">Manage licences</SubscriptionEntry>
-            </div>
+          <div className="flex items-center gap-1.5 shrink-0 md:pl-0 md:border-l-0">
+            <SubscriptionEntry role={billingRole} access={billingAccess} section="users" dataFlat
+              className="md:hidden shrink-0 min-h-10 px-2 text-xs font-semibold rounded-lg border border-solid border-line bg-surface text-ink cursor-pointer">
+              Licences
+            </SubscriptionEntry>
             {hasActiveFilters && (
               <button
                 type="button"
                 data-flat="true"
                 onClick={handleClearAllFilters}
-                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/50 bg-red-500/12 px-2.5 py-1 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition shrink-0"
+                aria-label="Reset filters"
+                className={mobile ? 'w-10 h-10 inline-flex items-center justify-center border-0 rounded-lg bg-raised text-accent cursor-pointer' : 'inline-flex items-center gap-1 rounded-lg border border-dashed border-red-500/50 bg-red-500/12 px-2.5 py-1 text-[11.5px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer transition shrink-0'}
                 title="Reset Search, Department, Sub-Department, and Multi-Column Filters"
               >
-                <RotateCcw size={12} />
-                <span>Reset Filters</span>
+                <RotateCcw size={mobile ? 16 : 12} />
+                {!mobile && <span>Reset Filters</span>}
               </button>
             )}
           </div>
@@ -1767,6 +1986,7 @@ export default function UserManageTab({
         {/* Unified Standard Bottom Page Navigation */}
         <div className="shrink-0">
           <StandardTablePagination
+            className="max-md:flex-row! max-md:justify-between! max-md:p-1.5! max-md:gap-1! max-md:[&>div:first-child]:flex-auto max-md:[&>div:first-child]:w-auto! max-md:[&>div:last-child]:mx-auto max-md:[&_button]:min-h-10 max-md:[&_select]:min-h-10"
             currentPage={currentPage}
             totalRecords={totalRows}
             pageSize={rowsPerPage}

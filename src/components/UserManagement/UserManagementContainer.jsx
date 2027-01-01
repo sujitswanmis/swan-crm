@@ -47,11 +47,11 @@ import { useDataPowers } from '@/components/common/TableDataActions';
 import { downloadExcelRows } from '@/utils/excelTemplateBuilder';
 
 const USER_MANAGEMENT_TABS = [
-  { id: 'user_manage', label: 'User Manage', icon: Users },
-  { id: 'roles', label: 'Roles & Permissions', icon: Shield },
-  { id: 'hierarchy', label: 'Org Hierarchy', icon: Network },
-  { id: 'sessions', label: 'Active Sessions', icon: Monitor },
-  { id: 'audit', label: 'Audit Logs', icon: Clock }
+  { id: 'user_manage', label: 'User Manage', mobileLabel: 'Users', icon: Users },
+  { id: 'roles', label: 'Roles & Permissions', mobileLabel: 'Roles', icon: Shield },
+  { id: 'hierarchy', label: 'Org Hierarchy', mobileLabel: 'Hierarchy', icon: Network },
+  { id: 'sessions', label: 'Active Sessions', mobileLabel: 'Sessions', icon: Monitor },
+  { id: 'audit', label: 'Audit Logs', mobileLabel: 'Audit', icon: Clock }
 ];
 
 const validSubTabs = ['user_manage', 'roles', 'hierarchy', 'sessions', 'audit'];
@@ -1157,7 +1157,7 @@ export default function UserManagementContainer({
     });
   };
 
-  const [userManageView, setUserManageView] = useTableViewPreference('UserManagement/tabs/UserManageTab-1');
+  const [userManageView, setUserManageView, mobile] = useTableViewPreference('UserManagement/tabs/UserManageTab-1');
   const [sessionsView, setSessionsView] = useTableViewPreference('active_sessions_tab_view');
   const [auditView, setAuditView] = useTableViewPreference('audit_logs_tab_view');
   const tabRefreshHandlerRef = useRef(null);
@@ -1206,7 +1206,7 @@ export default function UserManagementContainer({
   }, [users]);
 
   return (
-    <div className="w-full min-w-0 min-h-[80vh] px-0 pt-0 pb-3 flex flex-col shrink-0 gap-2.5 bg-transparent">
+    <div className={`w-full min-w-0 min-h-[80vh] px-0 pt-0 pb-3 flex flex-col shrink-0 bg-transparent ${mobile ? 'gap-1.5' : 'gap-2.5'}`}>
       {/* Toast Banner */}
       {toast.show && (
         <div className={`fixed top-4 md:top-5 left-3 right-3 md:left-auto md:right-5 z-[99999] flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-[13px] font-semibold text-white shadow-xl backdrop-blur-sm ${
@@ -1220,16 +1220,20 @@ export default function UserManagementContainer({
       )}
 
       {/* Unified Single-Row Top Bar: Borderless Sub-Tabs (Left) + Context Badges, View Toggle & Refresh (Right) */}
-      <div className="crm-saas-card px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div className={mobile
+        ? 'flex min-w-0 items-center gap-1 rounded-xl border border-solid border-line bg-surface p-1'
+        : 'crm-saas-card px-2 py-1.5 md:px-2.5 md:py-2 flex flex-nowrap md:flex-wrap items-center justify-between gap-1.5 md:gap-2 shrink-0'}>
         {/* Left: Segmented Subpage Navigation Bar */}
-        <div className="um-mobile-subtabs mobile-scroll-row crm-saas-pill-track flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full min-w-0">
+        <div role="group" aria-label="User management tabs" className={mobile
+          ? '@container/usernav flex flex-1 min-w-0 gap-0.5'
+          : 'um-mobile-subtabs mobile-scroll-row crm-saas-pill-track flex-1 md:flex-none flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full min-w-0'}>
           {visibleSubpages.map(sub => {
             const Icon = sub.icon;
             const isActive = activeTab === sub.id;
 
             return (
               <React.Fragment key={sub.id}>
-                {sub.id === 'sessions' && (
+                {!mobile && sub.id === 'sessions' && (
                   <div
                     key="group-divider-audit"
                     className="w-px h-4 bg-line mx-1 shrink-0"
@@ -1240,14 +1244,19 @@ export default function UserManagementContainer({
                   type="button"
                   data-flat="true"
                   onClick={() => handleTabSwitch(sub.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-solid text-[12px] cursor-pointer transition-all whitespace-nowrap shrink-0 ${
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-label={mobile ? sub.label : undefined}
+                  title={mobile ? sub.label : undefined}
+                  className={mobile
+                    ? `flex flex-auto flex-col @min-[440px]/usernav:flex-row min-h-11 items-center justify-center gap-1 @min-[440px]/usernav:gap-1.5 px-0.5 py-1 rounded-lg text-[11px] @min-[330px]/usernav:text-xs @min-[440px]/usernav:text-[13px] leading-tight font-semibold cursor-pointer whitespace-nowrap border-0 ${isActive ? 'bg-accent text-[var(--crm-theme-on-accent,#ffffff)]' : 'bg-transparent text-muted hover:bg-raised'}`
+                    : `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-solid text-[12px] cursor-pointer transition-all whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#ffffff)] font-semibold shadow-xs'
                       : 'border-transparent bg-transparent text-muted hover:text-ink hover:bg-surface/80 font-medium'
                   }`}
                 >
-                  <Icon size={13.5} />
-                  <span>{sub.label}</span>
+                  <Icon size={mobile ? 16 : 13.5} aria-hidden />
+                  <span>{mobile ? sub.mobileLabel : sub.label}</span>
                   {typeof sub.badge === 'number' && sub.badge > 0 && (
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
                       isActive
@@ -1264,8 +1273,8 @@ export default function UserManagementContainer({
         </div>
 
         {/* Right: Staff Summary Pill (staff tabs only) + Table/Tiles Toggle + Refresh */}
-        <div className="flex items-center gap-1.5 flex-wrap ml-auto shrink-0">
-          {activeTab !== 'audit' && (
+        <div className="flex items-center gap-1.5 shrink-0 md:flex-wrap md:ml-auto">
+          {activeTab !== 'audit' && !mobile && (
             <div className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-solid border-line bg-canvas px-2.5 py-1 text-[11px] font-semibold text-ink tabular-nums">
               <span>{internalStaffSummary.total} Staff</span>
               <span className="text-line-strong">·</span>
@@ -1293,10 +1302,11 @@ export default function UserManagementContainer({
             data-flat="true"
             onClick={handleTopRefresh}
             title="Refresh Active Tab"
-            className="crm-saas-btn-secondary h-8 px-2.5 text-[12px] cursor-pointer inline-flex items-center gap-1.5"
+            aria-label="Refresh Active Tab"
+            className={mobile ? 'flex h-11 w-11 cursor-pointer items-center justify-center border-0 border-l border-solid border-line bg-transparent text-muted' : 'crm-saas-btn-secondary h-8 px-2.5 text-[12px] cursor-pointer inline-flex items-center gap-1.5'}
           >
-            <RefreshCw size={13} className={(loading || topRefreshing) ? 'animate-spin' : ''} />
-            <span className="hidden sm:inline">Refresh</span>
+            <RefreshCw size={mobile ? 16 : 13} className={(loading || topRefreshing) ? 'animate-spin' : ''} />
+            {!mobile && <span className="hidden sm:inline">Refresh</span>}
           </button>
         </div>
       </div>
