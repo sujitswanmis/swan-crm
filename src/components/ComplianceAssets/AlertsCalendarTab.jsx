@@ -196,7 +196,7 @@ export default function AlertsCalendarTab({
   return (
     <div className="flex flex-col gap-2.5 md:gap-3">
       {/* Compact Bar 1 */}
-      <div className="crm-saas-card px-2.5 py-1.5 flex justify-between items-center flex-wrap gap-2">
+      <div className={`${watchView.compact ? styles.pageHeading : ''} crm-saas-card px-2.5 py-1.5 flex justify-between items-center flex-wrap gap-2`}>
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-6 h-6 rounded-md bg-orange-50 text-orange-600 inline-flex items-center justify-center shrink-0">
             <Calendar size={13} />
@@ -242,7 +242,7 @@ export default function AlertsCalendarTab({
       </div>
 
       {/* Monthly Calendar */}
-      <section className="crm-saas-card overflow-hidden">
+      <section className={`crm-saas-card overflow-hidden ${styles.calendarPanel}`}>
         <div className={styles.toolbar}>
           <strong className="text-xs font-bold text-[var(--spc-view-text,#0f172a)]">Monthly calendar · IST</strong>
           <input
@@ -254,7 +254,7 @@ export default function AlertsCalendarTab({
             }}
             className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] text-[var(--spc-view-text,#0f172a)] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
           />
-          <span className="text-[11.5px] text-[var(--spc-view-muted,#64748b)]">Choose a date to filter the list</span>
+          <span className="text-[11.5px] text-[var(--spc-view-muted,#64748b)]">Select a due date to filter</span>
           {day && (
             <button
               type="button"
@@ -274,7 +274,7 @@ export default function AlertsCalendarTab({
             {Array.from({ length: count }, (_, i) => {
               const key = `${month}-${String(i + 1).padStart(2, '0')}`;
               const total = counts.get(key);
-              return <button type="button" key={key} disabled={!total} aria-pressed={key === day}
+              return <button type="button" key={key} aria-current={key === todayIso ? 'date' : undefined} disabled={!total} aria-pressed={key === day}
                 aria-label={`${key} · ${total || 0} due`} onClick={() => setDay(key === day ? '' : key)}>
                 <span className="tabular-nums">{i + 1}</span>
                 {total ? <strong className="block text-[10px] mt-0.5 tabular-nums">{total} due</strong> : null}
@@ -284,12 +284,12 @@ export default function AlertsCalendarTab({
         </div>
       </section>
 
-      <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+      <div className={`${watchView.compact ? styles.listPanel : ''} crm-saas-card p-2.5 flex flex-col gap-2`}>
         <UniversalFilterBar
           variant="embedded"
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search title, category, branch..."
+          searchPlaceholder={watchView.compact ? 'Search alerts' : 'Search title, category, branch...'}
           searchAriaLabel="Search upcoming renewals"
           filterSheetTitle="Upcoming Renewals Filters"
           activeFilterCount={(typeFilter !== 'ALL' ? 1 : 0) + (day ? 1 : 0)}
@@ -314,9 +314,16 @@ export default function AlertsCalendarTab({
             No matching renewals or bills for this period.
           </div>
         ) : (
-          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+          <div className={`${watchView.compact ? styles.listFrame : ''} border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden`}>
             <div className={watchView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-260px)] min-h-[180px]'}>
-              <MobileTableView {...watchView.props}>
+              <MobileTableView {...watchView.props}
+                cards={watchView.compact && watchPag.visibleRows.map(it => ({
+                  title: it.title,
+                  subtitle: [it.category, it.branch_name].filter(Boolean).join(' · '),
+                  meta: `Due · ${formatISTDate(it.expiry_date)}`,
+                  value: it.owner_name || it.owner_email || 'Admin',
+                }))}
+              >
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: watchTotalMinWidth }}>
                 <thead>
                   <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
@@ -348,21 +355,21 @@ export default function AlertsCalendarTab({
                 <tbody>
                   {watchPag.visibleRows.map((it) => (
                     <tr key={it.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
-                      <td className="px-3 py-2.5">
+                      <td data-detail="Alert" className="px-3 py-2.5">
                         <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{it.title}</div>
                         <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{it.category} · {it.branch_name}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-[11px] font-semibold">
+                      <td data-detail="Source" className="px-3 py-2.5 text-[11px] font-semibold">
                         <span className="px-2 py-0.5 rounded-md bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)]">
                           {it._isMonthlyBill ? 'Monthly Bill' : it._isAsset ? 'Asset / SIM' : 'Compliance'}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 font-semibold whitespace-nowrap tabular-nums">{formatISTDate(it.expiry_date)}</td>
-                      <td className="px-3 py-2.5 text-[11px]">
+                      <td data-detail="Due date (IST)" className="px-3 py-2.5 font-semibold whitespace-nowrap tabular-nums">{formatISTDate(it.expiry_date)}</td>
+                      <td data-detail="Owner / workflow" className="px-3 py-2.5 text-[11px]">
                         <div className="font-medium text-[var(--spc-view-text,#0f172a)]">{it.owner_name || it.owner_email || 'Admin'}</div>
                         <div className="text-[10px] text-[var(--spc-view-muted,#64748b)]">{it.workflow_status}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-center">
+                      <td data-card-status="true" className="px-3 py-2.5 text-center">
                         <span
                           className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid whitespace-nowrap"
                           style={{ background: it.health.bg, color: it.health.color, borderColor: it.health.border }}
@@ -370,13 +377,13 @@ export default function AlertsCalendarTab({
                           {it.health.label}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <td data-card-actions="true" className="px-3 py-2.5 text-right whitespace-nowrap">
                         {it._isMonthlyBill && onGoTab ? (
-                          <button type="button" onClick={() => onGoTab('monthly_billing')} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer transition-colors">
+                          <button data-primary="true" type="button" onClick={() => onGoTab('monthly_billing')} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-solid border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold cursor-pointer transition-colors">
                             <CreditCard size={11} /> Pay Bill
                           </button>
                         ) : canWrite && !it._milestone && !it._isAsset && !it._isMonthlyBill && it.workflow_status !== 'RENEWAL_IN_PROGRESS' ? (
-                          <button type="button" onClick={() => handleMarkInProgress(it)} className="px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11px] font-semibold cursor-pointer transition-colors">
+                          <button data-primary="true" type="button" onClick={() => handleMarkInProgress(it)} className="px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11px] font-semibold cursor-pointer transition-colors">
                             Mark In-Progress
                           </button>
                         ) : (

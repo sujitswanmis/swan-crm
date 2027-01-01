@@ -15,6 +15,8 @@ import {
   Wrench,
   History,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
   AlertTriangle,
   Download,
   Upload,
@@ -66,15 +68,15 @@ const AUDIT_MIN_WIDTHS = {
 };
 
 const TABS = [
-  { id: 'dashboard', label: '🛡️ Dashboard', icon: ShieldCheck },
-  { id: 'compliance_vault', label: '📜 Licenses & Compliance', icon: FileText },
-  { id: 'contracts_renewals', label: '📑 Contracts & Renewals', icon: FileSpreadsheet },
-  { id: 'monthly_billing', label: '🧾 Monthly Bills', icon: Receipt },
-  { id: 'alerts_calendar', label: '🔔 Alerts Calendar', icon: Bell },
-  { id: 'assets_register', label: '💻 Company Assets', icon: Laptop },
-  { id: 'asset_custody', label: '🤝 Issue & Custody', icon: ArrowRightLeft },
-  { id: 'maintenance_logs', label: '🔧 Maintenance Logs', icon: Wrench },
-  { id: 'audit_export', label: '📤 Audit & Exports', icon: History },
+  { id: 'dashboard', label: 'Dashboard', short: 'Dashboard', icon: ShieldCheck },
+  { id: 'compliance_vault', label: 'Licenses & Compliance', short: 'Licenses', icon: FileText },
+  { id: 'contracts_renewals', label: 'Contracts & Renewals', short: 'Contracts', icon: FileSpreadsheet },
+  { id: 'monthly_billing', label: 'Monthly Bills', short: 'Bills', icon: Receipt },
+  { id: 'alerts_calendar', label: 'Alerts Calendar', short: 'Alerts', icon: Bell },
+  { id: 'assets_register', label: 'Company Assets', short: 'Assets', icon: Laptop },
+  { id: 'asset_custody', label: 'Issue & Custody', short: 'Custody', icon: ArrowRightLeft },
+  { id: 'maintenance_logs', label: 'Maintenance Logs', short: 'Service', icon: Wrench },
+  { id: 'audit_export', label: 'Audit & Exports', short: 'Audit', icon: History },
 ];
 
 const MEMORY_SNAPSHOTS = new Map();
@@ -459,6 +461,29 @@ export default function ComplianceAssetsModule({
     return visibleTabs[0]?.id || subTab;
   }, [workspace.perms?.selfOnly, activeSubTab, subTab, visibleTabs]);
 
+  const tabStrip = useRef(null);
+  useEffect(() => {
+    const strip = tabStrip.current;
+    if (!strip) return;
+    const reveal = () => {
+      const active = strip.querySelector('[aria-current="page"]');
+      if (!active || !strip.clientWidth) return;
+      const start = active.offsetLeft;
+      if (start < strip.scrollLeft || start + active.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+        strip.scrollLeft = start - (strip.clientWidth - active.offsetWidth) / 2;
+      }
+    };
+    reveal();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reveal);
+    observer?.observe(strip);
+    return () => observer?.disconnect();
+  }, [effectiveSubTab, visibleTabs.length]);
+
+  const scrollTabs = direction => {
+    const strip = tabStrip.current;
+    strip.scrollBy({ left: direction * strip.clientWidth });
+  };
+
   const canWriteTab = useCallback((tabId) => {
     if (workspace.perms?.selfOnly) return false;
     if (workspace.perms?.subTabs?.[tabId]) return Boolean(workspace.perms.subTabs[tabId].write);
@@ -598,59 +623,34 @@ export default function ComplianceAssetsModule({
       data-spc-module-theme
     >
       {/* Mobile Sub-Tab Bar (Desktop uses left sidebar + inline syncControls in each tab's Bar 1) */}
-      <div
-        role="navigation"
-        aria-label="Compliance & Assets subpages"
-        className="flex md:hidden items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--spc-view-surface,#ffffff)] border-0 border-b border-solid border-[var(--spc-view-border,#e2e8f0)] shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex-wrap"
-      >
-        <div className="flex md:hidden items-center gap-1 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar p-1 rounded-xl bg-[var(--spc-view-raised,#f1f5f9)] border border-solid border-[var(--spc-view-border,#e2e8f0)] w-full max-w-full">
-          {visibleTabs.map((t) => {
-            const isActive = effectiveSubTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => handleChangeTab(t.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`shrink-0 px-2.5 py-1 rounded-lg border border-solid text-[11.5px] cursor-pointer whitespace-nowrap transition-all duration-150 ${
-                  isActive
-                    ? 'border-[var(--spc-view-border,#e2e8f0)] bg-[var(--spc-view-surface,#ffffff)] text-indigo-600 font-bold shadow-[0_1px_3px_rgba(15,23,42,0.08)]'
-                    : 'border-transparent bg-transparent text-[var(--spc-view-muted,#64748b)] hover:text-[var(--spc-view-text,#0f172a)] hover:bg-[var(--spc-view-surface,#ffffff)]/60 font-medium'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
+      <nav aria-label="Compliance & Assets subpages" className={styles.mobileNav}>
+        {visibleTabs.length > 3 && (
+          <button type="button" data-flat="true" aria-label="Previous tabs" onClick={() => scrollTabs(-1)}>
+            <ChevronLeft size={17} aria-hidden />
+          </button>
+        )}
+        <div ref={tabStrip} className={styles.tabStrip}>
+          {visibleTabs.map(({ id, label, short, icon: Icon }) => (
+            <button key={id} type="button" data-flat="true" title={label} aria-label={label}
+              aria-current={effectiveSubTab === id ? 'page' : undefined} onClick={() => handleChangeTab(id)}>
+              <Icon size={16} aria-hidden />
+              {short}
+            </button>
+          ))}
         </div>
-
-        <div className="inline-flex items-center gap-2 ml-auto w-full md:w-auto justify-end">
+        {visibleTabs.length > 3 && (
+          <button type="button" data-flat="true" aria-label="Next tabs" onClick={() => scrollTabs(1)}>
+            <ChevronRight size={17} aria-hidden />
+          </button>
+        )}
+        <button type="button" data-flat="true" className={styles.refresh}
+          title={workspace.serverSyncedAt ? `Refresh · Last sync ${formatISTDateTime(workspace.serverSyncedAt)}` : 'Refresh'}
+          onClick={() => runFullSync()} disabled={loading || syncing}>
+          <RefreshCw size={16} aria-hidden className={syncing ? 'animate-spin' : ''} />
+          <span className="sr-only">{syncing ? 'Syncing' : 'Refresh'}</span>
           {syncMode && (
-            <span
-              title={
-                workspace.serverSyncedAt
-                  ? `Source: ${hydratedFromLocal ? 'IndexedDB LocalDB (0ms) + ' : ''}${syncMode === 'delta' ? `Delta Sync (+${lastDeltaCount} changes)` : 'Full Sync'} · Cursor: ${formatISTDateTime(workspace.serverSyncedAt)}`
-                  : 'LocalDB'
-              }
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-solid whitespace-nowrap ${
-                syncMode === 'delta'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : syncMode === 'local'
-                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                    : 'bg-[var(--spc-view-raised,#f1f5f9)] text-[var(--spc-view-muted,#475569)] border-[var(--spc-view-border,#cbd5e1)]'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  syncing
-                    ? 'bg-amber-500 animate-pulse'
-                    : syncMode === 'delta'
-                      ? 'bg-emerald-500'
-                      : syncMode === 'local'
-                        ? 'bg-indigo-500'
-                        : 'bg-slate-400'
-                }`}
-              />
+            <span data-sync={syncing ? 'busy' : syncMode} className={styles.syncDot}>
+              <span className="sr-only">
               {syncing
                 ? (hydratedFromLocal ? 'LocalDB · Delta Syncing...' : 'Syncing...')
                 : syncMode === 'delta'
@@ -658,18 +658,11 @@ export default function ComplianceAssetsModule({
                   : syncMode === 'local'
                     ? 'Instant LocalDB'
                     : 'Full Synced'}
+              </span>
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => runFullSync()}
-            disabled={loading || syncing}
-            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#ffffff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] text-[11.5px] font-semibold cursor-pointer shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-150 disabled:opacity-60"
-          >
-            <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Syncing...' : 'Refresh'}
-          </button>
-        </div>
-      </div>
+        </button>
+      </nav>
 
       {toast && (
         <div
@@ -879,6 +872,9 @@ export default function ComplianceAssetsModule({
                 return { bg: '#eff6ff', color: '#1d4ed8' };
               };
               const pageStartIdx = (auditPag.currentPage - 1) * (auditPag.pageSize === 100000 ? 0 : auditPag.pageSize);
+              const auditSummary = log => log.action === 'ADD_CUSTOM_CATEGORY'
+                ? `Added custom category: "${log.summary || ''}"`
+                : (log.summary || log.action);
               const auditFilterCount =
                 (auditActor ? 1 : 0) +
                 (auditActionFilter !== 'ALL' ? 1 : 0) +
@@ -933,12 +929,12 @@ export default function ComplianceAssetsModule({
                   </div>
 
                   {/* Bar 2: Embedded Filters + Table */}
-                  <div className="crm-saas-card p-2.5 flex flex-col gap-2">
+                  <div className={`${auditView.compact ? styles.listPanel : ''} crm-saas-card p-2.5 flex flex-col gap-2`}>
                     <UniversalFilterBar
                       variant="embedded"
                       searchValue={auditSearch}
                       onSearchChange={setAuditSearch}
-                      searchPlaceholder="Search user, asset, summary..."
+                      searchPlaceholder={auditView.compact ? 'Search audit trail' : 'Search user, asset, summary...'}
                       searchAriaLabel="Search audit trail"
                       filterSheetTitle="Audit Filters"
                       moreMenuTitle="Audit & Master Actions"
@@ -1002,9 +998,16 @@ export default function ComplianceAssetsModule({
                         No matching audit entries recorded yet.
                       </div>
                     ) : (
-                      <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+                      <div className={`${auditView.compact ? styles.listFrame : ''} border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden`}>
                         <div className={auditView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-245px)] min-h-[180px]'}>
-                            <MobileTableView {...auditView.props}>
+                            <MobileTableView {...auditView.props}
+                              cards={auditView.compact && auditPag.visibleRows.map((log, idx) => ({
+                                title: log.actor_name || 'System',
+                                subtitle: auditSummary(log),
+                                meta: formatISTDateTime(log.created_at),
+                                value: `#${pageStartIdx + idx + 1}`,
+                              }))}
+                            >
                             <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: auditTotalMinWidth }}>
                               <thead>
                                 <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[var(--spc-view-muted,#64748b)] text-[11px] font-semibold uppercase tracking-wider">
@@ -1036,10 +1039,7 @@ export default function ComplianceAssetsModule({
                               <tbody>
                                 {auditPag.visibleRows.map((log, idx) => {
                                   const badge = actionBadgeStyle(log.action);
-                                  const displaySummary =
-                                    log.action === 'ADD_CUSTOM_CATEGORY'
-                                      ? `Added custom category: "${log.summary || ''}"`
-                                      : (log.summary || log.action);
+                                  const displaySummary = auditSummary(log);
                                   const displayEntity = String(log.entity_type || '—')
                                     .replace(/^custom_category_/, 'category:')
                                     .replace(/_/g, ' ');
@@ -1049,19 +1049,19 @@ export default function ComplianceAssetsModule({
                                       <td className="px-3 py-2.5 whitespace-nowrap text-[11px] text-[var(--spc-view-muted,#475569)] tabular-nums">
                                         {formatISTDateTime(log.created_at)}
                                       </td>
-                                      <td className="px-3 py-2.5 whitespace-nowrap">
+                                      <td data-card-status="true" className="px-3 py-2.5 whitespace-nowrap">
                                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide" style={{ background: badge.bg, color: badge.color }}>
-                                          {log.action}
+                                          {auditView.compact ? String(log.action || '—').replaceAll('_', ' ') : log.action}
                                         </span>
                                       </td>
-                                      <td className="px-3 py-2.5 whitespace-nowrap">
+                                      <td data-detail="Actor & role" className="px-3 py-2.5 whitespace-nowrap">
                                         <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{log.actor_name || 'System'}</div>
                                         <div className="text-[11px] text-[var(--spc-view-muted,#64748b)]">{log.actor_role || '—'}</div>
                                       </td>
-                                      <td className="px-3 py-2.5 text-[11px] text-[var(--spc-view-muted,#475569)] capitalize whitespace-nowrap">
+                                      <td data-detail="Entity" className="px-3 py-2.5 text-[11px] text-[var(--spc-view-muted,#475569)] capitalize whitespace-nowrap">
                                         {displayEntity}
                                       </td>
-                                      <td className="px-3 py-2.5 font-medium text-[var(--spc-view-text,#0f172a)]">
+                                      <td data-detail="Summary" data-wide="true" className="px-3 py-2.5 font-medium text-[var(--spc-view-text,#0f172a)]">
                                         {displaySummary}
                                       </td>
                                     </tr>

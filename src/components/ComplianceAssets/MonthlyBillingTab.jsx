@@ -1,5 +1,5 @@
 'use client';
-
+import styles from './ComplianceAssets.module.css';
 import { groupBillingSims } from '@/lib/complianceAssets';
 import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel, DetailGrid } from './ComplianceRecordTiles';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
@@ -302,6 +302,12 @@ export default function MonthlyBillingTab({
     return { list, maxVal };
   }, [filteredInvoices, accountFilter]);
 
+  const chartRef = React.useRef(null);
+  const latestCycle = monthlySpendBars.list.at(-1)?.ym;
+  React.useEffect(() => {
+    const chart = chartRef.current;
+    if (chart) chart.scrollLeft = chart.scrollWidth;
+  }, [latestCycle, accountFilter, monthlySpendBars.list.length]);
 
 
   const {
@@ -511,7 +517,7 @@ export default function MonthlyBillingTab({
       )}
 
       {/* Top KPI Cards */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5">
+      <div className={`${styles.billMetrics} grid-cols-2 gap-2 md:grid-cols-4 md:gap-2.5`}>
         <ExecutiveKpiCard
           label="Outstanding Bills"
           value={formatINR(kpis.totalOutstanding, 2)}
@@ -676,13 +682,17 @@ export default function MonthlyBillingTab({
           <div className="flex justify-between items-center flex-wrap gap-2 pb-3 mb-3 border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)]">
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--spc-view-text,#0f172a)]">
               <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center"><BarChart3 size={15} /></span>
-              Month-on-Month Spend Trend ({monthlySpendBars.list.length} Cycles)
+              <span className="md:hidden">Monthly spend ({monthlySpendBars.list.length} cycles)</span>
+              <span className="hidden md:inline">Month-on-Month Spend Trend ({monthlySpendBars.list.length} Cycles)</span>
             </div>
-            <span className="hidden md:inline text-[11px] text-[var(--spc-view-muted,#64748b)]">Green/Blue: Paid · Red Bar Tip: Outstanding</span>
+            <span className="inline-flex gap-3 text-[11px] text-muted">
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-indigo-600" />Paid</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-orange-500" />Outstanding</span>
+            </span>
           </div>
           <div
-            className="grid gap-2.5 items-end px-1 pt-2 pb-1 overflow-x-auto overflow-y-hidden"
-            style={{ gridTemplateColumns: `repeat(${monthlySpendBars.list.length}, minmax(56px, 1fr))` }}
+            className={styles.spendChart} aria-label="Monthly spend by billing cycle" role="group" tabIndex={0}
+            ref={chartRef}
           >
             {monthlySpendBars.list.map((b) => {
               const pct = Math.max(12, Math.round((b.bill / monthlySpendBars.maxVal) * 84));
@@ -706,13 +716,13 @@ export default function MonthlyBillingTab({
       )}
 
       {/* Monthly Invoices Ledger: Bar 1 + Single-line Embedded Filters */}
-      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+      <div className={`${billsView.compact ? styles.pageHeading : ''} crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap`}>
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-6 h-6 rounded-md bg-teal-50 text-teal-700 inline-flex items-center justify-center shrink-0">
             <Receipt size={13} />
           </span>
           <span className="text-[13px] font-bold text-[var(--spc-view-text,#0f172a)] whitespace-nowrap">
-            Monthly Invoices Ledger
+            {billsView.compact ? 'Invoices' : 'Monthly Invoices Ledger'}
           </span>
           <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-raised text-[11.5px] font-semibold text-ink tabular-nums whitespace-nowrap">
             {filteredInvoices.length}
@@ -753,12 +763,12 @@ export default function MonthlyBillingTab({
         </div>
       </div>
 
-      <div className="crm-saas-card p-2 flex flex-col gap-2">
+      <div className={`${billsView.compact ? styles.listPanel : ''} crm-saas-card p-2 flex flex-col gap-2`}>
         <UniversalFilterBar
           variant="embedded"
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search Invoice ID, Billable ID, UTR..."
+          searchPlaceholder={billsView.compact ? 'Search invoices' : 'Search Invoice ID, Billable ID, UTR...'}
           searchAriaLabel="Search monthly invoices"
           filterSheetTitle="Billing Filters"
           moreMenuTitle="Billing Actions"
@@ -840,9 +850,17 @@ export default function MonthlyBillingTab({
             {monthlyInvoices.length ? 'No records match these filters.' : 'No monthly invoices recorded yet.'} Click <strong>Log Monthly Bill</strong> or <strong>Import Portal Sheet</strong>.
           </div>
         ) : (
-          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+          <div className={`${billsView.compact ? styles.listFrame : ''} border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden`}>
             <div className={billsView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-250px)] min-h-[180px]'}>
-              <MobileTableView {...billsView.props}>
+              <MobileTableView {...billsView.props}
+                cards={billsView.compact && pagedInvoices.map(iv => ({
+                  title: iv.invoice_id,
+                  subtitle: [iv.provider_name, iv.account_name, iv.billable_id].filter(Boolean).join(' · '),
+                  meta: `Due · ${formatISTDate(iv.due_date)}`,
+                  value: Number(iv.outstanding_amount) > 0 && iv.effectiveStatus !== 'PAID'
+                    ? `${formatINR(iv.outstanding_amount, 2)} due` : formatINR(iv.bill_amount, 2),
+                }))}
+              >
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>
                   <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
@@ -897,17 +915,17 @@ export default function MonthlyBillingTab({
                     const hasOut = Number(iv.outstanding_amount || 0) > 0 && iv.effectiveStatus !== 'PAID';
                     return (
                       <tr key={iv.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
-                        <td className="px-3 py-2.5">
+                        <td data-detail="Invoice" className="px-3 py-2.5">
                           <div className="font-bold text-[var(--spc-view-text,#0f172a)] font-mono text-xs">{iv.invoice_id}</div>
                           {iv.active_sim_count ? (
                             <div className="text-[10px] text-[var(--spc-view-muted,#475569)] mt-0.5 tabular-nums">{iv.active_sim_count} Active SIMs</div>
                           ) : null}
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td data-detail="Account" className="px-3 py-2.5">
                           <div className="font-semibold text-[var(--spc-view-text,#0f172a)] tabular-nums">{iv.billable_id}</div>
                           <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{iv.provider_name} · {iv.account_name}</div>
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
+                        <td data-card-status="true" className="px-3 py-2.5 whitespace-nowrap">
                           <span
                             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid"
                             style={{ background: st.bg, color: st.color, borderColor: st.border }}
@@ -916,9 +934,9 @@ export default function MonthlyBillingTab({
                             {st.label}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{formatISTDate(iv.cycle_start_date)}</td>
-                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{formatISTDate(iv.cycle_end_date)}</td>
-                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">
+                        <td data-detail="Cycle start" className="px-3 py-2.5 whitespace-nowrap tabular-nums">{formatISTDate(iv.cycle_start_date)}</td>
+                        <td data-detail="Cycle end" className="px-3 py-2.5 whitespace-nowrap tabular-nums">{formatISTDate(iv.cycle_end_date)}</td>
+                        <td data-detail="Due date" className="px-3 py-2.5 whitespace-nowrap tabular-nums">
                           <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{formatISTDate(iv.due_date)}</div>
                           {hasOut && iv.daysLeft !== null && (
                             <div className={`text-[10px] font-bold mt-0.5 ${iv.daysLeft < 0 ? 'text-red-600' : iv.daysLeft <= 7 ? 'text-amber-700' : 'text-[var(--spc-view-muted,#64748b)]'}`}>
@@ -926,11 +944,11 @@ export default function MonthlyBillingTab({
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-bold tabular-nums">{formatINR(iv.bill_amount, 2)}</td>
-                        <td className={`px-3 py-2.5 text-right font-bold tabular-nums ${hasOut ? 'text-red-600' : 'text-emerald-700'}`}>
+                        <td data-detail="Amount" className="px-3 py-2.5 text-right font-bold tabular-nums">{formatINR(iv.bill_amount, 2)}</td>
+                        <td data-detail="Outstanding" className={`px-3 py-2.5 text-right font-bold tabular-nums ${hasOut ? 'text-red-600' : 'text-emerald-700'}`}>
                           {formatINR(iv.outstanding_amount, 2)}
                         </td>
-                        <td className="px-3 py-2.5 text-[11px]">
+                        <td data-detail="Payments & PDFs" data-wide="true" className="px-3 py-2.5 text-[11px]">
                           {iv.payment_history?.length > 0 && <details>
                             <summary className="cursor-pointer font-semibold text-indigo-600">{iv.payment_history.length} payment entries</summary>
                             {iv.payment_history.map((p, i) => <div key={i} className="my-1.5 text-[11px]">
@@ -960,13 +978,13 @@ export default function MonthlyBillingTab({
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 text-[11px]">
+                        <td data-detail="Updated (IST)" className="px-3 py-2.5 text-[11px]">
                           <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{iv.updated_by_name || iv.created_by_name || '—'}</div>
                           <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] tabular-nums">{formatISTDateTime(iv.updated_at || iv.created_at)}</div>
                         </td>
-                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <td data-card-actions="true" className="px-3 py-2.5 text-right whitespace-nowrap">
                           {canWrite && hasOut && (
-                            <button
+                            <button data-primary="true"
                               type="button"
                               onClick={() =>
                                 setPayModal({
@@ -995,7 +1013,7 @@ export default function MonthlyBillingTab({
                               >
                                 <Edit3 size={12} />
                               </button>
-                              <button
+                              <button data-danger="true"
                                 type="button"
                                 title="Archive Invoice"
                                 onClick={async () => {

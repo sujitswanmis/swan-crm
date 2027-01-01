@@ -1,5 +1,5 @@
 'use client';
-
+import styles from './ComplianceAssets.module.css';
 import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel } from './ComplianceRecordTiles';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 
@@ -461,7 +461,7 @@ export default function ComplianceVaultTab({
   return (
     <div className="flex flex-col gap-2">
       {/* Bar 1: Title + Count + Sync + Actions + View Toggle + Primary CTA */}
-      <div className="crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+      <div className={`${isContracts && vaultView.compact ? styles.pageHeading : ''} crm-saas-card px-2.5 py-1.5 flex items-center justify-between gap-2 flex-wrap`}>
         <div className="flex items-center gap-2 min-w-0">
           <span className={`w-6 h-6 rounded-md inline-flex items-center justify-center shrink-0 ${
             isContracts ? 'bg-indigo-50 text-indigo-600' : 'bg-teal-50 text-teal-700'
@@ -525,12 +525,12 @@ export default function ComplianceVaultTab({
       </div>
 
       {/* Bar 2: Single-line Embedded Filters + Table */}
-      <div className="crm-saas-card p-2 flex flex-col gap-2">
+      <div className={`${isContracts && vaultView.compact ? styles.listPanel : ''} crm-saas-card p-2 flex flex-col gap-2`}>
         <UniversalFilterBar
           variant="embedded"
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search title, ref, branch..."
+          searchPlaceholder={isContracts && vaultView.compact ? 'Search contracts' : 'Search title, ref, branch...'}
           searchAriaLabel="Search compliance vault"
           filterSheetTitle={isContracts ? 'Contract Filters' : 'Compliance Filters'}
           moreMenuTitle="Vault Actions"
@@ -597,9 +597,16 @@ export default function ComplianceVaultTab({
             No {isContracts ? 'contracts or policies' : 'licenses or compliance records'} found.
           </div>
         ) : (
-          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+          <div className={`${isContracts && vaultView.compact ? styles.listFrame : ''} border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden`}>
             <div className={vaultView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-235px)] min-h-[180px]'}>
-              <MobileTableView {...vaultView.props}>
+              <MobileTableView {...vaultView.props}
+                cards={isContracts && vaultView.compact && pagedItems.map(it => ({
+                  title: it.title,
+                  subtitle: [it.category, it.renewal_frequency, it.auto_renew && 'Auto-renew'].filter(Boolean).join(' · '),
+                  meta: `Expiry · ${formatISTDate(it.expiry_date)}`,
+                  value: Number(it.contract_value) > 0 ? formatINR(it.contract_value) : null,
+                }))}
+              >
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>
                   <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
@@ -641,7 +648,7 @@ export default function ComplianceVaultTab({
                   const histCount = renewals.filter((r) => r.item_id === it.id).length;
                   return (
                     <tr key={it.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
-                      <td className="px-3 py-2.5">
+                      <td data-detail="Contract" className="px-3 py-2.5">
                         <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{it.title}</div>
                         <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">
                           {it.category} · {it.renewal_frequency}
@@ -649,15 +656,15 @@ export default function ComplianceVaultTab({
                           {it.notice_period_days ? ` · Notice ${it.notice_period_days}d` : ''}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td data-detail="Reference / authority" className="px-3 py-2.5">
                         <div className="font-semibold text-[var(--spc-view-text,#0f172a)] tabular-nums">{it.reference_number || '—'}</div>
                         <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{it.counterparty_name || it.issuing_authority || '—'}</div>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td data-detail="Branch / owner" className="px-3 py-2.5">
                         <div className="font-medium text-[var(--spc-view-text,#0f172a)]">{branchLabel(it.branch_name, branches)}</div>
                         <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{it.owner_name || it.owner_email || 'Unassigned'}</div>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td data-detail="Expiry (IST)" className="px-3 py-2.5">
                         <div className="font-semibold text-[var(--spc-view-text,#0f172a)] tabular-nums">{formatISTDate(it.expiry_date)}</div>
                         {isContracts && it.lock_in_date && (
                           <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] tabular-nums">Lock-in: {formatISTDate(it.lock_in_date)}</div>
@@ -666,17 +673,17 @@ export default function ComplianceVaultTab({
                           <div className="text-[10px] text-amber-700 tabular-nums">Escalation: {formatISTDate(it.escalation_date)}</div>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums">
+                      <td data-detail="Value / fee" className="px-3 py-2.5 text-right tabular-nums">
                         <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{Number(it.contract_value || 0) > 0 ? formatINR(it.contract_value) : '—'}</div>
                         {Number(it.renewal_fee_estimate || 0) > 0 && (
                           <div className="text-[10px] text-[var(--spc-view-muted,#64748b)]">Renew: {formatINR(it.renewal_fee_estimate)}</div>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-[11px]">
+                      <td data-detail="Updated (IST)" className="px-3 py-2.5 text-[11px]">
                         <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{it.updated_by_name || it.created_by_name || 'Admin'}</div>
                         <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] whitespace-nowrap tabular-nums">{formatISTDateTime(it.updated_at || it.created_at)}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-center">
+                      <td data-card-status="true" className="px-3 py-2.5 text-center">
                         <span
                           className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-solid whitespace-nowrap"
                           style={{ background: it.health.bg, color: it.health.color, borderColor: it.health.border }}
@@ -684,7 +691,7 @@ export default function ComplianceVaultTab({
                           {it.health.label}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <td data-card-actions="true" className="px-3 py-2.5 text-right whitespace-nowrap">
                         {it.document_path && (
                           <button type="button" onClick={() => handleOpenDoc(it.document_path)} title={`Open ${it.document_name || 'Document'}`} className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1 transition-colors">
                             <ExternalLink size={12} />
@@ -697,7 +704,7 @@ export default function ComplianceVaultTab({
                         )}
                         {canWrite && (
                           <>
-                            <button
+                            <button data-primary="true"
                               type="button"
                               onClick={() => setRenewModal({
                                 item: it,
@@ -738,7 +745,7 @@ export default function ComplianceVaultTab({
                             >
                               <Clock size={12} />
                             </button>
-                            <button
+                            <button data-danger="true"
                               type="button"
                               title="Archive Record"
                               onClick={async () => {

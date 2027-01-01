@@ -1,5 +1,5 @@
 'use client';
-
+import styles from './ComplianceAssets.module.css';
 import { MobileTableView, useComplianceView, ComplianceBranch, branchLabel } from './ComplianceRecordTiles';
 import UniversalFilterBar, { UFB_SELECT_CLASS, UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 
@@ -515,7 +515,7 @@ export default function AssetsRegisterTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className={`${registerView.compact ? styles.listPanel : ''} bg-[var(--spc-view-surface,#fff)] border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-2xl p-3.5 md:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]`}>
         {lastCreatedAsset?.asset_tag && (
           <div className="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-solid border-emerald-200 text-emerald-900 flex justify-between items-center flex-wrap gap-2.5 shadow-sm">
             <div className="text-xs">
@@ -545,7 +545,7 @@ export default function AssetsRegisterTab({
           </div>
         )}
         {/* Bar 1: Title + Count + Sync + Actions + View Toggle + Primary CTA */}
-        <div className="pb-2 mb-2 border-0 border-b border-solid border-line flex items-center justify-between gap-2 flex-wrap">
+        <div className={`${registerView.compact ? styles.pageHeading : ''} pb-2 mb-2 border-0 border-b border-solid border-line flex items-center justify-between gap-2 flex-wrap`}>
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 inline-flex items-center justify-center shrink-0">
               <Laptop size={13} />
@@ -608,7 +608,7 @@ export default function AssetsRegisterTab({
           className="mb-2"
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search tag, serial, assignee..."
+          searchPlaceholder={registerView.compact ? 'Search assets' : 'Search tag, serial, assignee...'}
           searchAriaLabel="Search company assets"
           filterSheetTitle="Asset Filters"
           moreMenuTitle="Asset Actions"
@@ -667,9 +667,16 @@ export default function AssetsRegisterTab({
             No company assets registered yet.
           </div>
         ) : (
-          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+          <div className={`${registerView.compact ? styles.listFrame : ''} border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden`}>
             <div className={registerView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[calc(100vh-235px)] min-h-[180px]'}>
-              <MobileTableView {...registerView.props}>
+              <MobileTableView {...registerView.props}
+                cards={registerView.compact && pagedAssets.map(a => ({
+                  title: a.asset_name || a.asset_category,
+                  subtitle: [a.asset_tag, a.asset_category, a.brand_model].filter(Boolean).join(' · '),
+                  meta: a.assigned_emp_name ? formatHolderDashId(a.assigned_emp_name, a.assigned_emp_code) : 'Company pool',
+                  value: exitAlertByAssetId.has(a.id) ? 'Recovery due' : a.assigned_emp_name && !a.acknowledged_at ? 'Ack pending' : null,
+                }))}
+              >
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: totalTableMinWidth }}>
                 <thead>
                   <tr className="bg-[var(--spc-view-raised,#f8fafc)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--spc-view-muted,#64748b)]">
@@ -719,7 +726,7 @@ export default function AssetsRegisterTab({
                   const hasBranchPrefixMismatch = Boolean(actualPrefix && expectedPrefix && actualPrefix !== expectedPrefix);
                   return (
                   <tr key={a.id} className="border-0 border-b border-solid border-[var(--spc-view-border,#f1f5f9)] hover:bg-[var(--spc-view-info-bg,#f8fafc)] transition-colors">
-                    <td className="px-3 py-2.5">
+                    <td data-detail="Asset details" data-wide="true" className="px-3 py-2.5">
                       <div className="font-bold text-indigo-600 font-mono text-xs">{a.asset_tag} <span className="font-sans text-[var(--spc-view-text,#0f172a)] font-semibold">· {a.asset_name}</span></div>
                       <div className="text-[11px] text-[var(--spc-view-muted,#64748b)] mt-0.5">{a.asset_category} · {a.brand_model || '—'}</div>
                       {hasBranchPrefixMismatch && canWrite && (
@@ -760,15 +767,15 @@ export default function AssetsRegisterTab({
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-[11px] font-mono text-[var(--spc-view-muted,#475569)]">{a.serial_or_imei || a.registration_no || '—'}</td>
-                    <td className="px-3 py-2.5 font-medium">{branchLabel(a.branch_name, branches)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
+                    <td data-detail="Serial / IMEI / registration" className="px-3 py-2.5 text-[11px] font-mono text-[var(--spc-view-muted,#475569)]">{a.serial_or_imei || a.registration_no || '—'}</td>
+                    <td data-detail="Branch" className="px-3 py-2.5 font-medium">{branchLabel(a.branch_name, branches)}</td>
+                    <td data-detail="Cost / value" className="px-3 py-2.5 text-right tabular-nums">
                       <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{formatINR(a.purchase_cost)}</div>
                       {Number(a.current_value ?? a.purchase_cost ?? 0) !== Number(a.purchase_cost || 0) && (
                         <div className="text-[10px] text-[var(--spc-view-muted,#64748b)]">Val: {formatINR(a.current_value)}</div>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-[11px] tabular-nums">
+                    <td data-detail="Warranty / due" className="px-3 py-2.5 text-[11px] tabular-nums">
                       {!hasAnyDate ? (
                         <span className="text-[var(--spc-view-muted,#94a3b8)]">—</span>
                       ) : (
@@ -785,7 +792,7 @@ export default function AssetsRegisterTab({
                         </>
                       )}
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td data-detail="Custody" className="px-3 py-2.5">
                       {a.assigned_emp_name ? (
                         <div>
                           <div className="font-semibold text-[var(--spc-view-text,#0f172a)] flex items-center gap-1.5 flex-wrap">
@@ -809,21 +816,21 @@ export default function AssetsRegisterTab({
                         <span className="text-[var(--spc-view-muted,#64748b)]">Company Pool</span>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-[11px]">
+                    <td data-detail="Updated (IST)" className="px-3 py-2.5 text-[11px]">
                       <div className="font-semibold text-[var(--spc-view-text,#0f172a)]">{a.updated_by_name || a.created_by_name || 'Admin'}</div>
                       <div className="text-[10px] text-[var(--spc-view-muted,#64748b)] whitespace-nowrap tabular-nums">{formatISTDateTime(a.updated_at || a.created_at)}</div>
                     </td>
-                    <td className="px-3 py-2.5 text-center">
+                    <td data-card-status="true" className="px-3 py-2.5 text-center">
                       <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style={statusPill(a.status)}>{getAssetStatusMeta(a.status).shortLabel}</span>
                     </td>
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                    <td data-card-actions="true" className="px-3 py-2.5 text-right whitespace-nowrap">
                       {a.invoice_doc_path && (
                         <button type="button" onClick={() => handleOpenInvoice(a.invoice_doc_path)} title="View Purchase Invoice" className="px-2 py-1 rounded-lg border border-solid border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-surface,#fff)] hover:bg-[var(--spc-view-raised,#f8fafc)] text-[var(--spc-view-text,#0f172a)] cursor-pointer mr-1 transition-colors">
                           <ExternalLink size={12} />
                         </button>
                       )}
-                      <button type="button" onClick={() => onOpenQr(a)} title="Print QR Sticker & Handover Receipt" className="px-2 py-1 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 cursor-pointer mr-1 transition-colors">
-                        <QrCode size={12} />
+                      <button data-primary="true" type="button" onClick={() => onOpenQr(a)} title="Print QR Sticker & Handover Receipt" className="px-2 py-1 rounded-lg border border-solid border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 cursor-pointer mr-1 transition-colors">
+                        <QrCode size={12} />{registerView.compact && 'Print QR'}
                       </button>
                       {onOpenHistory && (
                         <button type="button" onClick={() => onOpenHistory(a)} title="Assigned / Custody History (Kisko-Kisko Issue Hua)" className="px-2 py-1 rounded-lg border border-solid border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer mr-1 transition-colors">
@@ -852,7 +859,7 @@ export default function AssetsRegisterTab({
                             <Edit3 size={12} />
                           </button>
                           {a.status !== 'ASSIGNED' && (
-                            <button
+                            <button data-danger="true"
                               type="button"
                               title="Archive Asset"
                               onClick={async () => {
