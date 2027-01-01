@@ -298,7 +298,7 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
     return 25;
   });
   const tableId = teamView ? 'hod_leave_applications_table' : 'my_leave_applications_table';
-  const [internalLeaveViewMode, setInternalLeaveViewMode] = useTableViewPreference(tableId);
+  const [internalLeaveViewMode, setInternalLeaveViewMode, mobileLeaves] = useTableViewPreference(tableId);
   const leaveViewMode = viewMode || internalLeaveViewMode;
   const setLeaveViewMode = onViewModeChange || setInternalLeaveViewMode;
   const [pageState, setPageState] = useState({ key: '', page: 1 });
@@ -360,7 +360,7 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
     return '—';
   };
   const pagedRecords = filtered.slice((page - 1) * pageSize, page * pageSize);
-  const plainMobileLeaves = teamView && leaveViewMode !== 'table';
+  const plainMobileLeaves = (teamView || mobileLeaves) && leaveViewMode !== 'table';
   return <div className={plainMobileLeaves
     ? 'md:crm-saas-card md:p-3 md:border md:border-solid md:border-line md:rounded-2xl md:bg-view-surface'
     : 'crm-saas-card card p-2.5 sm:p-3 border border-solid border-line rounded-2xl bg-view-surface'}>
@@ -428,32 +428,36 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
               const leaveDays = Number(record.total_days ?? record.days_count ?? 0);
               const typeLabel = record.leave_type === 'HALF_DAY' ? 'Half Day' : (record.leave_type || 'Leave');
               return (
-                <article key={record.id} className="crm-saas-card bg-view-surface rounded-xl border border-solid border-line p-2.5 flex flex-col gap-2">
+                <article key={record.id} className={`crm-saas-card bg-view-surface border border-solid border-line ${attendanceStyles.approvalCard}`}>
                   {/* Row 1: Name + ID + Status */}
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-[13px] font-bold text-ink truncate">{displayName}</span>
-                        {cleanCode && (
+                      <div className={attendanceStyles.approvalName}>
+                        <span className="text-sm font-bold text-ink">{teamView ? displayName : typeLabel}</span>
+                        {teamView && cleanCode && (
                           <span className="shrink-0 px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono text-[10px] font-bold tabular-nums">
                             {cleanCode}
                           </span>
                         )}
                       </div>
-                      <div className="text-[10.5px] text-muted truncate mt-0.5 tabular-nums">
-                        Applied {formatDateIST(record.applied_at, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                      <div className="text-xs text-muted mt-0.5 tabular-nums">
+                        Applied {renderCell(record, 'applied')}
                       </div>
                     </div>
                     <div className="shrink-0">{renderCell(record, 'status')}</div>
                   </div>
 
                   {/* Row 2: Type + Dates + Days strip */}
-                  <div className="flex items-center justify-between gap-2 bg-canvas rounded-lg border border-solid border-line px-2 py-1.5 text-[11px] tabular-nums">
+                  <div className={attendanceStyles.approvalFacts}>
                     <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                      <span className="px-1.5 py-0.5 rounded bg-accent/10 text-accent font-bold text-[10px] whitespace-nowrap">
-                        {typeLabel}{record.half_day_session ? ` · ${record.half_day_session === 'FIRST_HALF' ? '1st' : '2nd'}` : ''}
-                      </span>
-                      <span className="font-semibold text-ink truncate">
+                      {(teamView || record.half_day_session) && (
+                        <span className="font-semibold text-accent">
+                          {teamView && typeLabel}
+                          {teamView && record.half_day_session && ' · '}
+                          {record.half_day_session && (record.half_day_session === 'FIRST_HALF' ? 'First half' : 'Second half')}
+                        </span>
+                      )}
+                      <span className="font-semibold text-ink">
                         {dateLabel(record.from_date)}{record.to_date !== record.from_date ? ` – ${dateLabel(record.to_date)}` : ''}
                       </span>
                     </div>
@@ -462,14 +466,19 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
 
                   {/* Row 3: Reason upfront */}
                   {record.reason && (
-                    <div className="text-[11.5px] text-muted leading-snug break-words">
-                      &ldquo;{record.reason}&rdquo;
+                    <div className={attendanceStyles.approvalReason}>
+                      {record.reason}
                     </div>
                   )}
 
                   {/* Row 4: Actions or Decision Summary */}
-                  {record.status === 'PENDING' && onDecision ? (
-                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-dashed border-line">
+                  {!teamView ? (
+                    <div className={attendanceStyles.leaveDecision}>
+                      <div>{renderCell(record, 'decision')}</div>
+                      {record.status === 'PENDING' && onCancel && renderCell(record, 'actions')}
+                    </div>
+                  ) : record.status === 'PENDING' && onDecision ? (
+                    <div className={attendanceStyles.approvalActions}>
                       <button
                         type="button"
                         disabled={processing}
@@ -489,7 +498,7 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-dashed border-line text-[10.5px] text-muted">
-                      <div className="min-w-0 truncate">
+                      <div className="min-w-0 break-words">
                         <strong className="text-ink">{record.approver_name || (record.status === 'CANCELLED' ? 'Employee' : 'HOD')}</strong>
                         {record.approver_remarks || record.remarks ? ` · "${record.approver_remarks || record.remarks}"` : ''}
                       </div>
@@ -524,6 +533,7 @@ export function LeaveApplicationsTable({ records = [], loading = false, error = 
       </div>
     </div>
     <StandardTablePagination
+      compactMobile
       currentPage={page}
       totalRecords={filtered.length}
       pageSize={pageSize === 'All' ? 100000 : Number(pageSize)}
@@ -639,6 +649,7 @@ function AttendancePage({ rows = [], filters = [], plainMobile = false, children
     <div className="min-w-0 w-full">
       <div className={`${attendanceStyles.viewport}${plainMobile ? ` ${attendanceStyles.viewportPlainMobile}` : ''}`}>{children(mapRows)}</div>
       {rows.length > 0 && <StandardTablePagination
+        compactMobile
         currentPage={page} pageSize={size} totalRecords={rows.length}
         onPageChange={next => setPosition({ filterKey, page: next })}
         onPageSizeChange={next => { setSize(next); setPosition({ filterKey, page: 1 }); }}
@@ -1802,8 +1813,8 @@ export default function AttendanceModule({
   );
 
   // Table vs Tiles responsive view preferences for attendance screens
-  const [monthlyViewMode, setMonthlyViewMode] = useTableViewPreference('Attendance/AttendanceModule-1');
-  const [regularizationViewMode, setRegularizationViewMode] = useTableViewPreference('Attendance/AttendanceModule-2');
+  const [monthlyViewMode, setMonthlyViewMode, mobileMonthly] = useTableViewPreference('Attendance/AttendanceModule-1');
+  const [regularizationViewMode, setRegularizationViewMode, mobileRequests] = useTableViewPreference('Attendance/AttendanceModule-2');
   const [myLeaveViewMode, setMyLeaveViewMode] = useTableViewPreference('my_leave_applications_table');
   const [hodViewMode, setHodViewMode] = useTableViewPreference('Attendance/AttendanceModule-3');
   const [hodLeaveViewMode, setHodLeaveViewMode] = useTableViewPreference('hod_leave_applications_table');
@@ -6984,7 +6995,7 @@ export default function AttendanceModule({
                 {formatDateIST(currentTime, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
               </div>
 
-              <div className="flex items-center gap-2.5 mt-2 flex-wrap">
+              <div className={`flex items-center gap-2.5 mt-2 flex-wrap ${attendanceStyles.voiceControls}`}>
                 <div className="flex items-center gap-1.5 text-xs text-muted">
                   <Laptop size={14} /> Web Terminal
                 </div>
@@ -7030,7 +7041,7 @@ export default function AttendanceModule({
             </div>
 
             {/* Daily Punch In & Out Action Buttons */}
-            <div className="crm-saas-card flex flex-col gap-2.5 bg-view-surface p-3.5 rounded-2xl border border-solid border-line">
+            <div className={`crm-saas-card flex flex-col gap-2.5 bg-view-surface p-3.5 rounded-2xl border border-solid border-line ${attendanceStyles.punchPanel}`}>
               <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-1.5">
                 <span className="text-[13px] font-semibold text-muted">Today's Punch Status</span>
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -7039,8 +7050,8 @@ export default function AttendanceModule({
                 </div>
               </div>
 
-              <div data-form-grid="" className="grid grid-cols-2 gap-3">
-                
+              <div className={`grid grid-cols-2 gap-3 ${attendanceStyles.punchButtons}`}>
+
                 {/* 1. Punch In Button (Strict 1-Time Rule or Multi-Punch Re-entry) */}
                 <button
                   type="button"
@@ -7432,7 +7443,7 @@ export default function AttendanceModule({
       {activeTab === 'my_leaves' && visibleTabs.some(t => t.id === 'my_leaves') && (
         <div className="flex flex-col gap-2.5">
           {/* Leave Balance Summary KPI Cards (compact uniform row) */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 lux-stagger">
+          <div className={`grid grid-cols-2 md:grid-cols-4 gap-2 lux-stagger ${attendanceStyles.balanceGrid}`}>
             <ExecutiveKpiCard
               label="Casual Leave (CL)"
               value={leaveBalance?.cl?.remaining ?? 12}
@@ -7496,9 +7507,9 @@ export default function AttendanceModule({
         <div className="flex flex-col gap-2.5">
           
           {/* Monthly Attendance KPIs & History Matrix */}
-          <div className="crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line">
+          <div className={`crm-saas-card p-2 sm:p-3 bg-view-surface rounded-2xl border border-solid border-line ${monthlyViewMode !== 'table' ? attendanceStyles.tilePanel : ''}`}>
             {/* KPI Summary Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 md:gap-2 mb-2.5 md:mb-3 lux-stagger">
+            <div className={`grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(min(100%,120px),1fr))] gap-1.5 md:gap-2 mb-2.5 md:mb-3 lux-stagger ${attendanceStyles.metricStrip}`}>
               <ExecutiveKpiCard label="DAYS PRESENT" value={historySummary.totalPresent || 0} icon={CheckCircle2} tone="emerald" compact />
               <ExecutiveKpiCard label="ABSENT" value={historySummary.totalAbsent || 0} icon={XCircle} tone="rose" compact />
               <ExecutiveKpiCard label="HALF DAYS" value={historySummary.totalHalfDay || 0} icon={Clock} tone="orange" compact />
@@ -7509,10 +7520,10 @@ export default function AttendanceModule({
             </div>
 
             {/* Attendance History Table */}
-            <AttendanceGrid id="monthly" widths={{ date: 144, day: 98, inTime: 125, outTime: 125, hours: 120, status: 200, remarks: 240, actions: 120 }}
+            <AttendanceGrid id="monthly" plainMobile={monthlyViewMode !== 'table'} widths={{ date: 144, day: 98, inTime: 125, outTime: 125, hours: 120, status: 200, remarks: 240, actions: 120 }}
               rows={historyRecords} filters={[historyYear, historyMonth]}>
               {(grid, mapRows) => (
-              <MobileTableView id="Attendance/AttendanceModule-1" view={monthlyViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
+              <MobileTableView id="Attendance/AttendanceModule-1" summaryKeys={mobileMonthly ? ['date', 'status', 'in', 'out'] : undefined} keepSummaryOrder={mobileMonthly} view={monthlyViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
                   <tr className="bg-canvas border-b border-solid border-line text-muted">
                     <th className="py-3 px-4 font-semibold" style={grid.column('date')}>Date{grid.handle('date')}</th>
@@ -7543,18 +7554,18 @@ export default function AttendanceModule({
                           key={r.id || idx}
                           className={`border-b border-solid border-line transition-colors hover:bg-view-raised/60 ${idx % 2 === 1 ? 'bg-view-raised/30' : ''}`}
                         >
-                          <td className="py-3 px-4 font-semibold text-ink tabular-nums">{r.attendance_date}</td>
+                          <td key="date" className="py-3 px-4 font-semibold text-ink tabular-nums">{mobileMonthly ? formatDateIST(r.attendance_date) : r.attendance_date}</td>
                           <td className="py-3 px-4 text-muted">{dayName}</td>
-                          <td className={`py-3 px-4 tabular-nums ${r.in_time ? 'text-ink font-medium' : 'text-red-500 font-semibold'}`}>
+                          <td key="in" className={`py-3 px-4 tabular-nums ${r.in_time ? 'text-ink font-medium' : 'text-red-500 font-semibold'}`}>
                             {r.in_time ? formatTimeIST(r.in_time) : 'Missed In'}
                           </td>
-                          <td className={`py-3 px-4 tabular-nums ${r.out_time ? 'text-ink font-medium' : (r.attendance_date === getTodayDateString() ? 'text-muted font-semibold' : 'text-red-500 font-semibold')}`}>
+                          <td key="out" className={`py-3 px-4 tabular-nums ${r.out_time ? 'text-ink font-medium' : (r.attendance_date === getTodayDateString() ? 'text-muted font-semibold' : 'text-red-500 font-semibold')}`}>
                             {r.out_time ? formatTimeIST(r.out_time) : (r.attendance_date === getTodayDateString() ? 'Working...' : 'Missed Out')}
                           </td>
                           <td className="py-3 px-4 font-semibold text-accent tabular-nums">
                             {formatMinutesToHours(r.total_working_minutes)}
                           </td>
-                          <td className="py-3 px-4">
+                          <td key="status" className="py-3 px-4">
                             <div className="flex flex-col gap-1 items-start">
                               {renderStatusBadge(r.status, r.is_regularized, r.remarks)}
                               {renderShortLeaveBadge(r)}
@@ -7615,7 +7626,7 @@ export default function AttendanceModule({
       {activeTab === 'regularization' && visibleTabs.some(t => t.id === 'regularization') && (
         <div className="flex flex-col gap-2.5">
           {/* User's Requests Table */}
-          <div className="crm-saas-card p-3 bg-view-surface rounded-2xl border border-solid border-line">
+          <div className={`crm-saas-card p-3 bg-view-surface rounded-2xl border border-solid border-line ${regularizationViewMode !== 'table' ? attendanceStyles.tilePanel : ''}`}>
             <div data-panel-toolbar="" className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="m-0 text-sm font-bold text-ink">Application Records</h3>
@@ -7623,10 +7634,10 @@ export default function AttendanceModule({
               </div>
             </div>
 
-            <AttendanceGrid id="requests" widths={{ applied: 155, date: 155, type: 145, requested: 165, reason: 220, hod: 170, status: 130, decision: 210, actions: 138 }}
+            <AttendanceGrid id="requests" plainMobile={regularizationViewMode !== 'table'} widths={{ applied: 155, date: 155, type: 145, requested: 165, reason: 220, hod: 170, status: 130, decision: 210, actions: 138 }}
               rows={myRequests}>
               {(grid, mapRows) => (
-              <MobileTableView id="Attendance/AttendanceModule-2" view={regularizationViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
+              <MobileTableView id="Attendance/AttendanceModule-2" summaryKeys={mobileRequests ? ['date', 'requested', 'type', 'reason'] : undefined} keepSummaryOrder={mobileRequests} view={regularizationViewMode} hideToggle={true}><table data-column-resize-managed="true" className="w-full table-fixed border-collapse text-left text-[13px]" style={{ minWidth: grid.minWidth }}>
                 <thead>
                   <tr className="bg-canvas border-b border-solid border-line text-muted">
                     <th className="py-3 px-4 font-semibold" style={grid.column('applied')}>Applied On{grid.handle('applied')}</th>
@@ -7658,19 +7669,19 @@ export default function AttendanceModule({
                             <div className="font-semibold text-ink">{formatDateIST(r.created_at)}</div>
                             <div className="text-[11px]">{formatTimeIST(r.created_at)} IST</div>
                           </td>
-                          <td className="py-3 px-4 font-semibold text-ink tabular-nums">{r.attendance_date}</td>
-                          <td className="py-3 px-4">
+                          <td key="date" className="py-3 px-4 font-semibold text-ink tabular-nums">{mobileRequests ? formatDateIST(r.attendance_date) : r.attendance_date}</td>
+                          <td key="type" className="py-3 px-4">
                             <span className="text-xs px-2 py-0.5 rounded bg-canvas border border-solid border-line font-semibold text-ink">
                               {r.request_type === 'MISSED_IN' ? 'In Time Only' : (r.request_type === 'MISSED_OUT' ? 'Out Time Only' : 'Both In & Out')}
                             </span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td key="requested" className="py-3 px-4">
                             <div className="text-xs font-medium tabular-nums">
                               {r.request_type !== 'MISSED_OUT' && <span className="text-emerald-600 dark:text-emerald-400">In: {reqInFormatted} </span>}
                               {r.request_type !== 'MISSED_IN' && <span className="text-red-600 dark:text-red-400">Out: {reqOutFormatted}</span>}
                             </div>
                           </td>
-                          <td className="py-3 px-4 max-w-[200px]">
+                          <td key="reason" className="py-3 px-4 max-w-[200px]">
                             <div className="font-semibold text-xs text-ink">{r.reason_type}</div>
                             <div className="text-muted text-xs truncate">
                               {r.reason_details}
@@ -7796,13 +7807,13 @@ export default function AttendanceModule({
               {hodViewMode !== 'table' && (
                 <div className="md:hidden flex flex-col gap-2">
                   {pendingList.length > 0 && (
-                    <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-view-surface border border-solid border-line text-[11.5px] font-semibold text-ink cursor-pointer">
+                    <label className="flex items-center justify-between gap-2 min-h-11 px-3 rounded-xl bg-view-surface border border-solid border-line text-xs font-semibold text-ink cursor-pointer">
                       <span className="inline-flex items-center gap-2">
                         <input
                           type="checkbox"
                           checked={allPendingSelected}
                           onChange={toggleSelectAllPendingRequests}
-                          className="cursor-pointer w-[15px] h-[15px] accent-blue-600"
+                          className="cursor-pointer w-[18px] h-[18px] accent-accent"
                         />
                         <span>Select all pending</span>
                       </span>
@@ -7832,33 +7843,30 @@ export default function AttendanceModule({
                       return (
                         <article
                           key={r.id || idx}
-                          className={`crm-saas-card rounded-xl border border-solid p-2.5 flex flex-col gap-2 ${
-                            isSelected ? 'bg-blue-500/8 border-blue-500/45' : 'bg-view-surface border-line'
+                          className={`crm-saas-card border border-solid ${attendanceStyles.approvalCard} ${
+                            isSelected ? 'bg-accent/5 border-accent ring-1 ring-accent' : 'bg-view-surface border-line'
                           }`}
                         >
                           {/* Row 1: Inline checkbox + Name + ID + Status */}
                           <div className="flex items-start justify-between gap-2 min-w-0">
                             <div className="flex items-start gap-2 min-w-0 flex-1">
                               {r.status === 'PENDING' && (
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Select ${displayName}`}
-                                  checked={isSelected}
-                                  onChange={() => toggleSelectHodRequest(r.id)}
-                                  className="mt-0.5 cursor-pointer w-[15px] h-[15px] accent-blue-600 shrink-0"
-                                />
+                                <label className={attendanceStyles.approvalSelect}>
+                                  <input type="checkbox" aria-label={`Select ${displayName}`} checked={isSelected}
+                                    onChange={() => toggleSelectHodRequest(r.id)} />
+                                </label>
                               )}
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="text-[13px] font-bold text-ink truncate">{displayName}</span>
+                                <div className={attendanceStyles.approvalName}>
+                                  <span className="text-sm font-bold text-ink">{displayName}</span>
                                   {cleanCode && (
                                     <span className="shrink-0 px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono text-[10px] font-bold tabular-nums">
                                       {cleanCode}
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-[10.5px] text-muted truncate mt-0.5 tabular-nums">
-                                  {r.department || 'General'} · {formatDateIST(r.created_at, { day: '2-digit', month: 'short' })}, {formatTimeIST(r.created_at)}
+                                <div className="text-xs text-muted mt-0.5 tabular-nums">
+                                  {r.department || 'General'} · <span className="inline-block">Applied {formatDateIST(r.created_at, { day: '2-digit', month: 'short' })}, {formatTimeIST(r.created_at)}</span>
                                 </div>
                               </div>
                             </div>
@@ -7881,15 +7889,14 @@ export default function AttendanceModule({
                             </div>
                           </div>
 
-                          {/* Row 2: 1-line Punch Strip */}
-                          <div className="flex items-center justify-between gap-2 bg-canvas rounded-lg border border-solid border-line px-2 py-1.5 text-[11px] tabular-nums flex-wrap">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-bold text-ink">{r.attendance_date}</span>
-                              <span className="px-1.5 py-0.5 rounded bg-view-surface border border-solid border-line text-[10px] font-semibold text-muted whitespace-nowrap">
+                          <div className={attendanceStyles.approvalFacts}>
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <time dateTime={r.attendance_date} className="font-bold text-ink">{formatDateIST(r.attendance_date)}</time>
+                              <span className="font-medium text-muted">
                                 {typeLabel}
                               </span>
                             </div>
-                            <div className="flex items-center gap-2 text-[11px] shrink-0">
+                            <div className="flex items-center gap-2 flex-wrap">
                               {r.request_type !== 'MISSED_OUT' && (
                                 <span><strong className="text-emerald-600 dark:text-emerald-400">In:</strong> {reqInFormatted}</span>
                               )}
@@ -7901,15 +7908,16 @@ export default function AttendanceModule({
 
                           {/* Row 3: Reason visible upfront */}
                           {(r.reason_type || r.reason_details) && (
-                            <div className="text-[11.5px] leading-snug break-words">
-                              {r.reason_type && <span className="font-semibold text-ink">{r.reason_type}: </span>}
-                              <span className="text-muted">&ldquo;{r.reason_details || '—'}&rdquo;</span>
+                            <div className={attendanceStyles.approvalReason}>
+                              {r.reason_type && <span className="font-semibold text-ink">{r.reason_type}</span>}
+                              {r.reason_type && r.reason_details && ' · '}
+                              {r.reason_details}
                             </div>
                           )}
 
                           {/* Row 4: Direct Approve / Reject or Decision Summary */}
                           {r.status === 'PENDING' ? (
-                            <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-dashed border-line">
+                            <div className={attendanceStyles.approvalActions}>
                               <button
                                 type="button"
                                 disabled={processingAction}
@@ -8392,7 +8400,7 @@ export default function AttendanceModule({
           {teamReportView === 'DAILY' && (
             <>
               {/* Summary KPIs (Compact 9-card executive strip) */}
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-9 gap-1.5 lux-stagger">
+              <div className={`flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-9 gap-1.5 lux-stagger ${attendanceStyles.metricStrip}`}>
                 <ExecutiveKpiCard
                   label={teamStartDate !== teamEndDate ? 'Records' : 'Total'}
                   value={teamStartDate !== teamEndDate ? teamFilteredSummary.totalRecords : teamFilteredSummary.totalEmployees}
@@ -8835,7 +8843,7 @@ export default function AttendanceModule({
               </div>
 
               {/* KPI Summary Strip */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5 lux-stagger">
+              <div className={`grid grid-cols-2 md:grid-cols-4 gap-1.5 lux-stagger ${attendanceStyles.metricStrip}`}>
                 <ExecutiveKpiCard label="Total Employees" value={teamLeaveReportData?.kpis?.totalEmployees ?? 0} icon={Users} tone="indigo" compact />
                 <ExecutiveKpiCard label="Leaves Availed" value={teamLeaveReportData?.kpis?.totalLeavesTaken ?? 0} valueSuffix="d" icon={Calendar} tone="emerald" compact />
                 <ExecutiveKpiCard label="Pending Approvals" value={teamLeaveReportData?.kpis?.pendingApprovals ?? 0} icon={Clock} tone="amber" compact />
@@ -9068,7 +9076,7 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_MATRIX' && (
             <>
               {/* Monthly Matrix Summary KPIs (Compact 5-card strip) */}
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-5 gap-1.5 lux-stagger">
+              <div className={`flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-5 gap-1.5 lux-stagger ${attendanceStyles.metricStrip}`}>
                 <ExecutiveKpiCard
                   label={attendanceFilterMode === 'ACTIVE_PUNCH_ONLY' ? 'Punched' : (attendanceFilterMode === 'NO_PUNCH_ONLY' ? 'Zero Punch' : 'Employees')}
                   value={filteredMatrixRows.length}
@@ -9521,7 +9529,7 @@ export default function AttendanceModule({
           {teamReportView === 'MONTHLY_TIMESHEET' && (
             <>
               {/* Summary KPIs (Compact 7-card strip) */}
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-7 gap-1.5 lux-stagger">
+              <div className={`flex flex-nowrap overflow-x-auto no-scrollbar md:grid md:grid-cols-7 gap-1.5 lux-stagger ${attendanceStyles.metricStrip}`}>
                 <ExecutiveKpiCard
                   label="Employees"
                   value={timesheetSummary.totalEmployees}
@@ -9984,7 +9992,7 @@ export default function AttendanceModule({
       {/* TAB 6: SHIFT RULES */}
       {/* ========================================================================================= */}
       {activeTab === 'shift_rules' && visibleTabs.some(t => t.id === 'shift_rules') && (
-        <div className="flex flex-col gap-2.5">
+        <div className={`flex flex-col gap-2.5 ${attendanceStyles.policyPanel}`}>
           {/* Multi-Shift Selector Navigation Bar (Company/Branch/Configure/Badge are unified in Bar 1 + Bar 2 Row 2) */}
           {activeShiftsList.length > 1 && (
             <div className="crm-saas-card card px-4 py-3 bg-surface rounded-xl border border-solid border-line flex items-center gap-2.5 flex-wrap">
@@ -10784,7 +10792,7 @@ export default function AttendanceModule({
       {/* TAB 7: COMPANY LEAVE POLICY & CPL RULES */}
       {/* ========================================================================================= */}
       {activeTab === 'leave_policy' && visibleTabs.some(t => t.id === 'leave_policy') && (
-        <div className="flex flex-col gap-2.5">
+        <div className={`flex flex-col gap-2.5 ${attendanceStyles.policyPanel}`}>
           {/* Admin/HOD Policy Configurator Card (Company/Branch/Save/Badge are unified in Bar 1 + Bar 2 Row 2) */}
               {isHodOrManager ? (
                 <div className="crm-saas-card p-4 bg-view-surface rounded-2xl border border-solid border-line">
@@ -11236,7 +11244,7 @@ export default function AttendanceModule({
       {/* TAB 8: OFFICE GEOFENCING & GPS BOUNDARY POLICY */}
       {/* ========================================================================================= */}
       {activeTab === 'geofencing' && visibleTabs.some(t => t.id === 'geofencing') && (
-        <div className="flex flex-col gap-2.5">
+        <div className={`flex flex-col gap-2.5 ${attendanceStyles.policyPanel}`}>
           {/* Toast Notification (Company/Branch/Save/Status are unified in Bar 1 + Bar 2 Row 2) */}
           {geofenceToast && (
             <div className={`px-3 py-2 rounded-lg text-xs font-semibold border border-solid ${

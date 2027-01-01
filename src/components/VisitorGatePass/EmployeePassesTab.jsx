@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Archive, Ban, BarChart2, Check, Edit3, Eye, LogIn, LogOut, Plus, QrCode, XCircle } from 'lucide-react';
 import styles from './VisitorGatePass.module.css';
-import { DateRangeFilters, StatusBadge, useVgpView, VgpCard, VgpCardField } from './VgpMobileCard';
+import { DateRangeFilters, StatusBadge, useVgpView, VgpCardList } from './VgpMobileCard';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ExportSplitButton } from '@/components/common/TableDataActions';
@@ -284,34 +284,57 @@ export default function EmployeePassesTab({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {paged.length === 0 ? (
-            <div className={styles.emptyBox}>No employee gate passes found.</div>
-          ) : (
-            <div className={styles.tileGrid}>
-              {paged.map((e) => {
-                const overdue = isEmployeePassOverdue(e);
-                return (
-                  <VgpCard key={e.id} overdue={overdue}>
-                    <div className={styles.mobileCardHead}>
-                      <div>
-                        <div style={{ fontWeight: 900, fontSize: 13 }}>{e.pass_code}</div>
-                        <div style={{ fontWeight: 800, fontSize: 14.5 }}>{e.emp_name}</div>
-                        <div style={subText}>{e.emp_code || '—'} · {e.department || '—'} · {e.pass_type}</div>
-                      </div>
-                      <StatusBadge status={e.status} labelOverride={overdue ? 'Late Return' : ''} toneOverride={overdue ? 'rose' : ''} />
-                    </div>
-                    <div className={styles.mobileCardGrid}>
-                      <VgpCardField label="Reason" value={e.reason} />
-                      <VgpCardField label="Destination" value={e.destination} />
-                      <VgpCardField label="Actual Out" value={formatISTDateTime(e.actual_out_at)} />
-                      <VgpCardField label="Return / Dur" value={e.will_return ? formatISTDateTime(e.expected_return_at) : 'Early Exit'} />
-                    </div>
-                    <div className={styles.mobileCardActions}>{renderActions(e, false)}</div>
-                  </VgpCard>
-                );
-              })}
-            </div>
-          )}
+          <VgpCardList
+            emptyText="No employee gate passes found."
+            items={paged.map((e) => {
+              const overdue = isEmployeePassOverdue(e);
+              const canApprove = (isManager || perms.edit) && e.status === 'PENDING_APPROVAL';
+              const canCancel = perms.edit && !['OUT', 'RETURNED', 'CLOSED_EARLY_EXIT', 'CANCELLED'].includes(e.status);
+              const canArchive = perms.delete && !['OUT'].includes(e.status);
+              const primaryActions = [];
+              if (perms.edit && canEmployeeGoOut(e)) {
+                primaryActions.push({ key: 'out', label: 'Mark OUT', icon: LogOut, tone: 'danger', disabled: busyId === e.id, onClick: () => act(e, 'GATE_OUT', 'Mark OUT') });
+              } else if (perms.edit && canEmployeeReturnIn(e)) {
+                primaryActions.push({ key: 'in', label: 'Mark IN', icon: LogIn, tone: 'success', disabled: busyId === e.id, onClick: () => act(e, 'GATE_IN', 'Mark IN') });
+              } else if (canApprove) {
+                primaryActions.push({ key: 'approve', label: 'Approve', icon: Check, tone: 'success', disabled: busyId === e.id, onClick: () => act(e, 'APPROVE', 'Approve') });
+              }
+              primaryActions.push({ key: 'view', label: 'Details', icon: Eye, tone: primaryActions.length ? undefined : 'primary', onClick: () => onView?.(e) });
+              const moreActions = [
+                { key: 'qr', label: 'QR / Print Pass', icon: QrCode, onClick: () => onPrint?.('EMPLOYEE', e) },
+                ...(perms.edit && !['OUT', 'RETURNED', 'CLOSED_EARLY_EXIT', 'CANCELLED'].includes(e.status) ? [{ key: 'edit', label: 'Edit Pass', icon: Edit3, onClick: () => onEdit?.(e) }] : []),
+                ...(canApprove ? [{ key: 'reject', label: 'Reject Pass', icon: XCircle, danger: true, disabled: busyId === e.id, onClick: () => act(e, 'REJECT', 'Reject') }] : []),
+                ...(canCancel ? [{ key: 'cancel', label: 'Cancel Pass', icon: Ban, disabled: busyId === e.id, onClick: () => act(e, 'CANCEL', 'Cancel') }] : []),
+                ...(canArchive ? [{ key: 'archive', label: 'Archive Pass', icon: Archive, danger: true, disabled: busyId === e.id, onClick: () => doArchive(e) }] : []),
+              ];
+              return {
+                key: e.id,
+                overdue,
+                title: e.emp_name,
+                badges: (
+                  <>
+                    <span className={`${styles.badge} ${styles.tone_indigo}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{e.pass_code}</span>
+                    <span className={`${styles.badge} ${styles.tone_slate}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{e.pass_type}</span>
+                  </>
+                ),
+                statusBadge: <StatusBadge status={e.status} labelOverride={overdue ? 'Late Return' : ''} toneOverride={overdue ? 'rose' : ''} />,
+                subtitle: `${e.department || '—'}${e.reason ? ` • ${e.reason}` : ''}`,
+                metaLeft: `Out: ${formatISTDateTime(e.actual_out_at || e.expected_out_at)}`,
+                metaRight: e.will_return ? `Due: ${formatISTDateTime(e.expected_return_at)}` : 'Early Exit',
+                details: [
+                  { label: 'Emp Code', value: e.emp_code || '—' },
+                  { label: 'Department', value: e.department || '—' },
+                  { label: 'Reason', value: e.reason || '—', wide: true },
+                  { label: 'Destination', value: e.destination || '—' },
+                  { label: 'Duration', value: e.duration_minutes != null ? formatDurationMinutes(e.duration_minutes) : '—' },
+                  { label: 'Actual Out', value: formatISTDateTime(e.actual_out_at) },
+                  { label: 'Actual In', value: formatISTDateTime(e.actual_in_at) },
+                ],
+                primaryActions,
+                moreActions,
+              };
+            })}
+          />
           <div className={styles.card} style={{ padding: '4px 10px' }}>
             <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
           </div>

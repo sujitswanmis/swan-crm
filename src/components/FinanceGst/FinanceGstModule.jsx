@@ -58,6 +58,8 @@ import TaxInvoicePrintModal from './TaxInvoicePrintModal';
 import BankReconciliationTab from './BankReconciliationTab';
 import DocumentsVaultTab from './DocumentsVaultTab';
 import { exportCaMonthlyExcelPack } from './FinanceExcelExport';
+import styles from './FinanceGst.module.css';
+import { FinanceMobileNav, FinanceCardList } from './FinanceMobileCard';
 import {
   readFinanceLocalSnapshot,
   saveFinanceLocalSnapshot,
@@ -829,7 +831,135 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
   }, [counterparties, partyFilter, searchText]);
 
   const renderDocTable = (rows, { showVendorInv = false, showItc = false, showExpenseCat = false, side = 'SALES' } = {}) => (
-    <div className="crm-saas-card overflow-x-auto">
+    <>
+      <div className={styles.mobileOnly}>
+        <FinanceCardList
+          emptyText="Abhi koi entry nahi hai. Upar green/blue button se pehli entry banayein!"
+          items={rows.map((doc) => {
+            const gstSum = Number(doc.cgst_amount || 0) + Number(doc.sgst_amount || 0) + Number(doc.igst_amount || 0);
+            const balanceNum = Number(doc.balance_amount || 0);
+            const canPay = canWrite && balanceNum > 0 && !['DRAFT', 'CANCELLED', 'REVERSED'].includes(doc.status);
+            const canCancel = canWrite && Number(doc.paid_amount || 0) === 0 && !['CANCELLED', 'REVERSED'].includes(doc.status);
+            const primaryActions = [];
+            if (canPay) {
+              primaryActions.push({
+                key: 'pay',
+                label: side === 'SALES' ? 'Receive Pay' : 'Pay Bill',
+                icon: CreditCard,
+                tone: 'success',
+                onClick: () => handleOpenPaymentModal(side === 'SALES' ? 'RECEIPT' : 'PAYMENT', doc),
+              });
+            }
+            primaryActions.push({
+              key: 'pdf',
+              label: 'PDF / Print',
+              icon: Printer,
+              tone: primaryActions.length ? undefined : 'primary',
+              onClick: () => setPrintDoc(doc),
+            });
+            const moreActions = [];
+            if (canCancel) {
+              moreActions.push({
+                key: 'cancel',
+                label: doc.status === 'DRAFT' ? 'Cancel Document' : 'Reverse Document',
+                icon: Ban,
+                danger: true,
+                onClick: async () => {
+                  if (!(await crmConfirm(`Mark ${doc.doc_number} as ${doc.status === 'DRAFT' ? 'CANCELLED' : 'REVERSED'}?`))) return;
+                  const res = await cancelOrReverseDocument({ documentId: doc.id, reason: 'User requested reversal' }, { requestedTenantId: workspace?.tenantId || tenantId });
+                  if (!res.success) return notify(res.error, 'error');
+                  notify(`${doc.doc_number} updated.`, 'success');
+                  loadData();
+                },
+              });
+            }
+            return {
+              key: doc.id,
+              title: showExpenseCat ? (doc.expense_category || 'Expense') : (doc.counterparty_name_snapshot || '—'),
+              badges: (
+                <>
+                  <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-raised text-ink border border-solid border-line">
+                    {doc.doc_number}
+                  </span>
+                  <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/12 text-blue-700 dark:text-blue-400">
+                    {DOC_TYPE_META[doc.doc_type]?.short}
+                  </span>
+                </>
+              ),
+              statusBadge: <span className={getStatusBadgeClass(doc.status)}>{doc.status}</span>,
+              subtitle: showExpenseCat
+                ? `${doc.counterparty_name_snapshot || 'Direct Expense'} • ${formatISTDate(doc.doc_date)}`
+                : `${doc.counterparty_gstin_snapshot || 'Unregistered'} • ${formatISTDate(doc.doc_date)}`,
+              metaLeft: (
+                <span className={balanceNum > 0 ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'}>
+                  Due: {formatINR(doc.balance_amount)}
+                </span>
+              ),
+              metaRight: formatINR(doc.total_amount),
+              details: [
+                { label: 'Taxable', value: formatINR(doc.taxable_amount) },
+                { label: 'GST', value: formatINR(gstSum) },
+                { label: 'Total', value: formatINR(doc.total_amount) },
+                { label: 'Balance Due', value: formatINR(doc.balance_amount) },
+                ...(showVendorInv ? [{ label: 'Vendor Bill No', value: doc.vendor_invoice_number || '—' }] : []),
+                { label: 'Category', value: doc.gst_category || '—' },
+                ...(showItc ? [{
+                  label: 'ITC & GSTR-2B',
+                  value: (
+                    <div className="flex flex-col gap-1.5 mt-0.5">
+                      <select
+                        disabled={!canWrite}
+                        value={doc.itc_eligibility}
+                        onChange={async (e) => {
+                          const res = await updateDocumentGstReview(
+                            { documentId: doc.id, itc_eligibility: e.target.value },
+                            { requestedTenantId: workspace?.tenantId || tenantId }
+                          );
+                          if (!res.success) return notify(res.error, 'error');
+                          notify('ITC status updated.', 'success');
+                          loadData();
+                        }}
+                        className="crm-saas-input w-full border border-solid border-line-strong px-2 py-1.5 rounded-lg text-xs"
+                      >
+                        <option value="ELIGIBLE">ITC: Eligible</option>
+                        <option value="PENDING_REVIEW">ITC: Pending Review</option>
+                        <option value="INELIGIBLE">ITC: Ineligible</option>
+                        <option value="BLOCKED_SEC_17_5">Blocked Sec 17(5)</option>
+                        <option value="NOT_APPLICABLE">N/A</option>
+                      </select>
+                      <select
+                        disabled={!canWrite}
+                        value={doc.gstr2b_status}
+                        onChange={async (e) => {
+                          const res = await updateDocumentGstReview(
+                            { documentId: doc.id, gstr2b_status: e.target.value },
+                            { requestedTenantId: workspace?.tenantId || tenantId }
+                          );
+                          if (!res.success) return notify(res.error, 'error');
+                          notify('GSTR-2B status updated.', 'success');
+                          loadData();
+                        }}
+                        className="crm-saas-input w-full border border-solid border-line-strong px-2 py-1.5 rounded-lg text-xs"
+                      >
+                        <option value="PENDING">2B: Pending</option>
+                        <option value="MATCHED">2B: Matched</option>
+                        <option value="MISMATCH">2B: Mismatch</option>
+                        <option value="MISSING_IN_2B">2B: Missing</option>
+                        <option value="NOT_APPLICABLE">2B: N/A</option>
+                      </select>
+                    </div>
+                  ),
+                  wide: true,
+                }] : []),
+              ],
+              primaryActions,
+              moreActions,
+            };
+          })}
+        />
+      </div>
+
+      <div className={`crm-saas-card overflow-x-auto ${styles.desktopOnly}`}>
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="bg-raised border-b border-solid border-line text-left">
@@ -989,6 +1119,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
         </tbody>
       </table>
     </div>
+    </>
   );
 
   if (loading && !workspace) {
@@ -1008,7 +1139,7 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
   }
 
   return (
-    <div className="w-full max-w-none box-border px-2.5 py-2 md:px-3.5 md:py-2.5 flex flex-col gap-3">
+    <div className={`${styles.workspace} w-full max-w-none box-border px-2.5 py-2 md:px-3.5 md:py-2.5 flex flex-col gap-3`}>
       {/* Toast Notification */}
       {toast && (
         <div
@@ -1020,9 +1151,28 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
         </div>
       )}
 
-      {/* Header Bar */}
+      {/* Codex-standard slim mobile header + snap tab strip */}
+      <div className={styles.mobileHeaderTop}>
+        <div className="flex items-center gap-2 min-w-0">
+          <Building2 size={18} className="text-teal-600 dark:text-teal-400 shrink-0" />
+          <h2 className="m-0 text-[15px] font-extrabold text-ink truncate">Billing &amp; GST Book</h2>
+        </div>
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25 tabular-nums shrink-0">
+          FY {workspace?.activeFy?.fy_code || '2026-27'}
+        </span>
+      </div>
+
+      <FinanceMobileNav
+        tabs={TABS}
+        activeTab={activeTab}
+        onSelectTab={selectSubTab}
+        onRefresh={() => loadData({ forceFull: false })}
+        syncState={syncState}
+      />
+
+      {/* Header Bar (Full desktop header; compact actions on mobile) */}
       <div className="crm-saas-card p-3 md:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className={styles.desktopOnly}>
           <div className="flex items-center gap-2 flex-wrap">
             <Building2 size={20} className="text-teal-600 dark:text-teal-400 shrink-0" />
             <h2 className="m-0 text-[16px] md:text-[19px] font-extrabold text-ink tracking-tight">
@@ -1112,8 +1262,8 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
         </div>
       )}
 
-      {/* Full-Width Wrapping Navigation Pills */}
-      <div className="crm-saas-pill-track flex flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap w-full gap-1 p-1.5 box-border">
+      {/* Full-Width Wrapping Navigation Pills (Desktop) */}
+      <div className={`crm-saas-pill-track flex-wrap w-full gap-1 p-1.5 box-border ${styles.desktopFlex}`}>
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -1369,7 +1519,56 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
               </div>
             )}
           </div>
-          <div className="crm-saas-card overflow-x-auto">
+          <div className={styles.mobileOnly}>
+            <FinanceCardList
+              emptyText="Abhi koi payment record nahi hai."
+              items={payments.map((p) => {
+                const cp = p.counterparty_id ? counterpartyMap[p.counterparty_id] : null;
+                const isReceipt = p.direction === 'RECEIPT';
+                return {
+                  key: p.id,
+                  title: cp?.display_name || '—',
+                  badges: (
+                    <>
+                      <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-raised text-ink border border-solid border-line">
+                        {p.payment_number}
+                      </span>
+                      <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded ${isReceipt ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/12 text-rose-700 dark:text-rose-400'}`}>
+                        {p.direction}
+                      </span>
+                    </>
+                  ),
+                  statusBadge: <span className={getStatusBadgeClass(p.status)}>{p.status}</span>,
+                  subtitle: `${p.payment_mode}${p.reference_utr ? ` • ${p.reference_utr}` : ''}`,
+                  metaLeft: formatISTDate(p.payment_date),
+                  metaRight: formatINR(p.amount),
+                  details: [
+                    { label: 'Payment No', value: p.payment_number },
+                    { label: 'Date', value: formatISTDate(p.payment_date) },
+                    { label: 'Mode', value: p.payment_mode },
+                    { label: 'UTR / Ref', value: p.reference_utr || '—' },
+                    { label: 'Amount', value: formatINR(p.amount) },
+                    ...(Number(p.tds_deducted) > 0 ? [{ label: 'TDS Deducted', value: formatINR(p.tds_deducted) }] : []),
+                  ],
+                  moreActions: canWrite && p.status !== 'REVERSED' ? [{
+                    key: 'reverse',
+                    label: 'Reverse Payment',
+                    icon: Ban,
+                    danger: true,
+                    onClick: async () => {
+                      if (!(await crmConfirm(`Reverse payment ${p.payment_number}? Linked invoice balances will reopen.`))) return;
+                      const res = await reverseFinancePayment({ paymentId: p.id, reason: 'Manual reversal' }, { requestedTenantId: workspace?.tenantId || tenantId });
+                      if (!res.success) return notify(res.error, 'error');
+                      notify('Payment reversed.', 'success');
+                      loadData();
+                    },
+                  }] : [],
+                };
+              })}
+            />
+          </div>
+
+          <div className={`crm-saas-card overflow-x-auto ${styles.desktopOnly}`}>
             <table className="w-full border-collapse text-[13px]">
               <thead>
                 <tr className="bg-raised border-b border-solid border-line text-left">
@@ -1522,7 +1721,51 @@ export default function FinanceGstModule({ initialSubTab = 'dashboard', activeSu
             } : null}
           />
 
-          <div className="crm-saas-card overflow-x-auto">
+          <div className={styles.mobileOnly}>
+            <FinanceCardList
+              emptyText="Koi Customer ya Vendor add nahi hua hai. Naya add karein ya Party Master se sync karein."
+              items={filteredParties.map((c) => ({
+                key: c.id,
+                title: c.display_name,
+                badges: (
+                  <>
+                    <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-raised text-ink border border-solid border-line">
+                      {c.counterparty_type}
+                    </span>
+                    {c.code && <span className="font-mono text-[10.5px] text-muted">{c.code}</span>}
+                  </>
+                ),
+                subtitle: `${c.gstin || 'Unregistered'}${c.state_name ? ` • ${c.state_name}` : ''}`,
+                metaLeft: (
+                  <span className={Number(c.receivable) > 0 ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-muted'}>
+                    Recv: {formatINR(c.receivable)}
+                  </span>
+                ),
+                metaRight: (
+                  <span className={Number(c.payable) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-muted'}>
+                    Pay: {formatINR(c.payable)}
+                  </span>
+                ),
+                details: [
+                  { label: 'GSTIN', value: c.gstin || 'Unregistered' },
+                  { label: 'State', value: c.state_code ? `${c.state_code} — ${c.state_name}` : '—' },
+                  { label: 'Phone', value: c.phone || '—' },
+                  { label: 'Email', value: c.email || '—' },
+                  { label: 'Receivable', value: formatINR(c.receivable) },
+                  { label: 'Payable', value: formatINR(c.payable) },
+                ],
+                primaryActions: canWrite ? [{
+                  key: 'edit',
+                  label: 'Edit Party',
+                  icon: Users,
+                  tone: 'primary',
+                  onClick: () => setPartyModal({ ...c }),
+                }] : [],
+              }))}
+            />
+          </div>
+
+          <div className={`crm-saas-card overflow-x-auto ${styles.desktopOnly}`}>
             <table className="w-full border-collapse text-[13px]">
               <thead>
                 <tr className="bg-raised border-b border-solid border-line text-left">

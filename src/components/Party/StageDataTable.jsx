@@ -1163,7 +1163,191 @@ export default function StageDataTable({
       )}
 
       {/* Table Container */}
-      <PartyTable id="Party/StageDataTable-1" scope={stageId} key={stageId} widths={{ ...(isS07BulkEnabled ? { select: 42 } : {}), code: 152, company: 112, firm: 210, tier: 112, contact: 205, meta: 200, status: 155, actions: 108 }} view={tableView}>
+      <PartyTable
+        id="Party/StageDataTable-1"
+        scope={stageId}
+        key={stageId}
+        widths={{ ...(isS07BulkEnabled ? { select: 42 } : {}), code: 152, company: 112, firm: 210, tier: 112, contact: 205, meta: 200, status: 155, actions: 108 }}
+        view={tableView}
+        mobileEmptyState={
+          <div className="py-4 px-2 text-center">
+            <div className="text-ink font-bold text-[15px] mb-1">
+              No channel partners found.
+            </div>
+            <p className="text-muted text-[13px] m-0">
+              {searchTerm ? `No records match search term "${searchTerm}".` : 'No channel partner records currently match this filter criteria.'}
+            </p>
+            {hasAnyActiveFilter && (
+              <button
+                type="button"
+                onClick={handleClearAllFilters}
+                className="mt-3 px-4 py-2 bg-blue-500/15 border border-solid border-blue-500 rounded-lg text-[var(--spc-view-info)] font-bold text-xs cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
+          </div>
+        }
+        mobileCards={paginatedParties.map(party => {
+          const approvals = partyApprovalMap.get(party.id) || {};
+          const isApproved = meta.checkApproval(approvals);
+          const isSelected = activePartyId === party.id;
+          const isBulkChecked = isS07BulkEnabled && selectedS07IdSet.has(party.id);
+          const stageAudit = party.stage_audit?.[stageId];
+          const rawVal = party.meta_stages?.[stageId] || party.meta?.stages?.[stageId] || stageAudit?.status;
+          const isDraft = rawVal === 'DRAFT' || stageAudit?.status === 'DRAFT';
+          const isPartial = rawVal === 'PARTIAL' || stageAudit?.status === 'PARTIAL';
+          const isConfirmed = isApproved && !isDraft && !isPartial;
+          const comp = (party.our_company === 'NSTL' || party.our_company === 'NSTLP') ? 'NSTLP' : (party.our_company || 'NSMLR');
+          const tierClasses = {
+            'Distributor': 'bg-violet-500/15 text-[var(--spc-view-violet)] border-violet-500/40',
+            'Dealer': 'bg-blue-500/15 text-[var(--spc-view-info)] border-blue-500/40',
+            'Sub-Dealer': 'bg-teal-500/15 text-teal-500 border-teal-500/40'
+          };
+          const tierClass = tierClasses[party.party_type] || tierClasses['Dealer'];
+          const contactEntries = buildPartyContactEntries(party);
+          const firstPhone = contactEntries.flatMap(e => e.phones)[0] || party.primary_mobile || party.biz_contact_no_1 || '';
+          const phoneDigits = String(firstPhone).replace(/\D/g, '');
+          const actStatus = party.activation_status || party.operational_status?.status || party.party_status || party.final_status || 'Draft';
+
+          const statusBadge = stageId === 's08' ? (
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-extrabold whitespace-nowrap ${
+              actStatus === 'Active'
+                ? 'bg-emerald-500/20 text-[var(--spc-view-success)]'
+                : actStatus === 'Hold'
+                ? 'bg-amber-600/18 text-[var(--spc-view-warning)]'
+                : actStatus === 'Lost' || actStatus === 'Blacklisted'
+                ? 'bg-red-600/18 text-[var(--spc-view-danger)]'
+                : 'bg-amber-500/20 text-[var(--spc-view-warning)]'
+            }`}>
+              {isConfirmed ? actStatus : isPartial ? `Partial ${actStatus}` : isDraft ? `Draft ${actStatus}` : 'Pending'}
+            </span>
+          ) : isDraft ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-extrabold bg-slate-500/18 text-muted border border-dashed border-slate-500 whitespace-nowrap">
+              Draft
+            </span>
+          ) : isPartial ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-extrabold bg-amber-500/20 text-[var(--spc-view-warning)] border border-solid border-amber-500 whitespace-nowrap">
+              Partial
+            </span>
+          ) : (
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-extrabold whitespace-nowrap ${
+              isConfirmed ? 'bg-emerald-500/20 text-[var(--spc-view-success)]' : 'bg-slate-500/12 text-muted'
+            }`}>
+              {isConfirmed ? 'Approved' : 'Pending'}
+            </span>
+          );
+
+          return {
+            key: party.id,
+            title: party.firm_name || party.legal_name || 'Channel Partner',
+            selected: isBulkChecked || isSelected,
+            checkbox: isS07BulkEnabled ? (
+              <input
+                type="checkbox"
+                checked={isBulkChecked}
+                onChange={() => handleToggleS07Row(party.id)}
+                aria-label={`Select ${party.firm_name}`}
+                className="border border-solid border-line-strong cursor-pointer w-[18px] h-[18px]"
+              />
+            ) : null,
+            badges: (
+              <>
+                <MobileCopyId
+                  value={party.party_universal_code || `PRT-${party.id?.slice(0, 6)}`}
+                  className="text-[var(--spc-view-info)]"
+                />
+                <span className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${tierClass}`}>
+                  {party.party_type}
+                </span>
+                <span className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                  comp === 'NSTLP'
+                    ? 'bg-pink-500/15 text-pink-500 border-pink-500/35'
+                    : 'bg-amber-500/15 text-[var(--spc-view-warning)] border-amber-500/35'
+                }`}>
+                  {comp}
+                </span>
+              </>
+            ),
+            statusBadge,
+            subtitle: party.legal_name && party.legal_name !== party.firm_name
+              ? party.legal_name
+              : (party.contact_person_name_1 || party.owner_name || 'Sole Entity'),
+            metaLeft: (
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={12} className="text-sky-400 shrink-0" />
+                {party.district_name || 'District'}{party.state_name ? `, ${party.state_name}` : ''}
+              </span>
+            ),
+            metaRight: firstPhone ? <MaskedPhoneDisplay phone={firstPhone} size="sm" /> : null,
+            quickContent: (
+              <div className="rounded-lg bg-canvas/80 border border-solid border-line px-2.5 py-1.5 text-[12px]">
+                {renderStageCol5(party, approvals)}
+              </div>
+            ),
+            details: [
+              { label: meta.col5Title, value: renderStageCol5(party, approvals), wide: true },
+              {
+                label: 'Contacts',
+                value: contactEntries.length > 0 ? (
+                  <div className="flex flex-col gap-1">
+                    {contactEntries.map(entry => (
+                      <div key={entry.tag} className="flex items-center gap-1 flex-wrap text-[11.5px] tabular-nums">
+                        <span
+                          style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                          className="text-[10px] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                        >
+                          {entry.tag}
+                        </span>
+                        {entry.phones.map(num => (
+                          <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ) : '-',
+                wide: true,
+              },
+              ...(party.source_lead_id ? [{ label: 'Origin', value: 'Lead Transferred (S00)' }] : []),
+              ...(party.external_sap_code || party.meta?.external_sap_code ? [{ label: 'ERP ID', value: party.external_sap_code || party.meta?.external_sap_code }] : []),
+              ...(party.stage_audit?.[stageId] ? [{
+                label: 'Updated By',
+                value: `${party.stage_audit[stageId].emp_name} • ${party.stage_audit[stageId].timestamp}`,
+                wide: true,
+              }] : party.last_activity ? [{
+                label: 'Updated',
+                value: party.last_activity.timestamp,
+                wide: true,
+              }] : []),
+            ],
+            primaryActions: [
+              {
+                key: 'open',
+                label: isApproved ? 'View / Edit' : 'Configure',
+                icon: isApproved ? Eye : ArrowRight,
+                primary: true,
+                onClick: () => onSelectParty(party),
+              },
+              ...(phoneDigits.length >= 10 ? [{
+                key: 'call',
+                label: 'Call',
+                icon: Phone,
+                href: `tel:${phoneDigits.slice(-10)}`,
+              }] : []),
+            ],
+            moreActions: [
+              ...(onDeleteParty ? [{
+                key: 'delete',
+                label: 'Delete Partner',
+                sublabel: party.firm_name,
+                icon: Trash2,
+                danger: true,
+                onClick: () => onDeleteParty(party),
+              }] : []),
+            ],
+          };
+        })}
+      >
         {grid => <table data-column-resize-managed="true" className="w-full border-collapse text-left text-[13.5px]" style={{ minWidth: grid.minWidth, tableLayout: 'fixed' }}>
           {grid.columns}
           <thead className="sticky top-0 z-10 bg-[var(--table-header-bg)]">

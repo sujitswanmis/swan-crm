@@ -749,7 +749,7 @@ export default function AssetCustodyTab({
               ))}
               </div>
               {filteredMyAssets.length > 0 && (
-                <div className="mt-4 border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden px-3 py-1">
+                <div className="mt-4 border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl max-md:overflow-visible overflow-hidden px-3 py-1">
                   <StandardTablePagination
                     currentPage={myPag.currentPage}
                     totalRecords={myPag.totalRecords}
@@ -1019,7 +1019,7 @@ export default function AssetCustodyTab({
             </div>
           )}
           {holderGroups.length > 0 && (
-            <div className="mt-4 border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden px-3 py-1">
+            <div className="mt-4 border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl max-md:overflow-visible overflow-hidden px-3 py-1">
               <StandardTablePagination
                 currentPage={holderPag.currentPage}
                 totalRecords={holderPag.totalRecords}

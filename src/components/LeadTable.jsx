@@ -23,6 +23,7 @@ import { normalizeEmployeeName, normalizeStateName, normalizeDistrictName, norma
 import MaskedPhoneDisplay from '@/components/common/MaskedPhoneDisplay';
 import { crmConfirm } from '@/components/common/GlobalAlertDialog';
 import MobileCopyId from '@/components/common/MobileCopyId';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { normalizeIndianPhoneNumber } from '@/app/api/plivo/phone-number';
 import Papa from 'papaparse';
@@ -481,6 +482,386 @@ const LeadEmployeeNameCell = React.memo(({ info }) => {
   return getLeadEmployeeDisplayName(names, info.row.original, info.column.id, identifier) ||
     getVisibleEmployeeName(identifier) || (identifier ? '—' : '');
 });
+
+function getLeadStageRailColor(status, isFrozen, isPending) {
+  if (isFrozen) return '#059669';
+  if (isPending) return '#d97706';
+  const raw = String(status || '').trim().toLowerCase();
+  if (/lost|wrong|not\s*interest|reject|invalid|closed/.test(raw)) return '#dc2626';
+  if (raw.startsWith('8;') || raw.startsWith('08') || raw.includes('transfer to party')) return '#059669';
+  if (raw.startsWith('7;') || raw.startsWith('07')) return '#0d9488';
+  if (raw.startsWith('6;') || raw.startsWith('06') || raw.includes('conversion')) return '#0f766e';
+  if (raw.startsWith('5;') || raw.startsWith('05')) return '#4f46e5';
+  if (raw.startsWith('4;') || raw.startsWith('04') || raw.includes('follow')) return '#0284c7';
+  if (raw.startsWith('3;') || raw.startsWith('03') || raw.includes('qualif')) return '#7c3aed';
+  if (raw.startsWith('2;') || raw.startsWith('02') || raw.includes('contact')) return '#d97706';
+  return '#2563eb';
+}
+
+function getLeadStageShortLabel(status, isFrozen, isPending) {
+  if (isFrozen) return '🔒 Frozen';
+  if (isPending) return '⏳ S08 Pending';
+  const formatted = formatLeadStatusDisplay(status);
+  const parts = formatted.split('›').map(p => p.trim()).filter(Boolean);
+  return parts[parts.length - 1] || formatted || 'New';
+}
+
+const LeadMobileOwnerPill = React.memo(({ lead }) => {
+  const employeeNames = React.useContext(LeadEmployeeNamesContext);
+  const identifier = lead.assigned_to;
+  const assigneeName = identifier
+    ? (getLeadEmployeeDisplayName(employeeNames, lead, 'assigned_to', identifier) || getVisibleEmployeeName(identifier) || 'Assigned')
+    : '';
+  return (
+    <span
+      className={`lead-mob-owner ${!identifier ? 'lead-mob-owner-open' : ''}`}
+      title={assigneeName || 'Open Lead (Unassigned)'}
+    >
+      {identifier ? `👤 ${assigneeName}` : '⚡ Unassigned'}
+    </span>
+  );
+});
+
+function LeadMobileTileCard({
+  lead,
+  rowId,
+  table,
+  activeRowId,
+  setActiveRowId,
+  canWrite,
+  isLeadInS08,
+  isLeadPendingTransfer,
+  isLeadFrozen,
+  messagePhone,
+  tileRemark,
+  tileEmp,
+  cleanLastClass,
+  optionalTileFields,
+  openLeadFromTable,
+  openLeadProfile,
+  setWhatsappModalLead,
+  setEmailModalLead,
+  onTransferS08,
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const railColor = getLeadStageRailColor(lead.status, isLeadFrozen, isLeadPendingTransfer);
+  const fullStatusText = formatLeadStatusDisplay(lead.status);
+  const isHighPriority = String(lead.priority || '').toLowerCase().includes('high');
+  const displayFirm = lead.company || lead.name || 'Unnamed Business';
+  const contactPerson = [lead.cp1_name, lead.name].find(v => {
+    const clean = String(v ?? '').trim();
+    return clean && clean !== '-' && clean.toLowerCase() !== String(displayFirm).trim().toLowerCase();
+  });
+  const sourceLabel = [lead.source, lead.source_name].filter(v => !isEmptyTileValue(v)).join(' · ');
+  const locationLabel = [lead.city_name, lead.district_name, lead.state_name]
+    .filter(v => !isEmptyTileValue(v))
+    .slice(0, 2)
+    .join(', ');
+  const followUpRaw = String(lead.next_follow_up_date || lead.follow_up_date || '').trim();
+  const followUpLabel = followUpRaw ? followUpRaw.slice(0, 10) : '';
+  const lastStatusShort = lead.last_status?.includes('>')
+    ? lead.last_status.split('>').pop().trim()
+    : (lead.last_status || '');
+  const fieldPerson = [lead.field_person_name, lead.field_person].find(v => !isEmptyTileValue(v));
+  const extraPhoneCount = useMemo(() => {
+    const info = leadPhones(lead);
+    const total = (info.business?.length || 0) + (info.people?.length || 0);
+    return total > 1 ? total - 1 : 0;
+  }, [lead]);
+
+  return (
+    <div
+      onClick={() => setActiveRowId(rowId)}
+      className="lead-data-tile lead-mob-tile"
+      data-selected={activeRowId === rowId}
+      style={{ '--lead-rail': railColor }}
+    >
+      {/* Row 1: Profile / Edit button right beside clickable Lead Name + Copyable ID */}
+      <div className="lead-mob-head" onClick={e => e.stopPropagation()}>
+        {canWrite !== false && (
+          <button
+            type="button"
+            onClick={() => openLeadFromTable(lead, 'edit')}
+            className="lead-mob-edit-btn"
+            title="Edit Lead Profile"
+            aria-label={`Edit profile for ${displayFirm}`}
+          >
+            <Edit2 size={12} aria-hidden="true" />
+            <span>Edit</span>
+          </button>
+        )}
+        <div className="lead-mob-title-wrap">
+          <button
+            type="button"
+            onClick={() => openLeadProfile(lead, 'history')}
+            className="lead-mob-title-btn"
+            title={`Open Lead Profile: ${displayFirm}`}
+          >
+            <h4 className="lead-mob-title">{displayFirm}</h4>
+          </button>
+          {contactPerson && (
+            <span className="lead-mob-person">👤 {contactPerson}</span>
+          )}
+        </div>
+        {lead.lead_ref_id && (
+          <MobileCopyId value={lead.lead_ref_id} prefix="#" className="shrink-0 text-[10.5px]" />
+        )}
+      </div>
+
+      {/* Row 2: Prominent Full Lead Status Bar + Last Status Badge */}
+      <div className="lead-mob-status-row">
+        <div className="lead-mob-status-bar" title={fullStatusText}>
+          <span className="lead-mob-status-bar-text">
+            {isLeadFrozen ? '🔒 ' : isLeadPendingTransfer ? '⏳ ' : ''}{fullStatusText}
+          </span>
+          {isLeadFrozen && (
+            <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wider text-white">
+              FROZEN
+            </span>
+          )}
+          {isLeadPendingTransfer && !isLeadFrozen && (
+            <span className="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wider text-white">
+              S08
+            </span>
+          )}
+        </div>
+        {!isEmptyTileValue(lastStatusShort) && (
+          <span
+            className="lead-mob-last-status"
+            title={`Last Status: ${lead.last_status}`}
+          >
+            Last: {lastStatusShort}
+          </span>
+        )}
+      </div>
+
+      {/* Row 3: Important Lead Metadata Pills (Business Type, Source, Date, Location, Follow-up, Priority, Investment, Timeline, Requirement) */}
+      <div className="lead-mob-meta">
+        {lead.is_offline_pending && (
+          <span className="lead-mob-chip" style={{ borderColor: 'rgba(245,158,11,0.45)', background: 'rgba(245,158,11,0.14)', color: '#b45309' }}>
+            ⏳ Pending Sync
+          </span>
+        )}
+        {!isEmptyTileValue(lead.business_type) && (
+          <span className="lead-mob-chip">🏷️ {lead.business_type}</span>
+        )}
+        {sourceLabel && (
+          <span className="lead-mob-chip">{sourceLabel}</span>
+        )}
+        {!isEmptyTileValue(lead.lead_date) && (
+          <span className="lead-mob-chip tabular-nums">📅 {lead.lead_date}</span>
+        )}
+        {followUpLabel && (
+          <span className="lead-mob-chip lead-mob-chip-fu tabular-nums">⏰ F/U: {followUpLabel}</span>
+        )}
+        {locationLabel && (
+          <span className="lead-mob-chip lead-mob-chip-loc">📍 {locationLabel}</span>
+        )}
+        {isHighPriority && (
+          <span className="lead-mob-chip lead-mob-chip-hot">⚡ {lead.priority}</span>
+        )}
+        {!isEmptyTileValue(lead.priority) && !isHighPriority && (
+          <span className="lead-mob-chip">⚡ {lead.priority}</span>
+        )}
+        {!isEmptyTileValue(lead.investment) && (
+          <span className="lead-mob-chip tabular-nums">💰 {lead.investment}</span>
+        )}
+        {!isEmptyTileValue(lead.buying_timeline) && (
+          <span className="lead-mob-chip">🕒 {lead.buying_timeline}</span>
+        )}
+        {!isEmptyTileValue(lead.requirement) && String(lead.requirement).trim().toLowerCase() !== String(lead.business_type || '').trim().toLowerCase() && (
+          <span className="lead-mob-chip max-w-full truncate">🎯 {lead.requirement}</span>
+        )}
+      </div>
+
+      {/* Row 4: Direct Masked Phone (+ extra count) + Assigned Owner & Field Person */}
+      <div className="lead-mob-contact-row" onClick={e => e.stopPropagation()}>
+        <div className="flex min-w-0 items-center gap-1.5 flex-wrap">
+          {messagePhone ? (
+            <MaskedPhoneDisplay phone={messagePhone} size="sm" onCall={triggerDirectCall} />
+          ) : (
+            <span className="text-[11.5px] text-muted">No phone</span>
+          )}
+          {extraPhoneCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="lead-mob-chip lead-mob-chip-count cursor-pointer"
+              title="Tap to view all phone numbers"
+            >
+              +{extraPhoneCount} more
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-1 flex-wrap max-w-full">
+          <LeadMobileOwnerPill lead={lead} />
+          {fieldPerson && (
+            <span className="lead-mob-chip" title={`Field Person: ${fieldPerson}`}>
+              🧭 {fieldPerson}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Row 5: Tinted Latest Remark */}
+      {tileRemark && (
+        <div className="lead-mob-remark" title={tileRemark}>
+          💬 {tileEmp ? <strong className="text-ink">{tileEmp}: </strong> : null}{tileRemark}
+        </div>
+      )}
+
+      {/* Row 6: Crisp High-Contrast Action Bar (Edit sits next to Name above) */}
+      <div className="lead-mob-actions" onClick={e => e.stopPropagation()}>
+        <button
+          type="button"
+          disabled={!messagePhone}
+          onClick={() => messagePhone && triggerDirectCall(messagePhone)}
+          className="lead-mob-btn lead-mob-btn-call disabled:opacity-40"
+          title="Call via CRM Softphone"
+        >
+          <Phone size={14} aria-hidden="true" />
+          <span>Call</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setWhatsappModalLead(messagePhone ? { ...lead, phone: messagePhone } : lead)}
+          className="lead-mob-btn lead-mob-btn-wa"
+          title="WhatsApp"
+        >
+          <span>💬 WA</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openLeadProfile(lead, 'history')}
+          className="lead-mob-btn"
+          title="Update History & Remarks"
+        >
+          <History size={13} aria-hidden="true" />
+          <span>History</span>
+        </button>
+
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(v => !v)}
+          className="lead-mob-btn lead-mob-btn-details"
+        >
+          <span>{expanded ? 'Less' : 'Info'}</span>
+          <ChevronDown size={14} aria-hidden="true" className={expanded ? 'rotate-180 transition-transform' : 'transition-transform'} />
+        </button>
+      </div>
+
+      {/* Expandable Full Details & Reassign Dropdown */}
+      {expanded && (
+        <div className="lead-mob-details" onClick={e => e.stopPropagation()}>
+          <div>
+            <span className="lead-mob-details-label">Assigned To</span>
+            <LeadAssigneeDisplayCell info={{ getValue: () => lead.assigned_to, row: { original: lead }, table }} />
+          </div>
+
+          <div className="lead-mob-details-grid">
+            <div>
+              <span className="lead-mob-details-label">Lead Source</span>
+              <span className="font-semibold text-ink">{lead.source || '—'}</span>
+            </div>
+            <div>
+              <span className="lead-mob-details-label">Source Name</span>
+              <span className="font-semibold text-ink">{lead.source_name || '—'}</span>
+            </div>
+            {optionalTileFields.filter(f => f.key !== 'source_name').map(field => (
+              <div key={field.key}>
+                <span className="lead-mob-details-label">{field.label}</span>
+                <span className={`font-semibold text-ink${field.numeric ? ' tabular-nums' : ''}`}>{field.value || '—'}</span>
+              </div>
+            ))}
+            <div>
+              <span className="lead-mob-details-label">Location</span>
+              <span className="font-semibold text-ink">{[lead.city_name, lead.district_name, lead.state_name].filter(v => !isEmptyTileValue(v)).join(', ') || '—'}</span>
+            </div>
+            <div>
+              <span className="lead-mob-details-label">Created / Entry By</span>
+              <span className="font-semibold text-ink">{lead.entry_by || lead.created_by || '—'}</span>
+            </div>
+            {lead.pin_code && (
+              <div>
+                <span className="lead-mob-details-label">PIN Code</span>
+                <span className="font-semibold text-ink tabular-nums">{lead.pin_code}</span>
+              </div>
+            )}
+            {lead.our_company && (
+              <div>
+                <span className="lead-mob-details-label">Company / Branch</span>
+                <span className="font-semibold text-ink">{formatBranchStandard(lead.our_company)}</span>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <span className="lead-mob-details-label">All Contacts</span>
+            <TileContacts lead={lead} />
+          </div>
+
+          {tileRemark && (
+            <div className="rounded-lg bg-canvas px-2.5 py-2 text-[12px] text-ink">
+              <span className="lead-mob-details-label">Latest Remark</span>
+              {tileEmp ? <strong>{tileEmp}: </strong> : null}{tileRemark}
+            </div>
+          )}
+
+          <div className="lead-mob-details-secondary">
+            <button
+              type="button"
+              onClick={() => setEmailModalLead(lead)}
+              className="lead-mob-btn lead-mob-btn-email"
+              title="Send Official Email"
+            >
+              <span>✉️ Email</span>
+            </button>
+            {canWrite !== false ? (
+              <button
+                type="button"
+                onClick={() => openLeadFromTable(lead, 'edit')}
+                className="lead-mob-btn"
+                title="Edit Lead Profile"
+              >
+                <Edit2 size={14} aria-hidden="true" />
+                <span>Edit Profile</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openLeadProfile(lead, 'history')}
+                className="lead-mob-btn"
+                title="Update History"
+              >
+                <History size={14} aria-hidden="true" />
+                <span>Full Log</span>
+              </button>
+            )}
+          </div>
+
+          {isLeadFrozen ? (
+            <div className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-solid border-emerald-500/30 bg-emerald-500/10 px-2 py-2 text-[12px] font-bold text-emerald-700 dark:text-emerald-300">
+              🏢 Synced with Party Master (S00)
+            </div>
+          ) : (isLeadInS08 && !isLeadFrozen && canWrite !== false) && (
+            <button
+              type="button"
+              onClick={() => onTransferS08()}
+              className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-solid border-emerald-500/40 bg-emerald-500/15 px-2 text-[12px] font-bold text-emerald-700 dark:text-emerald-300"
+            >
+              {(isLeadPendingTransfer || Boolean(lead.status && lead.status.startsWith('8;')))
+                ? '🚀 Confirm & Transfer to Party Master (S00)'
+                : '🚀 Transfer to Party Master (S00)'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const LeadAssigneeDisplayCell = React.memo(({ info }) => {
   const employeeNames = React.useContext(LeadEmployeeNamesContext);
@@ -4604,6 +4985,22 @@ export default function LeadTable({
         };
         return (
           <div className="lead-data-chips no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-wrap items-center gap-1.5 border-b border-solid border-line bg-surface px-3 py-2">
+            {hasAnyActiveFilter && (() => {
+              const filteredTotal = leadProfile.mobile ? mobileFilteredData.length : table.getFilteredRowModel().rows.length;
+              const allTotal = quickFilterCounts.all ?? filteredTotal;
+              if (filteredTotal === allTotal) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={handleResetAllFilters}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-solid border-sky-500/40 bg-sky-500/12 px-2.5 py-1 text-[0.74rem] font-bold text-sky-700 tabular-nums transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+                  title="Active filters applied — tap to reset all filters"
+                >
+                  <span>Filtered: {filteredTotal.toLocaleString('en-IN')}</span>
+                  <span aria-hidden="true" className="ml-0.5 text-[0.78rem] leading-none opacity-80">×</span>
+                </button>
+              );
+            })()}
             {chips.map(chip => {
               const active = quickFilter === chip.id;
               const chipCount = quickFilterCounts[chip.id] ?? 0;
@@ -4637,7 +5034,7 @@ export default function LeadTable({
               <button
                 type="button"
                 onClick={handleResetAllFilters}
-                className="ml-auto inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-solid border-red-500/35 bg-red-500/10 px-2.5 py-1 text-[0.74rem] font-semibold text-red-700 transition-colors hover:bg-red-500/20 dark:text-red-300"
+                className="ml-auto inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-solid border-red-500/35 bg-red-500/10 px-2.5 py-1 text-[0.74rem] font-semibold text-red-700 transition-colors hover:bg-red-500/20 dark:text-red-300"
                 title="Reset search, dropdown, column filters, sort, and quick chip"
               >
                 <RotateCcw size={12} />
@@ -4693,12 +5090,62 @@ export default function LeadTable({
                     { key: 'buying_timeline', label: 'Buying Timeline', value: lead.buying_timeline, numeric: false }
                   ];
                   const emptyOptionalTileFields = optionalTileFields.filter(f => isEmptyTileValue(f.value));
+                  const noteSum = hydratedNotesSummary[String(lead.id)];
+                  const tileRemark = noteSum?.latest_remark ?? lead.latest_remark;
+                  const tileEmp = noteSum?.latest_emp_name ?? lead.latest_emp_name;
+                  const handleTransferS08 = async () => {
+                    const isS08Pending = isLeadPendingTransfer || Boolean(lead.status && lead.status.startsWith('8;'));
+                    const confirmMsg = isS08Pending
+                      ? `Kya aap "${lead.company || lead.name}" ko Party Master (S00) me confirm & transfer karna chahte hain?\n\nConfirm hone ke baad Party Master S00 me draft ban jayega aur lead freeze ho jayegi.`
+                      : `Kya aap "${lead.company || lead.name}" ko Party Master (S00) me transfer karna chahte hain?`;
+                    const ok = await crmConfirm(confirmMsg);
+                    if (!ok) return;
+                    try {
+                      const res = await sendLeadToParty(lead.id, userId);
+                      if (res && res.success) {
+                        if (typeof window !== 'undefined') {
+                          window.dispatchEvent(new CustomEvent('party_transferred_updated'));
+                        }
+                        const updatedStatus = res.newStatus || '8;02>Transfer to Party>Transferred to Party Master';
+                        const updatedLeadObj = { ...lead, status: updatedStatus };
+                        localUpdatedLeadIdsRef.current.add(lead.id);
+                        setData(current => current.map(item => item.id === lead.id ? { ...item, ...updatedLeadObj } : item));
+                        if (onLeadsChange) onLeadsChange(updatedLeadObj);
+                        upsertLeadsLocally([updatedLeadObj]).catch(() => {});
+                        alert(`Lead successfully confirmed & transferred to Party Master (S00) with Code: ${res.partyCode || 'PTY'}! It is now frozen.`);
+                      }
+                    } catch (err) {
+                      alert(err?.message || 'Failed to transfer lead to Party Master');
+                    }
+                  };
 
                   return (
+                    <React.Fragment key={row.id}>
+                      <LeadMobileTileCard
+                        lead={lead}
+                        rowId={row.id}
+                        table={table}
+                        activeRowId={activeRowId}
+                        setActiveRowId={setActiveRowId}
+                        canWrite={canWrite}
+                        isLeadInS08={isLeadInS08}
+                        isLeadPendingTransfer={isLeadPendingTransfer}
+                        isLeadFrozen={isLeadFrozen}
+                        messagePhone={messagePhone}
+                        tileRemark={tileRemark}
+                        tileEmp={tileEmp}
+                        cleanLastClass={cleanLastClass}
+                        optionalTileFields={optionalTileFields}
+                        openLeadFromTable={openLeadFromTable}
+                        openLeadProfile={openLeadProfile}
+                        setWhatsappModalLead={setWhatsappModalLead}
+                        setEmailModalLead={setEmailModalLead}
+                        onTransferS08={handleTransferS08}
+                      />
+
                     <div
-                      key={row.id}
                       onClick={() => setActiveRowId(row.id)}
-                      className="lead-data-tile"
+                      className="lead-data-tile lead-desk-tile"
                       data-selected={activeRowId === row.id}
                     >
                       {/* Top Header: Business Name & Client Edit Button */}
@@ -4989,6 +5436,7 @@ export default function LeadTable({
                     </button>
                   )}
                 </div>
+                    </React.Fragment>
               );
             })}
                 {isAllMode && pageRows.length > visibleTileRows.length && (
@@ -5274,93 +5722,17 @@ export default function LeadTable({
       </div>
       )}
       
-      <nav className="lead-data-pagination" aria-label="Lead pages">
-        <div className="lead:flex lead:flex-wrap lead:items-center lead:gap-2.5">
-          <span>
-            {(() => {
-              const pageIndex = table.getState().pagination.pageIndex;
-              const pageSize = table.getState().pagination.pageSize;
-              const totalRecords = leadProfile.mobile ? mobileFilteredData.length : table.getFilteredRowModel().rows.length;
-              const startRecord = totalRecords === 0 ? 0 : pageIndex * pageSize + 1;
-              const endRecord = Math.min((pageIndex + 1) * pageSize, totalRecords);
-              return <>Showing <strong>{startRecord}</strong> to <strong>{endRecord}</strong> of <strong>{totalRecords}</strong> records</>;
-            })()}
-          </span>
-          <select
-            aria-label="Leads per page"
-            value={table.getState().pagination.pageSize}
-            onChange={e => {
-              const newSize = Number(e.target.value);
-              React.startTransition(() => {
-                setPagination({ pageSize: newSize, pageIndex: 0 });
-              });
-            }}
-            className="lead-data-control"
-          >
-            {(() => {
-              const currentSize = table.getState().pagination.pageSize;
-              const optionsSet = new Set(availablePageSizes.filter(size => !leadProfile.mobile || size <= 100));
-              if (currentSize !== 100000 && !isNaN(currentSize)) optionsSet.add(currentSize);
-              const optionsList = Array.from(optionsSet).sort((a,b) => a - b);
-              if (!leadProfile.mobile) optionsList.push(100000);
-              
-              return optionsList.map(pageSize => (
-                <option key={pageSize} value={pageSize}>
-                  {pageSize === 100000 ? 'All' : `Show ${pageSize}`}
-                </option>
-              ));
-            })()}
-          </select>
-        </div>
-        
-        <div className="lead:flex lead:flex-wrap lead:items-center lead:gap-1.5">
-          <button
-            onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
-            className="lead-data-control"
-          >
-            Previous
-          </button>
-          
-          <div className="lead:flex lead:flex-wrap lead:gap-1">
-            {(() => {
-              const totalPages = table.getPageCount();
-              const currentPage = table.getState().pagination.pageIndex + 1;
-              const pages = [];
-              const effectivePageJump = isMobile ? 1 : pageJump;
-              
-              let startPage = Math.max(1, currentPage - effectivePageJump);
-              let endPage = Math.min(totalPages, currentPage + effectivePageJump);
-
-              if (currentPage <= effectivePageJump + 1) endPage = Math.min((effectivePageJump * 2) + 1, totalPages);
-              if (currentPage >= totalPages - effectivePageJump) startPage = Math.max(1, totalPages - (effectivePageJump * 2));
-
-              for (let i = startPage; i <= endPage; i++) {
-                pages.push(
-                  <button
-                    key={i}
-                    onClick={() => table.setPageIndex(i - 1)}
-                    className="lead-data-control lead:min-w-9"
-                    aria-label={`Page ${i}`}
-                    aria-current={currentPage === i ? 'page' : undefined}
-                  >
-                    {i}
-                  </button>
-                );
-              }
-              return pages;
-            })()}
-          </div>
-
-          <button
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
-            className="lead-data-control"
-          >
-            Next
-          </button>
-        </div>
-      </nav>
+      <StandardTablePagination
+        currentPage={table.getState().pagination.pageIndex + 1}
+        totalRecords={leadProfile.mobile ? mobileFilteredData.length : table.getFilteredRowModel().rows.length}
+        pageSize={table.getState().pagination.pageSize}
+        onPageChange={p => table.setPageIndex(p - 1)}
+        onPageSizeChange={newSize => {
+          React.startTransition(() => {
+            setPagination({ pageSize: newSize, pageIndex: 0 });
+          });
+        }}
+      />
 
       {isModalOpen && (
         <LeadFormModal leadWorkspace

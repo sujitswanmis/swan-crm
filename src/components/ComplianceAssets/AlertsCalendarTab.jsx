@@ -428,7 +428,7 @@ export default function AlertsCalendarTab({
         {filteredAlertLogs.length === 0 ? (
           <div className="p-6 text-center rounded-xl border border-dashed border-[var(--spc-view-border,#cbd5e1)] bg-[var(--spc-view-raised,#f8fafc)]/50 text-xs text-[var(--spc-view-muted,#64748b)]">No matching alert logs recorded yet.</div>
         ) : (
-          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl overflow-hidden">
+          <div className="border border-solid border-[var(--spc-view-border,#e2e8f0)] rounded-xl max-md:overflow-visible overflow-hidden">
             <div className={dispatchView.props.view === 'tiles' ? 'overflow-visible' : 'overflow-auto max-h-[320px] min-h-[140px]'}>
               <MobileTableView {...dispatchView.props}>
               <table data-column-resize-managed="true" className="table-fixed w-full border-collapse text-xs" style={{ minWidth: logTotalMinWidth }}>

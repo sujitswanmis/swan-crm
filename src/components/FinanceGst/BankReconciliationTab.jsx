@@ -5,6 +5,8 @@ import Papa from 'papaparse';
 import MobileTableView from '@/components/common/MobileTableView';
 import { Landmark, Upload, CheckCircle2, XCircle, Plus, RefreshCw, Link2 } from 'lucide-react';
 import { formatINR, formatISTDate } from '@/lib/financeGst';
+import styles from './FinanceGst.module.css';
+import { FinanceCardList } from './FinanceMobileCard';
 import {
   saveBankAccount,
   importBankStatementLines,
@@ -206,7 +208,7 @@ export default function BankReconciliationTab({
       {showAddBank && (
         <form
           onSubmit={handleCreateBank}
-          className="crm-saas-card bg-raised p-4 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5"
+          className="crm-saas-card bg-raised p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5"
         >
           <input
             required
@@ -301,8 +303,90 @@ export default function BankReconciliationTab({
         </span>
       </div>
 
-      {/* Statement Table */}
-      <div className="crm-saas-card overflow-x-auto">
+      {/* Mobile Expandable Card List */}
+      <div className={styles.mobileOnly}>
+        <FinanceCardList
+          emptyText="Koi bank statement entry nahi mili. Upar se apna Bank Account add karein aur Bank Statement CSV upload karein."
+          items={filteredLines.map((line) => {
+            const matchedPay = line.matched_payment_id ? paymentById[line.matched_payment_id] : null;
+            const targetAmt = Number(line.credit || line.debit || 0);
+            const suggestedPayments = payments.filter((p) => {
+              if (p.status === 'REVERSED') return false;
+              const dirOk = line.credit > 0 ? (p.direction === 'RECEIPT' || p.direction === 'REFUND_IN') : (p.direction === 'PAYMENT' || p.direction === 'REFUND_OUT');
+              return dirOk && Math.abs(Number(p.amount) - targetAmt) < 1;
+            });
+            const statusCls =
+              line.reconcile_status === 'MATCHED'
+                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-solid border-emerald-500/25'
+                : line.reconcile_status === 'EXCLUDED'
+                  ? 'bg-raised text-muted border border-solid border-line'
+                  : 'bg-amber-500/12 text-amber-700 dark:text-amber-400 border border-solid border-amber-500/25';
+            const isCredit = line.credit > 0;
+            const primaryActions = [];
+            if (canWrite && line.reconcile_status !== 'MATCHED') {
+              primaryActions.push({
+                key: 'match',
+                label: suggestedPayments.length > 0 ? `Match (${suggestedPayments.length})` : 'Match Entry',
+                icon: Link2,
+                tone: 'success',
+                disabled: saving,
+                onClick: () => handleMatchAction(line.id, 'MATCHED', suggestedPayments[0]?.id || null),
+              });
+            }
+            const moreActions = [];
+            if (canWrite && line.reconcile_status !== 'EXCLUDED') {
+              moreActions.push({
+                key: 'exclude',
+                label: 'Exclude Entry',
+                icon: XCircle,
+                onClick: () => handleMatchAction(line.id, 'EXCLUDED', null),
+              });
+            }
+            if (canWrite && line.reconcile_status !== 'UNMATCHED') {
+              moreActions.push({
+                key: 'reset',
+                label: 'Reset to Unmatched',
+                icon: CheckCircle2,
+                onClick: () => handleMatchAction(line.id, 'UNMATCHED', null),
+              });
+            }
+            return {
+              key: line.id,
+              title: line.description || 'Bank Entry',
+              badges: line.reference_no ? (
+                <span className="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line">
+                  {line.reference_no}
+                </span>
+              ) : null,
+              statusBadge: (
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${statusCls}`}>
+                  {line.reconcile_status}
+                </span>
+              ),
+              subtitle: matchedPay ? `Linked: ${matchedPay.payment_number} (${formatINR(matchedPay.amount)})` : (isCredit ? 'Credit (Money In)' : 'Debit (Money Out)'),
+              metaLeft: formatISTDate(line.txn_date),
+              metaRight: (
+                <span className={isCredit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                  {isCredit ? `+${formatINR(line.credit)}` : `-${formatINR(line.debit)}`}
+                </span>
+              ),
+              details: [
+                { label: 'Date', value: formatISTDate(line.txn_date) },
+                { label: 'Ref / UTR', value: line.reference_no || '—' },
+                { label: 'Debit (Out)', value: line.debit > 0 ? formatINR(line.debit) : '—' },
+                { label: 'Credit (In)', value: line.credit > 0 ? formatINR(line.credit) : '—' },
+                { label: 'Description', value: line.description, wide: true },
+                ...(matchedPay ? [{ label: 'Linked Payment', value: `${matchedPay.payment_number} (${formatINR(matchedPay.amount)})`, wide: true }] : []),
+              ],
+              primaryActions,
+              moreActions,
+            };
+          })}
+        />
+      </div>
+
+      {/* Statement Table (Desktop) */}
+      <div className={`crm-saas-card overflow-x-auto ${styles.desktopOnly}`}>
         <MobileTableView id="FinanceGst/BankRecon-1" hideToggle={false}>
         <table className="w-full border-collapse text-[13px]">
           <thead>

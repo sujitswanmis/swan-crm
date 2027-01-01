@@ -1,5 +1,6 @@
 'use client';
 import MobileTableView from '@/components/common/MobileTableView';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Clock, Search, Calendar, RefreshCw, Download, Filter, 
@@ -1015,63 +1016,16 @@ export default function AuditLogsConfig() {
         )}
 
         {/* Pagination Bar */}
-        <div className="flex justify-between items-center px-5 py-3.5 border-0 border-t border-solid border-view-border bg-view-surface flex-wrap gap-3">
-          <div className="flex items-center gap-3 text-[0.85rem] text-view-muted flex-wrap">
-            <span className="tabular-nums">
-              Showing {totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1} to {Math.min(currentPage * pageSize, totalCount)} of {totalCount.toLocaleString()} logs
-            </span>
-            <div className="flex items-center gap-1.5">
-              <span>Per page:</span>
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="crm-saas-input px-2 py-1 bg-canvas border border-solid border-view-border rounded-md text-view-text text-[0.8rem] outline-none cursor-pointer tabular-nums"
-              >
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-                <option value={250}>250</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-              disabled={currentPage <= 1 || loading}
-              className={`crm-saas-btn-secondary flex items-center gap-1 px-3 py-1.5 bg-canvas border border-solid border-view-border rounded-md text-[0.8rem] ${
-                currentPage <= 1
-                  ? 'text-view-muted cursor-not-allowed opacity-50'
-                  : 'text-view-text cursor-pointer hover:bg-view-raised'
-              }`}
-            >
-              <ChevronLeft size={16} />
-              Previous
-            </button>
-
-            <span className="text-[0.85rem] text-view-text font-semibold px-2 tabular-nums">
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-              disabled={currentPage >= totalPages || loading}
-              className={`crm-saas-btn-secondary flex items-center gap-1 px-3 py-1.5 bg-canvas border border-solid border-view-border rounded-md text-[0.8rem] ${
-                currentPage >= totalPages
-                  ? 'text-view-muted cursor-not-allowed opacity-50'
-                  : 'text-view-text cursor-pointer hover:bg-view-raised'
-              }`}
-            >
-              Next
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
+        <StandardTablePagination
+          currentPage={currentPage}
+          totalRecords={totalCount}
+          pageSize={pageSize}
+          onPageChange={p => setCurrentPage(p)}
+          onPageSizeChange={newSize => {
+            setPageSize(newSize);
+            setCurrentPage(1);
+          }}
+        />
 
       </div>
 

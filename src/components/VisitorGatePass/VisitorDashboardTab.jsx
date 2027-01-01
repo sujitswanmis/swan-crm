@@ -98,7 +98,7 @@ export default function VisitorDashboardTab({
           <div style={{ fontSize: 13.5, fontWeight: 800 }}>Gate Operations Overview</div>
           <div style={{ fontSize: 11.5, color: 'var(--spc-view-muted, #64748b)' }}>Live snapshot · {formatISTDate(today)} (IST)</div>
         </div>
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
+        <div className={styles.quickActionGrid}>
           <button type="button" onClick={() => onNavigate?.('security_desk')} style={actionBtn('#0f766e')}>
             <QrCode size={14} /> Security Desk
           </button>

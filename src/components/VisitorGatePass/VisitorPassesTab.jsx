@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Archive, Ban, Check, Edit3, Eye, LogIn, LogOut, Plus, QrCode, XCircle } from 'lucide-react';
 import styles from './VisitorGatePass.module.css';
-import { DateRangeFilters, StatusBadge, useVgpView, VgpCard, VgpCardField } from './VgpMobileCard';
+import { DateRangeFilters, StatusBadge, useVgpView, VgpCardList } from './VgpMobileCard';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ExportSplitButton } from '@/components/common/TableDataActions';
@@ -238,31 +238,56 @@ export default function VisitorPassesTab({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {paged.length === 0 ? (
-            <div className={styles.emptyBox}>No visitor passes found.</div>
-          ) : (
-            <div className={styles.tileGrid}>
-              {paged.map((v) => (
-                <VgpCard key={v.id}>
-                  <div className={styles.mobileCardHead}>
-                    <div>
-                      <div style={{ fontWeight: 900, fontSize: 13 }}>{v.pass_code}</div>
-                      <div style={{ fontWeight: 800, fontSize: 14.5 }}>{v.visitor_name}</div>
-                      <div style={subText}>{v.company_name || v.visitor_type} · {v.person_count || 1} person(s)</div>
-                    </div>
-                    <StatusBadge status={v.status} labelOverride={isPassExpired(v) ? 'Expired' : ''} toneOverride={isPassExpired(v) ? 'rose' : ''} />
-                  </div>
-                  <div className={styles.mobileCardGrid}>
-                    <VgpCardField label="Host" value={v.host_name} />
-                    <VgpCardField label="Purpose" value={v.purpose} />
-                    <VgpCardField label="Check In" value={formatISTDateTime(v.check_in_at)} />
-                    <VgpCardField label="Check Out" value={formatISTDateTime(v.check_out_at)} />
-                  </div>
-                  <div className={styles.mobileCardActions}>{renderActions(v, false)}</div>
-                </VgpCard>
-              ))}
-            </div>
-          )}
+          <VgpCardList
+            emptyText="No visitor passes found."
+            items={paged.map((v) => {
+              const expired = isPassExpired(v);
+              const canApprove = (isManager || perms.edit) && ['PENDING_APPROVAL', 'PRE_REGISTERED'].includes(v.status);
+              const canCancel = perms.edit && !['CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'].includes(v.status);
+              const canArchive = perms.delete && !['CHECKED_IN'].includes(v.status);
+              const primaryActions = [];
+              if (perms.edit && canVisitorCheckIn(v)) {
+                primaryActions.push({ key: 'in', label: 'Check In', icon: LogIn, tone: 'success', disabled: busyId === v.id, onClick: () => act(v, 'CHECK_IN', 'Check In') });
+              } else if (perms.edit && canVisitorCheckOut(v)) {
+                primaryActions.push({ key: 'out', label: 'Check Out', icon: LogOut, tone: 'danger', disabled: busyId === v.id, onClick: () => act(v, 'CHECK_OUT', 'Check Out') });
+              } else if (canApprove) {
+                primaryActions.push({ key: 'approve', label: 'Approve', icon: Check, tone: 'success', disabled: busyId === v.id, onClick: () => act(v, 'APPROVE', 'Approve') });
+              }
+              primaryActions.push({ key: 'view', label: 'Details', icon: Eye, tone: primaryActions.length ? undefined : 'primary', onClick: () => onView?.(v) });
+              const moreActions = [
+                { key: 'qr', label: 'QR / Print Pass', icon: QrCode, onClick: () => onPrint?.('VISITOR', v) },
+                ...(perms.edit && !['CHECKED_OUT', 'CANCELLED'].includes(v.status) ? [{ key: 'edit', label: 'Edit Pass', icon: Edit3, onClick: () => onEdit?.(v) }] : []),
+                ...(canApprove ? [{ key: 'reject', label: 'Reject Pass', icon: XCircle, danger: true, disabled: busyId === v.id, onClick: () => act(v, 'REJECT', 'Reject') }] : []),
+                ...(canCancel ? [{ key: 'cancel', label: 'Cancel Pass', icon: Ban, disabled: busyId === v.id, onClick: () => act(v, 'CANCEL', 'Cancel') }] : []),
+                ...(canArchive ? [{ key: 'archive', label: 'Archive Pass', icon: Archive, danger: true, disabled: busyId === v.id, onClick: () => doArchive(v) }] : []),
+              ];
+              return {
+                key: v.id,
+                title: v.visitor_name,
+                badges: (
+                  <>
+                    <span className={`${styles.badge} ${styles.tone_indigo}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{v.pass_code}</span>
+                    <span className={`${styles.badge} ${styles.tone_slate}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{v.visitor_type} · {v.person_count || 1}p</span>
+                  </>
+                ),
+                statusBadge: <StatusBadge status={v.status} labelOverride={expired ? 'Expired' : ''} toneOverride={expired ? 'rose' : ''} />,
+                subtitle: `${v.company_name || v.phone || 'Walk-in'} • Host: ${v.host_name || '—'}`,
+                metaLeft: `In: ${formatISTDateTime(v.check_in_at)}`,
+                metaRight: v.check_out_at ? `Out: ${formatISTDateTime(v.check_out_at)}` : v.gate_name,
+                details: [
+                  { label: 'Host', value: v.host_name || '—' },
+                  { label: 'Purpose', value: v.purpose || '—' },
+                  { label: 'Check In', value: formatISTDateTime(v.check_in_at) },
+                  { label: 'Check Out', value: formatISTDateTime(v.check_out_at) },
+                  { label: 'Branch / Gate', value: `${v.branch_name || '—'} · ${v.gate_name || '—'}`, wide: true },
+                  ...(v.vehicle_no ? [{ label: 'Vehicle', value: v.vehicle_no }] : []),
+                  ...(v.badge_no ? [{ label: 'Badge No', value: v.badge_no }] : []),
+                ],
+                primaryActions,
+                moreActions,
+              };
+            })}
+          />
           <div className={styles.card} style={{ padding: '4px 10px' }}>
             <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
           </div>

@@ -1,6 +1,7 @@
 'use client';
-import React,{useCallback,useEffect,useState,useTransition} from 'react';
-import {Plug,RefreshCw,Copy,X} from 'lucide-react';
+import React,{useCallback,useEffect,useRef,useState,useTransition} from 'react';
+import {Plug,RefreshCw,Copy,X,ChevronLeft,ChevronRight} from 'lucide-react';
+import settingsStyles from '../SettingsWorkspace.module.css';
 import {INTEGRATION_TABS,INTEGRATION_PAGE_IDS,INTEGRATION_FEATURES,resolveIntegrationTab,integrationTabHref} from '@/config/integrationsConfig';
 import {getSubItemPermissions} from '@/utils/permissionUtils';
 import IntegrationScopeSelector from './IntegrationScopeSelector';
@@ -27,8 +28,19 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
   const [requestedTab,setRequestedTab]=useState(()=>typeof window==='undefined'?'integrations':resolveIntegrationTab(window.location.pathname,window.location.search));
   const [scope,setScope]=useState(null),[snapshot,setSnapshot]=useState(null),[refreshKey,setRefreshKey]=useState(0),[notice,setNotice]=useState(null),[secret,setSecret]=useState(null);
   const [pending,startTransition]=useTransition();
+  const intTabStripRef=useRef(null);
+  const intActiveTabRef=useRef(null);
   const tabs=INTEGRATION_TABS.filter(tab=>getSubItemPermissions(moduleAccess,userRole,'settings',tab.id).view);
   const activePage=String(tabs.some(tab=>tab.id===requestedTab)?requestedTab:tabs[0]?.id || '');
+  useEffect(()=>{
+    const btn=intActiveTabRef.current;
+    if(btn&&typeof btn.scrollIntoView==='function') btn.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+  },[activePage]);
+  const scrollIntStrip=dir=>{
+    const el=intTabStripRef.current;
+    if(!el) return;
+    el.scrollBy({left:dir*Math.max(150,el.clientWidth*0.65),behavior:'smooth'});
+  };
   const tenantCode=scope?.tenantCode || snapshot?.tenantCode,branchCode=(scope?scope.branchCode:snapshot?.branchCode) || null;
   useEffect(()=>{
     const sync=()=>{
@@ -134,24 +146,33 @@ export default function IntegrationsContainer({moduleAccess,userRole}) {
         </Button>
       </div>
       {snapshot&&<IntegrationScopeSelector data={{...snapshot,tenantCode,branchCode}} disabled={pending} onChange={value=>{if(value.tenantCode===tenantCode&&(value.branchCode || null)===(branchCode || null))return;setSecret(null);setSnapshot(null);setScope(value);}}/>}
-      <nav className="crm-saas-pill-track flex max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1.5 mb-4 md:mb-5" role="tablist" aria-label="Integration tabs">
-        {tabs.map((tab,index)=>(
-          <Button
-            key={tab.id}
-            id={`integration-tab-${tab.id}`}
-            role="tab"
-            aria-selected={activePage===tab.id}
-            aria-controls="integration-tab-panel"
-            tabIndex={activePage===tab.id?0:-1}
-            secondary={activePage!==tab.id}
-            className="shrink-0"
-            onClick={()=>changeTab(tab.id)}
-            onKeyDown={event=>onTabKeyDown(event,index)}
-          >
-            {tab.label}
-          </Button>
-        ))}
-      </nav>
+      <div className={`${settingsStyles.intNavWrap} mb-4 md:mb-5`}>
+        <button type="button" data-flat="true" aria-label="Scroll integration tabs left" className={settingsStyles.intScrollBtn} onClick={()=>scrollIntStrip(-1)}>
+          <ChevronLeft size={16} aria-hidden />
+        </button>
+        <nav ref={intTabStripRef} className="crm-saas-pill-track flex flex-1 min-w-0 max-w-full flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap gap-1.5" role="tablist" aria-label="Integration tabs">
+          {tabs.map((tab,index)=>(
+            <Button
+              key={tab.id}
+              ref={activePage===tab.id?intActiveTabRef:undefined}
+              id={`integration-tab-${tab.id}`}
+              role="tab"
+              aria-selected={activePage===tab.id}
+              aria-controls="integration-tab-panel"
+              tabIndex={activePage===tab.id?0:-1}
+              secondary={activePage!==tab.id}
+              className="shrink-0"
+              onClick={()=>changeTab(tab.id)}
+              onKeyDown={event=>onTabKeyDown(event,index)}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </nav>
+        <button type="button" data-flat="true" aria-label="Scroll integration tabs right" className={settingsStyles.intScrollBtn} onClick={()=>scrollIntStrip(1)}>
+          <ChevronRight size={16} aria-hidden />
+        </button>
+      </div>
       {!tabs.length&&<Notice>You do not have access to any integration tabs.</Notice>}
       {notice?.error&&<Notice tone="error">{notice.error}</Notice>}
       {currentSnapshot&&<>

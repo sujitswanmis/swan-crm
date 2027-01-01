@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo, startTransition } from 'react';
+import React, { useState, useEffect, useMemo, useRef, startTransition } from 'react';
 import settingsStyles from './SettingsWorkspace.module.css';
 import dynamic from 'next/dynamic';
 import { THEME_CONFIG_ID } from '@/config/crmTheme';
 import { INTEGRATION_PAGE, INTEGRATION_PAGE_IDS } from '@/config/integrationsConfig';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { Building2, Settings2, Bell, Database, Target, FileType, Monitor, Package, Truck, AlertTriangle, Calendar, UserCheck, Users, CreditCard, Palette } from 'lucide-react';
+import { Building2, Settings2, Bell, Database, Target, FileType, Monitor, Package, Truck, AlertTriangle, Calendar, UserCheck, Users, CreditCard, Palette, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Subcomponents
 import BusinessProfile from './BusinessProfile';
@@ -104,6 +104,29 @@ export default function SettingsContainer({
   };
 
   const [activeTab, setActiveTab] = useState(resolveCurrentTab);
+  const mobileStripRef = useRef(null);
+  const activeMobileTabRef = useRef(null);
+
+  useEffect(() => {
+    const btn = activeMobileTabRef.current;
+    if (btn && typeof btn.scrollIntoView === 'function') {
+      btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [activeTab]);
+
+  const handleMobileSelectTab = (tabId) => {
+    if (!visibleTabs.some(t => t.id === tabId)) return;
+    startTransition(() => setActiveTab(tabId));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('setting_subtab_change', { detail: tabId }));
+    }
+  };
+
+  const scrollMobileStrip = (dir) => {
+    const el = mobileStripRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.65), behavior: 'smooth' });
+  };
 
   // Sync when currentSubTab prop changes from parent CRMContainer
   useEffect(() => {
@@ -152,6 +175,48 @@ export default function SettingsContainer({
 
   return (
     <div data-spc-module-theme className={`w-full h-full flex flex-col ${settingsStyles.workspace}`}>
+      {/* Codex-standard mobile snap sub-page navigation (hidden on desktop >= 768px) */}
+      <nav className={settingsStyles.mobileNav} aria-label="Settings sections">
+        <button
+          type="button"
+          data-flat="true"
+          aria-label="Scroll settings sections left"
+          onClick={() => scrollMobileStrip(-1)}
+        >
+          <ChevronLeft size={18} aria-hidden />
+        </button>
+        <div ref={mobileStripRef} className={settingsStyles.tabStrip}>
+          {visibleTabs.map(tab => {
+            const isCurrent = activeTab === tab.id;
+            const shortLabel = String(tab.label || '')
+              .replace(/\s*&\s*(Branches|Alerts|Performance|API|Integrations)$/i, '')
+              .replace(/\s*(Config|Settings|Calendar)$/i, '')
+              .trim() || tab.label;
+            return (
+              <button
+                key={tab.id}
+                ref={isCurrent ? activeMobileTabRef : null}
+                type="button"
+                data-flat="true"
+                aria-current={isCurrent ? 'page' : undefined}
+                onClick={() => handleMobileSelectTab(tab.id)}
+              >
+                {tab.icon}
+                <span>{shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          data-flat="true"
+          aria-label="Scroll settings sections right"
+          onClick={() => scrollMobileStrip(1)}
+        >
+          <ChevronRight size={18} aria-hidden />
+        </button>
+      </nav>
+
       {/* Settings Content Area (Full Clean Width) */}
       <div className={`flex-1 overflow-y-auto flex flex-col w-full ${settingsStyles.content}`}>
         {activeTab === 'business' && <BusinessProfile userCompany={userCompany} billingRole={userRole} billingAccess={moduleAccess} />}

@@ -5,6 +5,8 @@ import MobileTableView from '@/components/common/MobileTableView';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { FolderOpen, Upload, ExternalLink, FileText, Search } from 'lucide-react';
 import { formatISTDate } from '@/lib/financeGst';
+import styles from './FinanceGst.module.css';
+import { FinanceCardList } from './FinanceMobileCard';
 import { uploadFinanceAttachment, getFinanceAttachmentSignedUrl } from '@/app/actions/financeGst';
 
 const CATEGORIES = [
@@ -182,8 +184,47 @@ export default function DocumentsVaultTab({
         }
       />
 
-      {/* Vault List */}
-      <div className="crm-saas-card overflow-x-auto">
+      {/* Mobile Expandable Vault List */}
+      <div className={styles.mobileOnly}>
+        <FinanceCardList
+          emptyText="Abhi koi finance document upload nahi hua hai. Apne Purchase Bills, Receipts ya E-Way Bills yahan safely store karein."
+          items={filtered.map((att) => {
+            const linked = att.entity_id ? docMap[att.entity_id] : null;
+            return {
+              key: att.id,
+              title: att.title || att.file_name,
+              badges: (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-blue-500/12 text-blue-700 dark:text-blue-400 border border-solid border-blue-500/25">
+                  {att.category.replace(/_/g, ' ')}
+                </span>
+              ),
+              subtitle: `${att.file_name} • ${Math.max(1, Math.round((att.file_size_bytes || 0) / 1024))} KB`,
+              metaLeft: formatISTDate(att.created_at),
+              metaRight: att.uploaded_by_name || '—',
+              details: [
+                { label: 'Category', value: att.category.replace(/_/g, ' ') },
+                { label: 'Uploaded By', value: att.uploaded_by_name || '—' },
+                { label: 'Date', value: formatISTDate(att.created_at) },
+                { label: 'Size', value: `${Math.max(1, Math.round((att.file_size_bytes || 0) / 1024))} KB` },
+                { label: 'Linked Bill', value: linked ? `${linked.doc_number} (${linked.counterparty_name_snapshot || ''})` : '—', wide: true },
+                ...(att.notes ? [{ label: 'Notes', value: att.notes, wide: true }] : []),
+              ],
+              primaryActions: [
+                {
+                  key: 'open',
+                  label: 'View / Download',
+                  icon: ExternalLink,
+                  tone: 'primary',
+                  onClick: () => handleOpen(att.id),
+                },
+              ],
+            };
+          })}
+        />
+      </div>
+
+      {/* Vault List (Desktop) */}
+      <div className={`crm-saas-card overflow-x-auto ${styles.desktopOnly}`}>
         <MobileTableView id="FinanceGst/DocumentsVault-1" hideToggle={false}>
         <table className="w-full border-collapse text-[13px]">
           <thead>

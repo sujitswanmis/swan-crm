@@ -13,17 +13,21 @@ import {
   AlertTriangle, ShieldCheck, DollarSign, RefreshCw, MapPin,
   TrendingUp, BarChart3, Truck, Star, MessageSquare, AlertCircle,
   ExternalLink, ChevronRight, Shield, Sparkles, Filter, Check,
-  UserCheck, Award, Layers
+  UserCheck, Award, Layers, Phone, Eye
 } from 'lucide-react';
 import MaskedPhoneDisplay from '../common/MaskedPhoneDisplay';
+import MobileCopyId from '@/components/common/MobileCopyId';
 import { ExecutiveKpiCard } from '@/components/common/ExecutiveKpiCard';
+import { PartyMobileCardList } from './PartyMobileCard';
 
 // Column order follows the visible headers, including optional selection and report fields.
-export function PartyTable({ id, scope = '', widths, view, children }) {
-  const [preferred, setPreferred] = useTableViewPreference(id);
+export function PartyTable({ id, scope = '', widths, view, mobileCards = null, mobileEmptyState = null, children }) {
+  const [preferred, setPreferred, mobile] = useTableViewPreference(id);
   const { colWidths, resizingCol, handleResizeStart, resetColWidth } = useTableColumnResize(
     'crm_widths_' + id + scope, widths, { select: 36, serialNo: 42 }
   );
+  const effectiveView = view || preferred;
+  const showMobileCards = mobile && effectiveView === 'tiles' && Array.isArray(mobileCards);
   const keys = Object.keys(widths);
   const last = keys[keys.length - 1];
   const flexKey = keys.includes('firm') ? 'firm' : keys.includes('name') ? 'name' : last;
@@ -55,16 +59,20 @@ export function PartyTable({ id, scope = '', widths, view, children }) {
           <TableViewToggle view={preferred} onChange={setPreferred} />
         </div>
       )}
-      <div className={styles.viewport}>
-        <MobileTableView id={id} view={view || preferred} hideToggle>
-          {children(grid)}
-        </MobileTableView>
+      <div className={`${styles.viewport} ${showMobileCards ? styles.viewportCards : ''}`}>
+        {showMobileCards ? (
+          <PartyMobileCardList id={id} cards={mobileCards} emptyState={mobileEmptyState} />
+        ) : (
+          <MobileTableView id={id} view={effectiveView} hideToggle>
+            {children(grid)}
+          </MobileTableView>
+        )}
       </div>
     </>
   );
 }
 
-function PartyDashboardTable({ id, widths, view, rows, children }) {
+function PartyDashboardTable({ id, widths, view, rows, buildMobileCard = null, mobileEmptyState = null, children }) {
   const [size, setSize] = useState(() => {
     try {
       const value = JSON.parse(localStorage.getItem('crmPageNavSettings') || '{}').defaultPageSize;
@@ -74,7 +82,9 @@ function PartyDashboardTable({ id, widths, view, rows, children }) {
   const [page, setPage] = useState(1);
   const current = Math.min(page, Math.max(1, Math.ceil(rows.length / size)));
   const start = (current - 1) * size;
-  const mapRows = render => rows.slice(start, start + size).map((row, index) => render(row, start + index));
+  const pageRows = rows.slice(start, start + size);
+  const mapRows = render => pageRows.map((row, index) => render(row, start + index));
+  const mobileCards = buildMobileCard ? pageRows.map((row, index) => buildMobileCard(row, start + index)) : null;
   const pagination = rows.length > 0 && (
     <StandardTablePagination currentPage={current} pageSize={size} totalRecords={rows.length}
       onPageChange={setPage} onPageSizeChange={next => { setSize(next); setPage(1); }}
@@ -82,7 +92,7 @@ function PartyDashboardTable({ id, widths, view, rows, children }) {
   );
   return (
     <>
-      <PartyTable id={id} view={view} widths={widths}>
+      <PartyTable id={id} view={view} widths={widths} mobileCards={mobileCards} mobileEmptyState={mobileEmptyState}>
         {grid => children(grid, mapRows)}
       </PartyTable>
       {pagination}
@@ -480,7 +490,7 @@ export default function PartyMasterDashboard({
         </div>
 
         {/* Funnel Pipeline Flow Bar */}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,130px),1fr))] gap-2.5">
+        <div className={styles.funnelGrid}>
           {/* Gate S00 */}
           <div
             onClick={() => onSwitchTab('s00')}
@@ -640,7 +650,7 @@ export default function PartyMasterDashboard({
       {/* ========================================================= */}
       {/* 4. TWO-COLUMN GRID: OPERATIONS ENGINES & STATE BREAKDOWN */}
       {/* ========================================================= */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-2.5">
+      <div className={styles.splitGrid}>
         {/* Operations Health Engines */}
         <div className="crm-saas-card px-3.5 py-3">
           <div className="flex justify-between items-center mb-2.5 gap-2 flex-wrap">
@@ -807,8 +817,86 @@ export default function PartyMasterDashboard({
           </div>
         </div>
 
-        <PartyDashboardTable id="Party/PartyMasterDashboard-1" view={handoffView} widths={{ code: 140, company: 140, firm: 190, contact: 160, location: 148, status: 140, action: 116 }}
-          rows={pendingS00Leads} key={companyFilter}>
+        <PartyDashboardTable
+          id="Party/PartyMasterDashboard-1"
+          view={handoffView}
+          widths={{ code: 140, company: 140, firm: 190, contact: 160, location: 148, status: 140, action: 116 }}
+          rows={pendingS00Leads}
+          key={companyFilter}
+          mobileEmptyState={
+            loadingTransfers ? (
+              <div className="py-4 text-center text-muted">
+                <RefreshCw size={20} className="animate-spin mx-auto mb-1.5 block" />
+                Loading incoming transfers...
+              </div>
+            ) : (
+              <div>
+                <CheckCircle2 size={24} className="text-[var(--spc-view-success)] mx-auto mb-1.5 block" />
+                <div className="font-bold text-ink text-[15px]">All Transferred Leads Processed</div>
+                <div className="text-[12.5px] mt-1">No pending transfers in S00 queue right now.</div>
+              </div>
+            )
+          }
+          buildMobileCard={lead => {
+            const comp = (lead.our_company === 'NSTL' || lead.our_company === 'NSTLP') ? 'NSTLP' : (lead.our_company || 'NSMLR');
+            const phoneDigits = String(lead.primary_mobile || '').replace(/\D/g, '');
+            return {
+              key: lead.handoff_id || lead.id,
+              title: lead.firm_name || lead.lead_name || 'Transferred Lead',
+              badges: (
+                <>
+                  <MobileCopyId value={lead.lead_universal_id || 'LEAD'} className="text-accent" />
+                  <span className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                    comp === 'NSTLP'
+                      ? 'bg-pink-500/15 text-pink-500 border-pink-500/30'
+                      : 'bg-amber-500/15 text-[var(--spc-view-warning)] border-amber-500/30'
+                  }`}>{comp}</span>
+                </>
+              ),
+              statusBadge: (
+                <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-red-500/15 text-[var(--spc-view-danger)] whitespace-nowrap">
+                  Pending
+                </span>
+              ),
+              subtitle: lead.order_category || 'Agro Implements',
+              metaLeft: (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin size={12} className="text-sky-500 shrink-0" />
+                  {lead.district_name || 'Amritsar'}, {lead.state_name || 'Punjab'}
+                </span>
+              ),
+              metaRight: lead.contact_person || lead.lead_name || '-',
+              details: [
+                { label: 'Contact Person', value: lead.contact_person || lead.lead_name || '-' },
+                { label: 'Primary Mobile', value: <MaskedPhoneDisplay phone={lead.primary_mobile} size="sm" /> },
+                { label: 'State', value: lead.state_name || 'Punjab' },
+                { label: 'District', value: lead.district_name || 'Amritsar' },
+                { label: 'Category', value: lead.order_category || 'Agro Implements', wide: true },
+              ],
+              primaryActions: [
+                {
+                  key: 'confirm',
+                  label: 'Confirm & Move to S01',
+                  icon: CheckCircle2,
+                  primary: true,
+                  onClick: () => {
+                    if (typeof onConfirmHandoffLead === 'function') {
+                      onConfirmHandoffLead(lead);
+                    } else {
+                      onSwitchTab('s00');
+                    }
+                  },
+                },
+                ...(phoneDigits.length >= 10 ? [{
+                  key: 'call',
+                  label: 'Call',
+                  icon: Phone,
+                  href: `tel:${phoneDigits.slice(-10)}`,
+                }] : []),
+              ],
+            };
+          }}
+        >
           {(grid, mapRows) => <table data-column-resize-managed="true" className="w-full border-collapse text-left text-[13.5px]" style={{ minWidth: grid.minWidth }}>
             {grid.columns}
             <thead>
@@ -923,8 +1011,93 @@ export default function PartyMasterDashboard({
           </div>
         </div>
 
-        <PartyDashboardTable id="Party/PartyMasterDashboard-2" view={partnerView} widths={{ code: 150, company: 144, firm: 176, contact: 165, location: 148, route: 145, action: 108 }}
-          rows={activePartners} key={companyFilter}>
+        <PartyDashboardTable
+          id="Party/PartyMasterDashboard-2"
+          view={partnerView}
+          widths={{ code: 150, company: 144, firm: 176, contact: 165, location: 148, route: 145, action: 108 }}
+          rows={activePartners}
+          key={companyFilter}
+          mobileEmptyState="No active partners found for the selected company filter."
+          buildMobileCard={p => {
+            const isDist = p.party_type === 'Distributor';
+            const isDealer = p.party_type === 'Dealer';
+            const rawBranchFromCode = (p.party_universal_code || '').split('-')[1];
+            const comp = (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || rawBranchFromCode || 'NSMLR');
+            const code = p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code;
+            const phoneRaw = p.biz_contact_no_1 || p.contact_mobile_1_1 || '';
+            const phoneDigits = String(phoneRaw).replace(/\D/g, '');
+            const routeLabel = p.billing_route_type === 'DIRECT_COMPANY_BILLING'
+              ? 'Direct Billing'
+              : p.billing_route_type === 'DEALER_BILLED'
+              ? 'Dealer Billed'
+              : 'Dist Billed';
+            return {
+              key: p.id,
+              title: p.firm_name || p.legal_name || 'Channel Partner',
+              badges: (
+                <>
+                  <MobileCopyId
+                    value={code || 'UNASSIGNED'}
+                    className={isDist ? 'text-[var(--spc-view-info)]' : isDealer ? 'text-[var(--spc-view-success)]' : 'text-[var(--spc-view-warning)]'}
+                  />
+                  <span className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded ${
+                    comp === 'NSTLP'
+                      ? 'bg-pink-500/15 text-pink-500'
+                      : 'bg-amber-500/15 text-[var(--spc-view-warning)]'
+                  }`}>{comp}</span>
+                </>
+              ),
+              statusBadge: (
+                <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap ${
+                  isDist
+                    ? 'bg-sky-500/15 text-[var(--spc-view-info)]'
+                    : isDealer
+                    ? 'bg-emerald-500/15 text-[var(--spc-view-success)]'
+                    : 'bg-amber-500/15 text-[var(--spc-view-warning)]'
+                }`}>
+                  {p.party_type || 'Dealer'}
+                </span>
+              ),
+              subtitle: p.contact_person_name_1 || p.legal_name || '-',
+              metaLeft: (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin size={12} className="text-emerald-500 shrink-0" />
+                  {p.district_name || '-'}, {p.state_name || 'Punjab'}
+                </span>
+              ),
+              metaRight: routeLabel,
+              details: [
+                { label: 'Contact Person', value: p.contact_person_name_1 || '-' },
+                { label: 'Mobile', value: <MaskedPhoneDisplay phone={phoneRaw} size="sm" /> },
+                { label: 'Billing Route', value: routeLabel },
+                { label: '1st Bill', value: p.billing_first_amount ? `₹${Number(p.billing_first_amount).toLocaleString('en-IN')}` : '-' },
+                { label: 'Location', value: `${p.district_name || '-'}, ${p.state_name || 'Punjab'}`, wide: true },
+              ],
+              primaryActions: [
+                {
+                  key: 'view',
+                  label: 'Open Profile',
+                  icon: Eye,
+                  primary: true,
+                  onClick: () => {
+                    if (typeof resumeWizard === 'function') {
+                      resumeWizard(p, 's01');
+                      if (typeof setIsStageModalOpen === 'function') setIsStageModalOpen(true);
+                    } else {
+                      onSwitchTab('report');
+                    }
+                  },
+                },
+                ...(phoneDigits.length >= 10 ? [{
+                  key: 'call',
+                  label: 'Call',
+                  icon: Phone,
+                  href: `tel:${phoneDigits.slice(-10)}`,
+                }] : []),
+              ],
+            };
+          }}
+        >
           {(grid, mapRows) => <table data-column-resize-managed="true" className="w-full border-collapse text-left text-[13.5px]" style={{ minWidth: grid.minWidth }}>
             {grid.columns}
             <thead>

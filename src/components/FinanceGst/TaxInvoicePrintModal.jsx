@@ -60,36 +60,36 @@ export default function TaxInvoicePrintModal({ document, gstinProfile, counterpa
 
   return (
     <div
-      className="crm-saas-modal-backdrop z-[9999]"
+      className="crm-saas-modal-backdrop z-[9999] p-2 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="crm-saas-modal w-full max-w-[920px] max-h-[92vh] overflow-hidden flex flex-col"
+        className="crm-saas-modal w-full max-w-[min(96vw,920px)] max-h-[94dvh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Action Bar */}
-        <div className="px-5 py-3.5 bg-surface border-b border-solid border-line flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="px-3.5 sm:px-5 py-3 bg-surface border-b border-solid border-line flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             <Building2 size={18} className="text-accent shrink-0" />
-            <strong className="text-sm font-bold text-ink tabular-nums">
+            <strong className="text-sm font-bold text-ink tabular-nums truncate">
               {meta.label} — {document.doc_number}
             </strong>
             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusBadgeCls}`}>
               {document.status}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-0 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[13px] cursor-pointer shadow-xs transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl border-0 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[13px] cursor-pointer shadow-xs transition-colors"
             >
               <Printer size={15} /> Print / Save PDF
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="crm-saas-btn-secondary inline-flex items-center justify-center p-2 border border-solid border-line-strong text-muted hover:text-ink cursor-pointer"
+              className="crm-saas-btn-secondary inline-flex items-center justify-center min-w-[40px] min-h-[40px] p-2 border border-solid border-line-strong text-muted hover:text-ink cursor-pointer"
               title="Close"
             >
               <X size={16} />
@@ -98,10 +98,10 @@ export default function TaxInvoicePrintModal({ document, gstinProfile, counterpa
         </div>
 
         {/* Printable A4 Sheet (White paper preview & standalone print HTML) */}
-        <div className="p-5 overflow-y-auto bg-canvas/70">
+        <div className="p-2.5 sm:p-5 overflow-auto bg-canvas/70">
           <div
             id="spc-gst-invoice-print-sheet"
-            className="bg-white text-slate-900 text-[13px] rounded-xl border border-solid border-slate-200 p-6 shadow-sm tabular-nums"
+            className="bg-white text-slate-900 text-[13px] rounded-xl border border-solid border-slate-200 p-4 sm:p-6 shadow-sm tabular-nums min-w-[680px]"
           >
             <div className="hdr" style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #0f172a', paddingBottom: 12, marginBottom: 14 }}>
               <div>

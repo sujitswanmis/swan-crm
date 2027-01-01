@@ -43,6 +43,7 @@ import StageDataTable from './StageDataTable';
 import StageConfigModal, { B2B_OPERATIONAL_STATUSES } from './StageConfigModal';
 import styles from './PartyMaster.module.css';
 import PartyMasterDashboard, { PartyTable } from './PartyMasterDashboard';
+import { PartyMobileCardList, PartyMobileNav } from './PartyMobileCard';
 import { getUserBranchAccess, matchesEntityBranchScope, getScopedBranchFilterOptions, matchesCompanyToken, expandCompanyAliases } from '@/utils/branchAccess';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import UniversalBranchSelect from '@/components/common/UniversalBranchSelect';
@@ -226,7 +227,7 @@ export default function PartyMasterModule({
   });
   // Stage Configuration Modal State (S01 to S08 popup on table action)
   const [isStageModalOpen, setIsStageModalOpen] = useState(false);
-  const [allStageTableView, setAllStageTableView] = useTableViewPreference('Party/PartyMasterModule-1');
+  const [allStageTableView, setAllStageTableView, isAllStageMobile] = useTableViewPreference('Party/PartyMasterModule-1');
   const [s00TableView, setS00TableView] = useTableViewPreference('Party/PartyMasterModule-2');
   const [reportTableView, setReportTableView] = useTableViewPreference('Party/PartyMasterModule-3');
   const [activeS00ActionMenuId, setActiveS00ActionMenuId] = useState(null);
@@ -2559,6 +2560,13 @@ export default function PartyMasterModule({
 
   return (
     <div data-spc-module-theme className={styles.workspace}>
+      <PartyMobileNav
+        activeTab={activeTab}
+        onSelectTab={switchTab}
+        counts={stageCounts}
+        onRefresh={loadInitialData}
+        syncing={loading || loadingTransfers}
+      />
       
       {/* ========================================================= */}
       {/* SUBMENU TAB DASHBOARD: PARTY MASTER DASHBOARD */}
@@ -2813,7 +2821,202 @@ export default function PartyMasterModule({
             />
           </div>
           <div className={styles.tableCard}>
-            <div className={styles.viewport}>
+            <div className={`${styles.viewport} ${isAllStageMobile && allStageTableView === 'tiles' ? styles.viewportCards : ''}`}>
+              {isAllStageMobile && allStageTableView === 'tiles' ? (
+                <PartyMobileCardList
+                  id="Party/PartyMasterModule-1"
+                  emptyState={
+                    <div className="py-4 text-center text-muted">
+                      <div className="text-[15.5px] font-bold text-ink mb-1.5">
+                        No Channel Partners match the selected stage filter
+                      </div>
+                      <div className="text-[12.5px] text-muted mb-3">
+                        Try clearing search filters or selecting another stage.
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleResetAllStageFilters}
+                        className="py-2 px-4 bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/30 rounded-lg cursor-pointer text-xs font-bold"
+                      >
+                        Reset Stage Filters
+                      </button>
+                    </div>
+                  }
+                  cards={paginatedAllStageParties.map(p => {
+                    const isDist = p.party_type === 'Distributor';
+                    const isDealer = p.party_type === 'Dealer';
+                    const badgeInfo = getStageBadgeInfo(p);
+                    const isActive = p.final_status === 'Active' || p.party_status === 'Active';
+                    const isSelected = selectedAllStageIds.includes(p.id);
+                    const app = getStageApprovalStatus(p);
+                    const nextStage = getNextPendingStage(p);
+                    const contactEntries = buildPartyContactEntries(p);
+                    const firstPhone = contactEntries.flatMap(e => e.phones)[0] || p.primary_mobile || p.biz_contact_no_1 || '';
+                    const phoneDigits = String(firstPhone).replace(/\D/g, '');
+                    const code = p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code || 'UNASSIGNED';
+                    const comp = (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR');
+                    const stagesList = [
+                      { id: 's01', label: 'S01', done: app.s01 },
+                      { id: isDist ? 's02' : isDealer ? 's03' : 's04', label: isDist ? 'S02' : isDealer ? 'S03' : 'S04', done: isDist ? app.s02 : isDealer ? app.s03 : app.s04 },
+                      { id: 's05', label: 'S05', done: app.s05 },
+                      { id: 's06', label: 'S06', done: app.s06 },
+                      { id: 's07', label: 'S07', done: app.s07 },
+                      { id: 's08', label: 'S08', done: app.s08 }
+                    ];
+
+                    return {
+                      key: p.id,
+                      title: p.firm_name || p.legal_name || 'Channel Partner',
+                      selected: isSelected,
+                      checkbox: (
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectAllStageParty(p.id)}
+                          aria-label={`Select ${p.firm_name}`}
+                          className="cursor-pointer w-[18px] h-[18px] border border-solid border-line-strong rounded accent-accent"
+                        />
+                      ),
+                      badges: (
+                        <>
+                          <MobileCopyId
+                            value={code}
+                            className={isDist ? 'text-sky-600 dark:text-sky-400' : isDealer ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}
+                          />
+                          <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded border border-solid ${
+                            isDist
+                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                              : isDealer
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                          }`}>
+                            {p.party_type}
+                          </span>
+                          <span className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                            comp === 'NSTLP'
+                              ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                          }`}>
+                            {comp}
+                          </span>
+                        </>
+                      ),
+                      statusBadge: renderOperationalStatusBadge(p),
+                      subtitle: (
+                        <span
+                          className="inline-block text-[11px] font-bold px-1.5 py-0.5 rounded border border-solid"
+                          style={{ background: badgeInfo.bg, color: badgeInfo.color, borderColor: `${badgeInfo.color}40` }}
+                        >
+                          {badgeInfo.label}
+                        </span>
+                      ),
+                      metaLeft: (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin size={12} className="text-sky-500 shrink-0" />
+                          {p.district_name || '-'}{p.state_name ? `, ${p.state_name}` : ''}
+                        </span>
+                      ),
+                      metaRight: firstPhone ? <MaskedPhoneDisplay phone={firstPhone} size="sm" /> : null,
+                      quickContent: (
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {stagesList.map(stg => {
+                            const audit = p.stage_audit?.[stg.id];
+                            const rawStageVal = p.meta_stages?.[stg.id] || p.meta?.stages?.[stg.id] || audit?.status;
+                            const isDraft = rawStageVal === 'DRAFT' || audit?.status === 'DRAFT';
+                            const isPartial = rawStageVal === 'PARTIAL' || audit?.status === 'PARTIAL';
+                            const isConfirmed = (stg.done || rawStageVal === true || audit?.status === 'CONFIRMED') && !isDraft && !isPartial;
+                            const isNextPending = !isActive && nextStage === stg.id;
+                            const cls = isConfirmed
+                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                              : isPartial
+                              ? 'border-amber-500 bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                              : isDraft
+                              ? 'border-dashed border-slate-400 bg-slate-500/15 text-slate-600 dark:text-slate-300'
+                              : isNextPending
+                              ? 'border-sky-500 bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                              : 'border-line bg-canvas text-muted';
+                            return (
+                              <button
+                                key={stg.id}
+                                type="button"
+                                onClick={() => resumeWizard(p, stg.id)}
+                                className={`min-h-[30px] px-2 py-0.5 rounded-md border border-solid text-[11px] font-bold cursor-pointer tabular-nums ${cls}`}
+                              >
+                                {isConfirmed ? '✓' : isPartial ? '⚡' : isDraft ? '📝' : '○'} {stg.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ),
+                      details: [
+                        {
+                          label: 'Contacts',
+                          value: contactEntries.length > 0 ? (
+                            <div className="flex flex-col gap-1">
+                              {contactEntries.map(entry => (
+                                <div key={entry.tag} className="flex items-center gap-1 flex-wrap text-[11.5px] tabular-nums">
+                                  <span
+                                    style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                    className="text-[10px] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                                  >
+                                    {entry.tag}
+                                  </span>
+                                  <span className="font-semibold text-ink">{entry.name}</span>
+                                  {entry.phones.map(num => (
+                                    <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (p.contact_person_name_1 || p.owner_name || 'Principal'),
+                          wide: true,
+                        },
+                        ...(p.last_activity ? [{
+                          label: 'Last Activity',
+                          value: `${p.last_activity.stage || 'S01'} by ${p.last_activity.emp_name || 'Admin'} • ${p.last_activity.timestamp}`,
+                          wide: true,
+                        }] : []),
+                        ...(p.external_sap_code || p.meta?.external_sap_code ? [{
+                          label: 'ERP ID',
+                          value: p.external_sap_code || p.meta?.external_sap_code,
+                        }] : []),
+                      ],
+                      primaryActions: [
+                        {
+                          key: 'resume',
+                          label: isActive ? 'Edit / Open' : `Resume ${nextStage.toUpperCase()}`,
+                          icon: Sparkles,
+                          primary: true,
+                          onClick: () => resumeWizard(p, nextStage),
+                        },
+                        {
+                          key: 'view360',
+                          label: '360°',
+                          icon: Eye,
+                          onClick: () => open360Modal(p),
+                        },
+                      ],
+                      moreActions: [
+                        ...(phoneDigits.length >= 10 ? [{
+                          key: 'call',
+                          label: 'Call Partner',
+                          sublabel: firstPhone,
+                          icon: Phone,
+                          onClick: () => { window.location.href = `tel:${phoneDigits.slice(-10)}`; },
+                        }] : []),
+                        {
+                          key: 'delete',
+                          label: 'Delete Partner',
+                          sublabel: p.firm_name,
+                          icon: Trash2,
+                          danger: true,
+                          onClick: () => handleDeleteParty(p),
+                        },
+                      ],
+                    };
+                  })}
+                />
+              ) : (
               <MobileTableView id="Party/PartyMasterModule-1" view={allStageTableView} hideToggle={true}><table data-column-resize-managed="true" style={{ width: '100%', minWidth: getPartyTotalWidth() - partyColWidths.actions + DEFAULT_PARTY_COL_WIDTHS.actions, tableLayout: 'fixed' }} className="border-collapse text-left text-[13.5px]">
               <thead className="sticky top-0 z-20 bg-raised">
                 <tr className="bg-raised border-0 border-b border-solid border-line text-muted">
@@ -3152,6 +3355,7 @@ export default function PartyMasterModule({
                 )}
               </tbody>
             </table></MobileTableView>
+              )}
             </div>
 
             {/* Unified Standard Bottom Page Navigation */}
@@ -3298,7 +3502,135 @@ export default function PartyMasterModule({
           />
 
           <div className={styles.tableCard}>
-            <PartyTable id="Party/PartyMasterModule-2" widths={{ code: 176, company: 112, firm: 220, person: 185, location: 165, transferred: 145, status: 155, action: 144 }} view={s00TableView}>
+            <PartyTable
+              id="Party/PartyMasterModule-2"
+              widths={{ code: 176, company: 112, firm: 220, person: 185, location: 165, transferred: 145, status: 155, action: 144 }}
+              view={s00TableView}
+              mobileEmptyState={
+                loadingTransfers ? (
+                  <div className="py-4 text-center text-muted">
+                    <RefreshCw size={22} className="animate-spin mx-auto mb-1.5 block" />
+                    Loading transferred leads...
+                  </div>
+                ) : (
+                  <div className="py-4 px-2 text-center">
+                    <div className="text-[15px] font-bold text-ink mb-1">
+                      {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL'
+                        ? 'No transferred leads match your search criteria.'
+                        : 'No leads transferred from Stage 08 yet.'}
+                    </div>
+                    <div className="text-[12.5px] text-muted mb-3">
+                      {s00SearchTerm || s00StatusFilter !== 'ALL' || sharedStageCompanyFilter !== 'ALL' || sharedStageTierFilter !== 'ALL' || sharedStageStateFilter !== 'ALL' || sharedStageDistrictFilter !== 'ALL'
+                        ? 'Try adjusting your search query or reset filters.'
+                        : 'Won leads transferred from Stage 08 appear here.'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={startNewPartyWizard}
+                      className="py-2 px-4 bg-blue-600 border-0 rounded-lg text-white font-bold text-xs cursor-pointer"
+                    >
+                      + Create Party Master Directly
+                    </button>
+                  </div>
+                )
+              }
+              mobileCards={paginatedS00Leads.map(lead => {
+                const isConfirmed = lead.transfer_status === 'CONFIRMED';
+                const comp = (lead.our_company === 'NSTL' || lead.our_company === 'NSTLP') ? 'NSTLP' : (lead.our_company || 'NSMLR');
+                const phoneDigits = String(lead.primary_mobile || '').replace(/\D/g, '');
+                const handedAt = lead.handoff_at ? new Date(lead.handoff_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-';
+                return {
+                  key: lead.handoff_id,
+                  title: lead.firm_name || lead.lead_name || 'Transferred Lead',
+                  badges: (
+                    <>
+                      <MobileCopyId value={lead.lead_universal_id || 'LEAD'} className="text-sky-600 dark:text-sky-400" />
+                      <span className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                        comp === 'NSTLP'
+                          ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                      }`}>
+                        {comp}
+                      </span>
+                    </>
+                  ),
+                  statusBadge: (
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-bold border border-solid whitespace-nowrap ${
+                      isConfirmed
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                    }`}>
+                      {isConfirmed ? 'In S01' : 'Pending'}
+                    </span>
+                  ),
+                  subtitle: `Category: ${lead.order_category || 'Agro Implements'}`,
+                  metaLeft: (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={12} className="text-sky-500 shrink-0" />
+                      {lead.district_name || 'Amritsar'}, {lead.state_name || 'Punjab'}
+                    </span>
+                  ),
+                  metaRight: lead.contact_person || lead.lead_name || '-',
+                  details: [
+                    { label: 'Contact Person', value: lead.contact_person || lead.lead_name || '-' },
+                    { label: 'Primary Mobile', value: <MaskedPhoneDisplay phone={lead.primary_mobile} size="sm" /> },
+                    { label: 'Location', value: `${lead.district_name || 'Amritsar'}, ${lead.state_name || 'Punjab'}` },
+                    { label: 'Transferred (IST)', value: handedAt },
+                    { label: 'Category', value: lead.order_category || 'Agro Implements', wide: true },
+                  ],
+                  primaryActions: !isConfirmed ? [
+                    {
+                      key: 'confirm',
+                      label: 'Confirm S01',
+                      icon: CheckCircle2,
+                      primary: true,
+                      onClick: () => handleConfirmHandoffLead(lead),
+                    },
+                    ...(phoneDigits.length >= 10 ? [{
+                      key: 'call',
+                      label: 'Call',
+                      icon: Phone,
+                      href: `tel:${phoneDigits.slice(-10)}`,
+                    }] : []),
+                  ] : [
+                    {
+                      key: 'open_s01',
+                      label: 'Open in S01',
+                      icon: ArrowRight,
+                      primary: true,
+                      onClick: () => {
+                        const targetP = parties.find(p => p.id === lead.party_id) || lead;
+                        resumeWizard(targetP, 's01');
+                        setIsStageModalOpen(true);
+                      },
+                    },
+                    ...(phoneDigits.length >= 10 ? [{
+                      key: 'call',
+                      label: 'Call',
+                      icon: Phone,
+                      href: `tel:${phoneDigits.slice(-10)}`,
+                    }] : []),
+                  ],
+                  moreActions: !isConfirmed ? [
+                    {
+                      key: 'move_purge',
+                      label: 'Move to S01 & Delete Lead',
+                      sublabel: 'Transfers full data & purges lead',
+                      icon: ArrowRightLeft,
+                      onClick: () => handleConfirmAndPurgeHandoffLead(lead),
+                    },
+                    {
+                      key: 'revert',
+                      label: 'Revert to Leads Stage 08',
+                      sublabel: 'Pending confirmation in Leads',
+                      icon: RotateCcw,
+                      danger: true,
+                      onClick: () => handleRevertHandoffLead(lead),
+                    },
+                  ] : [],
+                };
+              })}
+            >
               {grid => <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth, tableLayout: 'fixed' }} className="border-collapse text-left text-[13.5px]">
                 {grid.columns}
               <thead className="sticky top-0 z-20 bg-raised">
@@ -3920,11 +4252,183 @@ export default function PartyMasterModule({
           {/* DISCRETE INDIVIDUAL COLUMN ENTERPRISE REPORT TABLE */}
           {/* ========================================================= */}
           <div className={styles.tableCard}>
-            <PartyTable id="Party/PartyMasterModule-3" widths={Object.fromEntries(Object.entries({
+            <PartyTable
+              id="Party/PartyMasterModule-3"
+              widths={Object.fromEntries(Object.entries({
                 select: 42, serialNo: 52, partyCode: 145, firmName: 200, legalName: 180, tier: 112, company: 140,
                 parentFirm: 145, constitution: 125, contactPerson: 165, mobile: 135, email: 200, state: 115, district: 120, tehsilCity: 145, gstin: 140,
                 pan: 125, billingRoute: 150, securityDeposit: 140, productCategory: 160, onboardingStage: 145, accountStatus: 120, actions: 125
-              }).filter(([key]) => key === 'select' || visibleColumns[key] !== false))} view={reportTableView}>
+              }).filter(([key]) => key === 'select' || visibleColumns[key] !== false))}
+              view={reportTableView}
+              mobileEmptyState={
+                <div className="py-4 text-center text-muted">
+                  <div className="text-[15.5px] font-bold text-ink mb-1.5">
+                    No Channel Partners match the selected filters
+                  </div>
+                  <div className="text-[12.5px] text-muted mb-3">
+                    Try adjusting your search query, state, tier, or stage filters.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="py-2 px-4 bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-solid border-sky-500/30 rounded-lg cursor-pointer text-xs font-bold"
+                  >
+                    Reset All Filters
+                  </button>
+                </div>
+              }
+              mobileCards={paginatedReportParties.map(p => {
+                const isDist = p.party_type === 'Distributor';
+                const isDealer = p.party_type === 'Dealer';
+                const badgeInfo = getStageBadgeInfo(p);
+                const isActive = p.final_status === 'Active' || p.party_status === 'Active';
+                const isSelected = selectedPartyIds.includes(p.id);
+                const parentDistName = p.parent_distributor?.firm_name || p.parent_distributor_name;
+                const parentDlrName = p.parent_dealer?.firm_name || p.parent_dealer_name;
+                const parentCombined = isDist
+                  ? 'Top Regional Hub'
+                  : isDealer
+                  ? (parentDistName || 'Direct Swan Territory')
+                  : (parentDlrName || parentDistName || 'Assigned Dealer');
+                const commTerms = (p.party_commercial_terms && p.party_commercial_terms[0]) || {};
+                const secDepositVal = p.security_deposit_amount ?? commTerms.security_deposit_amount;
+                const secModeVal = p.security_mode || commTerms.security_mode || 'Cheque';
+                const productCategoryVal = p.product_category || p.product_authorizations?.[0]?.product_category || p.order_category || 'All Implements';
+                const code = p.distributor_code || p.dealer_code || p.sub_dealer_code || p.party_universal_code || 'UNASSIGNED';
+                const comp = (p.our_company === 'NSTL' || p.our_company === 'NSTLP') ? 'NSTLP' : (p.our_company || 'NSMLR');
+                const contactEntries = buildPartyContactEntries(p);
+                const firstPhone = contactEntries.flatMap(e => e.phones)[0] || p.primary_mobile || p.biz_contact_no_1 || '';
+                const phoneDigits = String(firstPhone).replace(/\D/g, '');
+                const routeLabel = p.billing_route_type === 'DIRECT_COMPANY_BILLING'
+                  ? 'Direct Company'
+                  : p.billing_route_type === 'DEALER_BILLED'
+                  ? 'Dealer Billed'
+                  : 'Dist Billed';
+                const depositLabel = secDepositVal !== undefined && secDepositVal !== null && secDepositVal !== '' && Number(secDepositVal) > 0
+                  ? `₹${Number(secDepositVal).toLocaleString('en-IN')}`
+                  : '-';
+
+                return {
+                  key: p.id,
+                  title: p.firm_name || p.legal_name || 'Channel Partner',
+                  selected: isSelected,
+                  checkbox: (
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => handleToggleSelectParty(p.id)}
+                      aria-label={`Select ${p.firm_name}`}
+                      className="cursor-pointer w-[18px] h-[18px] border border-solid border-line-strong rounded accent-accent"
+                    />
+                  ),
+                  badges: (
+                    <>
+                      <MobileCopyId
+                        value={code}
+                        className={isDist ? 'text-sky-600 dark:text-sky-400' : isDealer ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}
+                      />
+                      <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded border border-solid ${
+                        isDist
+                          ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                          : isDealer
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25'
+                      }`}>
+                        {p.party_type}
+                      </span>
+                      <span className={`text-[10.5px] font-extrabold px-1.5 py-0.5 rounded border border-solid ${
+                        comp === 'NSTLP'
+                          ? 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                      }`}>
+                        {comp}
+                      </span>
+                    </>
+                  ),
+                  statusBadge: renderOperationalStatusBadge(p),
+                  subtitle: `${routeLabel} • ${badgeInfo.label}`,
+                  metaLeft: (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={12} className="text-emerald-500 shrink-0" />
+                      {p.district_name || '-'}{p.state_name ? `, ${p.state_name}` : ''}
+                    </span>
+                  ),
+                  metaRight: depositLabel !== '-' ? `Deposit ${depositLabel}` : firstPhone ? <MaskedPhoneDisplay phone={firstPhone} size="sm" /> : null,
+                  details: [
+                    { label: 'Legal Name', value: p.legal_name || '-' },
+                    { label: 'Parent Hub', value: parentCombined },
+                    { label: 'Contact Person', value: p.contact_person_name_1 || p.owner_name || '-' },
+                    { label: 'Email', value: p.biz_email_1 || p.official_email || '-' },
+                    { label: 'GSTIN', value: p.gstin || '-' },
+                    { label: 'PAN', value: p.pan || '-' },
+                    { label: 'Security Deposit', value: depositLabel !== '-' ? `${depositLabel}${secModeVal ? ` (${secModeVal})` : ''}` : '-' },
+                    { label: 'Product Category', value: productCategoryVal },
+                    { label: 'Location', value: `${p.city_village || p.tehsil || '-'} • ${p.district_name || '-'}, ${p.state_name || 'Punjab'}`, wide: true },
+                    {
+                      label: 'Contacts',
+                      value: contactEntries.length > 0 ? (
+                        <div className="flex flex-col gap-1">
+                          {contactEntries.map(entry => (
+                            <div key={entry.tag} className="flex items-center gap-1 flex-wrap text-[11.5px] tabular-nums">
+                              <span
+                                style={{ background: `${entry.color}20`, color: entry.color, borderColor: `${entry.color}40` }}
+                                className="text-[10px] font-extrabold px-1 py-0.5 rounded border border-solid shrink-0 leading-none"
+                              >
+                                {entry.tag}
+                              </span>
+                              {entry.phones.map(num => (
+                                <MaskedPhoneDisplay key={`${entry.tag}-${num}`} phone={num} size="sm" />
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      ) : '-',
+                      wide: true,
+                    },
+                  ],
+                  primaryActions: [
+                    {
+                      key: 'view360',
+                      label: '360° Profile',
+                      icon: Eye,
+                      primary: true,
+                      onClick: () => open360Modal(p),
+                    },
+                    !isActive ? {
+                      key: 'resume',
+                      label: 'Resume',
+                      icon: Sparkles,
+                      onClick: () => resumeWizard(p),
+                    } : {
+                      key: 'followup',
+                      label: 'Followup',
+                      icon: Phone,
+                      onClick: () => {
+                        if (onNavigateToChannelOps) onNavigateToChannelOps('order_followup');
+                        else if (onSubTabChange) onSubTabChange('order_followup');
+                      },
+                    },
+                  ],
+                  moreActions: [
+                    ...(phoneDigits.length >= 10 ? [{
+                      key: 'call',
+                      label: 'Call Partner',
+                      sublabel: firstPhone,
+                      icon: Phone,
+                      onClick: () => { window.location.href = `tel:${phoneDigits.slice(-10)}`; },
+                    }] : []),
+                    {
+                      key: 'delete',
+                      label: 'Delete Partner',
+                      sublabel: p.firm_name,
+                      icon: Trash2,
+                      danger: true,
+                      onClick: () => handleDeleteParty(p),
+                    },
+                  ],
+                };
+              })}
+            >
               {grid => <table data-column-resize-managed="true" style={{ width: '100%', minWidth: grid.minWidth }} className="border-collapse text-left text-[13.5px]">
                 {grid.columns}
               <thead className="sticky top-0 z-20 bg-raised">

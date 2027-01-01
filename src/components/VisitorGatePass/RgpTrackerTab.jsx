@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Calendar, CornerDownLeft, Eye, QrCode } from 'lucide-react';
 import styles from './VisitorGatePass.module.css';
-import { StatusBadge, useVgpView, VgpCard, VgpCardField } from './VgpMobileCard';
+import { StatusBadge, useVgpView, VgpCardList } from './VgpMobileCard';
 import { ExecutiveKpiCard, ExecutiveKpiGrid } from '@/components/common/ExecutiveKpiCard';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import { ExportSplitButton } from '@/components/common/TableDataActions';
@@ -178,43 +178,44 @@ export default function RgpTrackerTab({
             </table>
           </div>
         </div>
-      ) : filtered.length === 0 ? (
-        <div className={styles.emptyBox}>All returnable gate passes are clear!</div>
       ) : (
-        <div className={styles.tileGrid}>
-          {filtered.map((m) => {
+        <VgpCardList
+          emptyText="All returnable gate passes are clear!"
+          items={filtered.map((m) => {
             const pending = Number((Number(m.total_qty_out || 0) - Number(m.total_qty_returned || 0)).toFixed(3));
             const ov = m.days_overdue || 0;
-            return (
-              <VgpCard key={m.id} overdue={ov > 0}>
-                <div className={styles.mobileCardHead}>
-                  <div>
-                    <div style={{ fontWeight: 900, fontSize: 13 }}>{m.pass_code}</div>
-                    <div style={{ fontWeight: 800, fontSize: 14.5 }}>{m.party_name}</div>
-                    <div style={subText}>{m.purpose}</div>
-                  </div>
-                  <StatusBadge status={m.status} labelOverride={ov > 0 ? `${ov}d late` : 'On track'} toneOverride={ov > 0 ? 'rose' : 'emerald'} />
-                </div>
-                <div className={styles.mobileCardGrid}>
-                  <VgpCardField label="Out / Returned" value={`${m.total_qty_out} / ${m.total_qty_returned}`} />
-                  <VgpCardField label="Pending Qty" value={String(pending)} />
-                  <VgpCardField label="Due Date" value={formatISTDate(m.expected_return_date)} />
-                  <VgpCardField label="Est. Value" value={formatINR(m.total_value)} />
-                </div>
-                <div className={styles.mobileCardActions}>
-                  <button type="button" onClick={() => onView?.(m)} className={styles.actionBtnSm}><Eye size={13} /> View</button>
-                  <button type="button" onClick={() => onPrint?.('RGP', m)} className={styles.actionBtnSm}><QrCode size={13} /> QR</button>
-                  {perms.edit && (
-                    <>
-                      <button type="button" disabled={busyId === m.id} onClick={() => extendDueDate(m)} className={styles.actionBtnSm}><Calendar size={13} /> Extend</button>
-                      <button type="button" onClick={() => onOpenReturn?.(m)} className={styles.actionBtnSm} style={{ background: '#059669', color: '#fff', borderColor: '#059669' }}><CornerDownLeft size={13} /> Record Return</button>
-                    </>
-                  )}
-                </div>
-              </VgpCard>
-            );
+            return {
+              key: m.id,
+              overdue: ov > 0,
+              title: m.party_name,
+              badges: (
+                <>
+                  <span className={`${styles.badge} ${styles.tone_orange}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{m.pass_code}</span>
+                  <span className={`${styles.badge} ${styles.tone_slate}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>Pending: {pending}</span>
+                </>
+              ),
+              statusBadge: <StatusBadge status={m.status} labelOverride={ov > 0 ? `${ov}d late` : 'On track'} toneOverride={ov > 0 ? 'rose' : 'emerald'} />,
+              subtitle: m.purpose || '—',
+              metaLeft: `Due: ${formatISTDate(m.expected_return_date)}`,
+              metaRight: formatINR(m.total_value),
+              details: [
+                { label: 'Out / Returned', value: `${m.total_qty_out} / ${m.total_qty_returned}` },
+                { label: 'Pending Qty', value: String(pending) },
+                { label: 'Due Date', value: formatISTDate(m.expected_return_date) },
+                { label: 'Est. Value', value: formatINR(m.total_value) },
+                { label: 'Branch / Phone', value: `${m.branch_name || '—'} · ${m.party_phone || '—'}`, wide: true },
+              ],
+              primaryActions: [
+                ...(perms.edit ? [{ key: 'return', label: 'Record Return', icon: CornerDownLeft, tone: 'success', onClick: () => onOpenReturn?.(m) }] : []),
+                { key: 'view', label: 'Details', icon: Eye, tone: perms.edit ? undefined : 'primary', onClick: () => onView?.(m) },
+              ],
+              moreActions: [
+                { key: 'qr', label: 'QR / Print Pass', icon: QrCode, onClick: () => onPrint?.('RGP', m) },
+                ...(perms.edit ? [{ key: 'extend', label: 'Extend Due Date', icon: Calendar, disabled: busyId === m.id, onClick: () => extendDueDate(m) }] : []),
+              ],
+            };
           })}
-        </div>
+        />
       )}
     </div>
   );

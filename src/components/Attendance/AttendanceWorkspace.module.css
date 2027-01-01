@@ -306,3 +306,181 @@
   font-size: 14px;
   font-weight: 600;
 }
+
+/* The two HOD card lists share the same row and decision layout. */
+.approvalCard {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.approvalCard > * { flex: 1 1 100%; min-width: 0; }
+.approvalName {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  line-height: 1.3;
+}
+.approvalName > * { max-width: 100%; }
+.approvalSelect {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 44px;
+  margin: -3px -8px -3px -10px;
+  cursor: pointer;
+}
+.approvalSelect input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--spc-view-action, var(--accent-color));
+  cursor: pointer;
+}
+.approvalFacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--spc-view-raised, var(--th-bg));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.approvalReason {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--spc-view-muted, var(--text-secondary));
+}
+.approvalActions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.approvalActions button {
+  flex: 1;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.approvalActions button:last-child { background-color: #047857; }
+.approvalActions button:active:not(:disabled) { filter: brightness(.9); }
+@container (min-width: 460px) {
+  .approvalCard > .approvalReason { flex: 1 1 200px; }
+  .approvalCard > .approvalActions { flex: 0 0 216px; }
+}
+
+@media (width < 48rem) {
+  .workspace { padding: 4px 0; gap: 8px; }
+  .reportTabs button { min-height: 38px; }
+  .reportTabs { min-width: 0; overscroll-behavior-x: contain; }
+  .terminal {
+    container-type: inline-size;
+    padding: 12px;
+    gap: 10px;
+  }
+  .terminal > * { width: 100%; }
+  .clock { font-size: clamp(24px, 6vw, 30px); }
+  .voiceControls { margin-top: 0; gap: 6px; }
+  .voiceControls button { min-height: 36px; padding-inline: 8px; }
+  .punchPanel { padding: 10px; gap: 8px; }
+  .punchButtons { gap: 8px; }
+  .punchButtons button {
+    min-width: 0;
+    min-height: 64px;
+    padding: 10px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .punchButtons button > div { font-size: 14px; }
+  .punchButtons button svg { flex-shrink: 0; }
+  @container (max-width: 335px) {
+    .punchButtons { grid-template-columns: minmax(0, 1fr); }
+    .voiceControls > div { flex-basis: 100%; }
+  }
+
+  .workspace .tilePanel {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .tilePanel [data-tile-field] > div .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace [data-table-view-id] article button { min-height: 38px; }
+  .metricStrip {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding: 1px 0 3px;
+  }
+  .metricStrip > * {
+    flex: 1 0 auto;
+    width: max-content;
+    min-width: 96px;
+    scroll-snap-align: start;
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+  .metricStrip > * > div:first-child { gap: 6px; }
+  .metricStrip > * > div:first-child > span:first-child {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+    letter-spacing: .025em;
+  }
+  .balanceGrid > * { padding: 10px; gap: 5px; }
+  .balanceGrid > * > div:first-child { gap: 4px; }
+  .balanceGrid > * :global(.truncate) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .leaveDecision {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--spc-view-muted, var(--text-secondary));
+  }
+  .leaveDecision button { min-height: 40px; flex: none; }
+
+  .policyPanel > * { min-width: 0; max-width: 100%; }
+  .policyPanel > :global(.crm-saas-card) { padding: 12px; }
+  .policyPanel [data-panel-toolbar], .workspace [data-panel-dialog] [data-panel-toolbar] {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .policyPanel [data-panel-toolbar] > *, .workspace [data-panel-dialog] [data-panel-toolbar] > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .policyPanel :is(select, input:not([type]), input:is([type="text"],[type="number"],[type="time"])),
+  .workspace [data-panel-dialog] :is(select, input:not([type]), input:is([type="text"],[type="number"],[type="time"],[type="date"])) {
+    min-height: 40px;
+    max-width: 100%;
+  }
+  .policyPanel [data-panel-toolbar] button { min-height: 38px; white-space: normal; }
+  .workspace [data-panel-dialog] {
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    overflow-wrap: anywhere;
+  }
+}

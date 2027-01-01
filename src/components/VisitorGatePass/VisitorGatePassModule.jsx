@@ -36,6 +36,7 @@ import MaterialPassesTab from './MaterialPassesTab';
 import RgpTrackerTab from './RgpTrackerTab';
 import { AuditExportTab, MovementLogsTab } from './MovementAuditTabs';
 import GateSetupTab from './GateSetupTab';
+import { VgpMobileNav } from './VgpMobileCard';
 
 const VisitorPassModal = dynamic(() => import('./modals/VisitorPassModal'), { ssr: false });
 const EmployeePassModal = dynamic(() => import('./modals/EmployeePassModal'), { ssr: false });
@@ -304,7 +305,28 @@ export default function VisitorGatePassModule({
 
   return (
     <div className={styles.workspace}>
-      <div className={styles.headerCard}>
+      <div className={styles.mobileHeaderTop}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 9, background: 'rgba(15,118,110,0.14)', color: 'var(--accent-color, #0f766e)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <ShieldCheck size={17} />
+          </div>
+          <h1 style={{ margin: 0, fontSize: 15, fontWeight: 900, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            Visitor &amp; Gate Pass
+          </h1>
+        </div>
+        {renderSyncPill()}
+      </div>
+
+      <VgpMobileNav
+        tabs={visibleTabs}
+        activeTab={activeTab}
+        onSelectTab={handleTabChange}
+        onRefresh={() => runFullSync({ silent: Boolean(workspace) })}
+        syncing={syncing}
+        syncState={syncState}
+      />
+
+      <div className={`${styles.headerCard} ${styles.desktopHeaderBar}`}>
         <div className={styles.headerTop}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(15,118,110,0.14)', color: 'var(--accent-color, #0f766e)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

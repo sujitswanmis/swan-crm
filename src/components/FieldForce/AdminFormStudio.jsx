@@ -99,7 +99,7 @@ function StudioTable({ name, rows, children }) {
   const start = (page - 1) * pageSize;
 
   return (
-    <div className="crm-saas-card min-w-0 overflow-hidden bg-surface border border-solid border-line">
+    <div className="crm-saas-card min-w-0 max-md:overflow-visible overflow-hidden bg-surface border border-solid border-line">
       <div className="overflow-auto max-h-[clamp(16rem,60dvh,56rem)]">
         <table
           aria-label={label}

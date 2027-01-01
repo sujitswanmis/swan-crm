@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import styles from './VisitorGatePass.module.css';
-import { DateRangeFilters, StatusBadge, useVgpView, VgpCard, VgpCardField } from './VgpMobileCard';
+import { DateRangeFilters, StatusBadge, useVgpView, VgpCardList } from './VgpMobileCard';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ExportSplitButton } from '@/components/common/TableDataActions';
@@ -116,27 +116,31 @@ export function MovementLogsTab({ logs = [] }) {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {paged.length === 0 ? <div className={styles.emptyBox}>No gate movement logs recorded yet.</div> : (
-            <div className={styles.tileGrid}>
-              {paged.map((mv) => (
-                <VgpCard key={mv.id}>
-                  <div className={styles.mobileCardHead}>
-                    <div>
-                      <div style={{ fontWeight: 900, fontSize: 13 }}>{mv.pass_code} · {mv.entity_kind}</div>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{mv.subject_name}</div>
-                    </div>
-                    <StatusBadge status={mv.direction} labelOverride={mv.direction === 'IN' ? '↓ IN' : '↑ OUT'} toneOverride={mv.direction === 'IN' ? 'emerald' : 'orange'} />
-                  </div>
-                  <div className={styles.mobileCardGrid}>
-                    <VgpCardField label="Time" value={formatISTDateTime(mv.occurred_at)} />
-                    <VgpCardField label="Gate" value={mv.gate_name} />
-                    <VgpCardField label="Vehicle / Qty" value={`${mv.vehicle_no || '—'} · ${mv.person_or_qty_label || '—'}`} />
-                    <VgpCardField label="Guard" value={mv.actor_name} />
-                  </div>
-                </VgpCard>
-              ))}
-            </div>
-          )}
+          <VgpCardList
+            emptyText="No gate movement logs recorded yet."
+            items={paged.map((mv) => ({
+              key: mv.id,
+              title: mv.subject_name,
+              badges: (
+                <>
+                  <span className={`${styles.badge} ${styles.tone_indigo}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{mv.pass_code}</span>
+                  <span className={`${styles.badge} ${styles.tone_slate}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{mv.entity_kind}</span>
+                </>
+              ),
+              statusBadge: <StatusBadge status={mv.direction} labelOverride={mv.direction === 'IN' ? '↓ IN' : '↑ OUT'} toneOverride={mv.direction === 'IN' ? 'emerald' : 'orange'} />,
+              subtitle: `${mv.gate_name || '—'} · ${mv.branch_name || '—'}`,
+              metaLeft: formatISTDateTime(mv.occurred_at),
+              metaRight: mv.vehicle_no || mv.person_or_qty_label || '',
+              details: [
+                { label: 'Event', value: mv.event_type || '—' },
+                { label: 'Guard', value: mv.actor_name || '—' },
+                { label: 'Vehicle', value: mv.vehicle_no || '—' },
+                { label: 'Qty / Persons', value: mv.person_or_qty_label || '—' },
+                { label: 'Company / Dept', value: mv.party_or_company || '—', wide: true },
+                ...(mv.remarks ? [{ label: 'Remarks', value: mv.remarks, wide: true }] : []),
+              ],
+            }))}
+          />
           <div className={styles.card} style={{ padding: '4px 10px' }}>
             <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
           </div>
@@ -241,23 +245,23 @@ export function AuditExportTab({ auditLogs = [] }) {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {paged.length === 0 ? <div className={styles.emptyBox}>No audit entries yet.</div> : (
-            <div className={styles.tileGrid}>
-              {paged.map((a) => (
-                <VgpCard key={a.id}>
-                  <div className={styles.mobileCardHead}>
-                    <div style={{ fontWeight: 800, fontSize: 13 }}>{a.action}</div>
-                    <StatusBadge status={a.entity_type} labelOverride={a.entity_type} toneOverride="indigo" />
-                  </div>
-                  <div style={{ fontSize: 12.5 }}>{a.summary || '—'}</div>
-                  <div className={styles.mobileCardGrid}>
-                    <VgpCardField label="Time" value={formatISTDateTime(a.created_at)} />
-                    <VgpCardField label="Actor" value={`${a.actor_name || '—'} (${a.actor_role || ''})`} />
-                  </div>
-                </VgpCard>
-              ))}
-            </div>
-          )}
+          <VgpCardList
+            emptyText="No audit entries yet."
+            items={paged.map((a) => ({
+              key: a.id,
+              title: a.action,
+              badges: a.pass_code ? <span className={`${styles.badge} ${styles.tone_slate}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{a.pass_code}</span> : null,
+              statusBadge: <StatusBadge status={a.entity_type} labelOverride={a.entity_type} toneOverride="indigo" />,
+              subtitle: a.summary || '—',
+              metaLeft: formatISTDateTime(a.created_at),
+              metaRight: a.actor_name || '—',
+              details: [
+                { label: 'Time (IST)', value: formatISTDateTime(a.created_at) },
+                { label: 'Actor', value: `${a.actor_name || '—'}${a.actor_role ? ` (${a.actor_role})` : ''}` },
+                { label: 'Summary', value: a.summary || '—', wide: true },
+              ],
+            }))}
+          />
           <div className={styles.card} style={{ padding: '4px 10px' }}>
             <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
           </div>

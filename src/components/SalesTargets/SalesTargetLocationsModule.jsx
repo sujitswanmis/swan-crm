@@ -16,6 +16,8 @@ import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import { filterVisibleSubTabs, getSubItemPermissions } from '@/utils/permissionUtils';
 import { ImportActionButton, TemplateDownloadButton, useDataPowers } from '@/components/common/TableDataActions';
 import { formatBranchStandard } from '@/utils/branchAccess';
+import styles from './SalesTargets.module.css';
+import { SalesTargetsMobileNav, SalesTargetCardList } from './SalesTargetsMobileCard';
 import { getTenantBranches } from '@/app/actions/tenantBranches';
 import { INDIAN_STATES, getDistrictsForState } from '@/constants/indianLocations';
 import {
@@ -961,7 +963,7 @@ export default function SalesTargetLocationsModule({
   const fyOptions = useMemo(() => getISTFYOptions(), []);
 
   return (
-    <div data-spc-module-theme className="min-w-0 pb-2 flex flex-col gap-2 text-ink">
+    <div data-spc-module-theme className={`${styles.workspace} min-w-0 pb-2 flex flex-col gap-2 text-ink`}>
       {/* Toast Notification */}
       {toast && (
         <div
@@ -972,6 +974,32 @@ export default function SalesTargetLocationsModule({
           {toast.msg}
         </div>
       )}
+
+      {/* Codex-standard slim mobile header + snap tab strip */}
+      <div className={styles.mobileHeaderTop}>
+        <div className="flex items-center gap-2 min-w-0">
+          <Target size={18} className="text-teal-600 dark:text-teal-400 shrink-0" />
+          <h2 className="m-0 text-[15px] font-extrabold text-ink truncate">Sales Target &amp; Locations</h2>
+        </div>
+        {activeTab === 'dashboard' && periodRange.startDate && (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-500/10 border border-solid border-sky-500/25 text-sky-700 dark:text-sky-300 text-[10.5px] font-bold tabular-nums shrink-0">
+            {periodValue}
+          </span>
+        )}
+      </div>
+
+      <SalesTargetsMobileNav
+        tabs={visibleTabs.map(tab => ({
+          id: tab.id,
+          label: tab.label,
+          shortLabel: tab.id === 'dashboard' ? 'Dashboard' : tab.id === 'locations' ? 'Locations' : tab.id === 'assignments' ? 'Area Map' : 'Targets',
+          icon: tab.id === 'dashboard' ? Target : tab.id === 'locations' ? MapPin : tab.id === 'assignments' ? Users : BarChart3,
+        }))}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        onRefresh={() => { syncAllData(true); if (activeTab === 'dashboard') loadDashboardMetrics(); }}
+        syncing={syncing}
+      />
 
       {/* Migration Pending Banner */}
       {migrationPending && (
@@ -986,7 +1014,7 @@ export default function SalesTargetLocationsModule({
       {/* Bar 1: Ultra-compact single-line Tabs + Branch/IST Pill + Actions (matched to Complaint Management) */}
       <div className="crm-saas-card px-2.5 py-1.5 flex flex-wrap justify-between items-center gap-2">
         <div className="flex items-center flex-wrap gap-2 min-w-0 max-w-full">
-          <div className="flex gap-0.5 flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar max-w-full bg-raised p-[3px] rounded-xl border border-solid border-line">
+          <div className={`${styles.desktopFlex} gap-0.5 flex-wrap max-w-full bg-raised p-[3px] rounded-xl border border-solid border-line`}>
             {visibleTabs.map(tab => {
               const isActive = activeTab === tab.id;
               return (
@@ -1298,8 +1326,227 @@ export default function SalesTargetLocationsModule({
       </div>
 
       {/* Unified Frozen-Header Resizable Table */}
-      <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl overflow-hidden flex flex-col">
+      <div className="crm-saas-card bg-surface border border-solid border-line rounded-xl max-md:overflow-visible overflow-hidden flex flex-col">
 
+        {/* Codex-standard Mobile Expandable Card Lists */}
+        <div className={styles.mobileOnly}>
+          {activeTab === 'dashboard' && (
+            <SalesTargetCardList
+              emptyText='No Area Targets found for this period. Set targets in "Area Target Planner".'
+              items={paginatedRows.map(r => {
+                const salesTgt = Number(r.target_sales_amount || 0);
+                const salesAch = Number(r.achieved_sales_amount || 0);
+                const leadTgt = Number(r.target_leads || 0);
+                const leadAch = Number(r.achieved_leads || 0);
+                const pct = salesTgt > 0 ? Math.round((salesAch / salesTgt) * 100) : leadTgt > 0 ? Math.round((leadAch / leadTgt) * 100) : 0;
+                const barColor = pct >= 100 ? '#10b981' : pct >= 60 ? '#0284c7' : '#d97706';
+                return {
+                  key: r.id,
+                  title: r.location_name || 'Location',
+                  badges: (
+                    <>
+                      <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-teal-500/12 text-teal-700 dark:text-teal-300">
+                        {r.employee_name || r.employee_id}
+                      </span>
+                      <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line tabular-nums">
+                        {r.period_value}
+                      </span>
+                    </>
+                  ),
+                  statusBadge: (
+                    <span
+                      className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap"
+                      style={{
+                        backgroundColor: pct >= 100 ? 'rgba(16,185,129,0.14)' : pct >= 60 ? 'rgba(2,132,199,0.14)' : 'rgba(217,119,6,0.14)',
+                        color: barColor,
+                      }}
+                    >
+                      {pct}%
+                    </span>
+                  ),
+                  subtitle: [r.district_name, r.state_name].filter(Boolean).join(', ') || '—',
+                  metaLeft: `Leads: ${leadAch}/${leadTgt} • Orders: ${r.achieved_orders || 0}/${r.target_orders || 0}`,
+                  metaRight: salesTgt > 0 ? `₹${salesAch.toLocaleString('en-IN')} / ₹${salesTgt.toLocaleString('en-IN')}` : `₹${salesAch.toLocaleString('en-IN')}`,
+                  progressPct: pct,
+                  progressColor: barColor,
+                  details: [
+                    { label: 'Leads (Ach / Tgt)', value: `${leadAch} / ${leadTgt}` },
+                    { label: 'Conversions', value: `${r.achieved_conversions || 0} / ${r.target_conversions || 0}` },
+                    { label: 'New Parties', value: `${r.achieved_new_parties || 0} / ${r.target_new_parties || 0}` },
+                    { label: 'Active Parties', value: String(r.total_active_parties || 0) },
+                    { label: 'Orders', value: `${r.achieved_orders || 0} / ${r.target_orders || 0}` },
+                    { label: 'Sales Revenue', value: `₹${salesAch.toLocaleString('en-IN')} / ₹${salesTgt.toLocaleString('en-IN')}` },
+                  ],
+                };
+              })}
+            />
+          )}
+
+          {activeTab === 'locations' && (
+            <SalesTargetCardList
+              emptyText='No Location Names found. Add manually, Bulk Upload Excel, or click "Sync Existing Cities".'
+              items={paginatedRows.map(loc => ({
+                key: loc.id,
+                title: loc.location_name,
+                badges: (
+                  <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-sky-500/12 text-sky-700 dark:text-sky-300 font-mono tabular-nums">
+                    {loc.location_code}
+                  </span>
+                ),
+                statusBadge: (
+                  <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${
+                    loc.status === 'ACTIVE'
+                      ? 'bg-[var(--spc-view-success-bg,rgba(16,185,129,0.12))] text-[var(--spc-view-success,#047857)]'
+                      : 'bg-[var(--spc-view-danger-bg,rgba(239,68,68,0.12))] text-[var(--spc-view-danger,#b91c1c)]'
+                  }`}>
+                    {loc.status}
+                  </span>
+                ),
+                subtitle: [loc.district_name, loc.state_name].filter(Boolean).join(', ') || '—',
+                metaLeft: loc.primary_salesperson_name || 'Unassigned',
+                metaRight: Array.isArray(loc.pin_codes) && loc.pin_codes.length ? loc.pin_codes[0] + (loc.pin_codes.length > 1 ? ` +${loc.pin_codes.length - 1}` : '') : '',
+                details: [
+                  { label: 'State', value: loc.state_name || '—' },
+                  { label: 'District', value: loc.district_name || '—' },
+                  { label: 'Tehsil / Zone', value: [loc.tehsil_name, loc.zone_name].filter(Boolean).join(' • ') || '—' },
+                  { label: 'Branch', value: loc.branch_code ? formatBranchStandard(loc.branch_code, availableBranches) : 'All Tenant Branches' },
+                  { label: 'PIN Codes', value: Array.isArray(loc.pin_codes) && loc.pin_codes.length ? loc.pin_codes.join(', ') : '—', wide: true },
+                  { label: 'Primary Owner', value: loc.primary_salesperson_name || 'Unassigned', wide: true },
+                ],
+                primaryActions: tabPerms.edit ? [{
+                  key: 'edit',
+                  label: 'Edit Location',
+                  icon: Edit3,
+                  tone: 'primary',
+                  onClick: () => {
+                    setLocForm({
+                      id: loc.id,
+                      location_name: loc.location_name || '',
+                      location_code: loc.location_code || '',
+                      state_name: loc.state_name || '',
+                      district_name: loc.district_name || '',
+                      tehsil_name: loc.tehsil_name || '',
+                      zone_name: loc.zone_name || '',
+                      pin_codes: Array.isArray(loc.pin_codes) ? loc.pin_codes.join(', ') : '',
+                      branch_code: loc.branch_code || ''
+                    });
+                    setShowLocModal(true);
+                  },
+                }] : [],
+                moreActions: tabPerms.edit ? [{
+                  key: 'toggle',
+                  label: loc.status === 'ACTIVE' ? 'Deactivate Location' : 'Activate Location',
+                  icon: Power,
+                  danger: loc.status === 'ACTIVE',
+                  onClick: () => handleToggleLocation(loc),
+                }] : [],
+              }))}
+            />
+          )}
+
+          {activeTab === 'assignments' && (
+            <SalesTargetCardList
+              emptyText='No Salesperson Area Mappings yet. Click "Assign Salesperson Area".'
+              items={paginatedRows.map(a => ({
+                key: a.id,
+                title: a.employee_name || a.employee_id,
+                badges: (
+                  <>
+                    <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-teal-500/12 text-teal-700 dark:text-teal-300">
+                      {a.location?.location_name || '—'}
+                    </span>
+                    <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded ${
+                      a.ownership_type === 'PRIMARY'
+                        ? 'bg-[var(--spc-view-info-bg,rgba(37,99,235,0.12))] text-[var(--spc-view-info,#1d4ed8)]'
+                        : 'bg-raised text-muted'
+                    }`}>
+                      {a.ownership_type}
+                    </span>
+                  </>
+                ),
+                statusBadge: (
+                  <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold whitespace-nowrap ${
+                    a.status === 'ACTIVE'
+                      ? 'bg-[var(--spc-view-success-bg,rgba(16,185,129,0.12))] text-[var(--spc-view-success,#047857)]'
+                      : 'bg-[var(--spc-view-danger-bg,rgba(239,68,68,0.12))] text-[var(--spc-view-danger,#b91c1c)]'
+                  }`}>
+                    {a.status}
+                  </span>
+                ),
+                subtitle: `${a.role_in_area || '—'} • ${[a.location?.district_name, a.location?.state_name].filter(Boolean).join(', ') || '—'}`,
+                metaLeft: `${a.effective_from || '—'} → ${a.effective_to || 'Ongoing'}`,
+                details: [
+                  { label: 'Area Role', value: a.role_in_area || '—' },
+                  { label: 'Ownership', value: a.ownership_type || '—' },
+                  { label: 'Location', value: a.location?.location_name || '—' },
+                  { label: 'District / State', value: [a.location?.district_name, a.location?.state_name].filter(Boolean).join(', ') || '—' },
+                  { label: 'Effective Window', value: `${a.effective_from || '—'} → ${a.effective_to || 'Ongoing'}`, wide: true },
+                ],
+                primaryActions: tabPerms.edit ? [{
+                  key: 'toggle',
+                  label: a.status === 'ACTIVE' ? 'Deactivate' : 'Activate',
+                  icon: Power,
+                  tone: a.status === 'ACTIVE' ? 'danger' : 'primary',
+                  onClick: () => handleToggleAssignment(a),
+                }] : [],
+              }))}
+            />
+          )}
+
+          {activeTab === 'targets' && (
+            <SalesTargetCardList
+              emptyText={`No Area Targets set for ${periodValue}. Click "Set Area Target" or "Bulk Upload Targets".`}
+              items={paginatedRows.map(t => ({
+                key: t.id,
+                title: t.location?.location_name || '—',
+                badges: (
+                  <>
+                    <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-teal-500/12 text-teal-700 dark:text-teal-300">
+                      {t.employee_name || t.employee_id}
+                    </span>
+                    <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-raised text-muted border border-solid border-line tabular-nums">
+                      {t.period_type} • {t.period_value}
+                    </span>
+                  </>
+                ),
+                subtitle: t.location?.district_name ? `District: ${t.location.district_name}` : null,
+                metaLeft: `Leads: ${t.target_leads || 0} • Orders: ${t.target_orders || 0}`,
+                metaRight: `₹${Number(t.target_sales_amount || 0).toLocaleString('en-IN')}`,
+                details: [
+                  { label: 'Lead Target', value: String(t.target_leads || 0) },
+                  { label: 'Conversion Target', value: String(t.target_conversions || 0) },
+                  { label: 'New Party Target', value: String(t.target_new_parties || 0) },
+                  { label: 'Order Target', value: String(t.target_orders || 0) },
+                  { label: 'Sales Target', value: `₹${Number(t.target_sales_amount || 0).toLocaleString('en-IN')}`, wide: true },
+                  ...(t.notes ? [{ label: 'Notes', value: t.notes, wide: true }] : []),
+                ],
+                primaryActions: tabPerms.edit ? [{
+                  key: 'edit',
+                  label: 'Edit Target',
+                  icon: Edit3,
+                  tone: 'primary',
+                  onClick: () => {
+                    setTargetForm({
+                      employee_id: t.employee_id,
+                      location_id: t.location_id,
+                      period_type: t.period_type,
+                      period_value: t.period_value,
+                      target_leads: t.target_leads || 0,
+                      target_conversions: t.target_conversions || 0,
+                      target_new_parties: t.target_new_parties || 0,
+                      target_orders: t.target_orders || 0,
+                      target_sales_amount: t.target_sales_amount || 0,
+                      notes: t.notes || ''
+                    });
+                    setShowTargetModal(true);
+                  },
+                }] : [],
+              }))}
+            />
+          )}
+        </div>
+
+        <div className={styles.desktopOnly}>
         <SalesTableViewport>
           <MobileTableView id={tableViewId} view={tableView} hideToggle>
             {activeTab === 'dashboard' && (
@@ -1585,6 +1832,7 @@ export default function SalesTargetLocationsModule({
             )}
           </MobileTableView>
         </SalesTableViewport>
+        </div>
 
         <StandardTablePagination
           currentPage={currentPage}

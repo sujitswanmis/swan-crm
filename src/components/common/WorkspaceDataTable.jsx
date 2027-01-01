@@ -60,7 +60,7 @@ export function PagedWorkspaceDataTable({ rows, children, empty, ...props }) {
   const page = Math.min(requested, Math.max(1, Math.ceil(rows.length / size)));
   const start = (page - 1) * size;
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-solid border-line">
+    <div className="min-w-0 max-md:overflow-visible overflow-hidden rounded-xl border border-solid border-line">
       <WorkspaceDataTable {...props}>
         <tbody>
           {rows.length ? rows.slice(start, start + size).map((row, index) => children(row, start + index)) : (

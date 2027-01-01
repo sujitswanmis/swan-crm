@@ -1,6 +1,7 @@
 'use client';
 
 import MobileTableView, { TableViewToggle, useTableViewPreference } from '@/components/common/MobileTableView';
+import StandardTablePagination from '@/components/common/StandardTablePagination';
 import UniversalFilterBar, { UFB_BTN_CLASS } from '@/components/common/UniversalFilterBar';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createClient } from '@/utils/supabase/client';
@@ -1909,62 +1910,16 @@ export default function ClientReport({
       </div>
 
       {/* Pagination Controls */}
-      <div className="px-3.5 py-3 md:px-6 md:py-4 border-0 border-t border-solid border-line flex justify-between items-center bg-raised flex-wrap gap-3 md:gap-4">
-        <div className="flex items-center gap-3 md:gap-4 flex-wrap w-full md:w-auto">
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <span className="shrink-0 text-[13px] md:text-sm text-muted">Rows per page:</span>
-            <select 
-              value={itemsPerPage} 
-              onChange={e => { setItemsPerPage(e.target.value); setCurrentPage(1); }}
-              className="crm-saas-input w-full md:w-auto border border-solid border-line px-2 py-1.5 md:py-1 text-sm tabular-nums"
-            >
-              {(() => {
-                const currentSize = itemsPerPage;
-                const optionsSet = new Set(availablePageSizes);
-                if (currentSize !== 'All') optionsSet.add(parseInt(currentSize, 10) || 15);
-                const optionsList = Array.from(optionsSet).sort((a,b) => a - b);
-                
-                return [...optionsList, 'All'].map(size => (
-                  <option key={size} value={size}>
-                    {size === 'All' ? 'All' : `Show ${size}`}
-                  </option>
-                ));
-              })()}
-            </select>
-          </div>
-          <div className="text-[13px] md:text-sm text-muted tabular-nums">
-            Showing {filteredLeads.length === 0 ? 0 : ((currentPage - 1) * numericItemsPerPage) + 1} to {Math.min(currentPage * numericItemsPerPage, filteredLeads.length)} of {filteredLeads.length} entries
-          </div>
-        </div>
-        
-        {itemsPerPage !== 'All' && totalPages > 1 && (
-          <div className="flex gap-1 items-center max-w-full overflow-x-auto whitespace-nowrap no-scrollbar">
-            <button 
-              type="button"
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
-              disabled={currentPage === 1}
-              className={`p-1.5 border border-solid border-line bg-surface rounded-md flex items-center transition-colors ${
-                currentPage === 1 ? 'cursor-not-allowed text-muted/40' : 'cursor-pointer text-ink hover:bg-raised'
-              }`}
-            >
-              <ChevronLeft size={16} />
-            </button>
-            
-            {renderPageNumbers()}
-
-            <button 
-              type="button"
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} 
-              disabled={currentPage === totalPages}
-              className={`p-1.5 border border-solid border-line bg-surface rounded-md flex items-center transition-colors ${
-                currentPage === totalPages ? 'cursor-not-allowed text-muted/40' : 'cursor-pointer text-ink hover:bg-raised'
-              }`}
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        )}
-      </div>
+      <StandardTablePagination
+        currentPage={currentPage}
+        totalRecords={filteredLeads.length}
+        pageSize={itemsPerPage === 'All' ? 100000 : (parseInt(itemsPerPage, 10) || 15)}
+        onPageChange={p => setCurrentPage(p)}
+        onPageSizeChange={newSize => {
+          setItemsPerPage(newSize === 100000 ? 'All' : String(newSize));
+          setCurrentPage(1);
+        }}
+      />
 
       {/* Column Data Manager Modal */}
       {canManageData && isDataManagerOpen && (

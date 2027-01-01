@@ -2,6 +2,129 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 
+function CompactPager({ currentPage, totalPages, startRecord, endRecord, totalRecords,
+  pageSize, options, pageJump, onPageChange, onPageSizeChange, className, style }) {
+  const [draft, setDraft] = useState(null);
+  const [capacity, setCapacity] = useState(3);
+  const pageStrip = React.useRef(null);
+  const invalid = draft !== null && (Number(draft) < 1 || Number(draft) > totalPages);
+  const arrow = 'inline-flex items-center justify-center w-8 min-h-10 shrink-0 border-0 bg-transparent text-accent rounded-full hover:bg-accent/10 disabled:opacity-30 disabled:cursor-default cursor-pointer motion-safe:active:scale-95';
+
+  // Fit complete buttons in the space left by the range, size and jump controls.
+  useEffect(() => {
+    const strip = pageStrip.current;
+    if (!strip) return;
+    const measure = () => {
+      const buttonWidth = Math.max(34, String(totalPages).length * 10 + 10);
+      setCapacity(Math.max(1, Math.floor((strip.clientWidth + 4) / (buttonWidth + 4))));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [totalPages]);
+
+  const count = Math.min(totalPages, capacity, 2 * Math.max(1, Math.floor(pageJump) || 3) + 1);
+  const first = Math.max(1, Math.min(currentPage - Math.floor(count / 2), totalPages - count + 1));
+  const changePage = value => {
+    const next = Number(value);
+    if (Number.isInteger(next) && next >= 1 && next <= totalPages && next !== currentPage) onPageChange?.(next);
+  };
+  return (
+    <nav aria-label="Pagination" style={style}
+      className={`@container sticky bottom-0 z-20 flex flex-wrap min-w-0 items-center gap-1 md:gap-3 px-1.5 md:px-3.5 py-1.5 md:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] mt-2 rounded-2xl bg-surface/95 backdrop-blur-md border border-solid border-line text-ink text-xs md:text-[13px] tabular-nums shadow-[0_-4px_16px_rgba(15,23,42,0.08)] ${className}`}>
+      <span aria-live="polite" aria-atomic="true" className="max-w-[24%] @max-[430px]:w-14 md:max-w-none md:min-w-[112px] shrink-0 px-0.5 leading-tight [overflow-wrap:anywhere]">
+        <strong className="text-accent font-extrabold">{startRecord.toLocaleString('en-IN')}–{endRecord.toLocaleString('en-IN')}</strong>{' '}<span className="text-muted">of {totalRecords.toLocaleString('en-IN')}</span>
+        {totalPages > 1 && (
+          <span aria-hidden="true" className="block h-[3px] mt-1.5 rounded-full bg-accent/15 overflow-hidden">
+            <span className="block h-full rounded-full bg-accent" style={{ width: `${100 * currentPage / totalPages}%` }} />
+          </span>
+        )}
+      </span>
+      {onPageSizeChange && (
+        <label className="relative inline-flex min-w-10 min-h-10 md:min-h-9 items-center justify-center gap-1 px-1.5 md:px-2.5 rounded-xl font-bold hover:bg-raised focus-within:ring-2 focus-within:ring-accent shrink-0">
+          <span aria-hidden="true">{pageSize === 100000 ? 'All' : <>{pageSize} <span className="text-[11px] text-muted @max-[410px]:block leading-tight">rows</span></>}</span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 4l4 4 4-4" /></svg>
+          <select aria-label="Rows per page" className="absolute inset-0 h-full w-full opacity-0 cursor-pointer" value={pageSize} onChange={event => {
+            onPageSizeChange(Number(event.target.value));
+            onPageChange?.(1);
+          }}>
+            {options.map(size => <option key={size} value={size}>{size === 100000 ? 'All' : `${size} per page`}</option>)}
+            {pageSize === 100000 && !options.includes(100000) && <option value={100000}>All</option>}
+          </select>
+        </label>
+      )}
+      {totalPages > 1 && (
+        <>
+          <div className="flex flex-1 min-w-[98px] md:max-w-[460px] md:mx-auto items-center rounded-full bg-accent/[0.07] ring-1 ring-inset ring-accent/10 py-0.5">
+            <button type="button" className={arrow} aria-label="Previous page" disabled={currentPage <= 1}
+              onClick={() => changePage(currentPage - 1)}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M10 3L5 8l5 5" /></svg>
+            </button>
+            <div ref={pageStrip} className="flex flex-1 min-w-0 items-center justify-center gap-1">
+              {Array.from({ length: count }, (_, offset) => {
+                const page = first + offset;
+                return (
+                  <button key={page} type="button" aria-label={`Page ${page}`}
+                    aria-current={page === currentPage ? 'page' : undefined} onClick={() => changePage(page)}
+                    className={`min-w-[34px] min-h-10 px-1 rounded-full border-0 text-sm cursor-pointer motion-safe:transition-colors ${
+                      page === currentPage
+                        ? 'bg-accent bg-linear-to-br from-white/15 via-transparent to-black/15 text-[var(--crm-theme-on-accent,#fff)] font-extrabold shadow-md shadow-accent/30 ring-2 ring-surface'
+                        : 'bg-transparent text-ink font-semibold hover:bg-surface hover:text-accent'
+                    }`}>
+                    {page}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className={arrow} aria-label="Next page" disabled={currentPage >= totalPages}
+              onClick={() => changePage(currentPage + 1)}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 3l5 5-5 5" /></svg>
+            </button>
+          </div>
+          {draft === null ? (
+            <button type="button" aria-label="Page jump" title={`Page ${currentPage} of ${totalPages}`}
+              className="inline-flex min-h-10 flex-col items-center justify-center rounded-xl border-0 bg-accent/10 text-accent px-1.5 leading-tight cursor-pointer hover:bg-accent/15"
+              onClick={() => setDraft(String(currentPage))}>
+              <span className="text-[11px] font-semibold whitespace-nowrap">Page jump</span>
+              <span className="text-xs font-bold">{currentPage} / {totalPages}</span>
+            </button>
+          ) : (
+            <div className="flex items-center rounded-xl ring-1 ring-inset ring-accent"
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDraft(null); }}>
+              <input autoFocus aria-label="Jump to page" title={`Enter a page from 1 to ${totalPages}`}
+                type="text" inputMode="numeric" enterKeyHint="go" value={draft} aria-invalid={invalid}
+                className={`w-11 min-h-10 rounded-xl text-center text-base font-semibold border-0 p-0 bg-transparent ${invalid ? 'ring-1 ring-red-500 text-red-600' : 'text-accent'}`}
+                onFocus={event => event.target.select()}
+                onChange={event => {
+                  if (/^\d*$/.test(event.target.value)) setDraft(event.target.value);
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === 'Escape') {
+                    event.preventDefault();
+                    if (event.key === 'Enter') {
+                      if (invalid) return;
+                      changePage(draft);
+                    }
+                    setDraft(null);
+                  }
+                }} />
+              <span className="px-1 font-medium whitespace-nowrap text-muted @max-[430px]:hidden">/ {totalPages}</span>
+              <button type="button" aria-label="Go to page" disabled={invalid}
+                className="min-h-10 min-w-9 px-1 rounded-r-xl border-0 bg-accent/10 text-accent hover:bg-accent/20 font-bold cursor-pointer disabled:opacity-40"
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => { changePage(draft); setDraft(null); }}>
+                Go
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </nav>
+  );
+}
+
 /**
  * StandardTablePagination
  * Standard CRM Table Pagination Component (Lead Data Pattern)
@@ -22,7 +145,8 @@ export default function StandardTablePagination({
   onPageSizeChange,
   style = {},
   className = '',
-  hasMore = false
+  hasMore = false,
+  compactMobile = true
 }) {
   const [pageJump, setPageJump] = useState(() => {
     let jump = 3;
@@ -128,10 +252,15 @@ export default function StandardTablePagination({
     return pages;
   }, [currentPage, totalPages, isMobile, pageJump]);
 
+  if (compactMobile) {
+    return <CompactPager key={`${currentPage}-${pageSize}-${totalRecords}`} {...{ currentPage, totalPages, startRecord, endRecord, totalRecords, pageJump,
+      pageSize, onPageChange, onPageSizeChange, className, style }} options={optionsList} />;
+  }
+
   return (
     <div
       className={`flex items-center flex-wrap border-0 border-t border-solid border-line bg-canvas text-muted [[data-crm-tables]_&]:px-2.5 [[data-crm-tables]_&]:py-1.5 [[data-crm-tables]_&]:gap-1.5 ${
-        isMobile ? 'static flex-col justify-center px-3 py-2.5 text-[13px] gap-2' : 'justify-between px-4 py-2.5 text-[13px] gap-2.5'
+        isMobile ? 'sticky bottom-0 z-20 bg-canvas/95 backdrop-blur-md flex-col justify-center px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-[13px] gap-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]' : 'justify-between px-4 py-2.5 text-[13px] gap-2.5'
       } ${className}`.trim()}
       style={style}
     >

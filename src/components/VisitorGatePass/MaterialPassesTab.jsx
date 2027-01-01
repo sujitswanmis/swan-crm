@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Archive, Ban, Check, CheckCircle2, CornerDownLeft, Edit3, Eye, Package, Plus, QrCode, Send, Truck, XCircle } from 'lucide-react';
 import styles from './VisitorGatePass.module.css';
-import { DateRangeFilters, StatusBadge, useVgpView, VgpCard, VgpCardField } from './VgpMobileCard';
+import { DateRangeFilters, StatusBadge, useVgpView, VgpCardList } from './VgpMobileCard';
 import UniversalFilterBar, { UFB_SELECT_CLASS } from '@/components/common/UniversalFilterBar';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { ExportSplitButton } from '@/components/common/TableDataActions';
@@ -251,37 +251,61 @@ export default function MaterialPassesTab({
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {paged.length === 0 ? (
-            <div className={styles.emptyBox}>No material gate passes found.</div>
-          ) : (
-            <div className={styles.tileGrid}>
-              {paged.map((m) => {
-                const overdue = (m.days_overdue || 0) > 0;
-                return (
-                  <VgpCard key={m.id} overdue={overdue}>
-                    <div className={styles.mobileCardHead}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontWeight: 900, fontSize: 13 }}>{m.pass_code}</span>
-                          <span className={`${styles.badge} ${m.pass_type === 'RGP' ? styles.tone_orange : styles.tone_indigo}`} style={{ fontSize: 10, padding: '1px 6px' }}>{m.pass_type}</span>
-                        </div>
-                        <div style={{ fontWeight: 800, fontSize: 14.5 }}>{m.party_name}</div>
-                        <div style={subText}>{m.purpose}</div>
-                      </div>
-                      <StatusBadge status={m.status} />
-                    </div>
-                    <div className={styles.mobileCardGrid}>
-                      <VgpCardField label="Items / Qty" value={`${m.total_items_count} / Out ${m.total_qty_out}`} />
-                      <VgpCardField label="Est. Value" value={formatINR(m.total_value)} />
-                      <VgpCardField label="Vehicle" value={m.vehicle_no} />
-                      <VgpCardField label="Due Date" value={m.pass_type === 'RGP' ? `${formatISTDate(m.expected_return_date)}${overdue ? ` (${m.days_overdue}d late)` : ''}` : 'N/A'} />
-                    </div>
-                    <div className={styles.mobileCardActions}>{renderActions(m, false)}</div>
-                  </VgpCard>
-                );
-              })}
-            </div>
-          )}
+          <VgpCardList
+            emptyText="No material gate passes found."
+            items={paged.map((m) => {
+              const overdue = (m.days_overdue || 0) > 0;
+              const canSubmit = perms.edit && ['DRAFT', 'REJECTED'].includes(m.status);
+              const canApprove = (isManager || perms.edit) && ['DRAFT', 'PENDING_APPROVAL'].includes(m.status);
+              const canClose = perms.edit && m.pass_type === 'RGP' && m.status === 'RETURNED';
+              const canCancel = perms.edit && !['OUT', 'PARTIALLY_RETURNED', 'RETURNED', 'CLOSED', 'CANCELLED'].includes(m.status);
+              const canArchive = perms.delete && !['OUT', 'PARTIALLY_RETURNED'].includes(m.status);
+              const primaryActions = [];
+              if (perms.edit && canMaterialRecordReturn(m)) {
+                primaryActions.push({ key: 'return', label: 'Record Return', icon: CornerDownLeft, tone: 'success', onClick: () => onOpenReturn?.(m) });
+              } else if (perms.edit && canMaterialDispatchOut(m)) {
+                primaryActions.push({ key: 'dispatch', label: 'Dispatch', icon: Truck, tone: 'primary', disabled: busyId === m.id, onClick: () => act(m, 'DISPATCH_OUT', 'Dispatch OUT') });
+              } else if (canApprove) {
+                primaryActions.push({ key: 'approve', label: 'Approve', icon: Check, tone: 'success', disabled: busyId === m.id, onClick: () => act(m, 'APPROVE', 'Approve') });
+              } else if (canClose) {
+                primaryActions.push({ key: 'close', label: 'Close Pass', icon: CheckCircle2, tone: 'success', disabled: busyId === m.id, onClick: () => act(m, 'CLOSE', 'Close') });
+              }
+              primaryActions.push({ key: 'view', label: 'Details', icon: Eye, tone: primaryActions.length ? undefined : 'primary', onClick: () => onView?.(m) });
+              const moreActions = [
+                { key: 'qr', label: 'QR / Print Challan', icon: QrCode, onClick: () => onPrint?.(m.pass_type, m) },
+                ...(perms.edit && ['DRAFT', 'PENDING_APPROVAL', 'REJECTED'].includes(m.status) ? [{ key: 'edit', label: 'Edit Pass', icon: Edit3, onClick: () => onEdit?.(m) }] : []),
+                ...(canSubmit ? [{ key: 'submit', label: 'Submit for Approval', icon: Send, disabled: busyId === m.id, onClick: () => act(m, 'SUBMIT', 'Submit') }] : []),
+                ...(canApprove ? [{ key: 'reject', label: 'Reject Pass', icon: XCircle, danger: true, disabled: busyId === m.id, onClick: () => act(m, 'REJECT', 'Reject') }] : []),
+                ...(canCancel ? [{ key: 'cancel', label: 'Cancel Pass', icon: Ban, disabled: busyId === m.id, onClick: () => act(m, 'CANCEL', 'Cancel') }] : []),
+                ...(canArchive ? [{ key: 'archive', label: 'Archive Pass', icon: Archive, danger: true, disabled: busyId === m.id, onClick: () => doArchive(m) }] : []),
+              ];
+              return {
+                key: m.id,
+                overdue,
+                title: m.party_name,
+                badges: (
+                  <>
+                    <span className={`${styles.badge} ${styles.tone_slate}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{m.pass_code}</span>
+                    <span className={`${styles.badge} ${m.pass_type === 'RGP' ? styles.tone_orange : styles.tone_indigo}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>{m.pass_type}</span>
+                  </>
+                ),
+                statusBadge: <StatusBadge status={m.status} />,
+                subtitle: `${m.purpose || 'Material dispatch'} • ${m.total_items_count} item(s) / Qty ${m.total_qty_out}`,
+                metaLeft: m.pass_type === 'RGP' ? `Due: ${formatISTDate(m.expected_return_date)}${overdue ? ` (${m.days_overdue}d late)` : ''}` : (m.vehicle_no || m.gate_name || '—'),
+                metaRight: formatINR(m.total_value),
+                details: [
+                  { label: 'Company', value: m.party_company || m.party_type || '—' },
+                  { label: 'Vehicle', value: m.vehicle_no || '—' },
+                  { label: 'Qty Out / Ret', value: `${m.total_qty_out}${m.pass_type === 'RGP' ? ` / ${m.total_qty_returned}` : ''}` },
+                  { label: 'Est. Value', value: formatINR(m.total_value) },
+                  { label: 'Reference', value: m.reference_doc_no ? `${m.reference_doc_type}: ${m.reference_doc_no}` : '—', wide: true },
+                  { label: 'Branch / Gate', value: `${m.branch_name || '—'} · ${m.gate_name || '—'}`, wide: true },
+                ],
+                primaryActions,
+                moreActions,
+              };
+            })}
+          />
           <div className={styles.card} style={{ padding: '4px 10px' }}>
             <StandardTablePagination currentPage={page} totalRecords={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }} />
           </div>
