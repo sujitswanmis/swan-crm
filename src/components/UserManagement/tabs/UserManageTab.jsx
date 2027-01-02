@@ -256,8 +256,9 @@ function CompactMetric({ label, value, active, onClick, sub }) {
   const shortLabel = { 'Total Workforce': 'Total', 'Active Staff': 'Active',
     'Inactive / Hold / Other': 'Non-active' }[label] || label;
   const approval = label === 'Pending Approval';
+  const hudTone = label === 'Total Workforce' ? 'cyan' : label === 'Active Staff' ? 'emerald' : approval ? 'amber' : 'slate';
   return (
-    <button type="button" data-flat="true" aria-label={[label, value, sub].filter(Boolean).join(' ')} aria-pressed={active} title={sub}
+    <button type="button" data-flat="true" data-hud-kpi-tone={hudTone} aria-label={[label, value, sub].filter(Boolean).join(' ')} aria-pressed={active} title={sub}
       onClick={onClick}
       className={`flex min-w-0 flex-col items-center justify-center gap-0.5 border-0 py-1.5 px-0 leading-tight cursor-pointer focus-visible:outline-offset-[-3px]
         ${approval ? 'order-last border-l border-solid border-line' : ''}
@@ -273,15 +274,15 @@ function CompactMetric({ label, value, active, onClick, sub }) {
 function EmployeeActions({ name, primary, secondary }) {
   const dialog = React.useRef(null);
   return (
-    <div className="flex gap-1.5">
+    <div data-hud-actions="" className="flex gap-1.5">
       {primary.map(({ label, Icon, onClick }) => (
-        <button key={label} type="button" data-flat="true" onClick={onClick}
+        <button key={label} type="button" data-flat="true" data-hud-action={label.toLowerCase()} onClick={onClick}
           className={`inline-flex flex-1 min-w-0 min-h-11 items-center justify-center gap-1 rounded-lg border border-solid text-[13px] font-semibold cursor-pointer
             ${label === 'Edit' ? 'border-accent bg-accent text-[var(--crm-theme-on-accent,#fff)]' : 'border-line bg-surface text-ink hover:bg-raised'}`}>
           <Icon size={15} aria-hidden />{label}
         </button>
       ))}
-      <button type="button" data-flat="true" aria-haspopup="dialog" aria-label={`More actions for ${name}`}
+      <button type="button" data-flat="true" data-hud-action="more" aria-haspopup="dialog" aria-label={`More actions for ${name}`}
         className="crm-saas-btn-secondary w-11 min-h-11 flex items-center justify-center cursor-pointer"
         onClick={() => dialog.current.showModal()}>
         <MoreHorizontal size={19} aria-hidden />
@@ -1417,11 +1418,11 @@ export default function UserManageTab({
     const isTrash = (user.emp_status || '').toLowerCase() === 'trash';
 
     return (
-      <li key={key} className="min-w-0 border-0 border-b border-solid border-line last:border-0">
-        <button type="button" data-flat="true" aria-expanded={expanded}
+      <li key={key} data-hud-user-card="" data-expanded={expanded ? 'true' : 'false'} className="min-w-0 border-0 border-b border-solid border-line last:border-0">
+        <button type="button" data-flat="true" data-hud-row-toggle="" aria-expanded={expanded}
           onClick={() => setExpandedUser(expanded ? null : key)}
           className={`flex w-full min-w-0 items-center gap-2.5 border-0 px-3 py-2.5 text-left cursor-pointer ${expanded ? 'bg-accent/5' : 'bg-transparent hover:bg-raised'}`}>
-          <span aria-hidden className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${
+          <span aria-hidden data-hud-avatar="" data-status={status.toLowerCase()} className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${
             isMaster ? 'bg-red-500/12 text-red-700 dark:text-red-300' : 'bg-accent/10 text-accent'
           }`}>
             {initials}
@@ -1436,17 +1437,17 @@ export default function UserManageTab({
             </span>
           </span>
           {showCol('status') && (
-            <span className="shrink-0 rounded-full px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap"
-              style={{ backgroundColor: badge.bg, color: badge.color }}>{status}</span>
+            <span data-hud-status-pill="" className="shrink-0 rounded-full px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap"
+              style={{ backgroundColor: badge.bg, color: badge.color, borderColor: badge.border }}>{status}</span>
           )}
           <ChevronRight size={16} aria-hidden className={`shrink-0 text-muted transition-transform ${expanded ? 'rotate-90' : ''}`} />
         </button>
 
         {expanded && (
-          <div className="bg-accent/5 px-3 pb-3 flex flex-col gap-3 text-[13px]">
+          <div data-hud-expanded="" className="bg-accent/5 px-3 pb-3 flex flex-col gap-3 text-[13px]">
             {/* Contact (clickable email + phone) */}
             {showCol('user_employee') && (user.email || user.emp_mobile) && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-0 text-[13px] text-muted">
+              <div data-hud-contact="" className="flex flex-wrap items-center gap-x-4 gap-y-0 text-[13px] text-muted">
                 {user.email && (
                   <a href={`mailto:${user.email}`} className="inline-flex min-h-9 items-center gap-1.5 min-w-0 max-w-full text-ink/90 no-underline">
                     <Mail size={14} className="shrink-0 text-accent" />
@@ -1463,9 +1464,9 @@ export default function UserManageTab({
             )}
 
             {/* Compact 2-column org & policy details (no duplicate name/site header) */}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] leading-snug [overflow-wrap:anywhere] empty:hidden">
+            <div data-hud-subgrid="" className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] leading-snug [overflow-wrap:anywhere] empty:hidden">
               {showCol('dept_role') && (
-                <div className="min-w-0">
+                <div data-hud-subcard="" className="min-w-0">
                   <div className="text-[11px] font-semibold text-muted mb-0.5">Department & role</div>
                   <div className="font-semibold text-ink">{user.emp_department || 'General'}</div>
                   <div className="text-muted">
@@ -1474,21 +1475,21 @@ export default function UserManageTab({
                 </div>
               )}
               {showCol('location') && (
-                <div className="min-w-0">
+                <div data-hud-subcard="" className="min-w-0">
                   <div className="text-[11px] font-semibold text-muted mb-0.5">Sites</div>
                   <div className="font-medium text-ink">Work: {info.workingLabel || '—'}</div>
                   <div className="text-muted">Join: {info.joiningLabel || '—'}</div>
                 </div>
               )}
               {showCol('reporting') && (
-                <div className="min-w-0">
+                <div data-hud-subcard="" className="min-w-0">
                   <div className="text-[11px] font-semibold text-muted mb-0.5">Reporting</div>
                   <div className="text-ink">Mgr: <strong>{user.primary_reporting_person || 'None'}</strong></div>
                   <div className="text-muted">HOD: <strong className="text-ink/90">{user.hod_person || 'None'}</strong></div>
                 </div>
               )}
               {showCol('attendance_policy') && (
-                <div className="min-w-0">
+                <div data-hud-subcard="" className="min-w-0">
                   <div className="text-[11px] font-semibold text-muted mb-0.5">Policy</div>
                   <div className="font-semibold text-ink">{info.gps || '—'}</div>
                   <div className="text-muted">{[info.workingMode, info.boundary].filter(Boolean).join(' · ') || '—'}</div>
@@ -1497,7 +1498,7 @@ export default function UserManageTab({
             </div>
 
             {(showCol('status') || showCol('approval_status') || showCol('role')) && (
-              <div className="grid grid-cols-2 @min-[420px]:grid-cols-3 gap-2 items-start text-[11px] font-semibold text-muted
+              <div data-hud-controls="" className="grid grid-cols-2 @min-[420px]:grid-cols-3 gap-2 items-start text-[11px] font-semibold text-muted
                 [&_select]:max-w-none! [&_select]:w-full! [&_select]:min-h-11! [&_select]:px-2! [&_select]:text-[13px]!
                 [&_button]:min-h-11! [&_button]:w-full [&_button]:justify-center [&_button]:text-[12px]! [&_button]:rounded-lg!">
                 {showCol('status') && (
@@ -1543,7 +1544,7 @@ export default function UserManageTab({
             )}
 
             {(showCol('last_updated_by') || showCol('update_details')) && (updatedBy || updatedIso || updatedDetails) && (
-              <div className="text-[12px] text-muted leading-snug pt-1 border-t border-dashed border-line tabular-nums">
+              <div data-hud-log="" className="text-[12px] text-muted leading-snug pt-1 border-t border-dashed border-line tabular-nums">
                 {updatedBy && <span>Updated by <strong className="text-ink/80">{updatedBy}</strong></span>}
                 {updatedIso && <span>{updatedBy ? ' · ' : 'Updated '}{formatISTDateTime(updatedIso)}</span>}
                 {updatedDetails && <div className="[overflow-wrap:anywhere] opacity-85">{updatedDetails}</div>}
@@ -1559,7 +1560,7 @@ export default function UserManageTab({
 
   return (
     <div className={`flex flex-col w-full min-w-0 ${mobile ? 'gap-1.5' : 'gap-2.5'}`}>
-      <div className={mobile
+      <div data-hud-kpi-grid="" className={mobile
         ? 'grid grid-cols-[1fr_1fr_1.15fr_1.65fr] overflow-hidden rounded-xl border border-solid border-line bg-surface'
         : 'grid grid-cols-2 lg:grid-cols-4 gap-2'}>
         <Metric
@@ -1624,7 +1625,7 @@ export default function UserManageTab({
       </div>
 
       {/* Unified Compact 2-Tier Command Deck (Responsive Single-Line Controls) */}
-      <div className={mobile ? 'rounded-xl bg-surface overflow-visible' : 'crm-saas-card overflow-visible'}>
+      <div data-hud-command-deck="" className={mobile ? 'rounded-xl bg-surface overflow-visible' : 'crm-saas-card overflow-visible'}>
         {/* Row 1: Search + Branch / Dept / Sub-Dept + Icon Filter & Columns + Import / Export / Add User */}
         <UniversalFilterBar
           variant="embedded"
@@ -1839,7 +1840,7 @@ export default function UserManageTab({
         />
 
         {/* Row 2: Compact Status Filter Strip */}
-        <div className={mobile
+        <div data-hud-chips="" className={mobile
           ? 'flex min-w-0 items-center gap-1.5 px-1.5 pb-1.5'
           : 'px-2.5 py-1.5 md:px-3 bg-canvas/40 flex flex-nowrap md:flex-wrap items-center justify-between gap-1.5 rounded-b-2xl'}>
           <StatusFilters mobile={mobile} selected={selectedStatusTab}>
@@ -1861,6 +1862,8 @@ export default function UserManageTab({
                   type="button"
                   aria-pressed={isSelected}
                   data-flat="true"
+                  data-hud-chip=""
+                  data-hud-chip-tone={st.id.toLowerCase()}
                   onClick={() => {
                     setSelectedStatusTab(st.id);
                     setCurrentPage(1);
@@ -1924,10 +1927,10 @@ export default function UserManageTab({
       </div>
 
       {/* Users Data Table / Tiles */}
-      <div ref={tableCardRef} className="crm-saas-card flex min-w-0 flex-col overflow-hidden">
+      <div ref={tableCardRef} data-hud-table-shell="" className="crm-saas-card flex min-w-0 flex-col overflow-hidden">
         <div className="min-h-0 min-w-0 overflow-auto [container-type:inline-size]">
           {mobile && tableView === 'tiles' && paginatedUsers.length > 0 ? (
-            <ul aria-label="Employees" className="m-0 list-none p-0">
+            <ul data-hud-user-list="" aria-label="Employees" className="m-0 list-none p-0">
               {paginatedUsers.map(renderMobileRow)}
             </ul>
           ) : (

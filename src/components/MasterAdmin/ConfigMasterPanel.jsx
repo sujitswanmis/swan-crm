@@ -12,7 +12,10 @@ import {
   Settings2,
   WifiOff,
   Users,
-  Network
+  Network,
+  Smartphone,
+  Clock,
+  ShieldAlert
 } from 'lucide-react';
 import AdminMessageConfig from '../AdminMessageConfig/AdminMessageConfig';
 import SystemStatusHealth from '../Settings/SystemStatusHealth';
@@ -32,17 +35,42 @@ const BroadcastNotificationPanel = dynamic(() => import('./BroadcastNotification
   )
 });
 const IntegrationAccessConfig = dynamic(() => import('./IntegrationAccessConfig'));
+const AppReleasePolicyPanel = dynamic(() => import('./AppReleasePolicyPanel'), {
+  loading: () => <div className="p-8 text-center text-muted text-sm">Loading App Releases...</div>
+});
+const CronMonitorPanel = dynamic(() => import('./CronMonitorPanel'), {
+  loading: () => <div className="p-8 text-center text-muted text-sm">Loading Cron Jobs Monitor...</div>
+});
+const PlatformSecurityPanel = dynamic(() => import('./PlatformSecurityPanel'), {
+  loading: () => <div className="p-8 text-center text-muted text-sm">Loading Security Overview...</div>
+});
 
 const CONFIG_TABS = [
   { id: 'notifications', label: 'User Notifications', icon: Users, description: 'Workspace, headquarters and branch announcements with delivery and read reports' },
   { id: 'messages', label: 'Platform Messaging & OTPs', icon: ShieldCheck, description: 'Central OTP templates, SMTP authentication & global DLT/WABA gateways' },
   { id: 'status', label: 'System Health & Server Logs', icon: Activity, description: 'Database performance, telephony metrics, system uptime & latency logs' },
-  { id: 'automation', label: 'Automation & Webhook API', icon: Workflow, description: 'Platform API keys, external CRM webhooks & scheduled triggers' },
+  { id: 'automation', label: 'Automation & Webhook API', icon: Workflow, description: 'Server-env inbound lead webhook status, payload documentation & setup guide' },
   {...CONFIG_MASTER_PAGES.find(page=>page.id==='tenant_integrations'),icon:Network,description:'Master Admin activation of company and branch API, webhook and Meta access'},
-  { id: 'navigation', label: 'Page Navigation Rules', icon: Compass, description: 'Table column sizing defaults, page jumps & pagination rules' },
+  { id: 'navigation', label: 'Page Navigation Rules', icon: Compass, description: 'Table pagination rules, page jumps, row sizes, ellipsis & sticky bottom bars' },
   { id: 'offline_rule', label: 'Offline Rules & Sync Policy', icon: WifiOff, description: 'Network disconnect policies, offline queue retention & local caching rules' },
-  { id: 'public_users', label: 'Public User Management', icon: Users, description: 'External candidate applicants, job portal registrations & public user controls' }
+  { id: 'public_users', label: 'Public User Management', icon: Users, description: 'External candidate applicants, job portal registrations & public user controls' },
+  { id: 'app_releases', label: 'App Releases & Force-Update', icon: Smartphone, description: 'Android APK, Windows EXE & Apple iOS version codes, download URLs and upgrade thresholds' },
+  { id: 'cron_jobs', label: 'Cron Jobs Monitor', icon: Clock, description: 'Read-only status, env readiness and live counters for all 5 scheduled backend jobs' },
+  { id: 'security', label: 'Platform Security & Audit', icon: ShieldAlert, description: 'Cross-tenant active sessions, admin counts, env readiness & recent security audit trail' }
 ];
+
+function normalizeConfigMasterTab(raw) {
+  let key = String(raw || '').toLowerCase();
+  if (key === 'admin_messages' || key === 'admin-messages' || key === 'otps') return 'messages';
+  if (key === 'health' || key === 'logs') return 'status';
+  if (key === 'routes') return 'navigation';
+  if (key === 'offline-rule') return 'offline_rule';
+  if (key === 'public-users') return 'public_users';
+  if (key === 'app-releases' || key === 'releases') return 'app_releases';
+  if (key === 'cron-jobs' || key === 'crons') return 'cron_jobs';
+  if (key === 'security-audit' || key === 'platform-security') return 'security';
+  return key;
+}
 
 export default function ConfigMasterPanel({ 
   initialTab = 'messages', 
@@ -54,19 +82,14 @@ export default function ConfigMasterPanel({
   moduleAccess = {} 
 }) {
   const [activeTab, setActiveTab] = useState(() => {
-    let raw = activeSubTab || initialTab || 'messages';
-    if (raw === 'admin_messages') raw = 'messages';
-    if (raw === 'offline-rule') raw = 'offline_rule';
-    if (raw === 'public-users') raw = 'public_users';
+    const raw = normalizeConfigMasterTab(activeSubTab || initialTab || 'messages');
     if (CONFIG_TABS.some(t => t.id === raw)) return raw;
     return 'messages';
   });
 
   useEffect(() => {
     if (activeSubTab && activeSubTab !== activeTab) {
-      let canonical = activeSubTab === 'admin_messages' ? 'messages' : activeSubTab;
-      if (canonical === 'offline-rule') canonical = 'offline_rule';
-      if (canonical === 'public-users') canonical = 'public_users';
+      const canonical = normalizeConfigMasterTab(activeSubTab);
       if (CONFIG_TABS.some(t => t.id === canonical)) {
         setActiveTab(canonical);
       }
@@ -147,6 +170,21 @@ export default function ConfigMasterPanel({
         {activeTab === 'navigation' && <PageNavigationConfig />}
         {activeTab === 'offline_rule' && <OfflineRuleModule masterView userRole={userRole} />}
         {activeTab === 'public_users' && <PublicUserManagement masterView />}
+        {activeTab === 'app_releases' && (
+          <ErrorBoundary fallback={<p className="text-sm text-rose-600 dark:text-rose-400">App Releases panel could not be displayed. Refresh to retry.</p>}>
+            <AppReleasePolicyPanel />
+          </ErrorBoundary>
+        )}
+        {activeTab === 'cron_jobs' && (
+          <ErrorBoundary fallback={<p className="text-sm text-rose-600 dark:text-rose-400">Cron Jobs monitor could not be displayed. Refresh to retry.</p>}>
+            <CronMonitorPanel />
+          </ErrorBoundary>
+        )}
+        {activeTab === 'security' && (
+          <ErrorBoundary fallback={<p className="text-sm text-rose-600 dark:text-rose-400">Platform Security overview could not be displayed. Refresh to retry.</p>}>
+            <PlatformSecurityPanel />
+          </ErrorBoundary>
+        )}
       </div>
     </div>
   );

@@ -19,6 +19,8 @@ export const CONFIG_MASTER_PAGES = [
   {id:'status',label:'System Health & Server Logs'}, {id:'automation',label:'Automation & Webhook API'},
   {id:'tenant_integrations',label:'Tenant API & Integrations'}, {id:'navigation',label:'Page Navigation Rules'},
   {id:'offline_rule',label:'Offline Rules & Sync Policy'}, {id:'public_users',label:'Public User Management'},
+  {id:'app_releases',label:'App Releases & Force-Update'}, {id:'cron_jobs',label:'Cron Jobs Monitor'},
+  {id:'security',label:'Platform Security & Audit'},
 ];
 export const INTEGRATION_FEATURES = [
   {id:'api_read',label:'API Read / GET'}, {id:'api_write',label:'API Create / Update'},

@@ -235,6 +235,7 @@ export default function PermissionMatrixModal({
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedModules, setExpandedModules] = useState({});
   const [error, setError] = useState('');
+  const [mobilePowersOpen, setMobilePowersOpen] = useState(false);
 
   // Column Resizing State
   const [columnWidths, setColumnWidths] = useState(readColumnWidths);
@@ -251,8 +252,16 @@ export default function PermissionMatrixModal({
   // Only role-assignable modules for staff accounts; Master Admin modules only visible if viewer is Master Admin
   const assignableModules = useMemo(() => {
     return MODULES_CONFIG.filter(m => {
-      if (m.id === 'config_master') {
-        return Boolean(isMasterAdmin);
+      if (
+        isMasterAdmin && (
+          m.id === 'config_master' ||
+          m.id === 'saas_master' ||
+          m.id === 'public_users' ||
+          m.id === 'offline_rule' ||
+          m.id === 'admin_message_config'
+        )
+      ) {
+        return true;
       }
       return m.roleAssignable !== false && m.masterAdminOnly !== true && m.category !== 'Master Admin';
     });
@@ -1027,28 +1036,32 @@ export default function PermissionMatrixModal({
     }
   };
 
+  const activePowersCount = OPERATIONAL_POWERS.filter(power =>
+    power.defaultOn ? accessForm[power.key] !== false : accessForm[power.key] === true
+  ).length;
+
   return (
     <div
       role="presentation"
-      className="crm-saas-modal-backdrop z-[1100]"
+      className="crm-saas-modal-backdrop z-[1100] max-md:p-0!"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="permission-matrix-title"
-        className="crm-saas-modal w-[min(1280px,98vw)] h-[92vh] max-h-[92vh] overflow-hidden flex flex-col"
+        className="crm-saas-modal w-full max-md:w-full! max-md:max-w-full! max-md:h-dvh! max-md:max-h-dvh! max-md:rounded-none! max-md:border-0! md:rounded-2xl md:w-[min(1280px,98vw)] md:h-[92vh] md:max-h-[92vh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="shrink-0 flex justify-between items-center px-7 py-5 border-0 border-b border-solid border-line bg-surface">
-          <div>
+        <div className="shrink-0 flex justify-between items-center px-3 py-2.5 md:px-7 md:py-5 border-0 border-b border-solid border-line bg-surface gap-2">
+          <div className="min-w-0">
             <h3
               id="permission-matrix-title"
-              className="m-0 text-[1.2rem] font-bold text-ink flex items-center gap-2.5 tracking-[-0.01em]"
+              className="m-0 text-[0.98rem] md:text-[1.2rem] font-bold text-ink flex items-center gap-2 md:gap-2.5 tracking-[-0.01em] truncate"
             >
-              <Shield size={22} className="text-violet-600 shrink-0" />
-              Manage Access: {user.emp_name || user.email}
+              <Shield size={18} className="text-violet-600 shrink-0 md:w-[22px] md:h-[22px]" />
+              <span className="truncate">Manage Access: {user.emp_name || user.email}</span>
             </h3>
-            <p className="m-0 mt-1 text-[0.82rem] text-muted">
+            <p className="m-0 mt-0.5 md:mt-1 text-[0.72rem] md:text-[0.82rem] text-muted truncate">
               {user.email} • {user.emp_department || 'No Department'} ({user.emp_designation || user.role})
             </p>
           </div>
@@ -1057,36 +1070,54 @@ export default function PermissionMatrixModal({
             onClick={onClose}
             disabled={saving}
             aria-label="Close dialog"
-            className="border-0 bg-transparent hover:bg-raised text-muted hover:text-ink cursor-pointer disabled:cursor-not-allowed p-1.5 rounded-lg flex items-center justify-center transition-colors"
+            className="border-0 bg-transparent hover:bg-raised text-muted hover:text-ink cursor-pointer disabled:cursor-not-allowed p-1.5 rounded-lg flex items-center justify-center transition-colors shrink-0"
           >
-            <X size={22} />
+            <X size={20} />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-6 flex flex-col gap-6 bg-canvas">
+        <div className="flex-1 min-h-0 overflow-y-auto p-1.5 md:p-6 flex flex-col gap-2 md:gap-6 bg-canvas">
           {error && (
             <div
               role="alert"
-              className="px-4 py-3 rounded-xl bg-red-500/10 border border-solid border-red-500/25 text-red-600 text-[0.85rem] font-semibold flex items-center gap-2"
+              className="px-3 py-2 md:px-4 md:py-3 rounded-xl bg-red-500/10 border border-solid border-red-500/25 text-red-600 text-[0.78rem] md:text-[0.85rem] font-semibold flex items-center gap-2"
             >
               <Info size={16} className="shrink-0" />
               {error}
             </div>
           )}
 
-          {/* Section 1: Additional System & Operational Powers (11 Powers Grid) */}
-          <div className="crm-saas-card shrink-0 overflow-hidden">
-            <div className="px-5 py-3 bg-raised border-0 border-b border-solid border-line flex justify-between items-center flex-wrap gap-2">
+          {/* Section 1: Additional System & Operational Powers (collapsible on mobile!) */}
+          <div className="crm-saas-card shrink-0 overflow-hidden max-md:rounded-xl">
+            <button
+              type="button"
+              onClick={() => setMobilePowersOpen(prev => !prev)}
+              aria-expanded={mobilePowersOpen}
+              className="md:hidden w-full border-0 px-3 py-2.5 bg-raised flex justify-between items-center gap-2 text-left cursor-pointer"
+            >
+              <div className="font-bold text-[0.82rem] text-ink flex items-center gap-1.5 min-w-0">
+                <span>⚡ Extra Powers</span>
+                <span className="rounded-full bg-violet-500/12 text-violet-700 dark:text-violet-300 px-2 py-0.5 text-[0.65rem] font-bold tabular-nums">
+                  {activePowersCount}/{OPERATIONAL_POWERS.length} ON
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[0.72rem] font-semibold text-muted shrink-0">
+                {mobilePowersOpen ? 'Hide' : 'Edit'}
+                {mobilePowersOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+              </span>
+            </button>
+
+            <div className="hidden md:flex px-5 py-3 bg-raised border-0 border-b border-solid border-line justify-between items-center flex-wrap gap-2">
               <div className="font-bold text-[0.92rem] text-ink flex items-center gap-1.5">
                 ⚡ Additional System & Operational Powers
               </div>
               <span className="text-xs text-muted font-medium">
-                Global action overrides & privileges
+                Global action overrides & privileges ({activePowersCount}/{OPERATIONAL_POWERS.length} ON)
               </span>
             </div>
 
-            <div className="p-4 grid grid-cols-[repeat(auto-fit,minmax(270px,1fr))] gap-3.5">
+            <div className={`${mobilePowersOpen ? 'grid' : 'hidden'} md:grid p-2.5 md:p-4 grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))] gap-2 md:gap-3.5 max-md:border-0 max-md:border-t max-md:border-solid max-md:border-line`}>
               {OPERATIONAL_POWERS.map(power => {
                 const isActivePower = power.defaultOn
                   ? accessForm[power.key] !== false
@@ -1094,7 +1125,7 @@ export default function PermissionMatrixModal({
                 return (
                   <label
                     key={power.key}
-                    className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl border border-solid cursor-pointer transition-all ${
+                    className={`flex items-start gap-2.5 px-3 py-2 md:px-3.5 md:py-3 rounded-xl border border-solid cursor-pointer transition-all ${
                       isActivePower
                         ? 'border-violet-500/60 bg-violet-500/10'
                         : 'border-line bg-canvas/60 hover:border-line-strong'
@@ -1104,13 +1135,13 @@ export default function PermissionMatrixModal({
                       type="checkbox"
                       checked={isActivePower}
                       onChange={() => handleTogglePower(power.key)}
-                      className="border-0 w-[1.1rem] h-[1.1rem] accent-violet-600 mt-0.5 shrink-0 cursor-pointer"
+                      className="border-0 w-4 h-4 md:w-[1.1rem] md:h-[1.1rem] accent-violet-600 mt-0.5 shrink-0 cursor-pointer"
                     />
                     <div className="min-w-0">
-                      <div className="text-[0.84rem] font-semibold text-ink">
+                      <div className="text-[0.78rem] md:text-[0.84rem] font-semibold text-ink leading-snug">
                         {power.label}
                       </div>
-                      <div className="text-[0.72rem] text-muted mt-0.5 leading-snug">
+                      <div className="text-[0.68rem] md:text-[0.72rem] text-muted mt-0.5 leading-snug">
                         {power.desc}
                       </div>
                     </div>
@@ -1121,24 +1152,24 @@ export default function PermissionMatrixModal({
           </div>
 
           {isLiveTrackingUser && (
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-solid border-emerald-500/25 text-[0.78rem] text-emerald-600 font-semibold flex-wrap">
-              <span>🚗 Live Tracking Policy Active:</span>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 md:px-3.5 md:py-2 rounded-xl bg-emerald-500/10 border border-solid border-emerald-500/25 text-[0.72rem] md:text-[0.78rem] text-emerald-600 font-semibold flex-wrap">
+              <span>🚗 Live Tracking Policy:</span>
               <span className="font-normal text-emerald-600/90">
-                Android & iOS mobile platform access is auto-protected and required for continuous field tracking.
+                Android &amp; iOS access auto-protected for tracking.
               </span>
             </div>
           )}
 
           {isTargetAdmin && (
-            <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500/12 border border-solid border-amber-500/35 text-[0.8rem] text-amber-700 dark:text-amber-300 font-semibold flex-wrap">
-              <LockKeyhole size={15} className="shrink-0" />
+            <div className="flex items-center gap-1.5 px-3 py-2 md:px-4 md:py-2.5 rounded-xl bg-amber-500/12 border border-solid border-amber-500/35 text-[0.72rem] md:text-[0.8rem] text-amber-700 dark:text-amber-300 font-semibold flex-wrap">
+              <LockKeyhole size={14} className="shrink-0" />
               <span>
-                {isTargetMasterAdmin ? 'Master Admin Account — Full Access Protected:' : 'Admin Account — Full Access Protected:'}
+                {isTargetMasterAdmin ? 'Master Admin — Protected:' : 'Admin — Full Access Protected:'}
               </span>
               <span className="font-normal">
                 {isTargetMasterAdmin
-                  ? 'Module checkboxes and platform restrictions are locked for Master Admin.'
-                  : 'Module checkboxes are locked ON because Admin always has full CRM access. You can still restrict devices using Platform buttons (Web / Win / And / iOS).'}
+                  ? 'Checkboxes and platform restrictions are locked.'
+                  : 'Checkboxes locked ON. Device pills can still be restricted.'}
               </span>
             </div>
           )}
@@ -1153,28 +1184,28 @@ export default function PermissionMatrixModal({
           </div>
 
           {/* Section 2: Granular Module Access Matrix */}
-          <div className="crm-saas-card shrink-0 overflow-hidden">
+          <div className="crm-saas-card shrink-0 overflow-hidden max-md:rounded-xl">
             {/* Toolbar */}
-            <div className="px-5 py-3.5 border-0 border-b border-solid border-line bg-raised flex justify-between items-center flex-wrap gap-3">
-              <div className="flex items-center gap-3 flex-wrap flex-1 min-w-[240px]">
+            <div className="p-2.5 md:px-5 md:py-3.5 border-0 border-b border-solid border-line bg-raised flex justify-between items-center flex-wrap gap-2 md:gap-3">
+              <div className="flex items-center gap-2 md:gap-3 flex-wrap flex-1 min-w-0 w-full md:w-auto md:min-w-[240px]">
                 {/* Search Bar */}
-                <div className="relative flex-1 min-w-[200px]">
+                <div className="relative flex-1 min-w-[160px]">
                   <Search
-                    size={16}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
+                    size={15}
+                    className="absolute left-2.5 md:left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
                   />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="Search page, sub-page, tab, or department..."
-                    className="crm-saas-input border border-solid border-line-strong w-full py-2 pr-3 pl-9 text-[0.85rem] box-border"
+                    placeholder="Search module, tab, dept..."
+                    className="crm-saas-input border border-solid border-line-strong w-full py-1.5 md:py-2 pr-2.5 pl-8 md:pl-9 text-[0.8rem] md:text-[0.85rem] box-border"
                   />
                 </div>
 
                 {/* Preset Dropdown */}
-                <div className="flex items-center gap-1.5">
-                  <Sparkles size={15} className="text-amber-600 shrink-0" />
+                <div className="flex items-center gap-1 md:gap-1.5 shrink-0 max-md:w-full">
+                  <Sparkles size={14} className="text-amber-600 shrink-0" />
                   <select
                     defaultValue=""
                     disabled={isTargetAdmin}
@@ -1184,7 +1215,7 @@ export default function PermissionMatrixModal({
                         e.target.value = '';
                       }
                     }}
-                    className={`crm-saas-input border border-solid border-line-strong px-2.5 py-1.5 text-[0.8rem] font-semibold ${
+                    className={`crm-saas-input border border-solid border-line-strong px-2 py-1.5 text-[0.76rem] md:text-[0.8rem] font-semibold max-md:flex-1 ${
                       isTargetAdmin ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
                     }`}
                   >
@@ -1204,44 +1235,308 @@ export default function PermissionMatrixModal({
               </div>
 
               {/* Quick Batch Actions */}
-              <div className="flex gap-1.5 flex-wrap">
+              <div className="flex gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap max-md:w-full">
                 <button
                   type="button"
                   disabled={isTargetAdmin}
                   onClick={handleGrantAllView}
-                  className="px-2.5 py-1.5 text-xs bg-sky-500/10 hover:bg-sky-500/15 border border-solid border-sky-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-sky-600 font-semibold transition-colors"
+                  className="whitespace-nowrap shrink-0 px-2.5 py-1 md:py-1.5 text-[0.72rem] md:text-xs bg-sky-500/10 hover:bg-sky-500/15 border border-solid border-sky-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-sky-600 font-semibold transition-colors"
                 >
-                  + Grant All VIEW
+                  <span className="md:hidden">+ All View</span>
+                  <span className="hidden md:inline">+ Grant All VIEW</span>
                 </button>
                 <button
                   type="button"
                   disabled={isTargetAdmin}
                   onClick={handleGrantFullAccess}
-                  className="px-2.5 py-1.5 text-xs bg-emerald-500/10 hover:bg-emerald-500/15 border border-solid border-emerald-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-emerald-600 font-semibold transition-colors"
+                  className="whitespace-nowrap shrink-0 px-2.5 py-1 md:py-1.5 text-[0.72rem] md:text-xs bg-emerald-500/10 hover:bg-emerald-500/15 border border-solid border-emerald-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-emerald-600 font-semibold transition-colors"
                 >
-                  + Grant Full Access
+                  <span className="md:hidden">+ Full</span>
+                  <span className="hidden md:inline">+ Grant Full Access</span>
                 </button>
                 <button
                   type="button"
                   disabled={isTargetAdmin}
                   onClick={handleSetReadOnly}
-                  className="px-2.5 py-1.5 text-xs bg-amber-500/10 hover:bg-amber-500/15 border border-solid border-amber-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-amber-600 font-semibold transition-colors"
+                  className="whitespace-nowrap shrink-0 px-2.5 py-1 md:py-1.5 text-[0.72rem] md:text-xs bg-amber-500/10 hover:bg-amber-500/15 border border-solid border-amber-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-amber-600 font-semibold transition-colors"
                 >
-                  Set Read-Only
+                  <span className="md:hidden">Read-Only</span>
+                  <span className="hidden md:inline">Set Read-Only</span>
                 </button>
                 <button
                   type="button"
                   disabled={isTargetAdmin}
                   onClick={handleClearAll}
-                  className="px-2.5 py-1.5 text-xs bg-red-500/10 hover:bg-red-500/15 border border-solid border-red-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-red-600 font-semibold transition-colors"
+                  className="whitespace-nowrap shrink-0 px-2.5 py-1 md:py-1.5 text-[0.72rem] md:text-xs bg-red-500/10 hover:bg-red-500/15 border border-solid border-red-500/25 rounded-lg cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 text-red-600 font-semibold transition-colors"
                 >
                   Clear All
                 </button>
               </div>
             </div>
 
-            {/* Interactive Resizable Table */}
-            <div className="overflow-auto max-h-[min(620px,62vh)] min-h-[340px]">
+            {/* Mobile Zero-Horizontal-Scroll Permission Cards (< 768px) */}
+            <div className="md:hidden divide-y divide-line">
+              {moduleSections.map(section => (
+                <div key={`mob-${section.id}`}>
+                  <div className="px-3 py-1.5 bg-raised border-0 border-b border-solid border-line text-[0.68rem] font-extrabold uppercase tracking-wider text-muted">
+                    {section.label}
+                  </div>
+                  <div className="divide-y divide-line">
+                    {section.modules.map(module => {
+                      const mPerms = getModulePerms(module.id);
+                      const locked = module.roleAssignable === false || module.masterAdminOnly === true;
+                      const checkboxLocked = locked || isTargetAdmin;
+                      const displayPerms = isTargetAdmin && !locked
+                        ? { view: true, add: !module.viewOnly, edit: !module.viewOnly, delete: !module.viewOnly }
+                        : mPerms;
+                      const children = module.subItems || [];
+                      const groups = module.subItemGroups || [];
+                      const pageCount = children.filter(child => !child.pageId).length + groups.length;
+                      const hasSubs = children.length > 0;
+                      const expanded = isExpanded(module.id, children);
+                      const isSpecialManager = module.id === 'leads' || module.id === 'recruiter';
+                      const mAccess = accessForm[module.id] || {};
+                      const assignableChildren = getAssignableSubItems(module);
+                      const activeSubCount = isTargetAdmin
+                        ? assignableChildren.length
+                        : assignableChildren.filter(s => getSubItemPerms(module.id, s.id).view).length;
+                      const seatInfo = module.id !== 'channel_ops' ? getRowSeatUsage(module.id) : null;
+
+                      const permButtons = [
+                        { key: 'view', label: 'VIEW', active: displayPerms.view, disabled: checkboxLocked, onCls: 'border-sky-500/60 bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+                        { key: 'add', label: 'ADD', active: displayPerms.add, disabled: checkboxLocked || module.viewOnly || locked, na: module.viewOnly || locked, onCls: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+                        { key: 'edit', label: 'EDIT', active: displayPerms.edit, disabled: checkboxLocked || module.viewOnly || locked, na: module.viewOnly || locked, onCls: 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+                        { key: 'delete', label: 'DEL', active: displayPerms.delete, disabled: checkboxLocked || module.viewOnly || locked, na: module.viewOnly || locked, onCls: 'border-red-500/60 bg-red-500/15 text-red-700 dark:text-red-300' },
+                      ];
+
+                      return (
+                        <div key={`mob-mod-${module.id}`} className={`px-3 py-2.5 ${displayPerms.view ? 'bg-accent/[0.04]' : 'bg-surface'}`}>
+                          {/* Line 1: Chevron + Name + Badges */}
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {hasSubs ? (
+                              <button
+                                type="button"
+                                onClick={() => toggleExpanded(module.id, children)}
+                                aria-label={`${expanded ? 'Collapse' : 'Expand'} ${module.label} tabs`}
+                                aria-expanded={expanded}
+                                className="border-0 bg-raised text-ink w-6 h-6 rounded-md flex items-center justify-center shrink-0 cursor-pointer"
+                              >
+                                {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                              </button>
+                            ) : null}
+                            <div
+                              onClick={() => hasSubs && toggleExpanded(module.id, children)}
+                              className={`min-w-0 flex-1 flex items-center gap-1.5 flex-wrap ${hasSubs ? 'cursor-pointer' : ''}`}
+                            >
+                              <span className={`text-[0.82rem] text-ink leading-tight ${displayPerms.view ? 'font-bold' : 'font-semibold'}`}>
+                                {module.label}
+                              </span>
+                              {seatInfo && (
+                                <span
+                                  className={`text-[0.6rem] font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                                    seatInfo.isOver
+                                      ? 'bg-red-500/12 text-red-600'
+                                      : seatInfo.isFull
+                                      ? 'bg-orange-500/12 text-orange-600'
+                                      : seatInfo.isWarn
+                                      ? 'bg-amber-500/12 text-amber-600'
+                                      : 'bg-blue-500/12 text-blue-600'
+                                  }`}
+                                >
+                                  {seatInfo.used}/{seatInfo.licensed}u
+                                </span>
+                              )}
+                              {hasSubs && (
+                                <span className={`text-[0.62rem] font-bold px-1.5 py-0.5 rounded-full tabular-nums border border-solid ${
+                                  activeSubCount > 0 ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' : 'bg-raised text-muted border-line'
+                                }`}>
+                                  {activeSubCount > 0 ? `${activeSubCount}/${children.length}` : (groups.length ? `${pageCount}P` : `${children.length}T`)}
+                                </span>
+                              )}
+                              {locked && (
+                                <span className="text-[0.62rem] text-red-600 inline-flex items-center gap-0.5 font-semibold">
+                                  <LockKeyhole size={10} /> Locked
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Line 2: 4 Equal Thumb-Friendly Toggle Buttons */}
+                          <div className="grid grid-cols-4 gap-1.5 mt-2">
+                            {permButtons.map(btn => (
+                              btn.na ? (
+                                <span
+                                  key={btn.key}
+                                  className="min-h-[30px] rounded-lg border border-dashed border-line bg-canvas/50 text-muted text-[0.65rem] font-semibold flex items-center justify-center opacity-60"
+                                >
+                                  —
+                                </span>
+                              ) : (
+                                <button
+                                  key={btn.key}
+                                  type="button"
+                                  disabled={btn.disabled}
+                                  aria-pressed={btn.active}
+                                  onClick={() => handleToggleModulePerm(module, btn.key)}
+                                  className={`min-h-[30px] rounded-lg border border-solid text-[0.66rem] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed transition-colors ${
+                                    btn.active ? btn.onCls : 'border-line bg-canvas text-muted'
+                                  }`}
+                                >
+                                  {btn.active ? '✓ ' : ''}{btn.label}
+                                </button>
+                              )
+                            ))}
+                          </div>
+
+                          {/* Line 3: Compact 4-Platform Pills when VIEW is ON */}
+                          {(displayPerms.view || isTargetAdmin) && !locked && (
+                            <div className="mt-1.5">
+                              <PlatformRowPills
+                                compact
+                                platforms={mAccess.platforms}
+                                parentPlatforms={accessForm.allowed_platforms}
+                                disabled={locked || isTargetMasterAdmin || (!isTargetAdmin && !mPerms.view)}
+                                onToggle={(pKey) => handleToggleModulePlatform(module, pKey)}
+                              />
+                            </div>
+                          )}
+
+                          {/* Manager Override */}
+                          {isSpecialManager && mPerms.view && (
+                            <label className="mt-2 flex items-center gap-2 rounded-lg bg-sky-500/8 border border-solid border-sky-500/20 px-2.5 py-1.5 cursor-pointer text-sky-700 dark:text-sky-300 font-semibold text-[0.72rem]">
+                              <input
+                                type="checkbox"
+                                checked={!!mAccess.is_manager}
+                                onChange={() => handleToggleManagerLevel(module.id)}
+                                className="border-0 accent-sky-600 cursor-pointer shrink-0"
+                              />
+                              <span>Full Manager Override (all stages &amp; teams)</span>
+                            </label>
+                          )}
+
+                          {/* Expandable Sub-Items */}
+                          {hasSubs && expanded && (
+                            <div className="mt-2.5 pl-2.5 border-0 border-l-2 border-solid border-accent/30 flex flex-col gap-1.5">
+                              <div className="flex gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                                {[
+                                  { label: 'View ON', disabled: isTargetAdmin, fn: () => handleSelectAllSubItems(module, 'view', true), cls: 'text-blue-600 bg-blue-500/10 border-blue-500/25' },
+                                  { label: 'View OFF', disabled: isTargetAdmin, fn: () => handleSelectAllSubItems(module, 'view', false), cls: 'text-rose-600 bg-rose-500/10 border-rose-500/25' },
+                                  { label: 'Edit ON', disabled: isTargetAdmin, fn: () => handleSelectAllSubItems(module, 'edit', true), cls: 'text-amber-600 bg-amber-500/10 border-amber-500/25' },
+                                  { label: 'Del ON', disabled: isTargetAdmin, fn: () => handleSelectAllSubItems(module, 'delete', true), cls: 'text-red-600 bg-red-500/10 border-red-500/25' },
+                                  { label: 'All Plat', disabled: isTargetMasterAdmin, fn: () => handleBatchSubItemsPlatform(module, 'all'), cls: 'text-violet-600 bg-violet-500/10 border-violet-500/25' },
+                                  { label: 'Desktop', disabled: isTargetMasterAdmin, fn: () => handleBatchSubItemsPlatform(module, 'desktop'), cls: 'text-blue-600 bg-blue-500/10 border-blue-500/25' },
+                                  { label: 'Mobile', disabled: isTargetMasterAdmin, fn: () => handleBatchSubItemsPlatform(module, 'mobile'), cls: 'text-emerald-600 bg-emerald-500/10 border-emerald-500/25' },
+                                ].map(act => (
+                                  <button
+                                    key={act.label}
+                                    type="button"
+                                    disabled={act.disabled}
+                                    onClick={act.fn}
+                                    className={`whitespace-nowrap shrink-0 px-2 py-0.5 rounded-md border border-solid text-[0.65rem] font-bold cursor-pointer disabled:opacity-45 ${act.cls}`}
+                                  >
+                                    {act.label}
+                                  </button>
+                                ))}
+                              </div>
+
+                              {children.map(sub => {
+                                if (isThemeConfig(module.id, sub.id)) {
+                                  return (
+                                    <div key={`mob-sub-${sub.id}`} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-raised/70 text-[0.72rem] text-muted">
+                                      <span>↳ {sub.label}</span>
+                                      <span className="text-[0.64rem] font-semibold">Admin only</span>
+                                    </div>
+                                  );
+                                }
+                                const subPerms = getSubItemPerms(module.id, sub.id);
+                                const subRawPlatforms = mAccess?.sub_items?.[sub.id]?.platforms || null;
+                                const isSubViewOnly = isSubViewOnlyItem(module, sub.id);
+                                const action = officialAction(module.id, sub.id);
+                                const group = groups.find(item => item.id === sub.pageId);
+                                const firstInGroup = group?.subItems[0]?.id === sub.id;
+                                const groupActiveCount = firstInGroup
+                                  ? group.subItems.filter(gs => getSubItemPerms(module.id, gs.id).view).length
+                                  : 0;
+                                const groupAllChecked = firstInGroup && group.subItems.length > 0 && groupActiveCount === group.subItems.length;
+                                const subSeat = module.id === 'channel_ops' ? getRowSeatUsage(module.id, sub.id) : null;
+                                const subDisplay = {
+                                  view: isTargetAdmin && !locked ? true : subPerms.view,
+                                  add: isTargetAdmin && !locked ? true : subPerms.add,
+                                  edit: isTargetAdmin && !locked ? true : subPerms.edit,
+                                  delete: isTargetAdmin && !locked ? true : subPerms.delete,
+                                };
+                                const subBtns = [
+                                  { key: 'view', label: 'V', active: subDisplay.view, na: false, onCls: 'border-sky-500/60 bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+                                  { key: 'add', label: 'A', active: subDisplay.add, na: isSubViewOnly || (action && action !== 'add'), onCls: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+                                  { key: 'edit', label: 'E', active: subDisplay.edit, na: isSubViewOnly || (action && action !== 'edit'), onCls: 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+                                  { key: 'delete', label: 'D', active: subDisplay.delete, na: isSubViewOnly || (action && action !== 'delete'), onCls: 'border-red-500/60 bg-red-500/15 text-red-700 dark:text-red-300' },
+                                ];
+                                return (
+                                  <React.Fragment key={`mob-sub-${sub.id}`}>
+                                    {firstInGroup && (
+                                      <label className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-blue-500/8 border border-solid border-blue-500/20 text-[0.74rem] font-bold text-ink cursor-pointer">
+                                        <span className="truncate">{group.label} ({groupActiveCount}/{group.subItems.length})</span>
+                                        <input
+                                          type="checkbox"
+                                          checked={isTargetAdmin ? true : groupAllChecked}
+                                          disabled={checkboxLocked}
+                                          onChange={() => handleToggleGroupSubItems(module, group)}
+                                          className="border-0 w-4 h-4 accent-sky-600 shrink-0"
+                                        />
+                                      </label>
+                                    )}
+                                    <div className={`rounded-lg border border-solid border-line p-2 ${subPerms.view ? 'bg-surface' : 'bg-canvas/50'}`}>
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className={`text-[0.74rem] leading-tight min-w-0 truncate ${subPerms.view ? 'font-semibold text-ink' : 'text-muted'}`}>
+                                          {group ? sub.tabLabel : sub.label}
+                                          {subSeat ? ` (${subSeat.used}/${subSeat.licensed}u)` : ''}
+                                        </span>
+                                        <div className="grid grid-cols-4 gap-1 shrink-0 w-[132px]">
+                                          {subBtns.map(sb => sb.na ? (
+                                            <span key={sb.key} className="h-6 rounded border border-dashed border-line text-muted text-[0.6rem] flex items-center justify-center opacity-50">—</span>
+                                          ) : (
+                                            <button
+                                              key={sb.key}
+                                              type="button"
+                                              disabled={checkboxLocked}
+                                              aria-pressed={sb.active}
+                                              onClick={() => handleToggleSubItemPerm(module, sub.id, sb.key)}
+                                              className={`h-6 rounded border border-solid text-[0.65rem] font-extrabold cursor-pointer disabled:cursor-not-allowed ${
+                                                sb.active ? sb.onCls : 'border-line bg-canvas text-muted'
+                                              }`}
+                                            >
+                                              {sb.label}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                      {(subDisplay.view || isTargetAdmin) && (
+                                        <div className="mt-1.5">
+                                          <PlatformRowPills
+                                            compact
+                                            platforms={subRawPlatforms}
+                                            parentPlatforms={resolveNormalizedPlatforms(mAccess.platforms, accessForm.allowed_platforms)}
+                                            disabled={locked || isTargetMasterAdmin || (!isTargetAdmin && !subPerms.view)}
+                                            onToggle={(pKey) => handleToggleSubItemPlatform(module.id, sub.id, pKey)}
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                                  </React.Fragment>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Interactive Resizable Table (unchanged on md+) */}
+            <div className="hidden md:block overflow-auto max-h-[min(620px,62vh)] min-h-[340px]">
               <table
                 className="border-separate border-spacing-0 table-fixed w-full text-[0.82rem]"
                 style={{ minWidth: `${tableWidth}px` }}
@@ -1751,22 +2046,22 @@ export default function PermissionMatrixModal({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex justify-between items-center px-7 py-4 border-0 border-t border-solid border-line bg-surface gap-3 flex-wrap">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className="shrink-0 flex justify-between items-center px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] md:px-7 md:py-4 border-0 border-t border-solid border-line bg-surface gap-2.5 md:gap-3 flex-wrap">
+          <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="crm-saas-btn-secondary border border-solid border-line-strong px-5 py-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[0.85rem] shrink-0"
+              className="crm-saas-btn-secondary border border-solid border-line-strong px-4 md:px-5 py-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[0.82rem] md:text-[0.85rem] shrink-0"
             >
               Cancel
             </button>
             {error && (
               <div
                 role="alert"
-                className="flex items-center gap-1.5 text-red-600 text-[0.82rem] font-semibold min-w-0"
+                className="flex items-center gap-1.5 text-red-600 text-[0.76rem] md:text-[0.82rem] font-semibold min-w-0"
               >
-                <Info size={15} className="shrink-0" />
+                <Info size={14} className="shrink-0" />
                 <span className="truncate">{error}</span>
               </div>
             )}
@@ -1776,10 +2071,11 @@ export default function PermissionMatrixModal({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="border-0 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-6 py-2 font-semibold text-[0.85rem] cursor-pointer disabled:cursor-wait disabled:opacity-75 flex items-center gap-2 shadow-[0_4px_12px_rgba(124,58,237,0.25)] transition-colors shrink-0"
+            className="border-0 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-4 md:px-6 py-2 font-semibold text-[0.82rem] md:text-[0.85rem] cursor-pointer disabled:cursor-wait disabled:opacity-75 flex items-center gap-1.5 md:gap-2 shadow-[0_4px_12px_rgba(124,58,237,0.25)] transition-colors shrink-0"
           >
-            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-            Save Permissions Matrix
+            {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+            <span className="md:hidden">Save</span>
+            <span className="hidden md:inline">Save Permissions Matrix</span>
           </button>
         </div>
       </div>

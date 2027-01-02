@@ -53,44 +53,47 @@ export function AllowedPlatformsBar({ allowedPlatforms = null, onTogglePlatform,
 
   return (
     <div className="crm-saas-card shrink-0 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-0 border-b border-solid border-line bg-raised px-5 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-[0.9rem] font-bold text-ink">
-          <Smartphone size={16} className="shrink-0 text-blue-600" />
-          Allowed Login Devices / Platforms (Layer 1)
+      <div className="flex flex-wrap items-center justify-between gap-1.5 md:gap-2 border-0 border-b border-solid border-line bg-raised px-3 py-2 md:px-5 md:py-3">
+        <div className="flex flex-wrap items-center gap-1.5 md:gap-2 text-[0.8rem] md:text-[0.9rem] font-bold text-ink">
+          <Smartphone size={15} className="shrink-0 text-blue-600" />
+          <span className="md:hidden">Allowed Devices</span>
+          <span className="hidden md:inline">Allowed Login Devices / Platforms (Layer 1)</span>
           <span
-            className={`inline-flex items-center rounded-full border border-solid px-2 py-0.5 text-[0.7rem] font-bold tabular-nums ${
+            className={`inline-flex items-center rounded-full border border-solid px-2 py-0.5 text-[0.65rem] md:text-[0.7rem] font-bold tabular-nums ${
               restrictedCount === 0
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600'
                 : 'border-amber-500/30 bg-amber-500/10 text-amber-600'
             }`}
           >
-            {restrictedCount === 0 ? 'All 4 Platforms Allowed' : `${4 - restrictedCount}/4 Enabled`}
+            <span className="md:hidden">{4 - restrictedCount}/4 ON</span>
+            <span className="hidden md:inline">{restrictedCount === 0 ? 'All 4 Platforms Allowed' : `${4 - restrictedCount}/4 Enabled`}</span>
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-[0.74rem] text-muted">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="hidden md:inline text-[0.74rem] text-muted">
             Uncheck a device to block CRM login from that platform
           </span>
           {restrictedCount > 0 && typeof onAllowAll === 'function' && (
             <button
               type="button"
               onClick={onAllowAll}
-              className="cursor-pointer rounded-md border border-solid border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-[0.72rem] font-semibold text-blue-600 transition-colors hover:bg-blue-500/20"
+              className="cursor-pointer rounded-md border border-solid border-blue-500/30 bg-blue-500/10 px-2 py-0.5 md:px-2.5 md:py-1 text-[0.68rem] md:text-[0.72rem] font-semibold text-blue-600 transition-colors hover:bg-blue-500/20"
             >
-              Allow All Devices
+              Allow All
             </button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(195px,1fr))] gap-2.5 p-4">
+      {/* Compact 2×2 mobile toggle grid; full bordered cards on md+ */}
+      <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(195px,1fr))] gap-1.5 md:gap-2.5 p-2.5 md:p-4">
         {PLATFORM_ACCESS_OPTIONS.map(opt => {
           const isChecked = normalized[opt.key];
           return (
             <label
               key={opt.key}
-              className={`flex cursor-pointer select-none items-center gap-2.5 rounded-lg border border-solid px-3 py-2 transition-all ${
+              className={`flex cursor-pointer select-none items-center gap-1.5 md:gap-2.5 rounded-lg border border-solid px-2 py-1.5 md:px-3 md:py-2 transition-all ${
                 isChecked ? '' : 'border-red-500/30 bg-red-500/10'
               }`}
               style={
@@ -106,21 +109,29 @@ export function AllowedPlatformsBar({ allowedPlatforms = null, onTogglePlatform,
                 type="checkbox"
                 checked={isChecked}
                 onChange={() => onTogglePlatform(opt.key)}
-                className="h-[1.05rem] w-[1.05rem] shrink-0 cursor-pointer border-0"
+                className="h-3.5 w-3.5 md:h-[1.05rem] md:w-[1.05rem] shrink-0 cursor-pointer border-0"
                 style={{ accentColor: opt.color }}
               />
-              <span className="text-[0.95rem] leading-none">{opt.emoji}</span>
+              <span className="text-[0.85rem] md:text-[0.95rem] leading-none">{opt.emoji}</span>
               <div className="min-w-0 flex-1">
-                <div className={`text-[0.82rem] font-bold ${isChecked ? 'text-ink' : 'text-red-600'}`}>
-                  {opt.label}
+                <div className={`text-[0.74rem] md:text-[0.82rem] font-bold truncate ${isChecked ? 'text-ink' : 'text-red-600'}`}>
+                  <span className="md:hidden">{opt.shortLabel}</span>
+                  <span className="hidden md:inline">{opt.label}</span>
                 </div>
                 <div
-                  className={`text-[0.69rem] font-semibold ${isChecked ? '' : 'text-red-600'}`}
+                  className={`hidden md:block text-[0.69rem] font-semibold ${isChecked ? '' : 'text-red-600'}`}
                   style={isChecked ? { color: opt.color } : undefined}
                 >
                   {isChecked ? 'Login Allowed' : 'Blocked on this Device'}
                 </div>
               </div>
+              <span
+                className={`md:hidden text-[0.62rem] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
+                  isChecked ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/12' : 'text-red-600 bg-red-500/15'
+                }`}
+              >
+                {isChecked ? 'ON' : 'OFF'}
+              </span>
             </label>
           );
         })}
@@ -136,13 +147,14 @@ export function PlatformRowPills({
   platforms = null,
   parentPlatforms = null,
   disabled = false,
+  compact = false,
   onToggle
 }) {
   const effective = resolveNormalizedPlatforms(platforms, parentPlatforms);
 
   return (
     <div
-      className={`flex flex-nowrap items-center justify-center gap-1 ${
+      className={`${compact ? 'grid grid-cols-4 gap-1 w-full' : 'flex flex-nowrap items-center justify-center gap-1'} ${
         disabled ? 'opacity-45' : 'opacity-100'
       }`}
     >
@@ -162,7 +174,9 @@ export function PlatformRowPills({
                 ? `${opt.label}: Blocked at parent module level`
                 : `${opt.label}: ${allowed ? 'Enabled (click to hide on this platform)' : 'Hidden (click to allow on this platform)'}`
             }
-            className={`inline-flex items-center gap-0.5 whitespace-nowrap rounded-md border border-solid px-1.5 py-0.5 text-[0.68rem] font-bold leading-snug transition-all ${
+            className={`inline-flex items-center justify-center gap-0.5 whitespace-nowrap rounded-md border border-solid font-bold leading-snug transition-all ${
+              compact ? 'px-1.5 py-1 text-[0.66rem] min-h-[28px]' : 'px-1.5 py-0.5 text-[0.68rem]'
+            } ${
               pillDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
             } ${
               allowed

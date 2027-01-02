@@ -1,4 +1,5 @@
 export const THEME_CONFIG_ID = 'theme-config';
+export const CYBER_HUD_THEME_ID = 'theme-futuristic-hud';
 export const THEME_PREFERENCES_KEY = 'crm-theme-preferences';
 export const THEME_PREFS_COOKIE_KEY = 'crm-theme-prefs';
 export const LEGACY_THEME_KEY = 'crm-theme';
@@ -58,8 +59,8 @@ export function getThemeContrastIssues(palette) {
   })).filter(({ ratio }) => ratio < 4.5);
 }
 
-function preset(id, name, icon, palette, description = '') {
-  return { id, name, icon, palette, description };
+function preset(id, name, icon, palette, description = '', options = {}) {
+  return options.adminOnly ? { id, name, icon, palette, description, adminOnly: true } : { id, name, icon, palette, description };
 }
 
 const darkPalette = {
@@ -154,9 +155,48 @@ export const THEME_PRESETS = [
     canvas: '#f1f5f9', surface: '#ffffff', text: '#0f172a', muted: '#475569',
     border: '#cbd5e1', accent: '#64748b', tableHeader: '#cbd5e1', tableAlt: '#f8fafc',
   }, 'Cool silver & slate gray'),
+  preset(CYBER_HUD_THEME_ID, 'Cyber HUD', '◈', {
+    canvas: '#050916', surface: '#0b1528', navigation: '#080f20', raised: '#12233b',
+    text: '#f0f7ff', muted: '#9fb7d1', border: '#294668', accent: '#57e6fa',
+    tableHeader: '#102038', tableAlt: '#0d192d',
+  }, 'Midnight glass, electric cyan and violet instruments', { adminOnly: true }),
 ];
 
 const presetsById = new Map(THEME_PRESETS.map(theme => [theme.id, theme]));
+const ADMIN_THEME_ROLES = new Set([
+  'admin',
+  'tenant_admin',
+  'superadmin',
+  'super_admin',
+  'masteradmin',
+  'master_admin',
+]);
+
+export function isAdminOnlyTheme(themeId) {
+  return presetsById.get(themeId)?.adminOnly === true;
+}
+
+export function canUseAdminOnlyThemes({ userRole = '', moduleAccess = null, userEmail = '', isMasterAdmin = false } = {}) {
+  if (isMasterAdmin === true) return true;
+  if (moduleAccess?.is_master_admin === true) return true;
+  const roleLower = String(userRole || '').trim().toLowerCase();
+  if (ADMIN_THEME_ROLES.has(roleLower)) return true;
+  const emailLower = String(userEmail || moduleAccess?._userEmail || '').trim().toLowerCase();
+  return emailLower === 'supujacreations@gmail.com';
+}
+
+export function getAvailableThemePresets(accessContext = {}) {
+  if (canUseAdminOnlyThemes(accessContext)) return THEME_PRESETS;
+  return THEME_PRESETS.filter(theme => !theme.adminOnly);
+}
+
+export function enforceThemeAccess(preferences, accessContext = {}, fallbackPreset = 'default') {
+  const normalized = normalizeThemePreferences(preferences, fallbackPreset);
+  if (!isAdminOnlyTheme(normalized.preset) || canUseAdminOnlyThemes(accessContext)) {
+    return normalized;
+  }
+  return { ...normalized, preset: 'default' };
+}
 
 export function normalizeThemePreferences(preferences, fallbackPreset = 'default') {
   const requestedPreset = preferences?.preset ?? fallbackPreset;

@@ -79,20 +79,32 @@ const GROUP_SECTIONS = [
   {
     id: 'sales',
     label: '🎯 Sales & CRM',
-    desc: 'New Lead Registration, Lead Data & Pipeline, Party Master, Channel Operations & Location Master',
+    desc: 'New Lead Registration, Lead Data & Pipeline, Party Master, Channel Operations, Sales Targets & Location Master',
     categories: ['leads', 'sales_locations']
   },
   {
     id: 'purchase',
-    label: '📦 Purchase & MRP',
-    desc: 'Material Requirements Planning & Procurement Requisitions',
+    label: '📦 Purchase, Vendors & MRP',
+    desc: 'Vendor Management, Material Requirements Planning & Procurement Requisitions',
     categories: ['purchase']
   },
   {
+    id: 'finance',
+    label: '₹ Finance & Billing',
+    desc: 'Billing & GST Book, Invoices, Purchases, Expenses & Reconciliation',
+    categories: ['finance']
+  },
+  {
     id: 'hr',
-    label: '👔 Human Resources',
-    desc: 'Recruiter Pipeline & Joining Process',
+    label: '👔 Human Resources & Payroll',
+    desc: 'Recruiter Pipeline, Joining Process & Monthly Payroll',
     categories: ['hr']
+  },
+  {
+    id: 'operations_admin',
+    label: '🛡️ Operations & Admin',
+    desc: 'Compliance & Assets Vault, Visitor & Material Gate Passes',
+    categories: ['operations_admin']
   },
   {
     id: 'system',
@@ -466,8 +478,25 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
       desc: 'Allow Daily Order Follow-up, Monthly Health Checks, Complaint Management, and End Customer Master to open offline from device cache.',
       icon: Layers
     },
+    {
+      key: 'salesTargetLocations',
+      category: 'sales_locations',
+      categoryLabel: 'Sales & Locations',
+      title: 'Sales Target & Locations',
+      desc: 'Allow viewing sales area targets and assigned locations offline from cache.',
+      icon: Sliders
+    },
 
     // 📦 Purchase & Production
+    {
+      key: 'vendorManagement',
+      category: 'purchase',
+      categoryLabel: 'Purchase & MRP',
+      title: 'Vendor Management & Procurement',
+      desc: 'Keep online-only to prevent stale PO approvals, GRN stock conflicts, and vendor KYC drift.',
+      icon: Briefcase,
+      warning: 'Recommended: Online Only for live PO approvals, GRN QC, and invoice matching.'
+    },
     {
       key: 'mrp',
       category: 'purchase',
@@ -483,6 +512,17 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
       title: 'MRP Against (Procurement Requisitions)',
       desc: 'Allow viewing purchase indent and procurement tracking records offline.',
       icon: Layers
+    },
+
+    // ₹ Finance & Billing
+    {
+      key: 'financeGst',
+      category: 'finance',
+      categoryLabel: 'Finance & GST',
+      title: 'Billing & GST Book',
+      desc: 'Tax invoices, credit/debit notes, bank reconciliation, and ledger entries.',
+      icon: FileSpreadsheet,
+      warning: 'Recommended: Online Only to protect GST invoice numbering and ledger accuracy.'
     },
 
     // 👔 Human Resources
@@ -501,6 +541,34 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
       title: 'Joining & Onboarding Process',
       desc: 'Allow HR to track candidate onboarding checklist and joining documents offline.',
       icon: UserCheck
+    },
+    {
+      key: 'payroll',
+      category: 'hr',
+      categoryLabel: 'Human Resources',
+      title: 'Payroll & Salary Processing',
+      desc: 'Salary structures, monthly runs, loans, gratuity, and payslips.',
+      icon: FileCheck,
+      warning: 'Recommended: Online Only to prevent salary calculation and lock conflicts.'
+    },
+
+    // 🛡️ Operations & Admin
+    {
+      key: 'complianceAssets',
+      category: 'operations_admin',
+      categoryLabel: 'Operations & Admin',
+      title: 'Compliance & Company Assets',
+      desc: 'Licenses, contracts, recurring bills, asset register, and custody handovers.',
+      icon: ShieldCheck
+    },
+    {
+      key: 'visitorGatePass',
+      category: 'operations_admin',
+      categoryLabel: 'Operations & Admin',
+      title: 'Visitor & Gate Pass (RGP/NRGP)',
+      desc: 'Security desk check-in/out, QR verification, and material return tracking.',
+      icon: Lock,
+      warning: 'Recommended: Online Only for real-time gate entry/exit verification.'
     },
 
     // 🏠 Home Workspace
@@ -653,6 +721,39 @@ export default function OfflineRuleModule({ userRole = 'admin', userEmail = '', 
       title: 'Messaging Gateway Configuration (Email / SMS / RCS / Admin Config)',
       desc: 'Manage SMTP Email, Twilio/SMS, RCS, and Admin Message gateway configurations offline.',
       icon: Mail
+    },
+    {
+      key: 'callContacts',
+      category: 'comm',
+      categoryLabel: 'Communications & AI',
+      title: 'Call Center Contact List',
+      desc: 'Allow browsing telecalling contact directory offline from local cache.',
+      icon: Phone
+    },
+    {
+      key: 'emailConfig',
+      category: 'comm',
+      categoryLabel: 'Communications & AI',
+      title: 'Email Configuration & Campaigns',
+      desc: 'SMTP settings, email templates, digests, and broadcast campaigns.',
+      icon: Mail,
+      warning: 'Requires active internet connection to send SMTP emails and verify tests.'
+    },
+    {
+      key: 'smsConfig',
+      category: 'comm',
+      categoryLabel: 'Communications & AI',
+      title: 'SMS Configuration',
+      desc: 'Standard SMS gateway setup and campaign settings.',
+      icon: MessageCircle
+    },
+    {
+      key: 'rcsConfig',
+      category: 'comm',
+      categoryLabel: 'Communications & AI',
+      title: 'RCS Configuration',
+      desc: 'RCS messaging setup and webhook settings.',
+      icon: MessageCircle
     }
   ];
 

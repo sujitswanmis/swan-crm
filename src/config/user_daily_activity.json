@@ -793,10 +793,142 @@
       "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
       "email": "admin@newswangroup.com",
       "empName": "New Swan Admin",
-      "activeSeconds": 2363,
-      "idleSeconds": 64587,
+      "activeSeconds": 3643,
+      "idleSeconds": 77826,
       "firstSeen": "2026-12-26T18:30:08.043948+00:00",
-      "lastSeen": "2026-12-27T08:37:19.733Z",
+      "lastSeen": "2026-12-27T11:51:30.013Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-28": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 10813,
+      "idleSeconds": 44698,
+      "firstSeen": "2026-12-28T05:18:42.134761+00:00",
+      "lastSeen": "2026-12-28T18:28:24.569Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "127.0.0.1"
+    },
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 1692,
+      "idleSeconds": 2390,
+      "firstSeen": "2026-12-28T08:59:09.668007+00:00",
+      "lastSeen": "2026-12-28T09:59:09.221Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-29": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 12615,
+      "idleSeconds": 48646,
+      "firstSeen": "2026-12-28T18:30:49.647241+00:00",
+      "lastSeen": "2026-12-29T18:29:15.463Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-30": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 7047,
+      "idleSeconds": 36309,
+      "firstSeen": "2026-12-29T18:30:15.723874+00:00",
+      "lastSeen": "2026-12-30T18:29:36.021Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2026-12-31": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 12486,
+      "idleSeconds": 152360,
+      "firstSeen": "2026-12-30T18:30:07.853086+00:00",
+      "lastSeen": "2026-12-31T18:29:40.214Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    },
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 1772,
+      "idleSeconds": 1805,
+      "firstSeen": "2026-12-30T20:39:24.002009+00:00",
+      "lastSeen": "2026-12-31T06:17:43.708Z",
+      "status": "away",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2027-01-01": {
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 11989,
+      "idleSeconds": 55018,
+      "firstSeen": "2026-12-31T18:30:06.392238+00:00",
+      "lastSeen": "2027-01-01T11:02:56.813Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    },
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 2881,
+      "idleSeconds": 42847,
+      "firstSeen": "2026-12-31T18:49:12.988718+00:00",
+      "lastSeen": "2027-01-01T12:17:59.740Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    }
+  },
+  "2027-01-02": {
+    "15e6a4bb-ca0c-4743-bf79-494ae64074ee": {
+      "userId": "15e6a4bb-ca0c-4743-bf79-494ae64074ee",
+      "email": "supujacreations@gmail.com",
+      "empName": "SuPuja Creations",
+      "activeSeconds": 281,
+      "idleSeconds": 435,
+      "firstSeen": "2027-01-02T05:41:33.975318+00:00",
+      "lastSeen": "2027-01-02T05:48:41.979Z",
+      "status": "working",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
+      "lastIp": "::1"
+    },
+    "07fa35d3-f50a-4e41-ae15-b2692e393ea0": {
+      "userId": "07fa35d3-f50a-4e41-ae15-b2692e393ea0",
+      "email": "admin@newswangroup.com",
+      "empName": "New Swan Admin",
+      "activeSeconds": 3872,
+      "idleSeconds": 2802,
+      "firstSeen": "2027-01-02T05:48:58.931251+00:00",
+      "lastSeen": "2027-01-02T07:36:57.305Z",
       "status": "away",
       "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 [SID:44CBEF]",
       "lastIp": "::1"

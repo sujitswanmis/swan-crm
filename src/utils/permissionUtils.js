@@ -508,6 +508,38 @@ function resolveSubItemPermissions(moduleAccess, userRole, moduleId, subItemId, 
         }
         return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
       }
+      // Field Executive App inner tabs inherit from parent mobile_dashboard permission when unset
+      if (moduleId === 'field_force' && ['field_exec_home', 'field_exec_tasks', 'field_exec_checkin', 'field_exec_completed'].includes(subItemId)) {
+        const execPerm = subItems['mobile_dashboard'];
+        if (execPerm !== undefined) {
+          const isView = typeof execPerm === 'object' ? execPerm.view !== false : !!execPerm;
+          const isAdd = typeof execPerm === 'object' ? execPerm.add === true : !!execPerm;
+          const isEdit = typeof execPerm === 'object' ? execPerm.edit === true : !!execPerm;
+          return {
+            view: isView,
+            add: isView && (typeof execPerm === 'object' && 'add' in execPerm ? isAdd : parentPerms.add),
+            edit: isView && (typeof execPerm === 'object' && 'edit' in execPerm ? isEdit : parentPerms.edit),
+            delete: false
+          };
+        }
+        return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+      }
+      // Live GPS & Playback sub-tabs inherit from parent live_radar permission when unset
+      if (moduleId === 'field_force' && ['live_radar_tracking', 'live_radar_playback', 'live_radar_india', 'live_radar_vouchers', 'live_radar_compliance'].includes(subItemId)) {
+        const radarPerm = subItems['live_radar'];
+        if (radarPerm !== undefined) {
+          const isView = typeof radarPerm === 'object' ? radarPerm.view !== false : !!radarPerm;
+          const isAdd = typeof radarPerm === 'object' ? radarPerm.add === true : !!radarPerm;
+          const isEdit = typeof radarPerm === 'object' ? radarPerm.edit === true : !!radarPerm;
+          return {
+            view: isView,
+            add: isView && (typeof radarPerm === 'object' && 'add' in radarPerm ? isAdd : parentPerms.add),
+            edit: isView && (typeof radarPerm === 'object' && 'edit' in radarPerm ? isEdit : parentPerms.edit),
+            delete: false
+          };
+        }
+        return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };
+      }
       // If this is order_pipeline in settings, inherit from parent settings view if not explicitly disabled
       if (moduleId === 'settings' && subItemId === 'order_pipeline') {
         return { view: parentPerms.view, add: parentPerms.add, edit: parentPerms.edit, delete: false };

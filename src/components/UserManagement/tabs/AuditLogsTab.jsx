@@ -458,9 +458,123 @@ export default function AuditLogsTab({ users = [], currentUserCompany = '', tena
         </div>
       )}
 
-      {/* Logs Table */}
-      <div className="crm-saas-card overflow-hidden">
-        <div className="overflow-auto max-h-[calc(100vh-265px)]">
+      {/* Logs Table (desktop) & Compact Cards (mobile) */}
+      <div className="crm-saas-card max-md:overflow-visible overflow-hidden">
+        {/* Compact Mobile Audit Cards (< 768px) — zero nested scroll, Platform & IP upfront */}
+        <div className="md:hidden divide-y divide-line">
+          {logs.length === 0 ? (
+            <div className="px-4 py-10 text-center text-muted flex flex-col items-center gap-2">
+              <div className="w-10 h-10 rounded-xl bg-canvas border border-solid border-line flex items-center justify-center text-muted">
+                <Clock size={20} />
+              </div>
+              <span className="font-semibold text-[13px] text-ink">{loadError ? 'Audit data unavailable' : 'No audit events found'}</span>
+            </div>
+          ) : (
+            logs.map((log, idx) => {
+              const mod = getAuditLogModule(log);
+              const rawIp = log.ip || log.ip_address || '';
+              const resolvedIp = (!rawIp || rawIp === 'Web App' || rawIp === 'Logged via Web App' || (rawIp.length > 45 && !rawIp.includes('(Local)')))
+                ? '127.0.0.1 (Local)'
+                : rawIp;
+              const platBadge = getPlatformBadge(log.platform);
+              const PlatIcon = platBadge.icon;
+              const performer = log.emp_name || 'System User';
+              const perfWords = performer.replace(/[^a-zA-Z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean);
+              const perfIni = (perfWords.length >= 2 ? perfWords[0][0] + perfWords[1][0] : (perfWords[0]?.slice(0, 2) || 'SU')).toUpperCase();
+              const actionLower = String(log.action || '').toLowerCase();
+              const railColor = /(delete|remove|block|fail|error|deny|denied|logout|revoke|reject)/.test(actionLower)
+                ? '#e11d48'
+                : /(edit|update|modify|reset|change|override|warn)/.test(actionLower)
+                ? '#d97706'
+                : /(visit|nav|view|open)/.test(actionLower)
+                ? '#4f46e5'
+                : '#059669';
+              const rawTarget = String(log.target || 'N/A');
+              const cleanTarget = rawTarget
+                .replace(/^\[[A-Z_]+\]\s*/, '')
+                .replace(/\s*\(\/[^)]*\)\s*$/, '')
+                .trim() || rawTarget;
+              const ipCopyKey = `mob-ip-${log.id ?? idx}`;
+              const isCopied = copiedKey === ipCopyKey;
+
+              return (
+                <div
+                  key={`mob-${log.id || idx}`}
+                  className="px-3 py-2.5 bg-surface flex flex-col gap-1"
+                  style={{ borderLeft: `3px solid ${railColor}` }}
+                >
+                  {/* Row 1: Avatar + Performer + Status */}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-6 h-6 rounded-md bg-accent/12 text-accent text-[10px] font-bold flex items-center justify-center shrink-0">
+                        {perfIni}
+                      </span>
+                      <span className="font-bold text-[12.5px] text-ink truncate">{performer}</span>
+                    </div>
+                    <span className="inline-flex items-center gap-0.5 rounded-full border border-solid border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                      <CheckCircle2 size={10} />
+                      <span>Recorded</span>
+                    </span>
+                  </div>
+
+                  {/* Row 2: Timestamp + Action + Module */}
+                  <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                    <span className="text-muted tabular-nums font-medium">
+                      {formatISTDateTime(log.created_at || log.timestamp)}
+                    </span>
+                    <span className="rounded bg-canvas border border-solid border-line px-1.5 py-0.5 text-[10px] font-semibold text-ink">
+                      {log.action || 'Action'}
+                    </span>
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${mod.badgeClass}`}>
+                      {mod.name}
+                    </span>
+                  </div>
+
+                  {/* Row 3: Clean Target + Details Button */}
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <span className="text-[12px] text-ink font-medium leading-snug line-clamp-2 min-w-0 flex-1">
+                      {cleanTarget}
+                    </span>
+                    <button
+                      type="button"
+                      data-flat="true"
+                      onClick={() => setSelectedLog(log)}
+                      aria-label="View Full Audit Details"
+                      className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-solid border-line bg-canvas text-ink hover:border-accent hover:text-accent text-[10.5px] font-semibold cursor-pointer"
+                    >
+                      <Eye size={11} /> View
+                    </button>
+                  </div>
+
+                  {/* Row 4: Platform + Copyable IP upfront */}
+                  <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                    <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap ${platBadge.badgeClass}`}>
+                      <PlatIcon size={10.5} className="shrink-0" />
+                      <span>{platBadge.label}</span>
+                    </span>
+                    <button
+                      type="button"
+                      data-flat="true"
+                      onClick={(e) => handleCopyText(ipCopyKey, resolvedIp, e)}
+                      aria-label={`Copy IP address ${resolvedIp}`}
+                      className={`inline-flex items-center gap-1 rounded border border-solid px-1.5 py-0.5 font-mono text-[10px] tabular-nums cursor-pointer transition-colors ${
+                        isCopied
+                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : 'border-line bg-canvas text-muted'
+                      }`}
+                    >
+                      <span className="truncate max-w-[160px]">{resolvedIp}</span>
+                      {isCopied ? <Check size={10} className="shrink-0" /> : <Copy size={10} className="shrink-0 opacity-70" />}
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table (unchanged on md+) */}
+        <div className="hidden md:block overflow-auto max-h-[calc(100vh-265px)]">
           <MobileTableView id="audit_logs_tab_view" view={tableView} hideToggle={true}>
           <table
             className="w-full border-collapse text-left text-[12.8px] table-fixed"

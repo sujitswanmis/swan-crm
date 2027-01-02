@@ -110,67 +110,67 @@ export function getStatusBadgeStyle(status) {
   switch (s) {
     case 'active':
       return {
-        bg: 'rgba(16, 185, 129, 0.12)',
-        color: '#059669',
-        border: 'rgba(16, 185, 129, 0.30)',
+        bg: 'var(--hud-badge-active-bg, rgba(16, 185, 129, 0.12))',
+        color: 'var(--hud-badge-active-fg, #059669)',
+        border: 'var(--hud-badge-active-border, rgba(16, 185, 129, 0.30))',
         label: 'Active',
-        dot: '#10b981'
+        dot: 'var(--hud-badge-active-dot, #10b981)'
       };
     case 'inactive':
       return {
-        bg: 'rgba(239, 68, 68, 0.11)',
-        color: '#dc2626',
-        border: 'rgba(239, 68, 68, 0.28)',
+        bg: 'var(--hud-badge-inactive-bg, rgba(239, 68, 68, 0.11))',
+        color: 'var(--hud-badge-inactive-fg, #dc2626)',
+        border: 'var(--hud-badge-inactive-border, rgba(239, 68, 68, 0.28))',
         label: 'InActive',
-        dot: '#ef4444'
+        dot: 'var(--hud-badge-inactive-dot, #ef4444)'
       };
     case 'hold':
       return {
-        bg: 'rgba(245, 158, 11, 0.12)',
-        color: '#d97706',
-        border: 'rgba(245, 158, 11, 0.30)',
+        bg: 'var(--hud-badge-hold-bg, rgba(245, 158, 11, 0.12))',
+        color: 'var(--hud-badge-hold-fg, #d97706)',
+        border: 'var(--hud-badge-hold-border, rgba(245, 158, 11, 0.30))',
         label: 'On Hold',
-        dot: '#f59e0b'
+        dot: 'var(--hud-badge-hold-dot, #f59e0b)'
       };
     case 'resigned':
       return {
-        bg: 'rgba(139, 92, 246, 0.12)',
-        color: '#7c3aed',
-        border: 'rgba(139, 92, 246, 0.30)',
+        bg: 'var(--hud-badge-resigned-bg, rgba(139, 92, 246, 0.12))',
+        color: 'var(--hud-badge-resigned-fg, #7c3aed)',
+        border: 'var(--hud-badge-resigned-border, rgba(139, 92, 246, 0.30))',
         label: 'Resigned',
-        dot: '#8b5cf6'
+        dot: 'var(--hud-badge-resigned-dot, #8b5cf6)'
       };
     case 'terminated':
       return {
-        bg: 'rgba(220, 38, 38, 0.16)',
-        color: '#dc2626',
-        border: 'rgba(220, 38, 38, 0.38)',
+        bg: 'var(--hud-badge-terminated-bg, rgba(220, 38, 38, 0.16))',
+        color: 'var(--hud-badge-terminated-fg, #dc2626)',
+        border: 'var(--hud-badge-terminated-border, rgba(220, 38, 38, 0.38))',
         label: 'Terminated',
-        dot: '#ef4444'
+        dot: 'var(--hud-badge-terminated-dot, #ef4444)'
       };
     case 'draft':
       return {
-        bg: 'rgba(100, 116, 139, 0.12)',
-        color: '#64748b',
-        border: 'rgba(100, 116, 139, 0.26)',
+        bg: 'var(--hud-badge-draft-bg, rgba(100, 116, 139, 0.12))',
+        color: 'var(--hud-badge-draft-fg, #64748b)',
+        border: 'var(--hud-badge-draft-border, rgba(100, 116, 139, 0.26))',
         label: 'Draft',
-        dot: '#94a3b8'
+        dot: 'var(--hud-badge-draft-dot, #94a3b8)'
       };
     case 'trash':
       return {
-        bg: 'rgba(71, 85, 105, 0.18)',
-        color: '#475569',
-        border: 'rgba(71, 85, 105, 0.35)',
+        bg: 'var(--hud-badge-trash-bg, rgba(71, 85, 105, 0.18))',
+        color: 'var(--hud-badge-trash-fg, #475569)',
+        border: 'var(--hud-badge-trash-border, rgba(71, 85, 105, 0.35))',
         label: 'Trash',
-        dot: '#64748b'
+        dot: 'var(--hud-badge-trash-dot, #64748b)'
       };
     default:
       return {
-        bg: 'rgba(100, 116, 139, 0.12)',
-        color: '#64748b',
-        border: 'rgba(100, 116, 139, 0.28)',
+        bg: 'var(--hud-badge-default-bg, rgba(100, 116, 139, 0.12))',
+        color: 'var(--hud-badge-default-fg, #64748b)',
+        border: 'var(--hud-badge-default-border, rgba(100, 116, 139, 0.28))',
         label: status || 'Unknown',
-        dot: '#64748b'
+        dot: 'var(--hud-badge-default-dot, #64748b)'
       };
   }
 }

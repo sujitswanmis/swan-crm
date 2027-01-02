@@ -1095,11 +1095,11 @@ export const OPS_GUIDE_MODULES = [
     path: '/config-master',
     iconName: 'ShieldCheck',
     masterAdminOnly: true,
-    badge: { en: 'Master Admin · 8 Tabs', hi: 'Master Admin · 8 Tabs' },
+    badge: { en: 'Master Admin · 11 Tabs', hi: 'Master Admin · 11 Tabs' },
     title: { en: 'Config Master', hi: 'Config Master' },
     tagline: {
-      en: 'Global platform administration for broadcast user notifications, OTP messaging, server health logs, webhooks, tenant API toggles, navigation rules, offline policy and public users.',
-      hi: 'Pure platform ki global settings — notifications, OTPs, system health logs, automation APIs, navigation rules, offline policy aur public users.'
+      en: 'Global platform administration for broadcast notifications, OTP messaging, server health logs, webhooks, tenant API toggles, pagination rules, offline policy, public users, app releases, cron monitors and security overview.',
+      hi: 'Pure platform ki global settings — notifications, OTPs, system health logs, automation APIs, table pagination rules, offline policy, public users, app releases, cron monitor aur security overview.'
     },
     whoUses: {
       en: 'Platform Master Admin only.',
@@ -1138,9 +1138,12 @@ export const OPS_GUIDE_MODULES = [
       { id: 'status', name: 'System Health & Server Logs', desc: { en: 'Live platform diagnostics and logs.', hi: 'Live system health aur server logs.' } },
       { id: 'automation', name: 'Automation & Webhook API', desc: { en: 'Global automation webhook controls.', hi: 'Global automation webhook controls.' } },
       { id: 'tenant_integrations', name: 'Tenant API & Integrations', desc: { en: 'Enable/disable integration features per tenant.', hi: 'Har tenant ke integration permissions.' } },
-      { id: 'navigation', name: 'Page Navigation Rules', desc: { en: 'Global navigation behavior settings.', hi: 'Global menu/navigation rules.' } },
+      { id: 'navigation', name: 'Page Navigation Rules', desc: { en: 'Table pagination, page jumps, row limits and sticky bottom bars.', hi: 'Table pagination, page jumps, row limits aur sticky bottom bar rules.' } },
       { id: 'offline_rule', name: 'Offline Rules & Sync Policy', desc: { en: 'Quick access to global offline sync policies.', hi: 'Global offline sync policy settings.' } },
-      { id: 'public_users', name: 'Public User Management', desc: { en: 'Manage external public chat accounts.', hi: 'External public chat users manage karein.' } }
+      { id: 'public_users', name: 'Public User Management', desc: { en: 'Manage external public chat accounts.', hi: 'External public chat users manage karein.' } },
+      { id: 'app_releases', name: 'App Releases & Force-Update', desc: { en: 'Manage Android APK, Windows EXE and iOS versions and upgrade prompts.', hi: 'Android, Windows aur iOS app versions aur force-update rules.' } },
+      { id: 'cron_jobs', name: 'Cron Jobs Monitor', desc: { en: 'Read-only status and live counters for all 5 scheduled backend routes.', hi: '5 automatic daily cron jobs ka status aur env readiness.' } },
+      { id: 'security', name: 'Platform Security & Audit', desc: { en: 'Cross-tenant active sessions, admin counts, env readiness and recent audit events.', hi: 'Sabhi companies ke active logins, env status aur security audit trail.' } }
     ],
     tips: {
       en: [

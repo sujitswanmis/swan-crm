@@ -17,6 +17,8 @@ import {
   THEME_PRESETS as THEMES,
   applyThemeToRoot,
   clearThemeCustomization,
+  enforceThemeAccess,
+  getAvailableThemePresets,
   normalizeThemePreferences,
   persistThemePreferences,
   readThemePreferences,
@@ -1863,15 +1865,23 @@ export default function CRMContainer({
       const sub = cleanPath.split('/')[1];
       if (sub === 'admin_messages' || sub === 'admin-messages' || sub === 'otps') return 'messages';
       if (sub === 'health' || sub === 'logs') return 'status';
+      if (sub === 'routes') return 'navigation';
       if (sub === 'offline-rule') return 'offline_rule';
       if (sub === 'public-users') return 'public_users';
-      if (['messages', 'status', 'automation', 'tenant_integrations', 'navigation', 'offline_rule', 'public_users', 'notifications'].includes(sub)) return sub;
+      if (sub === 'app-releases' || sub === 'releases') return 'app_releases';
+      if (sub === 'cron-jobs' || sub === 'crons') return 'cron_jobs';
+      if (sub === 'security-audit' || sub === 'platform-security') return 'security';
+      if (['messages', 'status', 'automation', 'tenant_integrations', 'navigation', 'offline_rule', 'public_users', 'notifications', 'app_releases', 'cron_jobs', 'security'].includes(sub)) return sub;
     }
-    if (queryTab && ['messages', 'admin_messages', 'status', 'health', 'automation', 'tenant_integrations', 'navigation', 'offline_rule', 'offline-rule', 'public_users', 'public-users', 'notifications'].includes(queryTab)) {
+    if (queryTab && ['messages', 'admin_messages', 'status', 'health', 'automation', 'tenant_integrations', 'navigation', 'routes', 'offline_rule', 'offline-rule', 'public_users', 'public-users', 'notifications', 'app_releases', 'app-releases', 'releases', 'cron_jobs', 'cron-jobs', 'crons', 'security', 'security-audit', 'platform-security'].includes(queryTab)) {
       if (queryTab === 'admin_messages' || queryTab === 'admin-messages') return 'messages';
       if (queryTab === 'health') return 'status';
+      if (queryTab === 'routes') return 'navigation';
       if (queryTab === 'offline-rule') return 'offline_rule';
       if (queryTab === 'public-users') return 'public_users';
+      if (queryTab === 'app-releases' || queryTab === 'releases') return 'app_releases';
+      if (queryTab === 'cron-jobs' || queryTab === 'crons') return 'cron_jobs';
+      if (queryTab === 'security-audit' || queryTab === 'platform-security') return 'security';
       return queryTab;
     }
     return 'messages';
@@ -3002,14 +3012,29 @@ export default function CRMContainer({
   const themeConfigAccess = getThemeConfigPermissions(moduleAccess, userRole, isMounted ? null : 'all', userEmail);
   const canViewThemeConfig = !isImpersonating && themeConfigAccess.view === true;
   const canEditThemeConfig = canViewThemeConfig && themeConfigAccess.edit === true;
+  const themeAccessContext = useMemo(() => ({
+    userRole,
+    moduleAccess,
+    userEmail,
+    isMasterAdmin: !isImpersonating && isMasterAdmin,
+  }), [userRole, moduleAccess, userEmail, isImpersonating, isMasterAdmin]);
+  const availableThemes = useMemo(
+    () => getAvailableThemePresets(themeAccessContext),
+    [themeAccessContext]
+  );
   const themeStorageKey = canEditThemeConfig && userId ? `${THEME_PREFERENCES_KEY}:${userId}` : null;
   const [themePreferences, setThemePreferences] = useState(() =>
-    normalizeThemePreferences(initialThemePreferences, initialTheme)
+    enforceThemeAccess(initialThemePreferences, {
+      userRole,
+      moduleAccess,
+      userEmail,
+      isMasterAdmin: !isImpersonating && isMasterAdmin,
+    }, initialTheme)
   );
   const currentTheme = themePreferences.preset;
 
   const commitTheme = async (preferences) => {
-    const next = normalizeThemePreferences(preferences, initialTheme);
+    const next = enforceThemeAccess(preferences, themeAccessContext, initialTheme);
     applyThemeToRoot(document.documentElement, next);
     setThemePreferences(next);
     if (isThemePreview) return false;
@@ -3100,7 +3125,7 @@ export default function CRMContainer({
       const onPreviewMessage = (event) => {
         if (typeof window === 'undefined' || event.origin !== window.location.origin) return;
         if (event.data?.type === THEME_PREVIEW_MSG_APPLY) {
-          const next = normalizeThemePreferences(event.data.preferences, initialTheme);
+          const next = enforceThemeAccess(event.data.preferences, themeAccessContext, initialTheme);
           applyThemeToRoot(root, next);
           setThemePreferences(previous =>
             JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
@@ -3124,14 +3149,18 @@ export default function CRMContainer({
       if (event?.key != null && event.key !== LEGACY_THEME_KEY && event.key !== themeStorageKey) return;
       let next;
       try {
-        next = readThemePreferences(
-          window.localStorage,
-          initialTheme,
-          themeStorageKey,
-          initialThemePreferences
+        next = enforceThemeAccess(
+          readThemePreferences(
+            window.localStorage,
+            initialTheme,
+            themeStorageKey,
+            initialThemePreferences
+          ),
+          themeAccessContext,
+          initialTheme
         );
       } catch {
-        next = normalizeThemePreferences(initialThemePreferences, initialTheme);
+        next = enforceThemeAccess(initialThemePreferences, themeAccessContext, initialTheme);
       }
       applyThemeToRoot(root, next);
       if (!event && !isImpersonating && initialThemePreferences && themeStorageKey) {
@@ -3150,7 +3179,7 @@ export default function CRMContainer({
       window.removeEventListener('storage', syncTheme);
       clearThemeCustomization(root);
     };
-  }, [initialTheme, initialThemePreferences, themeStorageKey, isThemePreview, isImpersonating]);
+  }, [initialTheme, initialThemePreferences, themeStorageKey, themeAccessContext, isThemePreview, isImpersonating]);
 
   // Click outside for all top header dropdowns (desktop + mobile touch)
   useEffect(() => {
@@ -6659,6 +6688,9 @@ export default function CRMContainer({
     if (canonical === 'routes') canonical = 'navigation';
     if (canonical === 'offline-rule') canonical = 'offline_rule';
     if (canonical === 'public-users') canonical = 'public_users';
+    if (canonical === 'app-releases' || canonical === 'releases') canonical = 'app_releases';
+    if (canonical === 'cron-jobs' || canonical === 'crons') canonical = 'cron_jobs';
+    if (canonical === 'security-audit' || canonical === 'platform-security') canonical = 'security';
     setConfigMasterSubTab(canonical);
     if (activeTab !== 'config_master') {
       setActiveTab('config_master');
@@ -8626,6 +8658,27 @@ export default function CRMContainer({
                           data-active={activeTab === 'config_master' && configMasterSubTab === 'public_users'}
                         >
                           👥 Public User Management
+                        </button>
+                        <button
+                          onClick={() => handleConfigMasterSubTabChange('app_releases')}
+                          className="submenu-item"
+                          data-active={activeTab === 'config_master' && configMasterSubTab === 'app_releases'}
+                        >
+                          📱 App Releases &amp; Updates
+                        </button>
+                        <button
+                          onClick={() => handleConfigMasterSubTabChange('cron_jobs')}
+                          className="submenu-item"
+                          data-active={activeTab === 'config_master' && configMasterSubTab === 'cron_jobs'}
+                        >
+                          ⏱️ Cron Jobs Monitor
+                        </button>
+                        <button
+                          onClick={() => handleConfigMasterSubTabChange('security')}
+                          className="submenu-item"
+                          data-active={activeTab === 'config_master' && configMasterSubTab === 'security'}
+                        >
+                          🔐 Security &amp; Audit
                         </button>
                       </div>
                     </div>
@@ -12509,7 +12562,7 @@ export default function CRMContainer({
                     🎨 Color Theme
                   </div>
                   <div className="flex flex-col max-h-[360px] overflow-y-auto">
-                    {THEMES.map(theme => (
+                    {availableThemes.map(theme => (
                       <button
                         type="button"
                         key={theme.id}
@@ -12694,7 +12747,7 @@ export default function CRMContainer({
                           value={currentTheme}
                           onChange={(e) => applyTheme(e.target.value)}
                         >
-                          {THEMES.map(t => (
+                          {availableThemes.map(t => (
                             <option key={t.id} value={t.id}>{t.icon} {t.name}</option>
                           ))}
                         </select>
@@ -13369,6 +13422,8 @@ export default function CRMContainer({
                       company={userCompany || 'New Swan Group'} 
                       tenantId={effectiveTenantId}
                       branchAccess={userBranchAccess}
+                      moduleAccess={moduleAccess}
+                      userRole={userRole}
                       onNavigateToAttendance={() => {
                         setActiveTab('attendance');
                         setAttendanceSubTab('my_attendance');
@@ -13398,6 +13453,7 @@ export default function CRMContainer({
                       tenantId={effectiveTenantId}
                       branchAccess={userBranchAccess}
                       adminCompanyFilter={adminCompanyFilter}
+                      moduleAccess={moduleAccess}
                       onOpenDeviceHealth={() => handleFieldForceSubTabChange('device_health')}
                     />
                   )}

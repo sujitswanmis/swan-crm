@@ -714,3 +714,50 @@
   .workspace[data-navigation-position="top"] .profile { padding-block: 1px; }
   .workspace[data-navigation-position="top"] .title { font-size: 1rem; }
 }
+
+/* Cyber HUD uses the existing navigation placement and heading breakpoints. */
+:global(.theme-futuristic-hud) .workspace {
+  --hud-rail: inset 3px 0 var(--hud-accent);
+}
+:global(.theme-futuristic-hud) .workspace[data-navigation-position="right"] {
+  --hud-rail: inset -3px 0 var(--hud-accent);
+}
+:global(.theme-futuristic-hud) .workspace[data-navigation-position="top"] {
+  --hud-rail: inset 0 -2px var(--hud-accent);
+}
+:global(.theme-futuristic-hud) .workspace[data-navigation-position="bottom"] {
+  --hud-rail: inset 0 2px var(--hud-accent);
+}
+
+:global(.theme-futuristic-hud) .header .pageName { color: var(--hud-text); }
+:global(.theme-futuristic-hud) .header .separator { color: var(--hud-violet); }
+:global(.theme-futuristic-hud) .header .subpageName { color: var(--hud-accent); }
+:global(.theme-futuristic-hud) .header .search:focus-within {
+  border-color: var(--hud-accent);
+  box-shadow: inset 0 -2px var(--hud-accent), 0 0 0 2px #57e6fa29 !important;
+}
+
+:global(.theme-futuristic-hud) .workspace .navigation :global(.nav-item[data-active="true"]) {
+  background: var(--hud-selection) !important;
+  border-color: #395b7e !important;
+  color: var(--hud-accent-soft) !important;
+  box-shadow: var(--hud-rail), inset 0 0 14px #57e6fa0c !important;
+}
+:global(.theme-futuristic-hud) .workspace .navigation :global(.nav-item[aria-expanded="true"]) {
+  outline: 1px solid var(--hud-violet);
+  outline-offset: -2px;
+}
+:global(.theme-futuristic-hud) .workspace .navigation :global(.nav-item):focus-visible {
+  outline: 2px solid var(--hud-accent-soft);
+  outline-offset: -2px;
+}
+
+:global(.theme-futuristic-hud) .workspace > .horizontal {
+  background: linear-gradient(95deg, #0c2135, #080f20 50%, #191737) !important;
+  border-color: var(--hud-border);
+}
+:global(.theme-futuristic-hud) .workspace :is(.horizontalBrand, .scrollControls, .positionPicker) button:is(:hover, [aria-pressed="true"], [data-active="true"]) {
+  color: var(--hud-accent-soft);
+  background: var(--hud-selection);
+  box-shadow: var(--hud-rail);
+}

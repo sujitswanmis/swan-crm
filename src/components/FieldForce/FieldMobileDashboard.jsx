@@ -23,6 +23,14 @@ import {
 import PunchGpsDiagnosticModal from '@/components/common/PunchGpsDiagnosticModal';
 import { burnWatermarkOnPhoto } from '@/utils/cameraWatermark';
 import { queueOfflineAction, getPendingQueue, syncOfflineQueue, isOnline } from '@/utils/offlineLocationVault';
+import { getSubItemPermissions } from '@/utils/permissionUtils';
+
+const FIELD_EXEC_VIEW_PERM_MAP = [
+  ['HOME', 'field_exec_home'],
+  ['ASSIGNED_TASKS', 'field_exec_tasks'],
+  ['CHECK_IN', 'field_exec_checkin'],
+  ['COMPLETED_VISITS', 'field_exec_completed'],
+];
 import LeadFormModal from '@/components/LeadFormModal';
 import { createEndCustomer } from '@/app/actions/endCustomers';
 import { createPartyMaster } from '@/app/actions/partyMaster';
@@ -162,7 +170,16 @@ export default function FieldMobileDashboard({
   userName = 'Field Person',
   userEmail = '',
   onNavigateToAttendance = null,
+  moduleAccess = null,
+  userRole = '',
 }) {
+  const allowedViews = useMemo(() => {
+    if (!moduleAccess) return FIELD_EXEC_VIEW_PERM_MAP.map(([viewId]) => viewId);
+    const allowed = FIELD_EXEC_VIEW_PERM_MAP
+      .filter(([, permKey]) => getSubItemPermissions(moduleAccess, userRole, 'field_force', permKey).view)
+      .map(([viewId]) => viewId);
+    return allowed.length > 0 ? allowed : FIELD_EXEC_VIEW_PERM_MAP.map(([viewId]) => viewId);
+  }, [moduleAccess, userRole]);
   const [activeTab, setActiveTab] = useState('SCHEDULED_TASKS'); // 'SCHEDULED_TASKS' | 'ACTIVE_VISIT'
   const [incomingTaskAlert, setIncomingTaskAlert] = useState(null);
 
@@ -186,6 +203,12 @@ export default function FieldMobileDashboard({
   const [selectedFormId, setSelectedFormId] = useState('');
 
   const [mainView, setMainView] = useState('HOME'); // 'HOME' | 'ASSIGNED_TASKS' | 'CHECK_IN' | 'COMPLETED_VISITS'
+
+  useEffect(() => {
+    if (allowedViews.length > 0 && !allowedViews.includes(mainView)) {
+      setMainView(allowedViews[0]);
+    }
+  }, [allowedViews, mainView]);
   const [isCheckInModalOpen, setIsCheckInModalOpen] = useState(false);
   const [registrationType, setRegistrationType] = useState(null);
   const [isPartySubmitting, setIsPartySubmitting] = useState(false);
@@ -1972,6 +1995,7 @@ export default function FieldMobileDashboard({
         isBusy={loadingCompleted || loadingTasks || attendanceStatus.loading}
         onRefreshAll={handleRefreshAll}
         isActiveVisit={activeTab === 'ACTIVE_VISIT'}
+        allowedViews={allowedViews}
       />
 
       {activeTab !== 'ACTIVE_VISIT' ? (

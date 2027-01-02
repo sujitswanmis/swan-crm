@@ -306,6 +306,393 @@ const CRITICAL_CRM_TABLES = [
     category: 'Location Master',
     description: 'Standardized district catalog mapped to states for field sales and routing',
     requiredColumns: ['id', 'name', 'state_id']
+  },
+
+  // Finance & GST Book
+  {
+    table: 'fin_gstin_profiles',
+    category: 'Finance & GST',
+    description: 'Tenant GSTIN registrations, prefixes, and bank defaults',
+    requiredColumns: ['id', 'tenant_id', 'profile_name', 'gstin', 'is_active'],
+    isServerSecured: true
+  },
+  {
+    table: 'fin_documents',
+    category: 'Finance & GST',
+    description: 'Sales invoices, purchases, credit/debit notes, and expenses',
+    requiredColumns: ['id', 'tenant_id', 'doc_type', 'doc_number', 'doc_date', 'total_amount', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'fin_document_lines',
+    category: 'Finance & GST',
+    description: 'Line-item HSN/SAC, GST tax splits, and totals for finance documents',
+    requiredColumns: ['id', 'tenant_id', 'document_id', 'item_name', 'taxable_amount', 'line_total'],
+    isServerSecured: true
+  },
+  {
+    table: 'fin_payments',
+    category: 'Finance & GST',
+    description: 'Incoming/outgoing payments, UTR references, and TDS tracking',
+    requiredColumns: ['id', 'tenant_id', 'direction', 'payment_number', 'payment_date', 'amount', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'fin_bank_accounts',
+    category: 'Finance & GST',
+    description: 'Configured bank accounts for billing and reconciliation',
+    requiredColumns: ['id', 'tenant_id', 'account_name', 'bank_name', 'is_active'],
+    isServerSecured: true
+  },
+  {
+    table: 'fin_counterparties',
+    category: 'Finance & GST',
+    description: 'Finance customers and vendor ledger masters',
+    requiredColumns: ['id', 'tenant_id', 'counterparty_type', 'display_name', 'is_active'],
+    isServerSecured: true
+  },
+  {
+    table: 'fin_audit_logs',
+    category: 'Finance & GST',
+    description: 'Immutable finance & GST change audit trail',
+    requiredColumns: ['id', 'tenant_id', 'action', 'entity_type', 'created_at'],
+    isServerSecured: true
+  },
+
+  // Payroll & Salary
+  {
+    table: 'payroll_settings',
+    category: 'Payroll & Salary',
+    description: 'Company PF, ESIC, PT, and payslip statutory rules',
+    requiredColumns: ['id', 'tenant_id', 'company_display_name', 'pf_enabled', 'esi_enabled'],
+    isServerSecured: true
+  },
+  {
+    table: 'payroll_salary_templates',
+    category: 'Payroll & Salary',
+    description: 'Reusable CTC & earnings breakdown templates',
+    requiredColumns: ['id', 'tenant_id', 'template_name', 'basic_pct', 'is_active'],
+    isServerSecured: true
+  },
+  {
+    table: 'payroll_employee_profiles',
+    category: 'Payroll & Salary',
+    description: 'Employee salary structures, PAN/UAN, and bank accounts',
+    requiredColumns: ['id', 'tenant_id', 'emp_email', 'monthly_gross', 'is_active'],
+    isServerSecured: true
+  },
+  {
+    table: 'payroll_runs',
+    category: 'Payroll & Salary',
+    description: 'Monthly payroll processing batches and totals',
+    requiredColumns: ['id', 'tenant_id', 'run_code', 'year', 'month', 'status', 'total_net_pay'],
+    isServerSecured: true
+  },
+  {
+    table: 'payroll_run_items',
+    category: 'Payroll & Salary',
+    description: 'Individual employee monthly payslips and net payout items',
+    requiredColumns: ['id', 'tenant_id', 'run_id', 'emp_email', 'gross_earnings', 'net_payable'],
+    isServerSecured: true
+  },
+  {
+    table: 'payroll_advances_loans',
+    category: 'Payroll & Salary',
+    description: 'Staff salary advances, loans, and EMI balances',
+    requiredColumns: ['id', 'tenant_id', 'emp_email', 'principal_amount', 'remaining_balance', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'payroll_audit_logs',
+    category: 'Payroll & Salary',
+    description: 'Audit trail for payroll runs, locks, and salary changes',
+    requiredColumns: ['id', 'tenant_id', 'action', 'entity_type', 'created_at'],
+    isServerSecured: true
+  },
+
+  // Compliance & Company Assets
+  {
+    table: 'compliance_items',
+    category: 'Compliance & Assets',
+    description: 'Licenses, statutory renewals, and contract vault records',
+    requiredColumns: ['id', 'tenant_id', 'record_kind', 'title', 'expiry_date', 'workflow_status'],
+    isServerSecured: true
+  },
+  {
+    table: 'company_assets',
+    category: 'Compliance & Assets',
+    description: 'IT/office asset register, warranty, and custody status',
+    requiredColumns: ['id', 'tenant_id', 'asset_tag', 'asset_name', 'asset_category', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'asset_custody_logs',
+    category: 'Compliance & Assets',
+    description: 'Asset issue, return, and employee handover acknowledgements',
+    requiredColumns: ['id', 'tenant_id', 'asset_id', 'action_type', 'created_at'],
+    isServerSecured: true
+  },
+  {
+    table: 'compliance_monthly_invoices',
+    category: 'Compliance & Assets',
+    description: 'Recurring utility, SIM, and vendor compliance bills',
+    requiredColumns: ['id', 'tenant_id', 'account_id', 'status', 'bill_amount', 'due_date'],
+    isServerSecured: true
+  },
+  {
+    table: 'compliance_alert_logs',
+    category: 'Compliance & Assets',
+    description: 'Dispatched compliance expiry reminder history',
+    requiredColumns: ['id', 'tenant_id', 'target_title', 'channel', 'delivery_status', 'sent_date_ist'],
+    isServerSecured: true
+  },
+  {
+    table: 'compliance_assets_audit_logs',
+    category: 'Compliance & Assets',
+    description: 'Audit trail for compliance and asset custody actions',
+    requiredColumns: ['id', 'tenant_id', 'action', 'entity_type', 'created_at'],
+    isServerSecured: true
+  },
+
+  // Visitor & Gate Pass
+  {
+    table: 'vgp_settings',
+    category: 'Visitor & Gate Pass',
+    description: 'Gate definitions, pass prefixes, and approval toggles',
+    requiredColumns: ['id', 'tenant_id', 'visitor_prefix', 'employee_prefix', 'rgp_prefix'],
+    isServerSecured: true
+  },
+  {
+    table: 'vgp_visitor_passes',
+    category: 'Visitor & Gate Pass',
+    description: 'Visitor check-in/out passes, host approvals, and QR tokens',
+    requiredColumns: ['id', 'tenant_id', 'pass_code', 'visitor_name', 'status', 'approval_status'],
+    isServerSecured: true
+  },
+  {
+    table: 'vgp_employee_passes',
+    category: 'Visitor & Gate Pass',
+    description: 'Employee gate exit/return passes and approvals',
+    requiredColumns: ['id', 'tenant_id', 'pass_code', 'emp_name', 'pass_type', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'vgp_material_passes',
+    category: 'Visitor & Gate Pass',
+    description: 'Material RGP/NRGP outward gate passes and return tracking',
+    requiredColumns: ['id', 'tenant_id', 'pass_code', 'pass_type', 'party_name', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'vgp_movement_logs',
+    category: 'Visitor & Gate Pass',
+    description: 'Unified gate entry/exit movement ledger',
+    requiredColumns: ['id', 'tenant_id', 'entity_kind', 'pass_code', 'direction', 'occurred_at'],
+    isServerSecured: true
+  },
+  {
+    table: 'vgp_audit_logs',
+    category: 'Visitor & Gate Pass',
+    description: 'Audit trail for gate pass actions and approvals',
+    requiredColumns: ['id', 'tenant_id', 'action', 'entity_type', 'created_at'],
+    isServerSecured: true
+  },
+
+  // Vendor Management
+  {
+    table: 'vm_settings',
+    category: 'Vendor Management',
+    description: 'Procurement numbering prefixes, tolerance & approval slabs',
+    requiredColumns: ['id', 'tenant_id', 'po_prefix', 'grn_prefix', 'vendor_prefix']
+  },
+  {
+    table: 'vm_vendors',
+    category: 'Vendor Management',
+    description: 'Vendor master, KYC, MSME status, and portal auth metadata',
+    requiredColumns: ['id', 'tenant_id', 'vendor_code', 'company_name', 'onboarding_stage', 'is_active']
+  },
+  {
+    table: 'vm_materials',
+    category: 'Vendor Management',
+    description: 'Raw material & service items catalog with stock levels',
+    requiredColumns: ['id', 'tenant_id', 'item_code', 'name', 'uom', 'is_active']
+  },
+  {
+    table: 'vm_purchase_orders',
+    category: 'Vendor Management',
+    description: 'Purchase orders, approval workflow, and vendor acknowledgements',
+    requiredColumns: ['id', 'tenant_id', 'po_number', 'vendor_id', 'grand_total', 'workflow_status']
+  },
+  {
+    table: 'vm_grn_receipts',
+    category: 'Vendor Management',
+    description: 'Goods receipt notes (GRN) and QC inspection records',
+    requiredColumns: ['id', 'tenant_id', 'grn_number', 'po_id', 'vendor_id', 'qc_status']
+  },
+  {
+    table: 'vm_vendor_invoices',
+    category: 'Vendor Management',
+    description: 'Vendor bills, 3-way match status, and payment UTR tracking',
+    requiredColumns: ['id', 'tenant_id', 'vendor_id', 'invoice_number', 'total_amount', 'payment_status']
+  },
+  {
+    table: 'vm_reminder_runs',
+    category: 'Vendor Management',
+    description: 'History of vendor reminder cron & manual sweeps',
+    requiredColumns: ['id', 'tenant_id', 'run_date', 'trigger_source', 'alerts_sent', 'created_at']
+  },
+  {
+    table: 'vm_audit_logs',
+    category: 'Vendor Management',
+    description: 'Audit trail for vendor onboarding, POs, and approvals',
+    requiredColumns: ['id', 'tenant_id', 'action', 'entity_type', 'created_at'],
+    isServerSecured: true
+  },
+
+  // Sales Targets & Task Planner
+  {
+    table: 'sales_target_locations',
+    category: 'Sales & Pipeline',
+    description: 'Sales territory location name master for area targets',
+    requiredColumns: ['id', 'tenant_id', 'location_code', 'location_name', 'status']
+  },
+  {
+    table: 'sales_target_location_assignments',
+    category: 'Sales & Pipeline',
+    description: 'Salesperson-to-area location ownership mappings',
+    requiredColumns: ['id', 'tenant_id', 'location_id', 'employee_id', 'status']
+  },
+  {
+    table: 'salesperson_area_targets',
+    category: 'Sales & Pipeline',
+    description: 'Period-wise area sales, lead, party, and order targets',
+    requiredColumns: ['id', 'tenant_id', 'employee_id', 'location_id', 'period_type', 'period_value']
+  },
+  {
+    table: 'task_planner_items',
+    category: 'Productivity & Tasks',
+    description: 'Personal day/week time-block tasks and Kanban items',
+    requiredColumns: ['id', 'tenant_id', 'employee_email', 'title', 'planned_date', 'status']
+  },
+
+  // Recruitment & HR Pipeline
+  {
+    table: 'recruitment_positions',
+    category: 'Workforce Management',
+    description: 'Open job requisitions and hiring positions',
+    requiredColumns: ['id', 'title', 'created_at']
+  },
+  {
+    table: 'recruitment_candidates',
+    category: 'Workforce Management',
+    description: 'Candidate profiles and recruitment pipeline stages',
+    requiredColumns: ['id', 'position_id', 'candidate_status']
+  },
+  {
+    table: 'recruitment_candidate_notes',
+    category: 'Workforce Management',
+    description: 'Interviewer remarks and candidate activity history',
+    requiredColumns: ['id', 'candidate_id', 'note_text']
+  },
+
+  // WhatsApp Unofficial & AI Voice / RAG
+  {
+    table: 'whatsapp_instances',
+    category: 'Communications & Master',
+    description: 'Multi-device unofficial WhatsApp gateway instances',
+    requiredColumns: ['id', 'instance_key', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'wa_chats',
+    category: 'Communications & Master',
+    description: 'Unofficial WhatsApp inbox threads per instance',
+    requiredColumns: ['id', 'instance_id', 'last_message_at']
+  },
+  {
+    table: 'wa_messages',
+    category: 'Communications & Master',
+    description: 'Unofficial WhatsApp inbound/outbound chat messages',
+    requiredColumns: ['id', 'chat_id', 'created_at']
+  },
+  {
+    table: 'ai_campaigns',
+    category: 'AI & Automation',
+    description: 'AI Voice outbound calling campaigns',
+    requiredColumns: ['id', 'tenant_id', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'ai_campaign_contacts',
+    category: 'AI & Automation',
+    description: 'AI Voice campaign dial queue and attempt status',
+    requiredColumns: ['id', 'tenant_id', 'campaign_id', 'mobile', 'call_status'],
+    isServerSecured: true
+  },
+  {
+    table: 'ai_call_logs',
+    category: 'AI & Automation',
+    description: 'AI Voice call transcripts, outcomes, and summaries',
+    requiredColumns: ['id', 'tenant_id', 'agent_id', 'call_status', 'created_at'],
+    isServerSecured: true
+  },
+  {
+    table: 'company_documents',
+    category: 'AI & Automation',
+    description: 'Knowledge base source documents for RAG search',
+    requiredColumns: ['id', 'title', 'content', 'created_at'],
+    isServerSecured: true
+  },
+  {
+    table: 'ai_agent_knowledge_links',
+    category: 'AI & Automation',
+    description: 'Approved document bindings between AI agents and RAG docs',
+    requiredColumns: ['id', 'tenant_id', 'agent_id', 'document_id'],
+    isServerSecured: true
+  },
+
+  // SaaS Master & Billing
+  {
+    table: 'tenant_subscriptions',
+    category: 'Multi-Tenant SaaS',
+    description: 'Active workspace subscription plans, limits, and validity',
+    requiredColumns: ['id', 'tenant_id', 'plan_name', 'user_seat_limit', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'tenant_entitlements',
+    category: 'Multi-Tenant SaaS',
+    description: 'Module-level subscription entitlements per tenant',
+    requiredColumns: ['id', 'tenant_id', 'module_key', 'is_enabled'],
+    isServerSecured: true
+  },
+  {
+    table: 'saas_billing_events',
+    category: 'Multi-Tenant SaaS',
+    description: 'Idempotent SaaS billing and invoice ledger events',
+    requiredColumns: ['id', 'tenant_id', 'operation', 'invoice_number', 'created_at'],
+    isServerSecured: true
+  },
+  {
+    table: 'payment_gateway_orders',
+    category: 'Multi-Tenant SaaS',
+    description: 'Cashfree payment orders, verification, and settlement tracking',
+    requiredColumns: ['id', 'tenant_id', 'merchant_order_id', 'amount', 'status'],
+    isServerSecured: true
+  },
+  {
+    table: 'saas_workspace_requests',
+    category: 'Multi-Tenant SaaS',
+    description: 'Incoming workspace signup and trial approval requests',
+    requiredColumns: ['id', 'company_name', 'admin_email', 'status', 'created_at'],
+    isServerSecured: true
+  },
+  {
+    table: 'saas_trial_records',
+    category: 'Multi-Tenant SaaS',
+    description: 'Workspace trial periods, extensions, and conversion status',
+    requiredColumns: ['id', 'tenant_id', 'status', 'duration_days', 'expires_at'],
+    isServerSecured: true
   }
 ];
 
@@ -1445,7 +1832,7 @@ export default function SystemStatusHealth({ initialTab = 'overview', activeSubT
   };
 
   const generateRlsFixSql = (table) => {
-    return `-- Enable RLS and grant full read/write access to ${table}\nALTER TABLE ${table} ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "${table}_all_access" ON ${table};\nCREATE POLICY "${table}_all_access"\n  ON ${table}\n  FOR ALL\n  TO authenticated, anon, service_role\n  USING (true)\n  WITH CHECK (true);`;
+    return `-- SECURITY NOTICE: '${table}' is blocked by RLS from browser access.\n-- DO NOT grant FOR ALL TO anon / authenticated WITH USING (true)!\n-- That would expose sensitive multi-tenant data to the public internet.\n-- Instead, either:\n--   1. Access '${table}' exclusively through authenticated server actions / API routes (service_role) and mark isServerSecured: true in CRITICAL_CRM_TABLES, OR\n--   2. Add a strict tenant-scoped RLS policy in migrations/ verified against auth.uid() and tenant_id.`;
   };
 
   // Run Database Schema Diagnostic Scan

@@ -65,12 +65,21 @@ export const DEFAULT_OFFLINE_RULES = {
     analytics: false,
 
     // 📦 Purchase & Production
+    vendorManagement: false,
     mrp: false,
     mrpAgainst: false,
+
+    // ₹ Finance & Billing
+    financeGst: false,
 
     // 👔 Human Resource
     recruiter: false,
     joining: false,
+    payroll: false,
+
+    // 🛡️ Operations & Admin
+    complianceAssets: false,
+    visitorGatePass: false,
 
     // 🏢 System & Workplace WMS
     userManagement: false,
@@ -80,10 +89,14 @@ export const DEFAULT_OFFLINE_RULES = {
 
     // 📞 Communication & AI
     callCenter: false,
+    callContacts: false,
     callAdmin: false,
     aiCallCenter: false,
     whatsappOfficial: false,
     whatsappUnofficial: false,
+    emailConfig: false,
+    smsConfig: false,
+    rcsConfig: false,
     aiAssistant: false,
     aiAdmin: false,
     aiKnowledgeBase: false,

@@ -180,6 +180,7 @@ export const ConsoleHeader = memo(function ConsoleHeader({
   isBusy,
   onRefreshAll,
   isActiveVisit,
+  allowedViews = null,
 }) {
   const identityLine = formatConsoleIdentity(userName, company, userEmail);
   const navItems = [
@@ -187,7 +188,7 @@ export const ConsoleHeader = memo(function ConsoleHeader({
     ['ASSIGNED_TASKS', Calendar, 'Assigned Tasks', tasksCount],
     ['CHECK_IN', Navigation, 'Walk-In / Check-In', null],
     ['COMPLETED_VISITS', CheckCircle2, 'Completed Visits', completedCount],
-  ];
+  ].filter(([id]) => !Array.isArray(allowedViews) || allowedViews.includes(id));
 
   return (
     <header className={styles.header}>

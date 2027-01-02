@@ -1,10 +1,14 @@
 import './globals.css';
 import { cookies } from 'next/headers';
+import { createClient } from '@/utils/supabase/server';
+import { getAdminClient } from '@/utils/supabase/adminClient';
+import { canUseAdminOnlyThemes, isAdminOnlyTheme } from '@/config/crmTheme';
 import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import DesktopZoomControl from '@/components/DesktopZoomControl';
 import ClientPlatformSync from '@/components/ClientPlatformSync';
 import AppLiveUpdateBanner from '@/components/common/AppLiveUpdateBanner';
 import LuxuryMotionEffects from '@/components/LuxuryMotionEffects';
+import CyberHudEffects from '@/components/CyberHudEffects';
 import GlobalAlertDialog from '@/components/common/GlobalAlertDialog';
 
 export const metadata = {
@@ -41,7 +45,31 @@ export default async function RootLayout({ children }) {
     const cookieStore = await cookies();
     const theme = cookieStore.get('crm-theme')?.value;
     if (theme && theme !== 'default') {
-      themeClass = theme;
+      if (isAdminOnlyTheme(theme)) {
+        try {
+          const supabase = await createClient();
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const adminClient = getAdminClient();
+            const { data: roleRow } = await adminClient
+              .from('user_roles')
+              .select('role, module_access')
+              .eq('user_id', user.id)
+              .maybeSingle();
+            if (canUseAdminOnlyThemes({
+              userRole: roleRow?.role || '',
+              moduleAccess: roleRow?.module_access || {},
+              userEmail: user.email || '',
+            })) {
+              themeClass = theme;
+            }
+          }
+        } catch (_e) {
+          themeClass = '';
+        }
+      } else {
+        themeClass = theme;
+      }
     }
   } catch (_e) {}
 
@@ -55,6 +83,7 @@ export default async function RootLayout({ children }) {
         <link rel="apple-touch-icon" href="/icon-192x192.png" />
       </head>
       <body suppressHydrationWarning>
+        <CyberHudEffects />
         <AppLiveUpdateBanner />
         {children}
         <ClientPlatformSync />

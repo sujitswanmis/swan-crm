@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { getTenantEntitlements, getTenantSubscription } from '@/app/actions/saasSubscription';
 import {
   THEME_PREFS_COOKIE_KEY,
+  enforceThemeAccess,
   normalizeThemePreferences,
   parseThemePrefsCookie,
 } from '@/config/crmTheme';
@@ -247,6 +248,18 @@ export default async function Home({ params, searchParams }) {
   const userName = effectiveRoleData?.emp_name || effectiveRoleData?.email?.split('@')[0] || 'User';
   const effectiveUserId = effectiveRoleData?.user_id || user.id;
   const effectiveUserEmail = effectiveRoleData?.email || effectiveRoleData?.emp_official_mail_id || user.email;
+  const themeAccessContext = {
+    userRole,
+    moduleAccess,
+    userEmail: effectiveUserEmail,
+    isMasterAdmin: isMasterAdminUser,
+  };
+  const safeInitialThemePreferences = enforceThemeAccess(
+    isImpersonating ? null : initialThemePreferences,
+    themeAccessContext,
+    initialTheme
+  );
+  const safeInitialTheme = safeInitialThemePreferences.preset;
 
   // Resolve the layout only after the effective tenant and user are known.
   const navigationCookie = `crm-nav-${encodeURIComponent(userTenantId || 'default')}.${encodeURIComponent(effectiveUserId)}`;
@@ -305,8 +318,8 @@ export default async function Home({ params, searchParams }) {
           impersonationSessionToken={impersonationSessionToken}
           initialRoute={Array.isArray(route) ? route.join('/') : (route || '')}
           initialSearchParams={resolvedSearchParams}
-          initialTheme={isImpersonating ? initialTheme : resolvedInitialTheme}
-          initialThemePreferences={isImpersonating ? null : initialThemePreferences}
+          initialTheme={safeInitialTheme}
+          initialThemePreferences={isImpersonating ? null : (initialThemePreferences ? safeInitialThemePreferences : null)}
           initialSidebarCollapsed={initialSidebarCollapsed}
           initialNavigationPosition={initialNavigationPosition}
           initialExpandedCategories={initialExpandedCategories}

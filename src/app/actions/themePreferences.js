@@ -3,7 +3,9 @@
 import { createClient } from '@/utils/supabase/server';
 import { getAdminClient } from '@/utils/supabase/adminClient';
 import {
+  canUseAdminOnlyThemes,
   getThemeContrastIssues,
+  isAdminOnlyTheme,
   normalizeThemePreferences,
   resolveThemePalette,
 } from '@/config/crmTheme';
@@ -44,6 +46,15 @@ export async function saveThemePreferencesAction(rawPreferences) {
     }
 
     const clean = normalizeThemePreferences(rawPreferences);
+    const canUseAdminThemes = canUseAdminOnlyThemes({
+      userRole: effectiveRole,
+      moduleAccess: roleRow?.module_access || {},
+      userEmail: user.email || '',
+      isMasterAdmin: isMasterEmail,
+    });
+    if (isAdminOnlyTheme(clean.preset) && !canUseAdminThemes) {
+      return { success: false, error: 'Cyber HUD theme is restricted to Master Admin and Tenant Admins.' };
+    }
     if (clean.applyAcrossCrm && getThemeContrastIssues(resolveThemePalette(clean)).length > 0) {
       return { success: false, error: 'Low contrast theme colors cannot be saved.' };
     }

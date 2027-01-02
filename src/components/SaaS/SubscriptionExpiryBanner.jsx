@@ -123,6 +123,8 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
 
   return (
     <div
+      data-hud-expiry-banner=""
+      data-hud-stage={Math.ceil(diffMs / DAY_MS) - 1}
       style={{
         background: theme.bg,
         borderBottomColor: theme.border,
@@ -142,6 +144,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
           </span>
           <span
             role="timer"
+            data-hud-timer=""
             aria-label={`${days} days ${hours} hours ${minutes} minutes ${seconds} seconds`}
             style={{
               background: 'rgba(15, 23, 42, 0.9)',
@@ -178,23 +181,26 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
         </span>
       </div>
 
-      <div className="flex items-center justify-center lg:justify-end gap-1.5 flex-wrap sm:flex-nowrap w-full lg:w-auto shrink-0">
+      <div data-hud-actions="" className="flex items-center justify-center lg:justify-end gap-1.5 flex-wrap sm:flex-nowrap w-full lg:w-auto shrink-0">
         {canManageBilling ? (
           <>
             {subscription?.tenant_id && (
-              <CashfreeCheckoutButton
-                tenantId={subscription.tenant_id}
-                purpose="RENEWAL"
-                label="Renew Online"
-                size="sm"
-                variant="emerald"
-                reloadOnSuccess={true}
-                style={{ height: '28px', padding: '0 10px', fontSize: '12px', fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap' }}
-              />
+              <span className="inline-flex shrink-0" data-hud-btn="renew">
+                <CashfreeCheckoutButton
+                  tenantId={subscription.tenant_id}
+                  purpose="RENEWAL"
+                  label="Renew Online"
+                  size="sm"
+                  variant="emerald"
+                  reloadOnSuccess={true}
+                  style={{ height: '28px', padding: '0 10px', fontSize: '12px', fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap' }}
+                />
+              </span>
             )}
 
             <button
               type="button"
+              data-hud-btn="seats"
               onClick={() => {
                 window.dispatchEvent(new CustomEvent('open-addon-modal'));
               }}
@@ -209,6 +215,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
 
             <button
               type="button"
+              data-hud-btn="billing"
               onClick={() => {
                 window.dispatchEvent(new CustomEvent('open-saas-billing'));
               }}
@@ -230,6 +237,7 @@ export default function SubscriptionExpiryBanner({ subscription, isMasterAdmin =
         {canDismiss && (
           <button
             type="button"
+            data-hud-btn="dismiss"
             onClick={() => setDismissed(true)}
             style={{ color: theme.color }}
             className="bg-transparent border-0 cursor-pointer p-1 flex items-center opacity-75 hover:opacity-100 transition shrink-0"

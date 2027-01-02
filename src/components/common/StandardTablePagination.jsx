@@ -12,125 +12,11 @@ import {
   resolvePageNavForDevice,
 } from '@/utils/pageNavigationConfig';
 
-/**
- * Keeps a single visible pagination bar docked flush to the bottom edge of `.page-content`
- * even when a table has fewer rows than the viewport (e.g. 1, 5, or 10 rows).
- * Uses an in-flow spacer + native `sticky bottom-0` (zero scroll listeners, zero overlap).
- */
-function useBottomDockGap(spacerRef, pagerRef, enabled) {
-  const [dockGap, setDockGap] = useState(0);
-  const appliedGapRef = useRef(0);
-
-  useEffect(() => {
-    if (!enabled || typeof window === 'undefined') {
-      if (appliedGapRef.current !== 0) {
-        appliedGapRef.current = 0;
-        setDockGap(0);
-      }
-      return undefined;
-    }
-
-    let rafId = null;
-
-    const resetGap = () => {
-      if (appliedGapRef.current !== 0) {
-        appliedGapRef.current = 0;
-        setDockGap(0);
-      }
-    };
-
-    const measure = () => {
-      rafId = null;
-      const el = pagerRef.current;
-      const spacer = spacerRef.current;
-      if (!el || !spacer || !el.isConnected || !spacer.isConnected) return;
-      if (el.offsetParent === null) return; // Hidden keep-alive tab
-      if (el.closest('[role="dialog"], .crm-saas-modal, .modal-content')) {
-        resetGap();
-        return;
-      }
-
-      const scrollRoot = el.closest('.page-content');
-      if (!scrollRoot) {
-        resetGap();
-        return;
-      }
-
-      const scope = el.closest('[data-heading-source]') || scrollRoot;
-      const visiblePagers = Array.from(scope.querySelectorAll('[data-crm-pager="true"]'))
-        .filter(node => node.offsetParent !== null);
-      if (visiblePagers.length !== 1 || visiblePagers[0] !== el) {
-        resetGap();
-        return;
-      }
-
-      // Measure using the un-sticky spacer element so results are invariant to
-      // `position: sticky` clamping, `scrollTop`, and `KeepAliveTab`'s `h-full`.
-      const rootRect = scrollRoot.getBoundingClientRect();
-      const spacerRect = spacer.getBoundingClientRect();
-      const padBottom = Number.parseFloat(window.getComputedStyle(scrollRoot).paddingBottom) || 0;
-      const marginTop = Number.parseFloat(window.getComputedStyle(el).marginTop) || 0;
-
-      const naturalTop = spacerRect.top + scrollRoot.scrollTop;
-      const naturalBottom = naturalTop + marginTop + el.offsetHeight;
-      const rootTargetBottom = rootRect.top + scrollRoot.clientHeight - padBottom - 2;
-      const nextGap = Math.max(0, Math.floor(rootTargetBottom - naturalBottom));
-
-      if (Math.abs(nextGap - appliedGapRef.current) >= 1) {
-        appliedGapRef.current = nextGap;
-        setDockGap(nextGap);
-      }
-    };
-
-    const schedule = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(measure);
-    };
-
-    schedule();
-
-    const el = pagerRef.current;
-    const scrollRoot = el?.closest?.('.page-content') || null;
-    const scope = el?.closest?.('[data-heading-source]') || scrollRoot;
-
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
-    if (ro) {
-      if (scrollRoot) ro.observe(scrollRoot);
-      if (scope && scope !== scrollRoot) ro.observe(scope);
-      if (scope?.firstElementChild) ro.observe(scope.firstElementChild);
-      if (el?.parentElement && el.parentElement !== scope && el.parentElement !== scrollRoot) {
-        ro.observe(el.parentElement);
-      }
-    }
-
-    const io = typeof IntersectionObserver !== 'undefined' && el
-      ? new IntersectionObserver(() => schedule())
-      : null;
-    if (io && el) io.observe(el);
-
-    const mo = typeof MutationObserver !== 'undefined' && scope
-      ? new MutationObserver(schedule)
-      : null;
-    if (mo && scope) mo.observe(scope, { childList: true });
-
-    window.addEventListener('resize', schedule);
-    return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-      ro?.disconnect();
-      io?.disconnect();
-      mo?.disconnect();
-      window.removeEventListener('resize', schedule);
-    };
-  }, [spacerRef, pagerRef, enabled]);
-
-  return dockGap;
-}
-
 function CompactPager({ currentPage, totalPages, startRecord, endRecord, totalRecords,
   pageSize, options, pageJump, onPageChange, onPageSizeChange, className, style,
   showRecordRange = true, showPageJumpInput = true, stickyBottom = true,
   showFirstLast = false, paginationStyle = 'window', mobileTwoRowLayout = true,
-  onLayoutReport = null, pagerRef = null }) {
+  onLayoutReport = null }) {
   const [draft, setDraft] = useState(null);
   const [capacity, setCapacity] = useState(5);
   const pageStrip = useRef(null);
@@ -181,10 +67,10 @@ function CompactPager({ currentPage, totalPages, startRecord, endRecord, totalRe
     : 'relative shadow-xs';
   const twoRow = mobileTwoRowLayout && totalPages > 1;
   return (
-    <nav ref={pagerRef} data-crm-pager="true" aria-label="Pagination" style={style}
+    <nav aria-label="Pagination" data-hud-pager="" style={style}
       className={`@container ${positionClass} flex flex-wrap min-w-0 items-center gap-x-2 gap-y-1.5 md:gap-3 px-2 md:px-3.5 py-1.5 md:py-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] mt-2 rounded-2xl bg-surface md:bg-surface/95 md:backdrop-blur-md border border-solid border-line text-ink text-xs md:text-[13px] tabular-nums ${className}`}>
       {showRecordRange && (
-        <span aria-live="polite" aria-atomic="true"
+        <span data-hud-range="" aria-live="polite" aria-atomic="true"
           className={`${twoRow ? '@max-[500px]:order-1 @max-[500px]:max-w-none' : 'max-w-[24%] @max-[430px]:w-14'} md:max-w-none md:min-w-[112px] shrink-0 px-0.5 leading-tight whitespace-nowrap`}>
           <strong className="text-accent font-extrabold">{startRecord.toLocaleString('en-IN')}–{endRecord.toLocaleString('en-IN')}</strong>{' '}<span className="text-muted">of {totalRecords.toLocaleString('en-IN')}</span>
           {totalPages > 1 && (
@@ -195,7 +81,7 @@ function CompactPager({ currentPage, totalPages, startRecord, endRecord, totalRe
         </span>
       )}
       {onPageSizeChange && (
-        <label className={`${twoRow ? '@max-[500px]:order-2 @max-[500px]:ml-auto' : ''} relative inline-flex min-w-10 min-h-9 md:min-h-9 items-center justify-center gap-1 px-2 md:px-2.5 rounded-xl font-bold hover:bg-raised focus-within:ring-2 focus-within:ring-accent shrink-0 whitespace-nowrap`}>
+        <label data-hud-rows="" className={`${twoRow ? '@max-[500px]:order-2 @max-[500px]:ml-auto' : ''} relative inline-flex min-w-10 min-h-9 md:min-h-9 items-center justify-center gap-1 px-2 md:px-2.5 rounded-xl font-bold hover:bg-raised focus-within:ring-2 focus-within:ring-accent shrink-0 whitespace-nowrap`}>
           <span aria-hidden="true" className="whitespace-nowrap">
             {pageSize === ALL_PAGE_SIZE ? 'All' : <>{pageSize} <span className="text-[11px] text-muted font-semibold">rows</span></>}
           </span>
@@ -324,8 +210,6 @@ export default function StandardTablePagination({
 }) {
   const [device, setDevice] = useState('pc');
   const [navSettings, setNavSettings] = useState(() => normalizePageNavSettings(null));
-  const spacerRef = useRef(null);
-  const pagerRef = useRef(null);
   const lastConfigDefaultRef = useRef(null);
   const onPageSizeChangeRef = useRef(onPageSizeChange);
   const pageSizeRef = useRef(pageSize);
@@ -461,56 +345,37 @@ export default function StandardTablePagination({
     return pages;
   }, [currentPage, totalPages, resolvedConfig.pageJump]);
 
-  const dockGap = useBottomDockGap(spacerRef, pagerRef, Boolean(resolvedConfig.stickyBottom && !configOverride));
-
   if (compactMobile) {
     return (
-      <>
-        <div
-          ref={spacerRef}
-          aria-hidden="true"
-          data-crm-pager-spacer="true"
-          style={{ height: dockGap > 0 ? `${dockGap}px` : 0, flexShrink: 0, pointerEvents: 'none' }}
-        />
-        <CompactPager
-          key={`${currentPage}-${pageSize}-${totalRecords}`}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          startRecord={startRecord}
-          endRecord={endRecord}
-          totalRecords={totalRecords}
-          pageJump={resolvedConfig.pageJump}
-          pageSize={pageSize}
-          onPageChange={onPageChange}
-          onPageSizeChange={onPageSizeChange}
-          className={className}
-          style={style}
-          options={optionsList}
-          showRecordRange={resolvedConfig.showRecordRange}
-          showPageJumpInput={resolvedConfig.showPageJumpInput}
-          stickyBottom={resolvedConfig.stickyBottom}
-          showFirstLast={resolvedConfig.showFirstLast}
-          paginationStyle={resolvedConfig.paginationStyle}
-          mobileTwoRowLayout={resolvedConfig.mobileTwoRowLayout}
-          onLayoutReport={onLayoutReport}
-          pagerRef={pagerRef}
-        />
-      </>
+      <CompactPager
+        key={`${currentPage}-${pageSize}-${totalRecords}`}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        startRecord={startRecord}
+        endRecord={endRecord}
+        totalRecords={totalRecords}
+        pageJump={resolvedConfig.pageJump}
+        pageSize={pageSize}
+        onPageChange={onPageChange}
+        onPageSizeChange={onPageSizeChange}
+        className={className}
+        style={style}
+        options={optionsList}
+        showRecordRange={resolvedConfig.showRecordRange}
+        showPageJumpInput={resolvedConfig.showPageJumpInput}
+        stickyBottom={resolvedConfig.stickyBottom}
+        showFirstLast={resolvedConfig.showFirstLast}
+        paginationStyle={resolvedConfig.paginationStyle}
+        mobileTwoRowLayout={resolvedConfig.mobileTwoRowLayout}
+        onLayoutReport={onLayoutReport}
+      />
     );
   }
 
   return (
-    <>
-      <div
-        ref={spacerRef}
-        aria-hidden="true"
-        data-crm-pager-spacer="true"
-        style={{ height: dockGap > 0 ? `${dockGap}px` : 0, flexShrink: 0, pointerEvents: 'none' }}
-      />
-      <div
-        ref={pagerRef}
-        data-crm-pager="true"
-        className={`flex items-center flex-wrap border-0 border-t border-solid border-line bg-canvas text-muted [[data-crm-tables]_&]:px-2.5 [[data-crm-tables]_&]:py-1.5 [[data-crm-tables]_&]:gap-1.5 ${
+    <div
+      data-hud-pager=""
+      className={`flex items-center flex-wrap border-0 border-t border-solid border-line bg-canvas text-muted [[data-crm-tables]_&]:px-2.5 [[data-crm-tables]_&]:py-1.5 [[data-crm-tables]_&]:gap-1.5 ${
         isMobile
           ? `${resolvedConfig.stickyBottom ? 'sticky bottom-0 z-20 bg-canvas/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.08)]' : 'relative'} flex-col justify-center px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-[13px] gap-2`
           : `${resolvedConfig.stickyBottom ? 'sticky bottom-0 z-20 bg-canvas/95 backdrop-blur-md shadow-[0_-4px_16px_rgba(15,23,42,0.08)]' : 'relative'} justify-between px-4 py-2.5 text-[13px] gap-2.5`
@@ -573,6 +438,7 @@ export default function StandardTablePagination({
               <button
                 key={i}
                 type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => onPageChange && onPageChange(i)}
                 className={`rounded-lg border border-solid text-[12.5px] tabular-nums cursor-pointer transition-colors ${
                   isMobile ? 'px-2.5 py-1.5 min-w-[34px] min-h-[34px]' : 'px-2.5 py-1 min-w-[30px]'
@@ -599,7 +465,6 @@ export default function StandardTablePagination({
           Next
         </button>
       </div>
-      </div>
-    </>
+    </div>
   );
 }

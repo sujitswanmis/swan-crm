@@ -1315,12 +1315,17 @@ export default function WorkspaceHome({
                 { label: 'Modules & Quotas', tab: 'saas_master', sub: 'modules', col: '#d97706' },
                 { label: 'Telephony & SMTP', tab: 'saas_master', sub: 'telephony', col: '#d97706' },
                 { label: 'Master Invoices', tab: 'saas_master', sub: 'billing', col: '#d97706' },
+                { label: 'User Notifications', tab: 'config_master', sub: 'notifications', col: '#4f46e5' },
                 { label: 'System Health & Logs', tab: 'config_master', sub: 'status', col: '#4f46e5' },
                 { label: 'Platform OTP & Msg', tab: 'config_master', sub: 'messages', col: '#4f46e5' },
+                { label: 'Automation API', tab: 'config_master', sub: 'automation', col: '#4f46e5' },
                 { label: 'Navigation Rules', tab: 'config_master', sub: 'navigation', col: '#4f46e5' },
                 { label: 'Tenant APIs', tab: 'config_master', sub: 'tenant_integrations', col: '#4f46e5' },
                 { label: 'Offline Rule', tab: 'config_master', sub: 'offline_rule', col: '#4f46e5' },
                 { label: 'Public Users', tab: 'config_master', sub: 'public_users', col: '#4f46e5' },
+                { label: 'App Releases', tab: 'config_master', sub: 'app_releases', col: '#4f46e5' },
+                { label: 'Cron Monitor', tab: 'config_master', sub: 'cron_jobs', col: '#4f46e5' },
+                { label: 'Security & Audit', tab: 'config_master', sub: 'security', col: '#4f46e5' },
                 { label: 'Workflow Builder', tab: 'workplace', sub: 'active', col: '#0284c7' },
                 { label: 'User Audit Logs', tab: 'user_management_new', sub: 'audit', col: '#475569' },
                 { label: 'AI Admin & Models', tab: 'aiadmin', sub: null, col: '#9333ea' }
@@ -1863,7 +1868,10 @@ export default function WorkspaceHome({
             { label: 'Tenant APIs', onClick: () => onNavigate('config_master', 'tenant_integrations') },
             { label: 'Navigation Rules', onClick: () => onNavigate('config_master', 'navigation') },
             { label: 'Offline Rule', onClick: () => onNavigate('config_master', 'offline_rule') },
-            { label: 'Public Users', onClick: () => onNavigate('config_master', 'public_users') }
+            { label: 'Public Users', onClick: () => onNavigate('config_master', 'public_users') },
+            { label: 'App Releases', onClick: () => onNavigate('config_master', 'app_releases') },
+            { label: 'Cron Monitor', onClick: () => onNavigate('config_master', 'cron_jobs') },
+            { label: 'Security & Audit', onClick: () => onNavigate('config_master', 'security') }
           ],
           primaryAction: { label: 'System Health & Logs', icon: <Activity size={13} />, onClick: () => onNavigate('config_master', 'status') }
         })}

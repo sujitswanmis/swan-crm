@@ -1220,11 +1220,11 @@ export default function UserManagementContainer({
       )}
 
       {/* Unified Single-Row Top Bar: Borderless Sub-Tabs (Left) + Context Badges, View Toggle & Refresh (Right) */}
-      <div className={mobile
+      <div data-hud-um-bar="" className={mobile
         ? 'flex min-w-0 items-center gap-1 rounded-xl border border-solid border-line bg-surface p-1'
         : 'crm-saas-card px-2 py-1.5 md:px-2.5 md:py-2 flex flex-nowrap md:flex-wrap items-center justify-between gap-1.5 md:gap-2 shrink-0'}>
         {/* Left: Segmented Subpage Navigation Bar */}
-        <div role="group" aria-label="User management tabs" className={mobile
+        <div data-hud-tabs="" role="group" aria-label="User management tabs" className={mobile
           ? '@container/usernav flex flex-1 min-w-0 gap-0.5'
           : 'um-mobile-subtabs mobile-scroll-row crm-saas-pill-track flex-1 md:flex-none flex-nowrap overflow-x-auto whitespace-nowrap no-scrollbar md:flex-wrap max-w-full min-w-0'}>
           {visibleSubpages.map(sub => {
@@ -1243,6 +1243,7 @@ export default function UserManagementContainer({
                 <button
                   type="button"
                   data-flat="true"
+                  data-hud-tab=""
                   onClick={() => handleTabSwitch(sub.id)}
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={mobile ? sub.label : undefined}
@@ -1300,6 +1301,7 @@ export default function UserManagementContainer({
           <button
             type="button"
             data-flat="true"
+            data-hud-refresh=""
             onClick={handleTopRefresh}
             title="Refresh Active Tab"
             aria-label="Refresh Active Tab"

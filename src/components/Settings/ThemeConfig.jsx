@@ -31,6 +31,8 @@ import {
   THEME_PREVIEW_MSG_ROUTE,
   THEME_PREVIEW_QUERY_PARAM,
   applyThemeToRoot,
+  enforceThemeAccess,
+  getAvailableThemePresets,
   getThemeContrastIssues,
   normalizeThemePreferences,
   resolveThemePalette,
@@ -253,6 +255,7 @@ function SwatchStack({ colors, size = 18, overlap = 5 }) {
 function ThemePresetDropdown({
   value,
   onChange,
+  presets = THEME_PRESETS,
   disabled = false,
   compact = false,
   ariaLabelledBy,
@@ -265,20 +268,20 @@ function ThemePresetDropdown({
   const searchInputRef = useRef(null);
 
   const selectedPreset = useMemo(
-    () => THEME_PRESETS.find(item => item.id === value) || THEME_PRESETS[0],
-    [value]
+    () => presets.find(item => item.id === value) || presets[0],
+    [presets, value]
   );
 
   const filteredPresets = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return THEME_PRESETS;
-    return THEME_PRESETS.filter(item =>
+    if (!query) return presets;
+    return presets.filter(item =>
       item.name.toLowerCase().includes(query) ||
       (item.description || '').toLowerCase().includes(query) ||
       item.id.toLowerCase().includes(query) ||
       item.palette.accent.toLowerCase().includes(query)
     );
-  }, [searchQuery]);
+  }, [presets, searchQuery]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -314,7 +317,7 @@ function ThemePresetDropdown({
     setIsOpen(prev => {
       const next = !prev;
       if (next) {
-        const selectedIdx = THEME_PRESETS.findIndex(item => item.id === value);
+        const selectedIdx = presets.findIndex(item => item.id === value);
         setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0);
         setSearchQuery('');
       } else {
@@ -380,7 +383,7 @@ function ThemePresetDropdown({
         <span className="inline-flex items-center gap-2 shrink-0">
           {!compact && (
             <span className="px-2 py-0.5 rounded-md border border-solid border-line bg-canvas text-muted text-[0.72rem] font-mono font-medium tabular-nums">
-              {THEME_PRESETS.length} presets
+              {presets.length} presets
             </span>
           )}
           <ChevronDown
@@ -407,7 +410,7 @@ function ThemePresetDropdown({
                 setHighlightedIndex(0);
               }}
               onKeyDown={handleListKeyDown}
-              placeholder={`Search ${THEME_PRESETS.length} themes (e.g. Pearl Light, Ocean Blue, Cyberpunk)...`}
+              placeholder={`Search ${presets.length} themes (e.g. Pearl Light, Ocean Blue, Cyberpunk)...`}
               aria-label="Search theme presets"
               className="w-full min-w-0 border-0 outline-none bg-transparent text-ink text-[0.82rem] py-0.5"
             />
@@ -486,6 +489,7 @@ function RealThemePreview({
   hasPreviewColorNote,
   canEdit,
   onSelectPreset,
+  presets = THEME_PRESETS,
   moduleAccess,
   userRole,
   isMasterAdmin,
@@ -733,6 +737,7 @@ function RealThemePreview({
               compact
               ariaLabel="Preview preset"
               value={draft.preset}
+              presets={presets}
               onChange={onSelectPreset}
             />
           )}
@@ -931,7 +936,15 @@ export default function ThemeConfig({
   isMasterAdmin = false,
   isThemePreview = false,
 }) {
-  const saved = normalizeThemePreferences(themePreferences);
+  const themeAccessContext = useMemo(
+    () => ({ userRole, moduleAccess, isMasterAdmin }),
+    [userRole, moduleAccess, isMasterAdmin]
+  );
+  const availablePresets = useMemo(
+    () => getAvailableThemePresets(themeAccessContext),
+    [themeAccessContext]
+  );
+  const saved = enforceThemeAccess(themePreferences, themeAccessContext);
   const appliedPalette = resolveThemePalette(saved);
   const savedKey = JSON.stringify(saved);
   const [edit, setEdit] = useState(null);
@@ -986,7 +999,7 @@ export default function ThemeConfig({
 
     setIsSaving(true);
     try {
-      const result = await onSaveTheme(normalizeThemePreferences(draft));
+      const result = await onSaveTheme(enforceThemeAccess(draft, themeAccessContext));
       const serverOk = typeof result === 'object' ? result?.serverPersisted === true : false;
       const localOk = typeof result === 'object' ? result?.localPersisted === true : Boolean(result);
       setEdit(null);
@@ -1024,6 +1037,7 @@ export default function ThemeConfig({
             <ThemePresetDropdown
               ariaLabelledBy="theme-preset-label"
               value={draft.preset}
+              presets={availablePresets}
               disabled={!canEdit}
               onChange={selectPreset}
             />
@@ -1125,6 +1139,7 @@ export default function ThemeConfig({
           hasPreviewColorNote={hasPreviewColorNote}
           canEdit={canEdit}
           onSelectPreset={selectPreset}
+          presets={availablePresets}
           moduleAccess={moduleAccess}
           userRole={userRole}
           isMasterAdmin={isMasterAdmin}

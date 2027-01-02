@@ -59,7 +59,9 @@ export async function GET() {
       supabaseAnonConfigured: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       supabaseServiceRoleConfigured: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
       plivoTelephonyConfigured: !!(process.env.PLIVO_AUTH_ID && process.env.PLIVO_AUTH_TOKEN),
-      aiEngineConfigured: !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_KEY)
+      aiEngineConfigured: !!(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_KEY),
+      webhookApiKeyConfigured: !!String(process.env.CRM_WEBHOOK_API_KEY || '').trim(),
+      cronSecretConfigured: !!String(process.env.CRON_SECRET || process.env.INTERNAL_CRON_SECRET || '').trim()
     },
     database: {
       status: 'operational',

@@ -103,6 +103,7 @@ export const SETTINGS_CHANNEL_TABS = [
 
 export const SETTINGS_HR_TABS = [
   { id: 'recruiter_config', label: 'Recruiter Config (Stages & Workload)' },
+  { id: 'recruiter_workload', label: 'Recruiter Workload Limits' },
   { id: 'holidays', label: 'Holidays Calendar Config' },
   { id: 'sessions', label: 'Work & Session Rules' },
 ];
@@ -145,7 +146,16 @@ export const MODULES_CONFIG = [
   {
     id:'saas_master',path:'saas-master',label:'SaaS Master',category:'Master Admin',icon:<ShieldCheck size={20} />,
     roleAssignable:false,masterAdminOnly:true,roleRestrictionLabel:'Master Admin only',subItemsType:'tabs',
-    subItems:[{id:'pricing',label:'Dynamic Pricing & Catalog'},{id:'tenants',label:'Client Workspaces & Subscriptions'},{id:'billing',label:'Master Invoices & Billing Ledger'}]
+    subItems:[
+      {id:'pricing',label:'Pricing Catalog'},
+      {id:'tenants',label:'Workspaces 360°'},
+      {id:'modules',label:'Modules & Quotas'},
+      {id:'telephony',label:'Telephony & SMTP'},
+      {id:'billing',label:'Master Invoices'},
+      {id:'requests',label:'Pending Requests'},
+      {id:'trials',label:'Trials & Expiry'},
+      {id:'analytics',label:'Usage & Matrix'}
+    ]
   },
   // General / Dashboards
   {
@@ -280,11 +290,45 @@ export const MODULES_CONFIG = [
     category: 'General',
     icon: <Navigation size={20} />,
     subItemsType: 'tabs',
+    subItemGroups: [
+      {
+        id: 'mobile_dashboard_group',
+        label: '📱 Field Executive App',
+        subItems: [
+          { id: 'mobile_dashboard', label: 'Field Executive App (Main)' },
+          { id: 'field_exec_home', label: 'Home' },
+          { id: 'field_exec_tasks', label: 'Assigned Tasks' },
+          { id: 'field_exec_checkin', label: 'Walk-In / Check-In' },
+          { id: 'field_exec_completed', label: 'Completed Visits' }
+        ]
+      },
+      {
+        id: 'live_radar_group',
+        label: '🛰️ Live GPS & Playback',
+        subItems: [
+          { id: 'live_radar', label: 'Live GPS & Playback (Main)' },
+          { id: 'live_radar_tracking', label: 'Live Tracking' },
+          { id: 'live_radar_playback', label: '360° Route & Playback' },
+          { id: 'live_radar_india', label: 'All-India Cluster Radar' },
+          { id: 'live_radar_vouchers', label: 'Daily TA/DA Vouchers' },
+          { id: 'live_radar_compliance', label: 'Compliance Report' }
+        ]
+      }
+    ],
     subItems: [
-      { id: 'mobile_dashboard', label: '📱 Field Executive App' },
+      { id: 'mobile_dashboard', label: 'Field Executive App (Main)', tabLabel: 'Field Executive App (Main)', pageId: 'mobile_dashboard_group' },
+      { id: 'field_exec_home', label: 'Field Exec · Home', tabLabel: 'Home', pageId: 'mobile_dashboard_group' },
+      { id: 'field_exec_tasks', label: 'Field Exec · Assigned Tasks', tabLabel: 'Assigned Tasks', pageId: 'mobile_dashboard_group' },
+      { id: 'field_exec_checkin', label: 'Field Exec · Walk-In / Check-In', tabLabel: 'Walk-In / Check-In', pageId: 'mobile_dashboard_group' },
+      { id: 'field_exec_completed', label: 'Field Exec · Completed Visits', tabLabel: 'Completed Visits', pageId: 'mobile_dashboard_group' },
       { id: 'task_manager', label: '📋 Field Tasks Manager' },
       { id: 'form_studio', label: '🎨 Custom Form Studio' },
-      { id: 'live_radar', label: '🛰️ Live GPS & Playback' },
+      { id: 'live_radar', label: 'Live GPS & Playback (Main)', tabLabel: 'Live GPS & Playback (Main)', pageId: 'live_radar_group' },
+      { id: 'live_radar_tracking', label: 'Live GPS · Live Tracking', tabLabel: 'Live Tracking', pageId: 'live_radar_group' },
+      { id: 'live_radar_playback', label: 'Live GPS · 360° Route & Playback', tabLabel: '360° Route & Playback', pageId: 'live_radar_group' },
+      { id: 'live_radar_india', label: 'Live GPS · All-India Cluster Radar', tabLabel: 'All-India Cluster Radar', pageId: 'live_radar_group' },
+      { id: 'live_radar_vouchers', label: 'Live GPS · Daily TA/DA Vouchers', tabLabel: 'Daily TA/DA Vouchers', pageId: 'live_radar_group' },
+      { id: 'live_radar_compliance', label: 'Live GPS · Compliance Report', tabLabel: 'Compliance Report', pageId: 'live_radar_group' },
       { id: 'device_health', label: '🛡️ App & Permission Health' }
     ]
   },
@@ -651,7 +695,6 @@ export const MODULES_CONFIG = [
     subItems: [
       { id: 'dashboard', label: 'Dashboard' },
       { id: 'templates', label: 'Message Templates' },
-      { id: 'live_chat', label: 'Live Chat Inbox' },
       { id: 'instances', label: 'Instance Management' },
       { id: 'settings', label: 'API & BSP Setup' },
       { id: 'auth', label: 'User Authorization' },

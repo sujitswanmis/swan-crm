@@ -173,20 +173,22 @@ export const TrackingEmployeePicker = memo(function TrackingEmployeePicker({ emp
 export const TrackingHeader = memo(function TrackingHeader({
   employees, selectedId, onEmployeeChange, date, onDateChange, tab, onTabChange, onRefresh, busy, mode, range,
   fleetToolbarRef, fleetSummaryRef, children, stateClusters = {}, selectedState = 'ALL', onStateChange, voucherSearch, voucherExport,
+  allowedTabs = null,
 }) {
   const context = tab === '360_PLAYBACK' ? (mode === 'latest' ? 'Latest location' : 'Route playback')
     : tab === 'CONVEYANCE_VOUCHERS' ? 'Daily vouchers' : tab === 'COMPLIANCE_REPORT' ? 'Compliance report' : tab === 'ALL_INDIA_RADAR' ? 'State distribution' : 'Fleet Live GPS';
+  const visibleTabs = [
+    ['LIVE_TRACKING', Radio, 'Live Tracking'],
+    ['360_PLAYBACK', Route, '360° Route & Playback'],
+    ['ALL_INDIA_RADAR', Layers, 'All-India Cluster Radar'],
+    ['CONVEYANCE_VOUCHERS', Flag, 'Daily TA/DA Vouchers'],
+    ['COMPLIANCE_REPORT', ShieldCheck, 'Compliance Report']
+  ].filter(([id]) => !Array.isArray(allowedTabs) || allowedTabs.includes(id));
   return <header className={styles.header}>
     <div className={styles.headerMain}>
       <h1 className={styles.srOnly}>Field Force 360° Radar</h1>
       <nav aria-label="Field tracking views" className={styles.tabs}>
-        {[
-          ['LIVE_TRACKING', Radio, 'Live Tracking'],
-          ['360_PLAYBACK', Route, '360° Route & Playback'],
-          ['ALL_INDIA_RADAR', Layers, 'All-India Cluster Radar'],
-          ['CONVEYANCE_VOUCHERS', Flag, 'Daily TA/DA Vouchers'],
-          ['COMPLIANCE_REPORT', ShieldCheck, 'Compliance Report']
-        ].map(([id, Icon, label]) => (
+        {visibleTabs.map(([id, Icon, label]) => (
           <button
             key={id}
             type="button"

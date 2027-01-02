@@ -20,6 +20,15 @@ import useTableColumnResize, { ColumnResizer } from '@/utils/tableColumnResize';
 import StandardTablePagination from '@/components/common/StandardTablePagination';
 import { snapRouteSegmentsToRoad, haversineMeters } from '@/utils/routeGeometryMatcher';
 import { getUserBranchAccess, matchesUserBranchMembership } from '@/utils/branchAccess';
+import { getSubItemPermissions } from '@/utils/permissionUtils';
+
+const RADAR_TAB_PERM_MAP = [
+  ['LIVE_TRACKING', 'live_radar_tracking'],
+  ['360_PLAYBACK', 'live_radar_playback'],
+  ['ALL_INDIA_RADAR', 'live_radar_india'],
+  ['CONVEYANCE_VOUCHERS', 'live_radar_vouchers'],
+  ['COMPLIANCE_REPORT', 'live_radar_compliance'],
+];
 import {
   TrackingHeader, TrackingSummary, TrackingMetrics, TrackingActivityPanel, TrackingPositionInfo,
   TrackingMapToolbar, TrackingRouteDock, TrackingPlaybackControls, TrackingRangeOverview
@@ -695,18 +704,31 @@ function groupRadarEmployees(employees) {
   return groups;
 }
 
-export default function LiveFieldTrackingMap({ company = 'New Swan Group', branchCode = null, currentUserRole = 'ADMIN', tenantId = null, onOpenDeviceHealth = null, presentation = 'legacy', branchAccess = null, adminCompanyFilter = 'All' }) {
+export default function LiveFieldTrackingMap({ company = 'New Swan Group', branchCode = null, currentUserRole = 'ADMIN', tenantId = null, onOpenDeviceHealth = null, presentation = 'legacy', branchAccess = null, adminCompanyFilter = 'All', moduleAccess = null }) {
   const isFieldForcePresentation = presentation === 'field-force';
   const effectiveBranchAccess = useMemo(() => {
     if (branchAccess && typeof branchAccess === 'object') return branchAccess;
     return getUserBranchAccess({ userCompany: company, userRole: currentUserRole }, tenantId);
   }, [branchAccess, company, currentUserRole, tenantId]);
+  const allowedRadarTabs = useMemo(() => {
+    if (!moduleAccess) return RADAR_TAB_PERM_MAP.map(([tabId]) => tabId);
+    const allowed = RADAR_TAB_PERM_MAP
+      .filter(([, permKey]) => getSubItemPermissions(moduleAccess, currentUserRole, 'field_force', permKey).view)
+      .map(([tabId]) => tabId);
+    return allowed.length > 0 ? allowed : RADAR_TAB_PERM_MAP.map(([tabId]) => tabId);
+  }, [moduleAccess, currentUserRole]);
   const [trackingViewMode, setTrackingViewMode] = useState('playback');
   const [activityExpanded, setActivityExpanded] = useState(false);
   const [selectedTimelineEvent, setSelectedTimelineEvent] = useState(null);
   const [routeLoadError, setRouteLoadError] = useState(false);
   const [complianceRefreshKey, setComplianceRefreshKey] = useState(0);
   const [activeMainTab, setActiveMainTab] = useState(() => parseRadarTabFromUrl()); // 'LIVE_TRACKING', '360_PLAYBACK', 'ALL_INDIA_RADAR', 'CONVEYANCE_VOUCHERS', 'COMPLIANCE_REPORT'
+
+  useEffect(() => {
+    if (allowedRadarTabs.length > 0 && !allowedRadarTabs.includes(activeMainTab)) {
+      setActiveMainTab(allowedRadarTabs[0]);
+    }
+  }, [allowedRadarTabs, activeMainTab]);
 
   // URL Deep-Linking & Browser Popstate Sync
   useEffect(() => {
@@ -2886,6 +2908,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
       {isFieldForcePresentation ? (
         <TrackingHeader employees={activeEmployeesList} selectedId={selectedUserId} onEmployeeChange={handlePresentationEmployee}
           date={selectedDate} range={trackingRange} onDateChange={handlePresentationDate} tab={activeMainTab} onTabChange={handlePresentationMainTab}
+          allowedTabs={allowedRadarTabs}
           fleetToolbarRef={setFleetToolbarHost} fleetSummaryRef={setFleetSummaryHost} stateClusters={stateClusters} selectedState={selectedStateFilter}
           onStateChange={setSelectedStateFilter} voucherSearch={voucherSearchControl} voucherExport={voucherExportControl}
           onRefresh={handlePresentationRefresh} mode={trackingViewMode}
@@ -2924,6 +2947,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
 
         {/* Tab Buttons */}
         <div style={{ display: 'flex', background: '#f1f5f9', padding: 3, borderRadius: 8, gap: 2 }}>
+          {allowedRadarTabs.includes('LIVE_TRACKING') && (
           <button
             onClick={() => handlePresentationMainTab('LIVE_TRACKING')}
             style={{
@@ -2944,7 +2968,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }}></span>
             Live Tracking
           </button>
+          )}
 
+          {allowedRadarTabs.includes('360_PLAYBACK') && (
           <button
             onClick={() => handlePresentationMainTab('360_PLAYBACK')}
             style={{
@@ -2965,7 +2991,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             <Play size={13} />
             360° Route & Playback
           </button>
+          )}
 
+          {allowedRadarTabs.includes('ALL_INDIA_RADAR') && (
           <button
             onClick={() => handlePresentationMainTab('ALL_INDIA_RADAR')}
             style={{
@@ -2986,7 +3014,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             <Layers size={13} />
             All-India Cluster Radar
           </button>
+          )}
 
+          {allowedRadarTabs.includes('CONVEYANCE_VOUCHERS') && (
           <button
             onClick={() => handlePresentationMainTab('CONVEYANCE_VOUCHERS')}
             style={{
@@ -3007,7 +3037,9 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             <Award size={13} />
             Daily TA/DA Vouchers
           </button>
+          )}
 
+          {allowedRadarTabs.includes('COMPLIANCE_REPORT') && (
           <button
             onClick={() => handlePresentationMainTab('COMPLIANCE_REPORT')}
             style={{
@@ -3028,6 +3060,7 @@ export default function LiveFieldTrackingMap({ company = 'New Swan Group', branc
             <ShieldCheck size={13} />
             Compliance Report
           </button>
+          )}
         </div>
 
         {/* Date & Filter controls */}

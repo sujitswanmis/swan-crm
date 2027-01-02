@@ -437,6 +437,118 @@ export const CRM_TOOLS_CATALOG = [
     description: 'Next.js serverless runtime, memory heap headroom, and uptime health ping',
     endpoint: '/api/system/health',
     testType: 'http_get'
+  },
+  {
+    id: 'tool_desktop_installer',
+    category: 'System & Releases',
+    name: 'Windows Desktop Installer Endpoint',
+    description: 'Live Windows desktop (.exe) download and release check',
+    endpoint: '/api/public/desktop-installer',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_ios_ipa_release',
+    category: 'System & Releases',
+    name: 'Apple iOS App Distribution Endpoint',
+    description: 'Live iOS IPA manifest and release endpoint',
+    endpoint: '/api/public/ios-ipa',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_cron_status',
+    category: 'Schedulers & Crons',
+    name: 'Cron Jobs Readiness Monitor',
+    description: 'Master Admin readiness & live counter check for all 5 scheduled routes',
+    endpoint: '/api/system/cron-status',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_security_overview',
+    category: 'Security & Governance',
+    name: 'Platform Security Overview API',
+    description: 'Cross-tenant active sessions, admin footprint, and redacted audit events',
+    endpoint: '/api/system/security-overview',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_cron_gps',
+    category: 'Schedulers & Crons',
+    name: 'Cron: Attendance GPS Discipline',
+    description: 'Scheduled sweep monitoring active punches and GPS/offline telemetry',
+    endpoint: '/api/cron/attendance-gps-discipline',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_cron_compliance',
+    category: 'Schedulers & Crons',
+    name: 'Cron: Compliance Reminders',
+    description: 'Daily expiry reminder sweep for licenses, assets, and recurring bills',
+    endpoint: '/api/cron/compliance-reminders',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_cron_plivo_cdr',
+    category: 'Schedulers & Crons',
+    name: 'Cron: Plivo CDR Sync',
+    description: 'Scheduled reconciliation of Plivo telephony call detail records',
+    endpoint: '/api/cron/plivo-cdr-sync',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_cron_saas',
+    category: 'Schedulers & Crons',
+    name: 'Cron: SaaS Lifecycle & Payments Recon',
+    description: 'Daily trial/renewal reminder sweep and Cashfree settlement reconciliation',
+    endpoint: '/api/cron/saas-lifecycle',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_cron_vendor',
+    category: 'Schedulers & Crons',
+    name: 'Cron: Vendor Management Reminders',
+    description: 'Scheduled PO follow-up and MSME vendor payment reminder sweep',
+    endpoint: '/api/cron/vendor-reminders',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_cashfree_webhook',
+    category: 'Payments & SaaS',
+    name: 'Cashfree Payment Gateway Webhook',
+    description: 'Signed payment verification and SaaS subscription settlement receiver',
+    endpoint: '/api/payments/cashfree/webhook',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_public_saas_pricing',
+    category: 'Payments & SaaS',
+    name: 'Public SaaS Pricing Catalog API',
+    description: 'Public pricing, plan catalog, and signup quotation API',
+    endpoint: '/api/public/saas-pricing',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_public_gate_pass',
+    category: 'Public Portals',
+    name: 'Public Gate Pass Verification Endpoint',
+    description: 'External QR verification portal endpoint for visitor & material passes',
+    endpoint: '/api/public/gate-pass',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_public_party_sale',
+    category: 'Public Portals',
+    name: 'Public Party Sale Link Endpoint',
+    description: 'External party sale registration and PIN verification endpoint',
+    endpoint: '/api/public/party-sale',
+    testType: 'http_get'
+  },
+  {
+    id: 'tool_public_handover_sign',
+    category: 'Public Portals',
+    name: 'Public Asset Handover Sign Endpoint',
+    description: 'Employee acknowledgement signature endpoint for issued assets',
+    endpoint: '/api/public/handover-sign',
+    testType: 'http_get'
   }
 ];
 
@@ -722,5 +834,190 @@ export const CRM_PAGES_AND_FORMS_REGISTRY = [
     targetTable: 'system_settings',
     requiredColumns: ['key', 'value', 'updated_at'],
     fields: ['cacheExpiryMinutes', 'autoSyncInterval', 'maxPendingQueue']
+  },
+  {
+    id: 'reg_config_messages',
+    module: 'Config Master',
+    pageName: 'Platform Messaging & OTPs',
+    tab: 'Platform Messaging & OTPs',
+    formName: 'Platform Messaging Gateway Form',
+    buttonLabel: 'Save Messaging Config',
+    targetTable: 'system_settings',
+    requiredColumns: ['key', 'value', 'updated_at'],
+    fields: ['host', 'port', 'username', 'admin_email']
+  },
+  {
+    id: 'reg_config_automation',
+    module: 'Config Master',
+    pageName: 'Automation & Webhook API',
+    tab: 'Automation & Webhook API',
+    formName: 'Inbound Webhook Env Status View',
+    buttonLabel: 'Copy Webhook URL',
+    targetTable: 'leads',
+    requiredColumns: ['id', 'name', 'phone', 'source', 'status'],
+    fields: ['name', 'phone', 'email', 'company', 'city', 'source', 'notes']
+  },
+  {
+    id: 'reg_config_tenant_integrations',
+    module: 'Config Master',
+    pageName: 'Tenant API & Integrations',
+    tab: 'Tenant API & Integrations',
+    formName: 'Tenant Integration Policy Form',
+    buttonLabel: 'Save access policy',
+    targetTable: 'integration_audit_logs',
+    requiredColumns: ['code', 'operation', 'created_at'],
+    isServerSecured: true,
+    fields: ['tenantCode', 'branchCode', 'enabled', 'features']
+  },
+  {
+    id: 'reg_config_app_releases',
+    module: 'Config Master',
+    pageName: 'App Releases & Force-Update',
+    tab: 'App Releases & Force-Update',
+    formName: 'Multi-Platform Release Policy Form',
+    buttonLabel: 'Save Policy',
+    targetTable: 'system_settings',
+    requiredColumns: ['key', 'value', 'updated_at'],
+    fields: ['platform', 'latest_version_code', 'latest_version_name', 'min_supported_version_code', 'download_url']
+  },
+  {
+    id: 'reg_config_cron_jobs',
+    module: 'Config Master',
+    pageName: 'Cron Jobs Monitor',
+    tab: 'Cron Jobs Monitor',
+    formName: 'Scheduled Jobs Status Monitor',
+    buttonLabel: 'Refresh Status',
+    targetTable: 'vm_reminder_runs',
+    requiredColumns: ['id', 'tenant_id', 'run_date', 'trigger_source', 'alerts_sent'],
+    fields: ['trigger_source', 'alerts_sent', 'run_date']
+  },
+  {
+    id: 'reg_config_security',
+    module: 'Config Master',
+    pageName: 'Platform Security & Audit',
+    tab: 'Platform Security & Audit',
+    formName: 'Cross-Tenant Security Overview',
+    buttonLabel: 'Refresh',
+    targetTable: 'audit_logs',
+    requiredColumns: ['id', 'created_at', 'action', 'user_id'],
+    fields: ['action', 'target', 'details', 'user_email']
+  },
+
+  // 8. Finance, Payroll, Compliance, Gate Pass & Vendor Management
+  {
+    id: 'reg_finance_document',
+    module: 'Finance & GST',
+    pageName: 'Billing & GST Book',
+    tab: 'Sales & Invoices',
+    formName: 'Create / Edit GST Document Form',
+    buttonLabel: 'Save Invoice',
+    targetTable: 'fin_documents',
+    requiredColumns: ['id', 'tenant_id', 'doc_type', 'doc_number', 'doc_date', 'total_amount', 'status'],
+    isServerSecured: true,
+    fields: ['doc_type', 'doc_number', 'doc_date', 'counterparty_id', 'total_amount']
+  },
+  {
+    id: 'reg_payroll_run',
+    module: 'Payroll & Salary',
+    pageName: 'Payroll & Salary',
+    tab: 'Monthly Payroll Run',
+    formName: 'Process Monthly Payroll Run Form',
+    buttonLabel: 'Run Payroll',
+    targetTable: 'payroll_runs',
+    requiredColumns: ['id', 'tenant_id', 'run_code', 'year', 'month', 'status'],
+    isServerSecured: true,
+    fields: ['year', 'month', 'branch_name', 'department_filter']
+  },
+  {
+    id: 'reg_compliance_item',
+    module: 'Compliance & Assets',
+    pageName: 'Compliance & Assets',
+    tab: 'Licenses & Compliance',
+    formName: 'Add Compliance / Renewal Item Form',
+    buttonLabel: 'Save Compliance Item',
+    targetTable: 'compliance_items',
+    requiredColumns: ['id', 'tenant_id', 'record_kind', 'title', 'expiry_date', 'workflow_status'],
+    isServerSecured: true,
+    fields: ['record_kind', 'title', 'category', 'expiry_date', 'owner_email']
+  },
+  {
+    id: 'reg_asset_register',
+    module: 'Compliance & Assets',
+    pageName: 'Compliance & Assets',
+    tab: 'Company Assets',
+    formName: 'Register Company Asset Form',
+    buttonLabel: 'Save Asset',
+    targetTable: 'company_assets',
+    requiredColumns: ['id', 'tenant_id', 'asset_tag', 'asset_name', 'asset_category', 'status'],
+    isServerSecured: true,
+    fields: ['asset_tag', 'asset_name', 'asset_category', 'serial_or_imei', 'branch_name']
+  },
+  {
+    id: 'reg_vgp_visitor',
+    module: 'Visitor & Gate Pass',
+    pageName: 'Visitor & Gate Pass',
+    tab: 'Visitor Passes',
+    formName: 'Create Visitor Pass Form',
+    buttonLabel: 'Issue Visitor Pass',
+    targetTable: 'vgp_visitor_passes',
+    requiredColumns: ['id', 'tenant_id', 'pass_code', 'visitor_name', 'status', 'approval_status'],
+    isServerSecured: true,
+    fields: ['visitor_name', 'company_name', 'phone', 'host_name', 'purpose']
+  },
+  {
+    id: 'reg_vgp_material',
+    module: 'Visitor & Gate Pass',
+    pageName: 'Visitor & Gate Pass',
+    tab: 'Material Pass (RGP/NRGP)',
+    formName: 'Create Material Gate Pass Form',
+    buttonLabel: 'Issue Material Pass',
+    targetTable: 'vgp_material_passes',
+    requiredColumns: ['id', 'tenant_id', 'pass_code', 'pass_type', 'party_name', 'status'],
+    isServerSecured: true,
+    fields: ['pass_type', 'party_name', 'vehicle_no', 'purpose']
+  },
+  {
+    id: 'reg_vendor_po',
+    module: 'Vendor Management',
+    pageName: 'Vendor Management',
+    tab: 'Purchase Orders',
+    formName: 'Create Purchase Order Form',
+    buttonLabel: 'Save Purchase Order',
+    targetTable: 'vm_purchase_orders',
+    requiredColumns: ['id', 'tenant_id', 'po_number', 'vendor_id', 'grand_total', 'workflow_status'],
+    fields: ['po_number', 'vendor_id', 'order_type', 'grand_total', 'branch_name']
+  },
+  {
+    id: 'reg_sales_target_loc',
+    module: 'Sales Target & Locations',
+    pageName: 'Sales Target & Locations',
+    tab: 'Location Name Master',
+    formName: 'Create Sales Target Location Form',
+    buttonLabel: 'Save Location',
+    targetTable: 'sales_target_locations',
+    requiredColumns: ['id', 'tenant_id', 'location_code', 'location_name', 'status'],
+    fields: ['location_code', 'location_name', 'state_name', 'district_name']
+  },
+  {
+    id: 'reg_task_planner',
+    module: 'Task Planner',
+    pageName: 'Task Planner',
+    tab: 'Day Time-Block',
+    formName: 'Create Planner Task Form',
+    buttonLabel: 'Save Task',
+    targetTable: 'task_planner_items',
+    requiredColumns: ['id', 'tenant_id', 'employee_email', 'title', 'planned_date', 'status'],
+    fields: ['title', 'planned_date', 'priority', 'time_slot_start', 'time_slot_end']
+  },
+  {
+    id: 'reg_recruiter_candidate',
+    module: 'Recruiter System',
+    pageName: 'Recruiter System',
+    tab: 'All Stages',
+    formName: 'Candidate Application Form',
+    buttonLabel: 'Submit Application',
+    targetTable: 'recruitment_candidates',
+    requiredColumns: ['id', 'position_id', 'candidate_status'],
+    fields: ['position_id', 'candidate_status', 'current_city', 'total_experience']
   }
 ];

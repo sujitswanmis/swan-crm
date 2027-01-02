@@ -20,40 +20,37 @@ import {
 
 export default function AutomationAPI() {
   const [origin, setOrigin] = useState('');
-  const [apiKey, setApiKey] = useState('sk_crm_live_9b2a8d7e6f5c4b3a2910');
-  const [showKey, setShowKey] = useState(false);
-  const [copiedKey, setCopiedKey] = useState(false);
+  const apiKeyPlaceholder = '<CRM_WEBHOOK_API_KEY>';
+  const [envStatus, setEnvStatus] = useState({ loading: true, webhookConfigured: null, cronConfigured: null });
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [activeCodeTab, setActiveCodeTab] = useState('curl');
-  const [confirmRoll, setConfirmRoll] = useState(false);
 
-  // Ingestion settings
-  const [defaultSource, setDefaultSource] = useState('Website Webhook');
-  const [defaultStage, setDefaultStage] = useState('1;01>New Stage>New Lead');
-  const [dedupePhone, setDedupePhone] = useState(true);
-  const [notifyOnLead, setNotifyOnLead] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  // Server-enforced reference defaults (matches /api/webhooks/leads/route.js)
+  const defaultSource = 'Website Webhook';
+  const defaultStage = '1;01>New Stage>New Lead';
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setOrigin(window.location.origin);
-      const storedKey = localStorage.getItem('crm_webhook_api_key');
-      if (storedKey) setApiKey(storedKey);
-      const storedSettings = localStorage.getItem('crm_webhook_settings');
-      if (storedSettings) {
-        try {
-          const parsed = JSON.parse(storedSettings);
-          if (parsed.defaultSource) setDefaultSource(parsed.defaultSource);
-          if (parsed.defaultStage) setDefaultStage(parsed.defaultStage);
-          if (typeof parsed.dedupePhone === 'boolean') setDedupePhone(parsed.dedupePhone);
-          if (typeof parsed.notifyOnLead === 'boolean') setNotifyOnLead(parsed.notifyOnLead);
-        } catch {
-          // ignore
-        }
-      }
     }
+    let mounted = true;
+    fetch('/api/system/health', { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!mounted) return;
+        setEnvStatus({
+          loading: false,
+          webhookConfigured: typeof json?.env?.webhookApiKeyConfigured === 'boolean' ? json.env.webhookApiKeyConfigured : null,
+          cronConfigured: typeof json?.env?.cronSecretConfigured === 'boolean' ? json.env.cronSecretConfigured : null,
+        });
+      })
+      .catch(() => {
+        if (mounted) setEnvStatus({ loading: false, webhookConfigured: null, cronConfigured: null });
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const webhookEndpoint = `${origin || 'https://crm.newswan.in'}/api/webhooks/leads`;
@@ -64,43 +61,9 @@ export default function AutomationAPI() {
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
-  const handleCopyKey = () => {
-    navigator.clipboard.writeText(apiKey);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
-  };
-
-  const handleRollKey = () => {
-    const chars = 'abcdef0123456789';
-    let rand = '';
-    for (let i = 0; i < 20; i++) {
-      rand += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    const newKey = `sk_crm_live_${rand}`;
-    setApiKey(newKey);
-    localStorage.setItem('crm_webhook_api_key', newKey);
-    setConfirmRoll(false);
-  };
-
-  const handleSaveSettings = () => {
-    setSaving(true);
-    const settings = {
-      defaultSource,
-      defaultStage,
-      dedupePhone,
-      notifyOnLead
-    };
-    localStorage.setItem('crm_webhook_settings', JSON.stringify(settings));
-    setTimeout(() => {
-      setSaving(false);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2500);
-    }, 600);
-  };
-
   const curlCode = `curl -X POST "${webhookEndpoint}" \\
   -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer ${apiKey}" \\
+  -H "Authorization: Bearer ${apiKeyPlaceholder}" \\
   -d '{
     "name": "Rajesh Kumar",
     "phone": "9876543210",
@@ -115,7 +78,7 @@ export default function AutomationAPI() {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "Authorization": "Bearer ${apiKey}"
+    "Authorization": "Bearer ${apiKeyPlaceholder}"
   },
   body: JSON.stringify({
     name: "Rajesh Kumar",
@@ -174,9 +137,31 @@ console.log(data);`;
             Send leads to CRM from websites, forms, WordPress or Zapier.
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-solid border-[var(--spc-view-success-border)] bg-emerald-500/10 px-3.5 py-1.5 text-[0.8rem] font-semibold text-[var(--spc-view-success)]">
-          <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-          Webhook Gateway: Active &amp; Listening
+        <div
+          className={`inline-flex items-center gap-2 rounded-full border border-solid px-3.5 py-1.5 text-[0.8rem] font-semibold ${
+            envStatus.webhookConfigured === true
+              ? 'border-[var(--spc-view-success-border)] bg-emerald-500/10 text-[var(--spc-view-success)]'
+              : envStatus.webhookConfigured === false
+              ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+              : 'border-line bg-raised text-muted'
+          }`}
+        >
+          <span
+            className={`inline-block h-2 w-2 rounded-full shrink-0 ${
+              envStatus.webhookConfigured === true
+                ? 'bg-emerald-500'
+                : envStatus.webhookConfigured === false
+                ? 'bg-amber-500'
+                : 'bg-slate-400'
+            }`}
+          />
+          {envStatus.loading
+            ? 'Checking Server Env...'
+            : envStatus.webhookConfigured === true
+            ? 'Server Env Ready: CRM_WEBHOOK_API_KEY Set'
+            : envStatus.webhookConfigured === false
+            ? 'Missing Server Env: CRM_WEBHOOK_API_KEY'
+            : 'Webhook Gateway Active (Env Unknown)'}
         </div>
       </div>
 
@@ -220,61 +205,44 @@ console.log(data);`;
               </div>
             </div>
 
-            {/* Secret API Key Row */}
+            {/* Secret API Key Row — Truthful Server Env Governance */}
             <div>
               <label className="block text-[0.75rem] font-semibold text-muted mb-1.5 uppercase tracking-wider">
-                Secret Bearer API Key
+                Authentication Secret (Managed on Server Environment)
               </label>
-              <div className="flex flex-wrap sm:flex-nowrap gap-2 items-center">
-                <div className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-solid border-line bg-raised px-3.5 py-2.5 font-mono text-[0.85rem] text-ink overflow-x-auto">
-                  <span className="tabular-nums truncate">{showKey ? apiKey : '••••••••••••••••••••••••••••••••••••••••'}</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowKey(!showKey)}
-                    className="border-0 bg-transparent cursor-pointer text-muted hover:text-ink px-1 py-0 flex items-center shrink-0 transition-colors"
-                    title={showKey ? 'Hide Secret Key' : 'Reveal Secret Key'}
-                  >
-                    {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
+              <div className={`rounded-xl border border-solid px-3.5 py-3 text-[0.83rem] flex flex-wrap items-center justify-between gap-2 ${
+                envStatus.webhookConfigured === true
+                  ? 'border-emerald-500/35 bg-emerald-500/[0.08] text-emerald-800 dark:text-emerald-200'
+                  : envStatus.webhookConfigured === false
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                  : 'border-line bg-raised text-muted'
+              }`}>
+                <div className="flex items-center gap-2 min-w-0">
+                  {envStatus.webhookConfigured === true ? (
+                    <ShieldCheck size={16} className="shrink-0" />
+                  ) : (
+                    <AlertCircle size={16} className="shrink-0" />
+                  )}
+                  <span>
+                    <strong className="font-mono">CRM_WEBHOOK_API_KEY</strong>:{' '}
+                    {envStatus.loading
+                      ? 'Checking server configuration...'
+                      : envStatus.webhookConfigured === true
+                      ? 'Configured on server (value hidden for security).'
+                      : envStatus.webhookConfigured === false
+                      ? 'Not configured — endpoint returns HTTP 503 until set in deployment env vars.'
+                      : 'Could not verify env flag right now.'}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleCopyKey}
-                  className={copiedKey
-                    ? 'inline-flex items-center gap-1.5 rounded-xl border border-solid border-emerald-500 bg-emerald-500 px-4 py-2.5 text-[0.85rem] font-semibold text-white cursor-pointer transition-colors shrink-0'
-                    : 'crm-saas-btn-secondary inline-flex items-center gap-1.5 border border-solid px-4 py-2.5 text-[0.85rem] cursor-pointer shrink-0'}
-                >
-                  {copiedKey ? <CheckCircle size={16} /> : <Copy size={16} />}
-                  {copiedKey ? 'Copied' : 'Copy Key'}
-                </button>
-                {!confirmRoll ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRoll(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-solid border-[var(--spc-view-danger-border)] bg-transparent hover:bg-rose-500/10 px-4 py-2.5 text-[0.85rem] font-semibold text-[var(--spc-view-danger)] cursor-pointer transition-colors shrink-0"
-                  >
-                    <RefreshCw size={14} />
-                    Roll Key
-                  </button>
-                ) : (
-                  <div className="flex gap-1.5 items-center shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleRollKey}
-                      className="rounded-xl border-0 bg-rose-600 hover:bg-rose-700 px-3.5 py-2.5 text-[0.82rem] font-semibold text-white cursor-pointer transition-colors"
-                    >
-                      Confirm Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmRoll(false)}
-                      className="crm-saas-btn-secondary border border-solid px-3 py-2.5 text-[0.82rem] text-muted cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                {envStatus.cronConfigured !== null && (
+                  <span className="text-[0.75rem] font-semibold rounded-full bg-surface border border-solid border-line px-2.5 py-0.5 text-ink shrink-0">
+                    CRON_SECRET: {envStatus.cronConfigured ? 'Set' : 'Missing'}
+                  </span>
                 )}
               </div>
+              <p className="m-0 mt-1.5 text-[0.76rem] text-muted leading-relaxed">
+                For security, API keys are never generated or stored in browser <code className="font-mono">localStorage</code>. Rotate <code className="font-mono text-ink">CRM_WEBHOOK_API_KEY</code> directly in your hosting environment variables and redeploy.
+              </p>
             </div>
 
             {/* Security Notice */}
@@ -460,96 +428,42 @@ console.log(data);`;
           </div>
         </div>
 
-        {/* Section 4: Webhook Ingestion Configuration & Defaults */}
+        {/* Section 4: Active Server-Side Behavior (Read-Only Reference) */}
         <div className="crm-saas-card p-4 sm:p-5 min-w-0">
           <div className="flex items-center gap-2.5 mb-1.5">
-            <Save size={20} className="text-accent shrink-0" />
+            <ShieldCheck size={20} className="text-accent shrink-0" />
             <h3 className="m-0 text-base font-semibold text-ink">
-              Incoming Webhook Defaults &amp; Lead Routing
+              Active Server Ingestion Behavior (Read-Only)
             </h3>
           </div>
-          <p className="m-0 mb-5 text-[0.85rem] text-muted">
-            Configure default attributes applied to all leads arriving via this webhook.
+          <p className="m-0 mb-4 text-[0.85rem] text-muted">
+            Current defaults enforced directly by <code className="font-mono text-ink">/api/webhooks/leads</code> on the server.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label className="block text-[0.82rem] font-semibold text-muted mb-1.5">
-                Default Lead Source
-              </label>
-              <input
-                type="text"
-                value={defaultSource}
-                onChange={(e) => setDefaultSource(e.target.value)}
-                placeholder="e.g. Website Webhook, Landing Page"
-                className="crm-saas-input w-full box-border border border-solid bg-raised px-3.5 py-2.5 text-[0.88rem] text-ink"
-              />
-              <span className="mt-1 block text-[0.75rem] text-muted">
-                Used when the payload doesn&apos;t provide a specific <code className="font-mono">source</code>.
-              </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[0.82rem]">
+            <div className="rounded-xl border border-solid border-line bg-raised/60 p-3">
+              <div className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">Default Source</div>
+              <div className="mt-1 font-semibold text-ink">{defaultSource}</div>
             </div>
-
-            <div>
-              <label className="block text-[0.82rem] font-semibold text-muted mb-1.5">
-                Default Pipeline Stage
-              </label>
-              <select
-                value={defaultStage}
-                onChange={(e) => setDefaultStage(e.target.value)}
-                className="crm-saas-input w-full box-border border border-solid bg-raised px-3.5 py-2.5 text-[0.88rem] text-ink"
-              >
-                <option value="1;01>New Stage>New Lead">1;01&gt;New Stage&gt;New Lead</option>
-                <option value="1;02>New Stage>In Review">1;02&gt;New Stage&gt;In Review</option>
-                <option value="2;01>Contacted>Attempted Contact">2;01&gt;Contacted&gt;Attempted Contact</option>
-              </select>
-              <span className="mt-1 block text-[0.75rem] text-muted">
-                Initial status assigned to ingested leads.
-              </span>
+            <div className="rounded-xl border border-solid border-line bg-raised/60 p-3">
+              <div className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">Default Stage</div>
+              <div className="mt-1 font-semibold text-ink">{defaultStage}</div>
+            </div>
+            <div className="rounded-xl border border-solid border-line bg-raised/60 p-3">
+              <div className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">Phone Deduplication</div>
+              <div className="mt-1 font-semibold text-emerald-700 dark:text-emerald-300">Enabled (Logs Note)</div>
+            </div>
+            <div className="rounded-xl border border-solid border-line bg-raised/60 p-3">
+              <div className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">Rate Limit</div>
+              <div className="mt-1 font-semibold text-ink">60 req / min / IP</div>
             </div>
           </div>
 
-          <div className="mt-5 flex flex-col gap-3">
-            <label className="flex items-start sm:items-center gap-2.5 text-[0.85rem] text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                checked={dedupePhone}
-                onChange={(e) => setDedupePhone(e.target.checked)}
-                className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 cursor-pointer accent-accent border border-solid border-line-strong rounded"
-              />
-              <span>
-                <strong>Smart Deduplication:</strong> If an existing lead matches the phone number, log the new submission into lead notes instead of creating duplicate records.
-              </span>
-            </label>
-
-            <label className="flex items-start sm:items-center gap-2.5 text-[0.85rem] text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                checked={notifyOnLead}
-                onChange={(e) => setNotifyOnLead(e.target.checked)}
-                className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 cursor-pointer accent-accent border border-solid border-line-strong rounded"
-              />
-              <span>
-                <strong>Instant Alert:</strong> Dispatch immediate dashboard notification to sales desk when an inbound lead is captured.
-              </span>
-            </label>
-          </div>
-
-          <div className="mt-6 flex flex-wrap justify-end items-center gap-4">
-            {saveSuccess && (
-              <span className="inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-[var(--spc-view-success)]">
-                <CheckCircle size={16} />
-                Settings saved successfully!
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={handleSaveSettings}
-              disabled={saving}
-              className="crm-saas-btn-primary border-0 inline-flex items-center gap-2 px-6 py-2.5 text-[0.9rem] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
-            >
-              <Save size={16} />
-              {saving ? 'Saving...' : 'Save Configuration'}
-            </button>
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-dashed border-line-strong bg-raised px-3.5 py-2.5 text-[0.78rem] text-muted">
+            <AlertCircle size={15} className="text-accent shrink-0 mt-0.5" />
+            <span>
+              Dynamic DB-backed custom defaults and multi-key rotation are planned for a future update. Until then, browser-only overrides have been removed so this page matches actual server behavior.
+            </span>
           </div>
         </div>
 

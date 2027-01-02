@@ -27,7 +27,7 @@
 .wao button, .wao summary { cursor: pointer; }
 .wao button:hover:not(:disabled) { border-color: var(--accent-color); }
 .wao button:disabled { cursor: default; opacity: .55; }
-.wao button.wao-primary { color: white; background: var(--accent-color,#16a34a); border-color: var(--accent-color,#16a34a); font-weight: 600; }
+.wao button.wao-primary { color: var(--crm-theme-on-accent, #ffffff); background: var(--accent-color,#16a34a); border-color: var(--accent-color,#16a34a); font-weight: 600; }
 .wao-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap: 8px; margin: 10px 0; }
 .wao-grid article { border: 1px solid var(--border-light); padding: 16px; border-radius: 12px; }
 .wao-grid article p { white-space: pre-wrap; max-height: 12rem; overflow: auto; }
@@ -39,7 +39,7 @@
 .wao-chat-sidebar { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--border-light); background: var(--bg-surface); padding: 8px; gap: 8px; }
 .wao-filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
 .wao-filter-pills button { padding: 5px 11px; font-size: .74rem; font-weight: 600; border-radius: 999px; border: 1px solid var(--border-light); background: var(--bg-primary); color: var(--text-secondary); }
-.wao-filter-pills button[aria-pressed=true] { background: var(--accent-color, #16a34a); color: #fff; border-color: var(--accent-color, #16a34a); }
+.wao-filter-pills button[aria-pressed=true] { background: var(--accent-color, #16a34a); color: var(--crm-theme-on-accent, #ffffff); border-color: var(--accent-color, #16a34a); }
 .wao-chat nav { flex: 1 1 auto; max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
 .wao-chat nav button { width: 100%; text-align: left; display: flex; align-items: flex-start; gap: 10px; padding: 10px 11px; border-radius: 10px; border: 1px solid var(--border-light); background: var(--bg-surface); transition: border-color 140ms ease, background 140ms ease; }
 .wao-chat nav button:hover { border-color: var(--accent-color); background: var(--bg-primary); }
@@ -51,6 +51,9 @@
 .wao-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .68rem; font-weight: 600; border: 1px solid var(--border-light); background: var(--bg-primary); color: var(--text-secondary); }
 .wao-pill[data-tone=open] { border-color: #86efac; background: #ecfdf5; color: #047857; }
 .wao-pill[data-tone=closed] { border-color: #fde68a; background: #fffbeb; color: #b45309; }
+.theme-futuristic-hud .wao-pill[data-tone=open] { border-color: rgba(52, 211, 153, 0.45); background: rgba(16, 185, 129, 0.14); color: #34d399; }
+.theme-futuristic-hud .wao-pill[data-tone=closed] { border-color: rgba(251, 191, 36, 0.45); background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+.theme-futuristic-hud .wao-pill[data-tone=crm] { border-color: rgba(34, 211, 238, 0.45); background: rgba(34, 211, 238, 0.12); color: #67e8f9; }
 .wao-pill[data-tone=crm] { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
 .wao-chat nav span.wao-snippet { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: .78rem; color: var(--text-secondary); margin-top: 3px; }
 .wao-chat nav button[aria-pressed=true] {
@@ -72,7 +75,7 @@
 .wao-compose { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--border-light); background: var(--bg-surface); }
 .wao-compose-modes { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
 .wao-compose-modes button { padding: 5px 11px; font-size: .76rem; font-weight: 600; border-radius: 8px; display: inline-flex; align-items: center; gap: 5px; background: var(--bg-primary); }
-.wao-compose-modes button[aria-pressed=true] { background: var(--accent-color,#16a34a); color: #fff; border-color: var(--accent-color,#16a34a); }
+.wao-compose-modes button[aria-pressed=true] { background: var(--accent-color,#16a34a); color: var(--crm-theme-on-accent, #ffffff); border-color: var(--accent-color,#16a34a); }
 .wao-compose-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
 .wao-compose textarea { flex: 1 1 260px; min-height: 42px; resize: vertical; }
 .wao-modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.55); backdrop-filter: blur(2px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 16px; }
