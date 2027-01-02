@@ -61,9 +61,9 @@ import {
 const DELEGATION_DEFAULT_COL_WIDTHS = {
   delegation_id: 152,
   task_details: 192,
-  delegated_by: 118,
-  assigned_to: 118,
-  checkpoints: 96,
+  delegated_by: 186,
+  assigned_to: 186,
+  checkpoints: 132,
   deadline: 122,
   status_rating: 105,
   actions: 115
@@ -72,9 +72,9 @@ const DELEGATION_DEFAULT_COL_WIDTHS = {
 const DELEGATION_MIN_COL_WIDTHS = {
   delegation_id: 125,
   task_details: 145,
-  delegated_by: 95,
-  assigned_to: 95,
-  checkpoints: 92,
+  delegated_by: 168,
+  assigned_to: 168,
+  checkpoints: 124,
   deadline: 105,
   status_rating: 90,
   actions: 100
@@ -1278,6 +1278,47 @@ export default function DelegationTaskModule({
   useEffect(() => {
     if (taskTableViewportRef.current) taskTableViewportRef.current.scrollTop = 0;
   }, [currentTaskPage, taskPageSize, taskTableScope]);
+
+  // Close the topmost open modal/drawer on Escape (guarded during active API requests)
+  useEffect(() => {
+    if (!cancelModalTask && !verifyModalOpen && !submitModalOpen && !createModalOpen && !drawerTask && !drilldownModal.open) {
+      return undefined;
+    }
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (cancelModalTask) {
+        if (!cancellingTaskId) {
+          setCancelModalTask(null);
+          setCancelReason('');
+        }
+        return;
+      }
+      if (verifyModalOpen) {
+        if (!reviewActionBusy) setVerifyModalOpen(false);
+        return;
+      }
+      if (submitModalOpen) {
+        if (!submittingReview) setSubmitModalOpen(false);
+        return;
+      }
+      if (createModalOpen) {
+        if (!savingTask) {
+          setCreateModalOpen(false);
+          setEditingTask(null);
+        }
+        return;
+      }
+      if (drawerTask) {
+        setDrawerTask(null);
+        return;
+      }
+      if (drilldownModal.open) {
+        setDrilldownModal(prev => ({ ...prev, open: false }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cancelModalTask, cancellingTaskId, verifyModalOpen, reviewActionBusy, submitModalOpen, submittingReview, createModalOpen, savingTask, drawerTask, drilldownModal.open]);
 
   // Tab-specific KPI cards so Tasks To Me, Tasks By Me & Team Task Board display accurate per-view metrics
   const activeTabKpis = useMemo(() => {
@@ -3066,18 +3107,18 @@ export default function DelegationTaskModule({
               <MobileTableView id={DELEGATION_LEADERBOARD_ID} hideToggle view={leaderboardView}><table className="w-full border-collapse text-left text-xs sm:text-[13px]">
                 <thead>
                   <tr className="bg-raised border-0 border-b border-solid border-line text-muted text-[11px] uppercase tracking-wider">
-                    <th className="px-3.5 py-3 text-center font-bold">Rank</th>
-                    <th className="px-3.5 py-3 font-bold">Employee</th>
-                    <th className="px-3.5 py-3 font-bold">Department</th>
-                    <th className="px-3.5 py-3 text-center font-bold" title="Tasks assigned to this employee">📥 Assigned (To)</th>
-                    <th className="px-3.5 py-3 text-center font-bold" title="Tasks delegated by this employee to others">📤 Delegated (By)</th>
-                    <th className="px-3.5 py-3 text-center font-bold">⚡ In Progress</th>
-                    <th className="px-3.5 py-3 text-center font-bold">⏳ Review Wait</th>
-                    <th className="px-3.5 py-3 text-center font-bold">✓ Completed</th>
-                    <th className="px-3.5 py-3 text-center font-bold">⚠️ Overdue</th>
-                    <th className="px-3.5 py-3 text-center font-bold">Avg Rating</th>
-                    <th className="px-3.5 py-3 font-bold">Completion Rate</th>
-                    <th className="px-3.5 py-3 text-center font-bold">Status Badge</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap">Rank</th>
+                    <th className="px-3.5 py-3 font-bold whitespace-nowrap">Employee</th>
+                    <th className="px-3.5 py-3 font-bold whitespace-nowrap">Department</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap" title="Tasks assigned to this employee">📥 Assigned (To)</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap" title="Tasks delegated by this employee to others">📤 Delegated (By)</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap">⚡ In Progress</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap">⏳ Review Wait</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap">✓ Completed</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap">⚠️ Overdue</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap">Avg Rating</th>
+                    <th className="px-3.5 py-3 font-bold whitespace-nowrap">Completion Rate</th>
+                    <th className="px-3.5 py-3 text-center font-bold whitespace-nowrap">Status Badge</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3108,9 +3149,9 @@ export default function DelegationTaskModule({
                           </td>
 
                           {/* Employee info */}
-                          <td className="px-3.5 py-3">
+                          <td className="px-3.5 py-3 min-w-[170px]">
                             <div className="font-semibold text-ink">{emp.name}</div>
-                            <div className="text-[11px] text-muted">{emp.email}</div>
+                            <div className="text-[11px] text-muted truncate max-w-[200px]" title={emp.email}>{emp.email}</div>
                           </td>
 
                           {/* Department */}
@@ -3651,7 +3692,7 @@ export default function DelegationTaskModule({
                       }`}
                       style={{ width: taskColWidths[key], textAlign: align }}
                     >
-                      <span className="block pr-1.5 whitespace-normal break-words leading-tight">{label}</span>
+                      <span className="block pr-1.5 whitespace-normal leading-tight">{label}</span>
                       <ColumnResizer colKey={key} isResizing={taskResizingCol === key} onResizeStart={handleTaskResizeStart} onReset={resetTaskColWidth} />
                     </th>
                   ))}
@@ -3723,13 +3764,13 @@ export default function DelegationTaskModule({
                       {/* Delegated By */}
                       <td className="px-3.5 py-3 whitespace-normal break-words box-border align-top" style={{ width: `${taskColWidths.delegated_by}px` }} title={`${task.delegated_by_name} (${task.delegated_by_email})`}>
                         <div className="font-semibold text-ink leading-snug">{task.delegated_by_name}</div>
-                        <div className="text-[11px] text-muted break-all leading-snug">{task.delegated_by_email}</div>
+                        <div className="text-[11px] text-muted truncate leading-snug">{task.delegated_by_email}</div>
                       </td>
 
                       {/* Assigned To */}
                       <td className="px-3.5 py-3 whitespace-normal break-words box-border align-top" style={{ width: `${taskColWidths.assigned_to}px` }} title={`${task.assigned_to_name} (${task.assigned_to_email})`}>
                         <div className="font-semibold text-ink leading-snug">{task.assigned_to_name}</div>
-                        <div className="text-[11px] text-muted break-all leading-snug">{task.assigned_to_email}</div>
+                        <div className="text-[11px] text-muted truncate leading-snug">{task.assigned_to_email}</div>
                       </td>
 
                       {/* Checkpoints */}
@@ -3889,7 +3930,7 @@ export default function DelegationTaskModule({
       {/* ========================================================================= */}
       {createModalOpen && (
         <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
-          <div className="crm-saas-modal w-full max-w-[650px] max-h-[90vh] flex flex-col overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-label={editingTask ? `Edit or reassign task ${editingTask.task_code || ''}`.trim() : 'Assign New Delegation Task'} className="crm-saas-modal w-full max-w-[650px] max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
               <h3 className="m-0 text-base sm:text-lg font-bold text-ink tracking-tight">
                 {editingTask ? `Edit / Reassign Task (${editingTask.task_code || 'Task'})` : 'Assign New Delegation Task'}
@@ -4138,7 +4179,7 @@ export default function DelegationTaskModule({
       {/* ========================================================================= */}
       {submitModalOpen && submittingTask && (
         <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
-          <div className="crm-saas-modal w-full max-w-[550px] max-h-[90vh] flex flex-col overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-label="Submit Completed Task" className="crm-saas-modal w-full max-w-[550px] max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-5 py-4 bg-emerald-600 text-white flex justify-between items-center gap-3">
               <h3 className="m-0 text-base sm:text-lg font-bold tracking-tight">Submit Completed Task</h3>
               <button
@@ -4228,7 +4269,7 @@ export default function DelegationTaskModule({
       {/* ========================================================================= */}
       {verifyModalOpen && verifyingTask && (
         <div className="crm-saas-modal-backdrop fixed inset-0 z-[9999] flex justify-center items-center p-4">
-          <div className="crm-saas-modal w-full max-w-[600px] max-h-[90vh] flex flex-col overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-label="Review and Approve Task" className="crm-saas-modal w-full max-w-[600px] max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
               <div>
                 <div className="text-[11px] text-muted font-mono font-semibold">
@@ -4428,7 +4469,7 @@ export default function DelegationTaskModule({
       {/* DRAWER: TASK DETAILS, CHECKPOINTS & ACTIVITY LOG                          */}
       {/* ========================================================================= */}
       {currentDrawerTask && (
-        <div className="fixed top-0 right-0 bottom-0 w-full max-w-[500px] bg-surface border-0 border-l border-solid border-line shadow-2xl z-[9999] flex flex-col overflow-hidden text-ink">
+        <div role="dialog" aria-modal="true" aria-label="Task Details and Activity" className="fixed top-0 right-0 bottom-0 w-full max-w-[500px] bg-surface border-0 border-l border-solid border-line shadow-2xl z-[9999] flex flex-col overflow-hidden text-ink">
           {/* Drawer Header */}
           <div className="px-5 py-4 bg-surface border-0 border-b border-solid border-line flex justify-between items-center gap-3">
             <div>
@@ -4616,7 +4657,7 @@ export default function DelegationTaskModule({
       {/* ========================================================================= */}
       {drilldownModal.open && (
         <div className="crm-saas-modal-backdrop fixed inset-0 z-[1100] flex items-center justify-center p-4 sm:p-6">
-          <div className="crm-saas-modal w-full max-w-[880px] max-h-[90vh] flex flex-col overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-label={drilldownModal.title || 'Task Drilldown'} className="crm-saas-modal w-full max-w-[880px] max-h-[90vh] flex flex-col overflow-hidden">
             {/* Header */}
             <div className="px-5 py-4 border-0 border-b border-solid border-line flex justify-between items-center gap-3 bg-raised">
               <div>
@@ -4786,7 +4827,7 @@ export default function DelegationTaskModule({
       {/* ========================================================================= */}
       {cancelModalTask && (
         <div className="crm-saas-modal-backdrop fixed inset-0 z-[10000] flex justify-center items-center p-4">
-          <div className="crm-saas-modal w-full max-w-[460px] max-h-[90vh] flex flex-col overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-label="Cancel Delegation Task" className="crm-saas-modal w-full max-w-[460px] max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-5 py-4 bg-red-700 text-white flex justify-between items-center gap-3">
               <h3 className="m-0 text-base font-bold tracking-tight">Cancel Delegation Task</h3>
               <button

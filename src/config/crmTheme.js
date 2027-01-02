@@ -1,5 +1,14 @@
 export const THEME_CONFIG_ID = 'theme-config';
 export const CYBER_HUD_THEME_ID = 'theme-futuristic-hud';
+export const CYBER_HUD_BLACK_THEME_ID = 'theme-cyber-hud-black';
+export const CYBER_HUD_MATRIX_THEME_ID = 'theme-cyber-hud-matrix';
+export const CYBER_HUD_GALAXY_THEME_ID = 'theme-cyber-hud-galaxy';
+export const CYBER_HUD_THEME_IDS = [
+  CYBER_HUD_THEME_ID,
+  CYBER_HUD_BLACK_THEME_ID,
+  CYBER_HUD_MATRIX_THEME_ID,
+  CYBER_HUD_GALAXY_THEME_ID,
+];
 export const THEME_PREFERENCES_KEY = 'crm-theme-preferences';
 export const THEME_PREFS_COOKIE_KEY = 'crm-theme-prefs';
 export const LEGACY_THEME_KEY = 'crm-theme';
@@ -155,11 +164,26 @@ export const THEME_PRESETS = [
     canvas: '#f1f5f9', surface: '#ffffff', text: '#0f172a', muted: '#475569',
     border: '#cbd5e1', accent: '#64748b', tableHeader: '#cbd5e1', tableAlt: '#f8fafc',
   }, 'Cool silver & slate gray'),
-  preset(CYBER_HUD_THEME_ID, 'Cyber HUD', '◈', {
+  preset(CYBER_HUD_THEME_ID, 'Cyber HUD Blue', '🔵', {
     canvas: '#050916', surface: '#0b1528', navigation: '#080f20', raised: '#12233b',
     text: '#f0f7ff', muted: '#9fb7d1', border: '#294668', accent: '#57e6fa',
     tableHeader: '#102038', tableAlt: '#0d192d',
   }, 'Midnight glass, electric cyan and violet instruments', { adminOnly: true }),
+  preset(CYBER_HUD_BLACK_THEME_ID, 'Cyber HUD Black', '⚫', {
+    canvas: '#000000', surface: '#0b0c0f', navigation: '#050608', raised: '#15181e',
+    text: '#f8fafc', muted: '#a6b0bf', border: '#343b46', accent: '#e8eef7',
+    tableHeader: '#111419', tableAlt: '#08090c',
+  }, 'Pure AMOLED obsidian, graphite glass and ice-white silver HUD', { adminOnly: true }),
+  preset(CYBER_HUD_MATRIX_THEME_ID, 'Cyber HUD Matrix', '🟢', {
+    canvas: '#020b06', surface: '#06170e', navigation: '#031009', raised: '#0c2618',
+    text: '#ecfdf3', muted: '#8fc5a6', border: '#1e4d33', accent: '#22ff88',
+    tableHeader: '#092014', tableAlt: '#04140c',
+  }, 'Hacker command center, deep emerald glass and neon green HUD', { adminOnly: true }),
+  preset(CYBER_HUD_GALAXY_THEME_ID, 'Cyber HUD Galaxy', '🟣', {
+    canvas: '#0c0518', surface: '#140a26', navigation: '#0f071d', raised: '#22133d',
+    text: '#f8f2ff', muted: '#baa5d9', border: '#442b70', accent: '#e879f9',
+    tableHeader: '#1b0f32', tableAlt: '#110821',
+  }, 'Space station violet, cosmic plum glass and neon magenta HUD', { adminOnly: true }),
 ];
 
 const presetsById = new Map(THEME_PRESETS.map(theme => [theme.id, theme]));

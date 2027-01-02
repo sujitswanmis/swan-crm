@@ -1,16 +1,18 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { CYBER_HUD_THEME_IDS } from '@/config/crmTheme';
 
-const HUD_CLASS = 'theme-futuristic-hud';
 const TRACKED_SELECTOR = [
   '.crm-saas-card',
   '.card',
+  '[class*="customCard"]',
   '[data-hud-user-card]',
   '[data-hud-um-bar]',
   '[data-hud-command-deck]',
   '[data-hud-pager]',
   '[data-table-view-id] article',
+  'tbody tr',
   'button[class*="from-indigo-500/"]',
   'button[class*="from-sky-500/"]',
   'button[class*="from-blue-500/"]',
@@ -29,6 +31,7 @@ const TRACKED_SELECTOR = [
 
 const TILT_SELECTOR = [
   '[data-table-view-id] article',
+  '[class*="customCard"]',
   'button[class*="from-indigo-500/"]',
   'button[class*="from-sky-500/"]',
   'button[class*="from-blue-500/"]',
@@ -45,11 +48,47 @@ const TILT_SELECTOR = [
   'div[class*="from-rose-500/"]',
 ].join(', ');
 
+const MAX_SPARK_HOSTS = 3;
+
+const DEFAULT_CANVAS_PALETTE = {
+  nodeA: '87, 230, 250',
+  nodeB: '180, 163, 255',
+  link: '34, 211, 238',
+  pulse: '165, 243, 252',
+  tether: '103, 232, 249',
+};
+
+function readCanvasPalette() {
+  if (typeof window === 'undefined') return { ...DEFAULT_CANVAS_PALETTE };
+  const styles = window.getComputedStyle(document.documentElement);
+  const pick = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+  return {
+    nodeA: pick('--hud-canvas-node-a', DEFAULT_CANVAS_PALETTE.nodeA),
+    nodeB: pick('--hud-canvas-node-b', DEFAULT_CANVAS_PALETTE.nodeB),
+    link: pick('--hud-canvas-link', DEFAULT_CANVAS_PALETTE.link),
+    pulse: pick('--hud-canvas-pulse', DEFAULT_CANVAS_PALETTE.pulse),
+    tether: pick('--hud-canvas-tether', DEFAULT_CANVAS_PALETTE.tether),
+  };
+}
+
 function isHudActive() {
-  return typeof document !== 'undefined' && document.documentElement.classList.contains(HUD_CLASS);
+  if (typeof document === 'undefined') return false;
+  const { classList } = document.documentElement;
+  return CYBER_HUD_THEME_IDS.some((id) => classList.contains(id));
+}
+
+function hasOpenModal() {
+  if (typeof document === 'undefined') return false;
+  return Boolean(
+    document.querySelector('.crm-saas-modal-backdrop, dialog[open], [data-crm-theme-content] [role="dialog"][aria-modal="true"]')
+  );
 }
 
 function spawnClickSparks(x, y, count) {
+  const existing = document.querySelectorAll('.cyber-hud-spark-host');
+  if (existing.length >= MAX_SPARK_HOSTS) {
+    existing[0].remove();
+  }
   const host = document.createElement('div');
   host.className = 'cyber-hud-spark-host';
   host.setAttribute('aria-hidden', 'true');
@@ -99,7 +138,9 @@ export default function CyberHudEffects() {
       let lastFrame = 0;
       let frameTimer = 0;
       let scrollTimer = 0;
+      let modalOpen = hasOpenModal();
       let fps = 30;
+      let palette = readCanvasPalette();
       const nodes = [];
 
       const pointer = { x: width * 0.5, y: height * 0.35, active: false };
@@ -133,7 +174,7 @@ export default function CyberHudEffects() {
             x: Math.random() * width, y: Math.random() * height,
             vx: (Math.random() - 0.5) * 13, vy: (Math.random() - 0.5) * 13,
             r: 1 + Math.random() * 1.25,
-            color: nodes.length % 4 === 0 ? '180, 163, 255' : '87, 230, 250',
+            alt: nodes.length % 4 === 0,
             phase: Math.random() * Math.PI * 2,
           });
         }
@@ -141,7 +182,7 @@ export default function CyberHudEffects() {
 
       // Only the decorative mesh is rate limited. Pointer feedback stays independent.
       const scheduleFrame = () => {
-        if (!rafCanvas && !scrollTimer && !document.hidden && ctx) {
+        if (!rafCanvas && !scrollTimer && !modalOpen && !document.hidden && ctx) {
           rafCanvas = window.requestAnimationFrame(drawFrame);
         }
       };
@@ -150,6 +191,22 @@ export default function CyberHudEffects() {
         window.clearTimeout(frameTimer);
         rafCanvas = frameTimer = lastFrame = 0;
       };
+      const syncModalState = () => {
+        const nextOpen = hasOpenModal();
+        if (nextOpen === modalOpen) return;
+        modalOpen = nextOpen;
+        if (modalOpen) {
+          document.body.dataset.hudModalOpen = 'true';
+          stopCanvas();
+        } else {
+          delete document.body.dataset.hudModalOpen;
+          wake();
+          scheduleFrame();
+        }
+      };
+      if (modalOpen) document.body.dataset.hudModalOpen = 'true';
+      const modalObserver = new MutationObserver(syncModalState);
+      modalObserver.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-modal'] });
       const wake = () => {
         const now = performance.now();
         if (now - lastActivity > 6000) {
@@ -160,7 +217,7 @@ export default function CyberHudEffects() {
       };
       const drawFrame = (now) => {
         rafCanvas = 0;
-        if (!ctx || document.hidden || scrollTimer) return;
+        if (!ctx || document.hidden || scrollTimer || modalOpen) return;
         const idle = now - lastActivity > 6000;
         const elapsed = now - lastFrame;
         if (!idle && lastFrame && elapsed < 1000 / fps - 1) {
@@ -202,7 +259,7 @@ export default function CyberHudEffects() {
             const dist = Math.hypot(a.x - b.x, a.y - b.y);
             if (dist < maxLinkDist) {
               const alpha = (1 - dist / maxLinkDist) * 0.24;
-              ctx.strokeStyle = `rgba(34, 211, 238, ${alpha.toFixed(3)})`;
+              ctx.strokeStyle = `rgba(${palette.link}, ${alpha.toFixed(3)})`;
               ctx.lineWidth = 0.85;
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
@@ -214,7 +271,7 @@ export default function CyberHudEffects() {
                 const progress = (t * 0.55 + (i * 0.37)) % 1;
                 const px = a.x + (b.x - a.x) * progress;
                 const py = a.y + (b.y - a.y) * progress;
-                ctx.fillStyle = `rgba(165, 243, 252, ${(alpha * 3.2).toFixed(3)})`;
+                ctx.fillStyle = `rgba(${palette.pulse}, ${(alpha * 3.2).toFixed(3)})`;
                 ctx.beginPath();
                 ctx.arc(px, py, 1.4, 0, Math.PI * 2);
                 ctx.fill();
@@ -227,7 +284,7 @@ export default function CyberHudEffects() {
             const cd = Math.hypot(pointer.x - a.x, pointer.y - a.y);
             if (cd < cursorLinkDist) {
               const alpha = (1 - cd / cursorLinkDist) * 0.48;
-              ctx.strokeStyle = `rgba(103, 232, 249, ${alpha.toFixed(3)})`;
+              ctx.strokeStyle = `rgba(${palette.tether}, ${alpha.toFixed(3)})`;
               ctx.lineWidth = 1.05;
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
@@ -240,7 +297,7 @@ export default function CyberHudEffects() {
         // Draw glowing nodes
         for (const n of nodes) {
           const glow = 0.55 + Math.sin(t * 2 + n.phase) * 0.3;
-          ctx.fillStyle = `rgba(${n.color}, ${glow.toFixed(3)})`;
+          ctx.fillStyle = `rgba(${n.alt ? palette.nodeB : palette.nodeA}, ${glow.toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
           ctx.fill();
@@ -289,7 +346,7 @@ export default function CyberHudEffects() {
       };
 
       const onPointerMove = (event) => {
-        if (width < 768 || scrollTimer || event.pointerType === 'touch' || !finePointer.matches) return;
+        if (width < 768 || scrollTimer || modalOpen || event.pointerType === 'touch' || !finePointer.matches) return;
         if (!page.contains(event.target)) {
           onPointerLeave();
           return;
@@ -344,12 +401,14 @@ export default function CyberHudEffects() {
 
       const onScroll = () => {
         if (!scrollTimer) {
+          document.body.dataset.hudScrolling = 'true';
           stopCanvas();
           onPointerLeave();
         }
         window.clearTimeout(scrollTimer);
         scrollTimer = window.setTimeout(() => {
           scrollTimer = 0;
+          delete document.body.dataset.hudScrolling;
           wake();
           scheduleFrame();
         }, 150);
@@ -374,7 +433,22 @@ export default function CyberHudEffects() {
       resize();
       scheduleFrame();
 
+      const refreshPalette = () => {
+        palette = readCanvasPalette();
+        if (activeCleanup && !modalOpen && !scrollTimer && !document.hidden) {
+          wake();
+          scheduleFrame();
+        }
+      };
+
+      const variantObserver = new MutationObserver(refreshPalette);
+      variantObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
       activeCleanup = () => {
+        variantObserver.disconnect();
+        modalObserver.disconnect();
+        delete document.body.dataset.hudModalOpen;
+        delete document.body.dataset.hudScrolling;
         stopCanvas();
         window.clearTimeout(scrollTimer);
         document.removeEventListener('scroll', onScroll, true);
