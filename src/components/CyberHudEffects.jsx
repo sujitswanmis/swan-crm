@@ -77,11 +77,20 @@ function isHudActive() {
   return CYBER_HUD_THEME_IDS.some((id) => classList.contains(id));
 }
 
-function hasOpenModal() {
-  if (typeof document === 'undefined') return false;
-  return Boolean(
-    document.querySelector('.crm-saas-modal-backdrop, dialog[open], [data-crm-theme-content] [role="dialog"][aria-modal="true"]')
-  );
+const MODAL_SELECTOR = '.crm-saas-modal-backdrop, dialog[open], :is([role="dialog"], [role="alertdialog"])[aria-modal="true"]';
+const HIDDEN_MODAL_SELECTOR = '[hidden], [aria-hidden="true"], dialog:not([open])';
+
+function isOpenModal(element) {
+  return element.isConnected && element.matches(MODAL_SELECTOR) && !element.closest(HIDDEN_MODAL_SELECTOR);
+}
+
+function findOpenModal(root) {
+  if (isOpenModal(root)) return root;
+  if (!root.firstElementChild) return null;
+  for (const modal of root.querySelectorAll(MODAL_SELECTOR)) {
+    if (!modal.closest(HIDDEN_MODAL_SELECTOR)) return modal;
+  }
+  return null;
 }
 
 function spawnClickSparks(x, y, count) {
@@ -138,7 +147,7 @@ export default function CyberHudEffects() {
       let lastFrame = 0;
       let frameTimer = 0;
       let scrollTimer = 0;
-      let modalOpen = hasOpenModal();
+      let openModal = findOpenModal(document.body);
       let fps = 30;
       let palette = readCanvasPalette();
       const nodes = [];
@@ -182,7 +191,7 @@ export default function CyberHudEffects() {
 
       // Only the decorative mesh is rate limited. Pointer feedback stays independent.
       const scheduleFrame = () => {
-        if (!rafCanvas && !scrollTimer && !modalOpen && !document.hidden && ctx) {
+        if (!rafCanvas && !scrollTimer && !openModal && !document.hidden && ctx) {
           rafCanvas = window.requestAnimationFrame(drawFrame);
         }
       };
@@ -191,22 +200,39 @@ export default function CyberHudEffects() {
         window.clearTimeout(frameTimer);
         rafCanvas = frameTimer = lastFrame = 0;
       };
-      const syncModalState = () => {
-        const nextOpen = hasOpenModal();
-        if (nextOpen === modalOpen) return;
-        modalOpen = nextOpen;
-        if (modalOpen) {
-          document.body.dataset.hudModalOpen = 'true';
-          stopCanvas();
-        } else {
+      // Portals can mount outside .page-content. Check only changed branches
+      // until the tracked dialog closes, then look for another open dialog.
+      const syncModalState = (records) => {
+        if (openModal) {
+          if (isOpenModal(openModal)) return;
+          openModal = findOpenModal(document.body);
+          if (openModal) return;
           delete document.body.dataset.hudModalOpen;
           wake();
           scheduleFrame();
+          return;
+        }
+        for (const record of records) {
+          const roots = record.type === 'attributes' ? [record.target] : record.addedNodes;
+          for (const root of roots) {
+            if (!root.isConnected || root.nodeType !== Node.ELEMENT_NODE) continue;
+            openModal = findOpenModal(root);
+            if (openModal) break;
+          }
+          if (!openModal) continue;
+          document.body.dataset.hudModalOpen = 'true';
+          stopCanvas();
+          onPointerLeave();
+          break;
         }
       };
-      if (modalOpen) document.body.dataset.hudModalOpen = 'true';
+      if (openModal) document.body.dataset.hudModalOpen = 'true';
       const modalObserver = new MutationObserver(syncModalState);
-      modalObserver.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-modal'] });
+      modalObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributeFilter: ['open', 'role', 'aria-modal', 'hidden', 'aria-hidden'],
+      });
       const wake = () => {
         const now = performance.now();
         if (now - lastActivity > 6000) {
@@ -217,7 +243,7 @@ export default function CyberHudEffects() {
       };
       const drawFrame = (now) => {
         rafCanvas = 0;
-        if (!ctx || document.hidden || scrollTimer || modalOpen) return;
+        if (!ctx || document.hidden || scrollTimer || openModal) return;
         const idle = now - lastActivity > 6000;
         const elapsed = now - lastFrame;
         if (!idle && lastFrame && elapsed < 1000 / fps - 1) {
@@ -346,7 +372,7 @@ export default function CyberHudEffects() {
       };
 
       const onPointerMove = (event) => {
-        if (width < 768 || scrollTimer || modalOpen || event.pointerType === 'touch' || !finePointer.matches) return;
+        if (width < 768 || scrollTimer || openModal || event.pointerType === 'touch' || !finePointer.matches) return;
         if (!page.contains(event.target)) {
           onPointerLeave();
           return;
@@ -435,7 +461,7 @@ export default function CyberHudEffects() {
 
       const refreshPalette = () => {
         palette = readCanvasPalette();
-        if (activeCleanup && !modalOpen && !scrollTimer && !document.hidden) {
+        if (activeCleanup && !openModal && !scrollTimer && !document.hidden) {
           wake();
           scheduleFrame();
         }
